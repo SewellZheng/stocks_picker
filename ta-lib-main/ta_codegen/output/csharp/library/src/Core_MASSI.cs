@@ -54,6 +54,7 @@ public partial class Core
     *  MMDDYY BY     Description
     *  -------------------------------------------------------------------
     *  090426 MF,CC  First version (issue #359).
+    *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
     */
    /// <summary>
    /// Number of leading input bars <c>Massi</c> consumes before it can produce
@@ -184,9 +185,9 @@ public partial class Core
       /* Dorsey's pipeline in one pass: EMA of the high-low range, EMA of that,
        * their ratio summed over a trailing window.
        *
-       * Each stage seeds the way ema.c does -- a simple average of that stage's
-       * first optInFastPeriod inputs -- and its boundary below is the callee
-       * LOOKBACK, never (optInFastPeriod - 1). The two coincide exactly at
+       * Each stage seeds the way ema.c does -- by default a simple average of that
+       * stage's first optInFastPeriod inputs -- and its boundary below is the
+       * callee LOOKBACK, never (optInFastPeriod - 1). The two coincide exactly at
        * unstable period 0, which is where every cross-language gate runs, so
        * confusing them is invisible until TA_SetUnstablePeriod(TA_FUNC_UNST_EMA)
        * is warmed. The seed sums accumulate from 0.0 in production order; do not
@@ -203,65 +204,103 @@ public partial class Core
       sum2 = 0.0;
       total = 0.0;
       tempReal = 0.0;
-      today = startIdx - lookbackTotal;
-      nBar = 0;
-      /* Runs through startIdx inclusive: that last pass fills the summation
-       * window and so produces the first output.
+      /* The first-bar seed does not move with startIdx: the first EMA starts on
+       * bar 0, the second on the first one's value where the default seeds it.
        */
-      while( today <= startIdx ) {
-         hl = inHigh[today] - inLow[today];
-         if( nBar < optInFastPeriod ) {
-            sum1 = sum1 + hl;
-            if( nBar == optInFastPeriod - 1 ) {
-               ema1 = sum1 / optInFastPeriod;
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
+         today = 0;
+         while( today <= startIdx ) {
+            hl = inHigh[today] - inLow[today];
+            if( today == 0 ) {
+               ema1 = hl;
+            } else {
+               ema1 = Math.FusedMultiplyAdd(emaBeta, ema1, optInK_1 * hl);
             }
-         } else {
-            ema1 = Math.FusedMultiplyAdd(emaBeta, ema1, optInK_1 * hl);
+            if( today >= startIdx - lookbackTotal + lookbackEma ) {
+               if( today == startIdx - lookbackTotal + lookbackEma ) {
+                  ema2 = ema1;
+               } else {
+                  ema2 = Math.FusedMultiplyAdd(emaBeta, ema2, optInK_1 * ema1);
+               }
+            }
+            if( today >= startIdx - lookbackTotal + lookbackEma2 ) {
+               if( ema2 == 0.0 ) {
+                  ratio = 1.0;
+               } else {
+                  ratio = ema1 / ema2;
+               }
+               ratioRing[ratioRing_Idx] = ratio;
+               total = total + ratio;
+               ratioRing_Idx++;
+               if( ratioRing_Idx > maxIdx_ratioRing ) { ratioRing_Idx = 0; }
+               if( today == startIdx ) {
+                  tempReal = total;
+                  total = total - ratioRing[ratioRing_Idx];
+               }
+            }
+            today = today + 1;
          }
-         /* The stage counter is compared BEFORE it is subtracted, never after.
-          * `n2 = nBar - lookbackEma; if( n2 >= 0 )` is correct in C and broken
-          * everywhere else: the Rust backend renders these as usize, so the
-          * subtraction underflows for the first lookbackEma bars.
+      } else {
+         today = startIdx - lookbackTotal;
+         nBar = 0;
+         /* Runs through startIdx inclusive: that last pass fills the summation
+          * window and so produces the first output.
           */
-         if( nBar >= lookbackEma ) {
-            n2 = nBar - lookbackEma;
-            if( n2 < optInFastPeriod ) {
-               sum2 = sum2 + ema1;
-               if( n2 == optInFastPeriod - 1 ) {
-                  ema2 = sum2 / optInFastPeriod;
+         while( today <= startIdx ) {
+            hl = inHigh[today] - inLow[today];
+            if( nBar < optInFastPeriod ) {
+               sum1 = sum1 + hl;
+               if( nBar == optInFastPeriod - 1 ) {
+                  ema1 = sum1 / optInFastPeriod;
                }
             } else {
-               ema2 = Math.FusedMultiplyAdd(emaBeta, ema2, optInK_1 * ema1);
+               ema1 = Math.FusedMultiplyAdd(emaBeta, ema1, optInK_1 * hl);
             }
-         }
-         if( nBar >= lookbackEma2 ) {
-            /* A flat market is the ratio's continuous limit, 1.0, not the zero
-             * that an oscillator centred on zero would report: MASSI's own
-             * neutral is optInSlowPeriod. Test ema2 exactly and never through an
-             * epsilon band -- a smoothed price range carries the quote unit, so a
-             * fixed band would pin the whole index at optInSlowPeriod for any
-             * instrument quoted under it (issue #253).
+            /* The stage counter is compared BEFORE it is subtracted, never after.
+             * `n2 = nBar - lookbackEma; if( n2 >= 0 )` is correct in C and broken
+             * everywhere else: the Rust backend renders these as usize, so the
+             * subtraction underflows for the first lookbackEma bars.
              */
-            if( ema2 == 0.0 ) {
-               ratio = 1.0;
-            } else {
-               ratio = ema1 / ema2;
+            if( nBar >= lookbackEma ) {
+               n2 = nBar - lookbackEma;
+               if( n2 < optInFastPeriod ) {
+                  sum2 = sum2 + ema1;
+                  if( n2 == optInFastPeriod - 1 ) {
+                     ema2 = sum2 / optInFastPeriod;
+                  }
+               } else {
+                  ema2 = Math.FusedMultiplyAdd(emaBeta, ema2, optInK_1 * ema1);
+               }
             }
-            /* TA_SUM's accumulation order -- add, publish, subtract -- reproduced
-             * over a ring: the slot written here was emptied out of `total` at the
-             * end of the previous bar, so nothing has to be read before the store.
-             */
-            ratioRing[ratioRing_Idx] = ratio;
-            total = total + ratio;
-            ratioRing_Idx++;
-            if( ratioRing_Idx > maxIdx_ratioRing ) { ratioRing_Idx = 0; }
-            if( nBar == lookbackTotal ) {
-               tempReal = total;
-               total = total - ratioRing[ratioRing_Idx];
+            if( nBar >= lookbackEma2 ) {
+               /* A flat market is the ratio's continuous limit, 1.0, not the zero
+                * that an oscillator centred on zero would report: MASSI's own
+                * neutral is optInSlowPeriod. Test ema2 exactly and never through an
+                * epsilon band -- a smoothed price range carries the quote unit, so a
+                * fixed band would pin the whole index at optInSlowPeriod for any
+                * instrument quoted under it (issue #253).
+                */
+               if( ema2 == 0.0 ) {
+                  ratio = 1.0;
+               } else {
+                  ratio = ema1 / ema2;
+               }
+               /* TA_SUM's accumulation order -- add, publish, subtract -- reproduced
+                * over a ring: the slot written here was emptied out of `total` at the
+                * end of the previous bar, so nothing has to be read before the store.
+                */
+               ratioRing[ratioRing_Idx] = ratio;
+               total = total + ratio;
+               ratioRing_Idx++;
+               if( ratioRing_Idx > maxIdx_ratioRing ) { ratioRing_Idx = 0; }
+               if( nBar == lookbackTotal ) {
+                  tempReal = total;
+                  total = total - ratioRing[ratioRing_Idx];
+               }
             }
+            nBar = nBar + 1;
+            today = today + 1;
          }
-         nBar = nBar + 1;
-         today = today + 1;
       }
       /* In-place safe: this store lands lookbackTotal bars behind the input
        * cursor, so no bar is written under a read still owed to it.
@@ -368,46 +407,81 @@ public partial class Core
       sum2 = 0.0;
       total = 0.0;
       tempReal = 0.0;
-      today = startIdx - lookbackTotal;
-      nBar = 0;
-      while( today <= startIdx ) {
-         hl = (double)inHigh[today] - (double)inLow[today];
-         if( nBar < optInFastPeriod ) {
-            sum1 = sum1 + hl;
-            if( nBar == optInFastPeriod - 1 ) {
-               ema1 = sum1 / optInFastPeriod;
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
+         today = 0;
+         while( today <= startIdx ) {
+            hl = (double)inHigh[today] - (double)inLow[today];
+            if( today == 0 ) {
+               ema1 = hl;
+            } else {
+               ema1 = Math.FusedMultiplyAdd(emaBeta, ema1, optInK_1 * hl);
             }
-         } else {
-            ema1 = Math.FusedMultiplyAdd(emaBeta, ema1, optInK_1 * hl);
+            if( today >= startIdx - lookbackTotal + lookbackEma ) {
+               if( today == startIdx - lookbackTotal + lookbackEma ) {
+                  ema2 = ema1;
+               } else {
+                  ema2 = Math.FusedMultiplyAdd(emaBeta, ema2, optInK_1 * ema1);
+               }
+            }
+            if( today >= startIdx - lookbackTotal + lookbackEma2 ) {
+               if( ema2 == 0.0 ) {
+                  ratio = 1.0;
+               } else {
+                  ratio = ema1 / ema2;
+               }
+               ratioRing[ratioRing_Idx] = ratio;
+               total = total + ratio;
+               ratioRing_Idx++;
+               if( ratioRing_Idx > maxIdx_ratioRing ) { ratioRing_Idx = 0; }
+               if( today == startIdx ) {
+                  tempReal = total;
+                  total = total - ratioRing[ratioRing_Idx];
+               }
+            }
+            today = today + 1;
          }
-         if( nBar >= lookbackEma ) {
-            n2 = nBar - lookbackEma;
-            if( n2 < optInFastPeriod ) {
-               sum2 = sum2 + ema1;
-               if( n2 == optInFastPeriod - 1 ) {
-                  ema2 = sum2 / optInFastPeriod;
+      } else {
+         today = startIdx - lookbackTotal;
+         nBar = 0;
+         while( today <= startIdx ) {
+            hl = (double)inHigh[today] - (double)inLow[today];
+            if( nBar < optInFastPeriod ) {
+               sum1 = sum1 + hl;
+               if( nBar == optInFastPeriod - 1 ) {
+                  ema1 = sum1 / optInFastPeriod;
                }
             } else {
-               ema2 = Math.FusedMultiplyAdd(emaBeta, ema2, optInK_1 * ema1);
+               ema1 = Math.FusedMultiplyAdd(emaBeta, ema1, optInK_1 * hl);
             }
+            if( nBar >= lookbackEma ) {
+               n2 = nBar - lookbackEma;
+               if( n2 < optInFastPeriod ) {
+                  sum2 = sum2 + ema1;
+                  if( n2 == optInFastPeriod - 1 ) {
+                     ema2 = sum2 / optInFastPeriod;
+                  }
+               } else {
+                  ema2 = Math.FusedMultiplyAdd(emaBeta, ema2, optInK_1 * ema1);
+               }
+            }
+            if( nBar >= lookbackEma2 ) {
+               if( ema2 == 0.0 ) {
+                  ratio = 1.0;
+               } else {
+                  ratio = ema1 / ema2;
+               }
+               ratioRing[ratioRing_Idx] = ratio;
+               total = total + ratio;
+               ratioRing_Idx++;
+               if( ratioRing_Idx > maxIdx_ratioRing ) { ratioRing_Idx = 0; }
+               if( nBar == lookbackTotal ) {
+                  tempReal = total;
+                  total = total - ratioRing[ratioRing_Idx];
+               }
+            }
+            nBar = nBar + 1;
+            today = today + 1;
          }
-         if( nBar >= lookbackEma2 ) {
-            if( ema2 == 0.0 ) {
-               ratio = 1.0;
-            } else {
-               ratio = ema1 / ema2;
-            }
-            ratioRing[ratioRing_Idx] = ratio;
-            total = total + ratio;
-            ratioRing_Idx++;
-            if( ratioRing_Idx > maxIdx_ratioRing ) { ratioRing_Idx = 0; }
-            if( nBar == lookbackTotal ) {
-               tempReal = total;
-               total = total - ratioRing[ratioRing_Idx];
-            }
-         }
-         nBar = nBar + 1;
-         today = today + 1;
       }
       outReal[0] = tempReal;
       outIdx = 1;
@@ -454,7 +528,7 @@ public partial class Core
    /// <list type="bullet">
    /// <item><description>The two periods are not interchangeable and are never swapped: <c>optInFastPeriod</c> is the length of both exponential averages, <c>optInSlowPeriod</c> the length of the summation window. Some implementations reorder them when the summation window is the shorter of the two; this one does not.</description></item>
    /// <item><description>A window in which every bar is exactly flat, high equal to low, leaves both averages at zero. The ratio is reported as 1 there, its continuous limit, so a flat market yields exactly <c>optInSlowPeriod</c> rather than a spurious zero.</description></item>
-   /// <item><description>Implementations disagree on how the exponential averages are seeded. TA-Lib uses its own EMA convention, the simple average of the first <c>optInFastPeriod</c> inputs, where Tulip Indicators, ta4j and trading-signals seed from a single raw value and converge to these values only after many bars. Published sample vectors, including the one in Achelis, are seeded that way and match only in the tail.</description></item>
+   /// <item><description>Implementations disagree on how the exponential averages are seeded. TA-Lib uses its own EMA convention, the simple average of the first <c>optInFastPeriod</c> inputs, where Tulip Indicators, ta4j and trading-signals seed from a single raw value and converge to these values only after many bars. Published sample vectors, including the one in Achelis, are seeded that way and match only in the tail. Under the <see href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</see> <c>FIRST_BAR_SEED</c>, each is seeded with the first value it is fed instead.</description></item>
    /// <item><description>MASSI inherits EMA's unstable period rather than owning one, and inherits it twice: when <c>TA_FUNC_UNST_EMA</c>, set to a count or to an Auto level, discards <c>u</c> bars from an EMA of <c>optInFastPeriod</c>, MASSI's first output moves by 2u.</description></item>
    /// </list>
    /// <para>
@@ -552,7 +626,7 @@ public partial class Core
    /// <list type="bullet">
    /// <item><description>The two periods are not interchangeable and are never swapped: <c>optInFastPeriod</c> is the length of both exponential averages, <c>optInSlowPeriod</c> the length of the summation window. Some implementations reorder them when the summation window is the shorter of the two; this one does not.</description></item>
    /// <item><description>A window in which every bar is exactly flat, high equal to low, leaves both averages at zero. The ratio is reported as 1 there, its continuous limit, so a flat market yields exactly <c>optInSlowPeriod</c> rather than a spurious zero.</description></item>
-   /// <item><description>Implementations disagree on how the exponential averages are seeded. TA-Lib uses its own EMA convention, the simple average of the first <c>optInFastPeriod</c> inputs, where Tulip Indicators, ta4j and trading-signals seed from a single raw value and converge to these values only after many bars. Published sample vectors, including the one in Achelis, are seeded that way and match only in the tail.</description></item>
+   /// <item><description>Implementations disagree on how the exponential averages are seeded. TA-Lib uses its own EMA convention, the simple average of the first <c>optInFastPeriod</c> inputs, where Tulip Indicators, ta4j and trading-signals seed from a single raw value and converge to these values only after many bars. Published sample vectors, including the one in Achelis, are seeded that way and match only in the tail. Under the <see href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</see> <c>FIRST_BAR_SEED</c>, each is seeded with the first value it is fed instead.</description></item>
    /// <item><description>MASSI inherits EMA's unstable period rather than owning one, and inherits it twice: when <c>TA_FUNC_UNST_EMA</c>, set to a count or to an Auto level, discards <c>u</c> bars from an EMA of <c>optInFastPeriod</c>, MASSI's first output moves by 2u.</description></item>
    /// </list>
    /// <para>
@@ -912,9 +986,9 @@ public partial class Core
       /* Dorsey's pipeline in one pass: EMA of the high-low range, EMA of that,
        * their ratio summed over a trailing window.
        *
-       * Each stage seeds the way ema.c does -- a simple average of that stage's
-       * first optInFastPeriod inputs -- and its boundary below is the callee
-       * LOOKBACK, never (optInFastPeriod - 1). The two coincide exactly at
+       * Each stage seeds the way ema.c does -- by default a simple average of that
+       * stage's first optInFastPeriod inputs -- and its boundary below is the
+       * callee LOOKBACK, never (optInFastPeriod - 1). The two coincide exactly at
        * unstable period 0, which is where every cross-language gate runs, so
        * confusing them is invisible until TA_SetUnstablePeriod(TA_FUNC_UNST_EMA)
        * is warmed. The seed sums accumulate from 0.0 in production order; do not
@@ -931,65 +1005,103 @@ public partial class Core
       sum2 = 0.0;
       total = 0.0;
       tempReal = 0.0;
-      today = startIdx - lookbackTotal;
-      nBar = 0;
-      /* Runs through startIdx inclusive: that last pass fills the summation
-       * window and so produces the first output.
+      /* The first-bar seed does not move with startIdx: the first EMA starts on
+       * bar 0, the second on the first one's value where the default seeds it.
        */
-      while( today <= startIdx ) {
-         hl = inHigh[today] - inLow[today];
-         if( nBar < optInFastPeriod ) {
-            sum1 = sum1 + hl;
-            if( nBar == optInFastPeriod - 1 ) {
-               ema1 = sum1 / optInFastPeriod;
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
+         today = 0;
+         while( today <= startIdx ) {
+            hl = inHigh[today] - inLow[today];
+            if( today == 0 ) {
+               ema1 = hl;
+            } else {
+               ema1 = Math.FusedMultiplyAdd(emaBeta, ema1, optInK_1 * hl);
             }
-         } else {
-            ema1 = Math.FusedMultiplyAdd(emaBeta, ema1, optInK_1 * hl);
+            if( today >= startIdx - lookbackTotal + lookbackEma ) {
+               if( today == startIdx - lookbackTotal + lookbackEma ) {
+                  ema2 = ema1;
+               } else {
+                  ema2 = Math.FusedMultiplyAdd(emaBeta, ema2, optInK_1 * ema1);
+               }
+            }
+            if( today >= startIdx - lookbackTotal + lookbackEma2 ) {
+               if( ema2 == 0.0 ) {
+                  ratio = 1.0;
+               } else {
+                  ratio = ema1 / ema2;
+               }
+               ratioRing[ratioRing_Idx] = ratio;
+               total = total + ratio;
+               ratioRing_Idx++;
+               if( ratioRing_Idx > maxIdx_ratioRing ) { ratioRing_Idx = 0; }
+               if( today == startIdx ) {
+                  tempReal = total;
+                  total = total - ratioRing[ratioRing_Idx];
+               }
+            }
+            today = today + 1;
          }
-         /* The stage counter is compared BEFORE it is subtracted, never after.
-          * `n2 = nBar - lookbackEma; if( n2 >= 0 )` is correct in C and broken
-          * everywhere else: the Rust backend renders these as usize, so the
-          * subtraction underflows for the first lookbackEma bars.
+      } else {
+         today = startIdx - lookbackTotal;
+         nBar = 0;
+         /* Runs through startIdx inclusive: that last pass fills the summation
+          * window and so produces the first output.
           */
-         if( nBar >= lookbackEma ) {
-            n2 = nBar - lookbackEma;
-            if( n2 < optInFastPeriod ) {
-               sum2 = sum2 + ema1;
-               if( n2 == optInFastPeriod - 1 ) {
-                  ema2 = sum2 / optInFastPeriod;
+         while( today <= startIdx ) {
+            hl = inHigh[today] - inLow[today];
+            if( nBar < optInFastPeriod ) {
+               sum1 = sum1 + hl;
+               if( nBar == optInFastPeriod - 1 ) {
+                  ema1 = sum1 / optInFastPeriod;
                }
             } else {
-               ema2 = Math.FusedMultiplyAdd(emaBeta, ema2, optInK_1 * ema1);
+               ema1 = Math.FusedMultiplyAdd(emaBeta, ema1, optInK_1 * hl);
             }
-         }
-         if( nBar >= lookbackEma2 ) {
-            /* A flat market is the ratio's continuous limit, 1.0, not the zero
-             * that an oscillator centred on zero would report: MASSI's own
-             * neutral is optInSlowPeriod. Test ema2 exactly and never through an
-             * epsilon band -- a smoothed price range carries the quote unit, so a
-             * fixed band would pin the whole index at optInSlowPeriod for any
-             * instrument quoted under it (issue #253).
+            /* The stage counter is compared BEFORE it is subtracted, never after.
+             * `n2 = nBar - lookbackEma; if( n2 >= 0 )` is correct in C and broken
+             * everywhere else: the Rust backend renders these as usize, so the
+             * subtraction underflows for the first lookbackEma bars.
              */
-            if( ema2 == 0.0 ) {
-               ratio = 1.0;
-            } else {
-               ratio = ema1 / ema2;
+            if( nBar >= lookbackEma ) {
+               n2 = nBar - lookbackEma;
+               if( n2 < optInFastPeriod ) {
+                  sum2 = sum2 + ema1;
+                  if( n2 == optInFastPeriod - 1 ) {
+                     ema2 = sum2 / optInFastPeriod;
+                  }
+               } else {
+                  ema2 = Math.FusedMultiplyAdd(emaBeta, ema2, optInK_1 * ema1);
+               }
             }
-            /* TA_SUM's accumulation order -- add, publish, subtract -- reproduced
-             * over a ring: the slot written here was emptied out of `total` at the
-             * end of the previous bar, so nothing has to be read before the store.
-             */
-            ratioRing[ratioRing_Idx] = ratio;
-            total = total + ratio;
-            ratioRing_Idx++;
-            if( ratioRing_Idx > maxIdx_ratioRing ) { ratioRing_Idx = 0; }
-            if( nBar == lookbackTotal ) {
-               tempReal = total;
-               total = total - ratioRing[ratioRing_Idx];
+            if( nBar >= lookbackEma2 ) {
+               /* A flat market is the ratio's continuous limit, 1.0, not the zero
+                * that an oscillator centred on zero would report: MASSI's own
+                * neutral is optInSlowPeriod. Test ema2 exactly and never through an
+                * epsilon band -- a smoothed price range carries the quote unit, so a
+                * fixed band would pin the whole index at optInSlowPeriod for any
+                * instrument quoted under it (issue #253).
+                */
+               if( ema2 == 0.0 ) {
+                  ratio = 1.0;
+               } else {
+                  ratio = ema1 / ema2;
+               }
+               /* TA_SUM's accumulation order -- add, publish, subtract -- reproduced
+                * over a ring: the slot written here was emptied out of `total` at the
+                * end of the previous bar, so nothing has to be read before the store.
+                */
+               ratioRing[ratioRing_Idx] = ratio;
+               total = total + ratio;
+               ratioRing_Idx++;
+               if( ratioRing_Idx > maxIdx_ratioRing ) { ratioRing_Idx = 0; }
+               if( nBar == lookbackTotal ) {
+                  tempReal = total;
+                  total = total - ratioRing[ratioRing_Idx];
+               }
             }
+            nBar = nBar + 1;
+            today = today + 1;
          }
-         nBar = nBar + 1;
-         today = today + 1;
       }
       /* In-place safe: this store lands lookbackTotal bars behind the input
        * cursor, so no bar is written under a read still owed to it.

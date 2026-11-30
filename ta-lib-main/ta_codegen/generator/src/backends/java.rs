@@ -181,20 +181,15 @@ pub(crate) struct JavaRenderCtx<'a> {
     pub(crate) key_slots: Option<&'a HashSet<String>>,
 }
 
-/// Build the `TA_MAType_*` → `MAType.<Pascal>` map the [`ExprEmitter::var`] hook
-/// uses for `optInMAType == TA_MAType_SMA` comparisons. Derived from the `MAType`
-/// enum in `enums.yaml`, so a new `TA_MAType_X` row needs no generator edit.
+/// Build the map from every `enums.yaml` constant (`TA_MAType_SMA`) to its Java,
+/// C# and TS spelling (`MAType.SMA`) that the [`ExprEmitter::var`] hook uses for
+/// `optInMAType == TA_MAType_SMA` and setting comparisons.
 #[allow(clippy::implicit_hasher)]
-pub(crate) fn build_matype_map(enums: &HashMap<String, EnumDef>) -> HashMap<String, String> {
+pub(crate) fn build_matype_map(enums: &HashMap<String, EnumDef>, lang: Lang) -> HashMap<String, String> {
     enums
-        .get("MAType")
-        .map(|e| {
-            e.variants
-                .iter()
-                .map(|v| (v.c_name.clone(), format!("MAType.{}", v.name)))
-                .collect()
-        })
-        .unwrap_or_default()
+        .values()
+        .flat_map(|e| e.variants.iter().map(move |v| (v.c_name.clone(), e.member_path(&v.name, lang))))
+        .collect()
 }
 
 /// Check if an expression renders to a boolean result in Java.
@@ -592,14 +587,14 @@ pub(crate) fn emit_opt_param_validation(
                     // A declared default always names a member, so the literal
                     // resolves; Java has no int->enum cast to fall back on.
                     let Some(val) =
-                        super::common::enum_member_literal(enums, enum_name, default_val as i32)
+                        super::common::enum_member_literal(enums, enum_name, default_val as i32, Lang::Java)
                     else {
                         continue;
                     };
                     out.push_str(&format!(
-                        "      if( {name} == {enum_name}.{member} ) {{\n         {name} = {val};\n      }}\n",
+                        "      if( {name} == {member} ) {{\n         {name} = {val};\n      }}\n",
                         name = opt.name,
-                        member = def_variant.name
+                        member = enums[enum_name].member_path(&def_variant.name, Lang::Java)
                     ));
                 }
             }
@@ -824,10 +819,15 @@ fn keyed_name(base: &str) -> String {
 
 /// The hand-off from a guarded core to its keyed twin. The range checked is
 /// the whole range the body reads: a twin fed one unkeyable value answers
-/// with wrong bits, not an error.
-fn key_guard(func: &FuncDef, base: &str, plan: &KeyPlan) -> String {
+/// with wrong bits, not an error. `first_bar` is the rendered test for the
+/// first-bar seed when the body reads the EMA variation: that seed scans from
+/// bar 0.
+fn key_guard(func: &FuncDef, base: &str, plan: &KeyPlan, first_bar: Option<&str>) -> String {
     let opts: Vec<&str> = func.optional_inputs.iter().map(|o| o.name.as_str()).collect();
-    let from = format!("startIdx - {base}Lookback({})", opts.join(", "));
+    let mut from = format!("startIdx - {base}Lookback({})", opts.join(", "));
+    if let Some(test) = first_bar {
+        from = format!("{test} ? 0 : {from}");
+    }
     let cond: Vec<String> =
         plan.sources.iter().map(|inp| format!("keyable({inp}, {from}, endIdx)")).collect();
     let mut args: Vec<&str> = vec!["startIdx", "endIdx"];
@@ -1122,10 +1122,13 @@ fn gen_func_inner(
     } else {
         body_name(&base_name)
     };
+    let reads_variation = crate::ring_lag::reads_ema_variation(&func.body);
     if keyed.is_some() {
-        out.push_str(
-            "   /* Exact only where keyable() held for every scanned input over [startIdx - lookback, endIdx]. */\n",
-        );
+        out.push_str(if reads_variation {
+            "   /* Exact only where keyable() held for every scanned input over [startIdx - lookback, endIdx], from bar 0 under the first-bar seed. */\n"
+        } else {
+            "   /* Exact only where keyable() held for every scanned input over [startIdx - lookback, endIdx]. */\n"
+        });
     }
 
     // Build parameter list
@@ -1381,7 +1384,7 @@ fn gen_func_inner(
         float_input_params: &float_input_params,
         inline_counter: &inline_counter,
         fma: Some(&fma_sets),
-        matype_map: build_matype_map(enums),
+        matype_map: build_matype_map(enums, Lang::Java),
         key_slots: key_slots.as_ref(),
     };
 
@@ -1426,7 +1429,16 @@ fn gen_func_inner(
         // The range is clamped and known non-empty here, and nothing is allocated yet.
         if let (Some(plan), Statement::CircBuf(CircBuf::Init { id, .. })) = (guard, stmt) {
             if plan.arrays.contains(id) {
-                out.push_str(&key_guard(func, &base_name, plan));
+                let first_bar = reads_variation.then(|| {
+                    let prefix = enums.get("EMAVariation").map_or("", |e| e.c_prefix.as_str());
+                    let test = Expr::BinOp(
+                        Box::new(Expr::FuncCall(super::builtins::EMA_VARIATION.into(), vec![])),
+                        BinOp::Eq,
+                        Box::new(Expr::Var(format!("{prefix}FIRST_BAR_SEED"))),
+                    );
+                    render_expr(&test, &ctx, registry, helpers)
+                });
+                out.push_str(&key_guard(func, &base_name, plan, first_bar.as_deref()));
                 guard = None;
             }
         }
@@ -1555,7 +1567,7 @@ pub fn render_statement(
         // Auxiliary entry (no body available to derive fusion sets); fusion for
         // the shipped indicator bodies flows through gen_func_inner's context.
         fma: None,
-        matype_map: build_matype_map(enums),
+        matype_map: build_matype_map(enums, Lang::Java),
     };
     render_statement_ctx(stmt, indent, &ctx, enums, registry, helpers)
 }
@@ -2102,12 +2114,12 @@ pub(crate) fn render_statement_ctx(
 }
 
 pub(crate) fn render_java_switch_label(label: &str, enums: &HashMap<String, EnumDef>) -> String {
-    if let Some((_enum_name, variant)) = lookup_variant(label, enums) {
+    if let Some((def, variant)) = lookup_variant(label, enums) {
         // Enum switch case labels must be UNQUALIFIED ("case Sma:", not
         // "case MAType.Sma:"): qualified enum case labels are Java 21+
         // syntax, and the shipped Core.java must keep compiling on older
         // JDKs (the reference Java also emitted unqualified labels).
-        variant.name.clone()
+        def.member_ident(&variant.name, Lang::Java)
     } else {
         label.to_string()
     }
@@ -2630,6 +2642,7 @@ fn render_func_call(
                 let [c] = args else { panic!("UNLIKELY takes one condition") };
                 format!("({})", render_expr(c, ctx, registry, helpers))
             }
+            SpecialBuiltin::EmaVariation => "this.emaVariation".to_string(),
             SpecialBuiltin::UnstablePeriod | SpecialBuiltin::UnstableAuto => {
                 // UNSTABLE_PERIOD(FUNC_UNST_ATR, count) -> strip FUNC_UNST_ prefix first
                 if let Some(Expr::Var(func_name)) = args.first() {
@@ -2912,7 +2925,7 @@ fn render_lookback_code(
         inline_counter: &inline_counter,
         // Lookback bodies are pure integer index arithmetic — no float multiply-add.
         fma: None,
-        matype_map: build_matype_map(enums),
+        matype_map: build_matype_map(enums, Lang::Java),
     };
 
     // Declare local variables

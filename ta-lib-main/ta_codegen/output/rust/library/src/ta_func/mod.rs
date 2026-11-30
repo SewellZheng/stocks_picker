@@ -92,6 +92,37 @@ impl TryFrom<i32> for MAType {
     }
 }
 
+/// How the EMA family is seeded: a setting, not a parameter, and no lookback depends on it.
+///
+/// Set with [`CoreBuilder::ema_variation`]. The values are pinned ABI, shared
+/// with C's `TA_EMAVariation`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum EMAVariation {
+    /// The default: each stage starts from the simple average of its first period inputs.
+    #[default]
+    SmaSeed = 0,
+    /// Each stage fed by the input starts from the first value of the series in the caller's array, and each later stage from the first value the stage before it publishes: TA-Lib's MetaStock mode up to 0.7.1.
+    FirstBarSeed = 1,
+}
+
+impl TryFrom<i32> for EMAVariation {
+    type Error = RetCode;
+
+    /// Convert C's integer value.
+    ///
+    /// # Errors
+    ///
+    /// [`RetCode::BadParam`] if the value names no member.
+    fn try_from(value: i32) -> Result<Self, Self::Error> {
+        Ok(match value {
+            0 => Self::SmaSeed,
+            1 => Self::FirstBarSeed,
+            _ => return Err(RetCode::BadParam),
+        })
+    }
+}
+
 // Hand-written test-only modules (not generated; see templates/rust/).
 #[cfg(test)]
 mod div_zero;
@@ -207,6 +238,7 @@ mod coppock;
 mod correl;
 mod cos;
 mod cosh;
+mod cpr;
 mod crsi;
 mod cti;
 mod cumsum;
@@ -339,6 +371,7 @@ mod trix;
 mod tsf;
 mod tsi;
 mod typprice;
+mod ulcer_roll;
 mod ultosc;
 mod var;
 mod vhf;
@@ -455,6 +488,7 @@ pub use coppock::CoppockStream;
 pub use correl::CorrelStream;
 pub use cos::CosStream;
 pub use cosh::CoshStream;
+pub use cpr::CprStream;
 pub use crsi::CrsiStream;
 pub use cti::CtiStream;
 pub use cumsum::CumsumStream;
@@ -587,6 +621,7 @@ pub use trix::TrixStream;
 pub use tsf::TsfStream;
 pub use tsi::TsiStream;
 pub use typprice::TyppriceStream;
+pub use ulcer_roll::UlcerRollStream;
 pub use ultosc::UltoscStream;
 pub use var::VarStream;
 pub use vhf::VhfStream;

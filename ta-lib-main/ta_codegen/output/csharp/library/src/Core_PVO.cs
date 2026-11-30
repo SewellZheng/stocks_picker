@@ -59,6 +59,7 @@ public partial class Core
     *                two running sums, no intermediate buffer, no allocation.
     *                Bit-identical.
     *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
+    *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
     */
    /// <summary>
    /// Number of leading input bars <c>Pvo</c> consumes before it can produce its
@@ -306,9 +307,10 @@ public partial class Core
       }
       if( optInMAType == MAType.EMA ) {
          /* EMA fast path: both recursions in one loop, no buffer. Bit-identical to
-          * the general path only while each EMA is seeded at its OWN lookback and
-          * keeps ema.c's recursion spelling: the fast EMA starts earlier than the
-          * slow one, and a shared seed bar would change every output.
+          * the general path only while each EMA is seeded on the bar TA_EMA seeds
+          * it and keeps ema.c's recursion spelling: under SMA_SEED the fast EMA
+          * starts earlier than the slow one, and a shared seed bar would change
+          * every output.
           */
          double _eFastK;
          double _eSlowK;
@@ -348,21 +350,35 @@ public partial class Core
             _eSlowStart = startIdx;
          }
          _eSlowToday = _eSlowStart - EmaLookback(optInSlowPeriod);
-         _eFast = 0.0;
-         for( _eN = 0; _eN < optInFastPeriod; _eN += 1 ) {
-            _eFast += inVolume[_eFastToday++];
-         }
-         _eFast = _eFast / optInFastPeriod;
-         while( _eFastToday <= _eSlowStart ) {
-            _eFast = Math.FusedMultiplyAdd(_eFastBeta, _eFast, _eFastK * inVolume[_eFastToday++]);
-         }
-         _eSlow = 0.0;
-         for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 ) {
-            _eSlow += inVolume[_eSlowToday++];
-         }
-         _eSlow = _eSlow / optInSlowPeriod;
-         while( _eSlowToday <= _eSlowStart ) {
-            _eSlow = Math.FusedMultiplyAdd(_eSlowBeta, _eSlow, _eSlowK * inVolume[_eSlowToday++]);
+         /* The first-bar seed: both EMA start on inVolume[0], as each does in
+          * the general path, so the two stay bit-identical.
+          */
+         if( this._emaVariation == EMAVariation.FirstBarSeed ) {
+            _eFast = inVolume[0];
+            _eSlow = inVolume[0];
+            _eToday = 1;
+            while( _eToday <= _eSlowStart ) {
+               _eX = inVolume[_eToday++];
+               _eFast = Math.FusedMultiplyAdd(_eFastBeta, _eFast, _eFastK * _eX);
+               _eSlow = Math.FusedMultiplyAdd(_eSlowBeta, _eSlow, _eSlowK * _eX);
+            }
+         } else {
+            _eFast = 0.0;
+            for( _eN = 0; _eN < optInFastPeriod; _eN += 1 ) {
+               _eFast += inVolume[_eFastToday++];
+            }
+            _eFast = _eFast / optInFastPeriod;
+            while( _eFastToday <= _eSlowStart ) {
+               _eFast = Math.FusedMultiplyAdd(_eFastBeta, _eFast, _eFastK * inVolume[_eFastToday++]);
+            }
+            _eSlow = 0.0;
+            for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 ) {
+               _eSlow += inVolume[_eSlowToday++];
+            }
+            _eSlow = _eSlow / optInSlowPeriod;
+            while( _eSlowToday <= _eSlowStart ) {
+               _eSlow = Math.FusedMultiplyAdd(_eSlowBeta, _eSlow, _eSlowK * inVolume[_eSlowToday++]);
+            }
          }
          _eOutIdx = 0;
          if( !((-0.00000000000001 < _eSlow) && (_eSlow < 0.00000000000001)) ) {
@@ -618,21 +634,32 @@ public partial class Core
             _eSlowStart = startIdx;
          }
          _eSlowToday = _eSlowStart - EmaLookback(optInSlowPeriod);
-         _eFast = 0.0;
-         for( _eN = 0; _eN < optInFastPeriod; _eN += 1 ) {
-            _eFast += (double)inVolume[_eFastToday++];
-         }
-         _eFast = _eFast / optInFastPeriod;
-         while( _eFastToday <= _eSlowStart ) {
-            _eFast = Math.FusedMultiplyAdd(_eFastBeta, _eFast, _eFastK * (double)inVolume[_eFastToday++]);
-         }
-         _eSlow = 0.0;
-         for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 ) {
-            _eSlow += (double)inVolume[_eSlowToday++];
-         }
-         _eSlow = _eSlow / optInSlowPeriod;
-         while( _eSlowToday <= _eSlowStart ) {
-            _eSlow = Math.FusedMultiplyAdd(_eSlowBeta, _eSlow, _eSlowK * (double)inVolume[_eSlowToday++]);
+         if( this._emaVariation == EMAVariation.FirstBarSeed ) {
+            _eFast = (double)inVolume[0];
+            _eSlow = (double)inVolume[0];
+            _eToday = 1;
+            while( _eToday <= _eSlowStart ) {
+               _eX = (double)inVolume[_eToday++];
+               _eFast = Math.FusedMultiplyAdd(_eFastBeta, _eFast, _eFastK * _eX);
+               _eSlow = Math.FusedMultiplyAdd(_eSlowBeta, _eSlow, _eSlowK * _eX);
+            }
+         } else {
+            _eFast = 0.0;
+            for( _eN = 0; _eN < optInFastPeriod; _eN += 1 ) {
+               _eFast += (double)inVolume[_eFastToday++];
+            }
+            _eFast = _eFast / optInFastPeriod;
+            while( _eFastToday <= _eSlowStart ) {
+               _eFast = Math.FusedMultiplyAdd(_eFastBeta, _eFast, _eFastK * (double)inVolume[_eFastToday++]);
+            }
+            _eSlow = 0.0;
+            for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 ) {
+               _eSlow += (double)inVolume[_eSlowToday++];
+            }
+            _eSlow = _eSlow / optInSlowPeriod;
+            while( _eSlowToday <= _eSlowStart ) {
+               _eSlow = Math.FusedMultiplyAdd(_eSlowBeta, _eSlow, _eSlowK * (double)inVolume[_eSlowToday++]);
+            }
          }
          _eOutIdx = 0;
          if( !((-0.00000000000001 < _eSlow) && (_eSlow < 0.00000000000001)) ) {

@@ -109,6 +109,16 @@ const (
 
 const funcUnstCount = 38
 
+// EMAVariation selects how the EMA family is seeded; see
+// [Core.SetEMAVariation].
+type EMAVariation int32
+
+// The EMAVariation members.
+const (
+	EMAVariationSmaSeed      EMAVariation = 0
+	EMAVariationFirstBarSeed EMAVariation = 1
+)
+
 // CandleSettingType names one candlestick threshold; C's order.
 type CandleSettingType int32
 

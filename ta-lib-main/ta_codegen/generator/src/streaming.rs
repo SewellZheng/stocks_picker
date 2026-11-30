@@ -285,6 +285,8 @@ pub struct CircState {
     pub id: String,
     /// Storage layout: one buffer (Plain) or one per field (Class).
     pub layout: CircBufLayout,
+    /// Some `CIRCBUF_INIT` sizes it at run time, so the storage can be on the heap.
+    pub runtime_init: bool,
 }
 
 /// A cursor-parity branch carried as stream state — the general handle for a
@@ -1800,6 +1802,7 @@ fn is_stateful_call(name: &str) -> bool {
     // rule: streams read settings exactly where batch reads them).
     lower.contains("lookback")
         || lower.contains("unstable")
+        || name == crate::backends::builtins::EMA_VARIATION
         || lower.starts_with("array_")
         || lower.starts_with("circbuf")
         || name == "TA_Malloc"
@@ -6481,7 +6484,13 @@ fn collect_circ_prologs(stmts: &[Statement], out: &mut Vec<CircState>) {
                     out.push(CircState {
                         id: id.clone(),
                         layout: layout.clone(),
+                        runtime_init: false,
                     });
+                }
+            }
+            Statement::CircBuf(CircBuf::Init { id, .. }) => {
+                if let Some(c) = out.iter_mut().find(|c| c.id == *id) {
+                    c.runtime_init = true;
                 }
             }
             Statement::While { body, .. }

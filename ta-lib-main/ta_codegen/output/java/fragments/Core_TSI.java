@@ -10,6 +10,7 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  090426 MF,CC  First version (#360).
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -133,9 +134,9 @@
       /* Blau's double smoothing in one pass: the signed momentum and its
        * magnitude are carried through the same two EMA stages, then divided.
        *
-       * Each stage seeds the way ema.c does -- a simple average of that stage's
-       * first 'period' inputs -- so the result is bit-identical to TA_MOM(1)
-       * followed by two TA_EMA calls on each chain. The stage boundary below is
+       * Each stage seeds the way ema.c does -- by default a simple average of that
+       * stage's first 'period' inputs -- so the result is bit-identical to
+       * TA_MOM(1) followed by two TA_EMA calls on each chain. The stage boundary below is
        * the callee LOOKBACK, not (period-1), so that a warm
        * TA_SetUnstablePeriod(TA_FUNC_UNST_EMA) folds in: the second stage then
        * seeds from the values the first would have published. The seed sums
@@ -167,57 +168,89 @@
       sumFirstDen = 0.0;
       sumSecondNum = 0.0;
       sumSecondDen = 0.0;
-      /* The first bar carrying a close-to-close change. */
-      today = startIdx - lookbackTotal + 1;
-      prevClose = inReal[today - 1];
-      nBar = 0;
-      /* Warm-up. Runs through startIdx inclusive: the last pass here completes
-       * the second stage's seed, so it produces the first output.
+      /* The first-bar seed does not move with startIdx: stage 1 starts on the
+       * first change, stage 2 on stage 1's value where the default seeds it.
        */
-      while( today <= startIdx ) {
-         mom = inReal[today] - prevClose;
-         prevClose = inReal[today];
-         absMom = Math.abs(mom);
-         /* Stage 1: the first EMA, over the raw momentum and its magnitude. */
-         if( nBar < optInFirstPeriod ) {
-            sumFirstNum = sumFirstNum + mom;
-            sumFirstDen = sumFirstDen + absMom;
-            if( nBar == optInFirstPeriod - 1 ) {
-               emaFirstNum = sumFirstNum / optInFirstPeriod;
-               emaFirstDen = sumFirstDen / optInFirstPeriod;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevClose = inReal[0];
+         today = 1;
+         nBar = 0;
+         while( today <= startIdx ) {
+            mom = inReal[today] - prevClose;
+            prevClose = inReal[today];
+            absMom = Math.abs(mom);
+            if( nBar == 0 ) {
+               emaFirstNum = mom;
+               emaFirstDen = absMom;
+            } else {
+               emaFirstNum = Math.fma(betaFirst, emaFirstNum, kFirst * mom);
+               emaFirstDen = Math.fma(betaFirst, emaFirstDen, kFirst * absMom);
             }
-         } else {
-            emaFirstNum = Math.fma(betaFirst, emaFirstNum, kFirst * mom);
-            emaFirstDen = Math.fma(betaFirst, emaFirstDen, kFirst * absMom);
+            if( nBar >= startIdx - lookbackTotal + lookbackFirst ) {
+               if( nBar == startIdx - lookbackTotal + lookbackFirst ) {
+                  emaSecondNum = emaFirstNum;
+                  emaSecondDen = emaFirstDen;
+               } else {
+                  emaSecondNum = Math.fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
+                  emaSecondDen = Math.fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+               }
+            }
+            nBar = nBar + 1;
+            today = today + 1;
          }
-         /* Stage 2: the second EMA, over what stage 1 publishes.
-          *
-          * The stage counter is compared BEFORE it is subtracted, never after.
-          * Writing this as `nSecond = nBar - lookbackFirst; if( nSecond >= 0 )`
-          * is correct in C, where the counters are signed, and broken everywhere
-          * else: the Rust backend renders them as usize, so the subtraction
-          * underflows for the first lookbackFirst bars -- a panic in a debug
-          * build and a wrap in release. It would also be invisible to the
-          * cross-language gate, which runs release servers at unstable period 0,
-          * where the branch the wrap wrongly takes happens to be a no-op because
-          * both accumulators are still 0.0. smi.c states the same rule.
+      } else {
+         /* The first bar carrying a close-to-close change. */
+         today = startIdx - lookbackTotal + 1;
+         prevClose = inReal[today - 1];
+         nBar = 0;
+         /* Warm-up. Runs through startIdx inclusive: the last pass here completes
+          * the second stage's seed, so it produces the first output.
           */
-         if( nBar >= lookbackFirst ) {
-            nSecond = nBar - lookbackFirst;
-            if( nSecond < optInSecondPeriod ) {
-               sumSecondNum = sumSecondNum + emaFirstNum;
-               sumSecondDen = sumSecondDen + emaFirstDen;
-               if( nSecond == optInSecondPeriod - 1 ) {
-                  emaSecondNum = sumSecondNum / optInSecondPeriod;
-                  emaSecondDen = sumSecondDen / optInSecondPeriod;
+         while( today <= startIdx ) {
+            mom = inReal[today] - prevClose;
+            prevClose = inReal[today];
+            absMom = Math.abs(mom);
+            /* Stage 1: the first EMA, over the raw momentum and its magnitude. */
+            if( nBar < optInFirstPeriod ) {
+               sumFirstNum = sumFirstNum + mom;
+               sumFirstDen = sumFirstDen + absMom;
+               if( nBar == optInFirstPeriod - 1 ) {
+                  emaFirstNum = sumFirstNum / optInFirstPeriod;
+                  emaFirstDen = sumFirstDen / optInFirstPeriod;
                }
             } else {
-               emaSecondNum = Math.fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-               emaSecondDen = Math.fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+               emaFirstNum = Math.fma(betaFirst, emaFirstNum, kFirst * mom);
+               emaFirstDen = Math.fma(betaFirst, emaFirstDen, kFirst * absMom);
             }
+            /* Stage 2: the second EMA, over what stage 1 publishes.
+             *
+             * The stage counter is compared BEFORE it is subtracted, never after.
+             * Writing this as `nSecond = nBar - lookbackFirst; if( nSecond >= 0 )`
+             * is correct in C, where the counters are signed, and broken everywhere
+             * else: the Rust backend renders them as usize, so the subtraction
+             * underflows for the first lookbackFirst bars -- a panic in a debug
+             * build and a wrap in release. It would also be invisible to the
+             * cross-language gate, which runs release servers at unstable period 0,
+             * where the branch the wrap wrongly takes happens to be a no-op because
+             * both accumulators are still 0.0. smi.c states the same rule.
+             */
+            if( nBar >= lookbackFirst ) {
+               nSecond = nBar - lookbackFirst;
+               if( nSecond < optInSecondPeriod ) {
+                  sumSecondNum = sumSecondNum + emaFirstNum;
+                  sumSecondDen = sumSecondDen + emaFirstDen;
+                  if( nSecond == optInSecondPeriod - 1 ) {
+                     emaSecondNum = sumSecondNum / optInSecondPeriod;
+                     emaSecondDen = sumSecondDen / optInSecondPeriod;
+                  }
+               } else {
+                  emaSecondNum = Math.fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
+                  emaSecondDen = Math.fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+               }
+            }
+            nBar = nBar + 1;
+            today = today + 1;
          }
-         nBar = nBar + 1;
-         today = today + 1;
       }
       /* The denominator is an EMA of an EMA of |momentum|: every term is
        * non-negative and every weight positive, so it is zero only when every
@@ -331,40 +364,69 @@
       sumFirstDen = 0.0;
       sumSecondNum = 0.0;
       sumSecondDen = 0.0;
-      today = startIdx - lookbackTotal + 1;
-      prevClose = (double)inReal[today - 1];
-      nBar = 0;
-      while( today <= startIdx ) {
-         mom = (double)inReal[today] - prevClose;
-         prevClose = (double)inReal[today];
-         absMom = Math.abs(mom);
-         if( nBar < optInFirstPeriod ) {
-            sumFirstNum = sumFirstNum + mom;
-            sumFirstDen = sumFirstDen + absMom;
-            if( nBar == optInFirstPeriod - 1 ) {
-               emaFirstNum = sumFirstNum / optInFirstPeriod;
-               emaFirstDen = sumFirstDen / optInFirstPeriod;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevClose = (double)inReal[0];
+         today = 1;
+         nBar = 0;
+         while( today <= startIdx ) {
+            mom = (double)inReal[today] - prevClose;
+            prevClose = (double)inReal[today];
+            absMom = Math.abs(mom);
+            if( nBar == 0 ) {
+               emaFirstNum = mom;
+               emaFirstDen = absMom;
+            } else {
+               emaFirstNum = Math.fma(betaFirst, emaFirstNum, kFirst * mom);
+               emaFirstDen = Math.fma(betaFirst, emaFirstDen, kFirst * absMom);
             }
-         } else {
-            emaFirstNum = Math.fma(betaFirst, emaFirstNum, kFirst * mom);
-            emaFirstDen = Math.fma(betaFirst, emaFirstDen, kFirst * absMom);
+            if( nBar >= startIdx - lookbackTotal + lookbackFirst ) {
+               if( nBar == startIdx - lookbackTotal + lookbackFirst ) {
+                  emaSecondNum = emaFirstNum;
+                  emaSecondDen = emaFirstDen;
+               } else {
+                  emaSecondNum = Math.fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
+                  emaSecondDen = Math.fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+               }
+            }
+            nBar = nBar + 1;
+            today = today + 1;
          }
-         if( nBar >= lookbackFirst ) {
-            nSecond = nBar - lookbackFirst;
-            if( nSecond < optInSecondPeriod ) {
-               sumSecondNum = sumSecondNum + emaFirstNum;
-               sumSecondDen = sumSecondDen + emaFirstDen;
-               if( nSecond == optInSecondPeriod - 1 ) {
-                  emaSecondNum = sumSecondNum / optInSecondPeriod;
-                  emaSecondDen = sumSecondDen / optInSecondPeriod;
+      } else {
+         today = startIdx - lookbackTotal + 1;
+         prevClose = (double)inReal[today - 1];
+         nBar = 0;
+         while( today <= startIdx ) {
+            mom = (double)inReal[today] - prevClose;
+            prevClose = (double)inReal[today];
+            absMom = Math.abs(mom);
+            if( nBar < optInFirstPeriod ) {
+               sumFirstNum = sumFirstNum + mom;
+               sumFirstDen = sumFirstDen + absMom;
+               if( nBar == optInFirstPeriod - 1 ) {
+                  emaFirstNum = sumFirstNum / optInFirstPeriod;
+                  emaFirstDen = sumFirstDen / optInFirstPeriod;
                }
             } else {
-               emaSecondNum = Math.fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-               emaSecondDen = Math.fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+               emaFirstNum = Math.fma(betaFirst, emaFirstNum, kFirst * mom);
+               emaFirstDen = Math.fma(betaFirst, emaFirstDen, kFirst * absMom);
             }
+            if( nBar >= lookbackFirst ) {
+               nSecond = nBar - lookbackFirst;
+               if( nSecond < optInSecondPeriod ) {
+                  sumSecondNum = sumSecondNum + emaFirstNum;
+                  sumSecondDen = sumSecondDen + emaFirstDen;
+                  if( nSecond == optInSecondPeriod - 1 ) {
+                     emaSecondNum = sumSecondNum / optInSecondPeriod;
+                     emaSecondDen = sumSecondDen / optInSecondPeriod;
+                  }
+               } else {
+                  emaSecondNum = Math.fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
+                  emaSecondDen = Math.fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+               }
+            }
+            nBar = nBar + 1;
+            today = today + 1;
          }
-         nBar = nBar + 1;
-         today = today + 1;
       }
       if( emaSecondDen > 0.0 ) {
          tsiValue = 100.0 * emaSecondNum / emaSecondDen;
@@ -413,7 +475,7 @@
     * <p><b>Notes</b>
     * <ul>
     * <li>An input whose every change is exactly zero leaves both the numerator and the denominator at zero. Rather than divide, TSI emits 0 there, its neutral value, as CCI and IMI emit theirs. Some implementations divide unguarded and return a non-finite value.</li>
-    * <li>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, so the first published values converge toward an unlimited-history result rather than reproducing it exactly. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up. Implementations seeding from a single first sample — trading-signals among them — differ over the transient and agree once it decays.</li>
+    * <li>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, so the first published values converge toward an unlimited-history result rather than reproducing it exactly. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up. Implementations seeding from a single first sample — trading-signals among them — differ over the transient and agree once it decays. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, each is seeded with the first value it is fed instead.</li>
     * <li>The parameters are named by the order they are applied in, not fast and slow. Blau's published pair applies the longer average first, the inverse of the differenced fast/slow pairs elsewhere in the library, so swapping them silently returns a different indicator with the same lookback.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
@@ -493,7 +555,7 @@
     * <p><b>Notes</b>
     * <ul>
     * <li>An input whose every change is exactly zero leaves both the numerator and the denominator at zero. Rather than divide, TSI emits 0 there, its neutral value, as CCI and IMI emit theirs. Some implementations divide unguarded and return a non-finite value.</li>
-    * <li>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, so the first published values converge toward an unlimited-history result rather than reproducing it exactly. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up. Implementations seeding from a single first sample — trading-signals among them — differ over the transient and agree once it decays.</li>
+    * <li>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, so the first published values converge toward an unlimited-history result rather than reproducing it exactly. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up. Implementations seeding from a single first sample — trading-signals among them — differ over the transient and agree once it decays. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, each is seeded with the first value it is fed instead.</li>
     * <li>The parameters are named by the order they are applied in, not fast and slow. Blau's published pair applies the longer average first, the inverse of the differenced fast/slow pairs elsewhere in the library, so swapping them silently returns a different indicator with the same lookback.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
@@ -810,9 +872,9 @@
       /* Blau's double smoothing in one pass: the signed momentum and its
        * magnitude are carried through the same two EMA stages, then divided.
        *
-       * Each stage seeds the way ema.c does -- a simple average of that stage's
-       * first 'period' inputs -- so the result is bit-identical to TA_MOM(1)
-       * followed by two TA_EMA calls on each chain. The stage boundary below is
+       * Each stage seeds the way ema.c does -- by default a simple average of that
+       * stage's first 'period' inputs -- so the result is bit-identical to
+       * TA_MOM(1) followed by two TA_EMA calls on each chain. The stage boundary below is
        * the callee LOOKBACK, not (period-1), so that a warm
        * TA_SetUnstablePeriod(TA_FUNC_UNST_EMA) folds in: the second stage then
        * seeds from the values the first would have published. The seed sums
@@ -844,57 +906,89 @@
       sumFirstDen = 0.0;
       sumSecondNum = 0.0;
       sumSecondDen = 0.0;
-      /* The first bar carrying a close-to-close change. */
-      today = startIdx - lookbackTotal + 1;
-      prevClose = inReal[today - 1];
-      nBar = 0;
-      /* Warm-up. Runs through startIdx inclusive: the last pass here completes
-       * the second stage's seed, so it produces the first output.
+      /* The first-bar seed does not move with startIdx: stage 1 starts on the
+       * first change, stage 2 on stage 1's value where the default seeds it.
        */
-      while( today <= startIdx ) {
-         mom = inReal[today] - prevClose;
-         prevClose = inReal[today];
-         absMom = Math.abs(mom);
-         /* Stage 1: the first EMA, over the raw momentum and its magnitude. */
-         if( nBar < optInFirstPeriod ) {
-            sumFirstNum = sumFirstNum + mom;
-            sumFirstDen = sumFirstDen + absMom;
-            if( nBar == optInFirstPeriod - 1 ) {
-               emaFirstNum = sumFirstNum / optInFirstPeriod;
-               emaFirstDen = sumFirstDen / optInFirstPeriod;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevClose = inReal[0];
+         today = 1;
+         nBar = 0;
+         while( today <= startIdx ) {
+            mom = inReal[today] - prevClose;
+            prevClose = inReal[today];
+            absMom = Math.abs(mom);
+            if( nBar == 0 ) {
+               emaFirstNum = mom;
+               emaFirstDen = absMom;
+            } else {
+               emaFirstNum = Math.fma(betaFirst, emaFirstNum, kFirst * mom);
+               emaFirstDen = Math.fma(betaFirst, emaFirstDen, kFirst * absMom);
             }
-         } else {
-            emaFirstNum = Math.fma(betaFirst, emaFirstNum, kFirst * mom);
-            emaFirstDen = Math.fma(betaFirst, emaFirstDen, kFirst * absMom);
+            if( nBar >= startIdx - lookbackTotal + lookbackFirst ) {
+               if( nBar == startIdx - lookbackTotal + lookbackFirst ) {
+                  emaSecondNum = emaFirstNum;
+                  emaSecondDen = emaFirstDen;
+               } else {
+                  emaSecondNum = Math.fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
+                  emaSecondDen = Math.fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+               }
+            }
+            nBar = nBar + 1;
+            today = today + 1;
          }
-         /* Stage 2: the second EMA, over what stage 1 publishes.
-          *
-          * The stage counter is compared BEFORE it is subtracted, never after.
-          * Writing this as `nSecond = nBar - lookbackFirst; if( nSecond >= 0 )`
-          * is correct in C, where the counters are signed, and broken everywhere
-          * else: the Rust backend renders them as usize, so the subtraction
-          * underflows for the first lookbackFirst bars -- a panic in a debug
-          * build and a wrap in release. It would also be invisible to the
-          * cross-language gate, which runs release servers at unstable period 0,
-          * where the branch the wrap wrongly takes happens to be a no-op because
-          * both accumulators are still 0.0. smi.c states the same rule.
+      } else {
+         /* The first bar carrying a close-to-close change. */
+         today = startIdx - lookbackTotal + 1;
+         prevClose = inReal[today - 1];
+         nBar = 0;
+         /* Warm-up. Runs through startIdx inclusive: the last pass here completes
+          * the second stage's seed, so it produces the first output.
           */
-         if( nBar >= lookbackFirst ) {
-            nSecond = nBar - lookbackFirst;
-            if( nSecond < optInSecondPeriod ) {
-               sumSecondNum = sumSecondNum + emaFirstNum;
-               sumSecondDen = sumSecondDen + emaFirstDen;
-               if( nSecond == optInSecondPeriod - 1 ) {
-                  emaSecondNum = sumSecondNum / optInSecondPeriod;
-                  emaSecondDen = sumSecondDen / optInSecondPeriod;
+         while( today <= startIdx ) {
+            mom = inReal[today] - prevClose;
+            prevClose = inReal[today];
+            absMom = Math.abs(mom);
+            /* Stage 1: the first EMA, over the raw momentum and its magnitude. */
+            if( nBar < optInFirstPeriod ) {
+               sumFirstNum = sumFirstNum + mom;
+               sumFirstDen = sumFirstDen + absMom;
+               if( nBar == optInFirstPeriod - 1 ) {
+                  emaFirstNum = sumFirstNum / optInFirstPeriod;
+                  emaFirstDen = sumFirstDen / optInFirstPeriod;
                }
             } else {
-               emaSecondNum = Math.fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-               emaSecondDen = Math.fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+               emaFirstNum = Math.fma(betaFirst, emaFirstNum, kFirst * mom);
+               emaFirstDen = Math.fma(betaFirst, emaFirstDen, kFirst * absMom);
             }
+            /* Stage 2: the second EMA, over what stage 1 publishes.
+             *
+             * The stage counter is compared BEFORE it is subtracted, never after.
+             * Writing this as `nSecond = nBar - lookbackFirst; if( nSecond >= 0 )`
+             * is correct in C, where the counters are signed, and broken everywhere
+             * else: the Rust backend renders them as usize, so the subtraction
+             * underflows for the first lookbackFirst bars -- a panic in a debug
+             * build and a wrap in release. It would also be invisible to the
+             * cross-language gate, which runs release servers at unstable period 0,
+             * where the branch the wrap wrongly takes happens to be a no-op because
+             * both accumulators are still 0.0. smi.c states the same rule.
+             */
+            if( nBar >= lookbackFirst ) {
+               nSecond = nBar - lookbackFirst;
+               if( nSecond < optInSecondPeriod ) {
+                  sumSecondNum = sumSecondNum + emaFirstNum;
+                  sumSecondDen = sumSecondDen + emaFirstDen;
+                  if( nSecond == optInSecondPeriod - 1 ) {
+                     emaSecondNum = sumSecondNum / optInSecondPeriod;
+                     emaSecondDen = sumSecondDen / optInSecondPeriod;
+                  }
+               } else {
+                  emaSecondNum = Math.fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
+                  emaSecondDen = Math.fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+               }
+            }
+            nBar = nBar + 1;
+            today = today + 1;
          }
-         nBar = nBar + 1;
-         today = today + 1;
       }
       /* The denominator is an EMA of an EMA of |momentum|: every term is
        * non-negative and every weight positive, so it is zero only when every

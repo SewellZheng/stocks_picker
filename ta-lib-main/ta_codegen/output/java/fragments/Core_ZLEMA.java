@@ -10,6 +10,7 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  090426 MF,CC  Initial version (#347).
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -137,16 +138,24 @@
        * write, and trailingIdx >= outIdx + optInTimePeriod - 1, so the trailing
        * read never reaches a slot already written.
        */
-      trailingIdx = startIdx - lookbackTotal;
-      today = trailingIdx + lag;
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         tempReal += 2.0 * inReal[today] - inReal[trailingIdx];
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         trailingIdx = 0;
+         today = lag;
+         prevMA = 2.0 * inReal[today] - inReal[trailingIdx];
          today += 1;
          trailingIdx += 1;
+      } else {
+         trailingIdx = startIdx - lookbackTotal;
+         today = trailingIdx + lag;
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            tempReal += 2.0 * inReal[today] - inReal[trailingIdx];
+            today += 1;
+            trailingIdx += 1;
+         }
+         prevMA = tempReal / optInTimePeriod;
       }
-      prevMA = tempReal / optInTimePeriod;
       while( today <= startIdx ) {
          prevMA = Math.fma(emaBeta, prevMA, optInK_1 * (2.0 * inReal[today] - inReal[trailingIdx]));
          today += 1;
@@ -218,16 +227,24 @@
          return RetCode.SUCCESS ;
       }
       outBegIdx.value = startIdx;
-      trailingIdx = startIdx - lookbackTotal;
-      today = trailingIdx + lag;
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         tempReal += 2.0 * (double)inReal[today] - (double)inReal[trailingIdx];
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         trailingIdx = 0;
+         today = lag;
+         prevMA = 2.0 * (double)inReal[today] - (double)inReal[trailingIdx];
          today += 1;
          trailingIdx += 1;
+      } else {
+         trailingIdx = startIdx - lookbackTotal;
+         today = trailingIdx + lag;
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            tempReal += 2.0 * (double)inReal[today] - (double)inReal[trailingIdx];
+            today += 1;
+            trailingIdx += 1;
+         }
+         prevMA = tempReal / optInTimePeriod;
       }
-      prevMA = tempReal / optInTimePeriod;
       while( today <= startIdx ) {
          prevMA = Math.fma(emaBeta, prevMA, optInK_1 * (2.0 * (double)inReal[today] - (double)inReal[trailingIdx]));
          today += 1;
@@ -267,7 +284,7 @@
     * <li><b>The paper this indicator is usually credited to describes a different filter.</b> Ehlers and Way's <i>Zero Lag (Well, Almost)</i> specifies an error-correcting EMA with a per-bar gain search; neither the de-lagged series nor the {@code (n-1)/2} lag appears anywhere in it. What TA-Lib ships here is the de-lagged-EMA construction published under the "zero lag" name by Tulip Indicators, pandas-ta, TradingView Pine and others, for which no primary source is traceable.</li>
     * <li>{@code lag} <b>truncates</b>: {@code Integer((n-1)/2)}. For an even period that is one bar shorter than the round-to-nearest convention some descriptions use, which moves the whole line, not just its warm-up. Tulip Indicators, pandas-ta and Pine all truncate. R's TTR instead takes the lag as {@code (n+1)/2} without truncating, and for an even period interpolates between the two bars either side of it: a de-lag one to one and a half bars longer than this one, so its line stays apart from these values however long the series runs.</li>
     * <li>The de-lag is computed as {@code 2 * Price - Price[lag]} in one rounding, rather than the algebraically equal {@code Price + (Price - Price[lag])} that Tulip Indicators, TradingView Pine and the Wikipedia statement use. The second form's extra rounding is one unit in the last place of the larger price — negligible against the de-lagged value, except where that value nearly cancels. When price is near double its value {@code lag} bars ago the two forms differ by about 5e-12 relative, so expect that much disagreement against those implementations on a strongly trending series, and do not attribute it to the seed or the smoothing factor.</li>
-    * <li>Implementations disagree on how the inner EMA is seeded — TA-Lib uses its own EMA convention (the simple average of the first {@code n} de-lagged values), where Tulip Indicators seeds from a single raw price and so emits its first value earlier and converges to these values only after many bars.</li>
+    * <li>Implementations disagree on how the inner EMA is seeded — TA-Lib uses its own EMA convention (the simple average of the first {@code n} de-lagged values), where Tulip Indicators seeds from a single raw price and so emits its first value earlier and converges to these values only after many bars. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, TA-Lib seeds it with the first de-lagged value instead.</li>
     * <li>ZLEMA inherits EMA's unstable period rather than owning one: {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} moves ZLEMA's first output too.</li>
     * <li>A period of 1 performs no smoothing: the output is a copy of the input.</li>
     * </ul>
@@ -348,7 +365,7 @@
     * <li><b>The paper this indicator is usually credited to describes a different filter.</b> Ehlers and Way's <i>Zero Lag (Well, Almost)</i> specifies an error-correcting EMA with a per-bar gain search; neither the de-lagged series nor the {@code (n-1)/2} lag appears anywhere in it. What TA-Lib ships here is the de-lagged-EMA construction published under the "zero lag" name by Tulip Indicators, pandas-ta, TradingView Pine and others, for which no primary source is traceable.</li>
     * <li>{@code lag} <b>truncates</b>: {@code Integer((n-1)/2)}. For an even period that is one bar shorter than the round-to-nearest convention some descriptions use, which moves the whole line, not just its warm-up. Tulip Indicators, pandas-ta and Pine all truncate. R's TTR instead takes the lag as {@code (n+1)/2} without truncating, and for an even period interpolates between the two bars either side of it: a de-lag one to one and a half bars longer than this one, so its line stays apart from these values however long the series runs.</li>
     * <li>The de-lag is computed as {@code 2 * Price - Price[lag]} in one rounding, rather than the algebraically equal {@code Price + (Price - Price[lag])} that Tulip Indicators, TradingView Pine and the Wikipedia statement use. The second form's extra rounding is one unit in the last place of the larger price — negligible against the de-lagged value, except where that value nearly cancels. When price is near double its value {@code lag} bars ago the two forms differ by about 5e-12 relative, so expect that much disagreement against those implementations on a strongly trending series, and do not attribute it to the seed or the smoothing factor.</li>
-    * <li>Implementations disagree on how the inner EMA is seeded — TA-Lib uses its own EMA convention (the simple average of the first {@code n} de-lagged values), where Tulip Indicators seeds from a single raw price and so emits its first value earlier and converges to these values only after many bars.</li>
+    * <li>Implementations disagree on how the inner EMA is seeded — TA-Lib uses its own EMA convention (the simple average of the first {@code n} de-lagged values), where Tulip Indicators seeds from a single raw price and so emits its first value earlier and converges to these values only after many bars. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, TA-Lib seeds it with the first de-lagged value instead.</li>
     * <li>ZLEMA inherits EMA's unstable period rather than owning one: {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} moves ZLEMA's first output too.</li>
     * <li>A period of 1 performs no smoothing: the output is a copy of the input.</li>
     * </ul>
@@ -673,16 +690,24 @@
        * write, and trailingIdx >= outIdx + optInTimePeriod - 1, so the trailing
        * read never reaches a slot already written.
        */
-      trailingIdx = startIdx - lookbackTotal;
-      today = trailingIdx + lag;
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         tempReal += 2.0 * inReal[today] - inReal[trailingIdx];
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         trailingIdx = 0;
+         today = lag;
+         prevMA = 2.0 * inReal[today] - inReal[trailingIdx];
          today += 1;
          trailingIdx += 1;
+      } else {
+         trailingIdx = startIdx - lookbackTotal;
+         today = trailingIdx + lag;
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            tempReal += 2.0 * inReal[today] - inReal[trailingIdx];
+            today += 1;
+            trailingIdx += 1;
+         }
+         prevMA = tempReal / optInTimePeriod;
       }
-      prevMA = tempReal / optInTimePeriod;
       while( today <= startIdx ) {
          prevMA = Math.fma(emaBeta, prevMA, optInK_1 * (2.0 * inReal[today] - inReal[trailingIdx]));
          today += 1;

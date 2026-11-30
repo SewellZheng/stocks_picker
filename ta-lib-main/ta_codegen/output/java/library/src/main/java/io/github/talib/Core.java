@@ -47,6 +47,7 @@
  *                2. add SetCompatibility and GetCompatibility
  *                3. add SetUnstablePeriod, GetUnstablePeriod
  *  072526 MF,CC  Immutable Core + CoreBuilder; compatibility removed.
+ *  112726 MF,CC  emaVariation (#622).
  */
 
 package io.github.talib;
@@ -81,6 +82,8 @@ public final class Core {
 
    private final CandleSetting[] candleSettings;
 
+   private final EMAVariation emaVariation;
+
    /**
     * Creates a {@code Core} with TA-Lib's default settings — the equivalent of
     * {@link #DEFAULT}, which is preferred when a shared instance will do.
@@ -97,6 +100,7 @@ public final class Core {
    Core(CoreBuilder builder) {
       this.unstablePeriod = builder.snapshotUnstablePeriod();
       this.candleSettings = builder.snapshotCandleSettings();
+      this.emaVariation = builder.emaVariation();
    }
 
    /** A builder seeded with TA-Lib's defaults. */
@@ -109,7 +113,7 @@ public final class Core {
     * clone-and-modify: {@code core.toBuilder().unstablePeriod(...).build()}.
     */
    public CoreBuilder toBuilder() {
-      return new CoreBuilder(unstablePeriod, candleSettings);
+      return new CoreBuilder(unstablePeriod, candleSettings, emaVariation);
    }
 
    /**
@@ -182,8 +186,9 @@ public final class Core {
          RangeType.HIGH_LOW, 5, 0.05) };
 
    /**
-    * The all-defaults {@code Core}: zero unstable periods and the standard
-    * candle settings. Shared safely because {@code Core} is immutable.
+    * The all-defaults {@code Core}: zero unstable periods, the standard candle
+    * settings and the default EMA variation. Shared safely because {@code Core}
+    * is immutable.
     *
     * <p>Declared after {@link #DEFAULT_CANDLE_SETTINGS} on purpose — static
     * initializers run in textual order, and building it reads that array.
@@ -594,6 +599,15 @@ public final class Core {
             id + " is a wildcard, not a function with an unstable period");
       }
       return unstablePeriod[id.ordinal()];
+   }
+
+   /**
+    * How the EMA family is seeded. Set it with
+    * {@link CoreBuilder#emaVariation(EMAVariation)}.
+    */
+   public EMAVariation emaVariation()
+   {
+      return emaVariation;
    }
 
    /**
@@ -10996,6 +11010,7 @@ public final class Core {
  *                two running sums, no intermediate buffer, no allocation.
  *                Bit-identical.
  *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -11206,9 +11221,10 @@ public final class Core {
       }
       if( optInMAType == MAType.EMA ) {
          /* EMA fast path: both recursions in one loop, no buffer. Bit-identical to
-          * the general path only while each EMA is seeded at its OWN lookback and
-          * keeps ema.c's recursion spelling: the fast EMA starts earlier than the
-          * slow one, and a shared seed bar would change every output.
+          * the general path only while each EMA is seeded on the bar TA_EMA seeds
+          * it and keeps ema.c's recursion spelling: under SMA_SEED the fast EMA
+          * starts earlier than the slow one, and a shared seed bar would change
+          * every output.
           */
          double _eFastK;
          double _eSlowK;
@@ -11248,21 +11264,35 @@ public final class Core {
             _eSlowStart = startIdx;
          }
          _eSlowToday = _eSlowStart - emaLookback(optInSlowPeriod);
-         _eFast = 0.0;
-         for( _eN = 0; _eN < optInFastPeriod; _eN += 1 ) {
-            _eFast += inReal[_eFastToday++];
-         }
-         _eFast = _eFast / optInFastPeriod;
-         while( _eFastToday <= _eSlowStart ) {
-            _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * inReal[_eFastToday++]);
-         }
-         _eSlow = 0.0;
-         for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 ) {
-            _eSlow += inReal[_eSlowToday++];
-         }
-         _eSlow = _eSlow / optInSlowPeriod;
-         while( _eSlowToday <= _eSlowStart ) {
-            _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * inReal[_eSlowToday++]);
+         /* The first-bar seed: both EMA start on inReal[0], as each does in
+          * the general path, so the two stay bit-identical.
+          */
+         if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+            _eFast = inReal[0];
+            _eSlow = inReal[0];
+            _eToday = 1;
+            while( _eToday <= _eSlowStart ) {
+               _eX = inReal[_eToday++];
+               _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * _eX);
+               _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * _eX);
+            }
+         } else {
+            _eFast = 0.0;
+            for( _eN = 0; _eN < optInFastPeriod; _eN += 1 ) {
+               _eFast += inReal[_eFastToday++];
+            }
+            _eFast = _eFast / optInFastPeriod;
+            while( _eFastToday <= _eSlowStart ) {
+               _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * inReal[_eFastToday++]);
+            }
+            _eSlow = 0.0;
+            for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 ) {
+               _eSlow += inReal[_eSlowToday++];
+            }
+            _eSlow = _eSlow / optInSlowPeriod;
+            while( _eSlowToday <= _eSlowStart ) {
+               _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * inReal[_eSlowToday++]);
+            }
          }
          _eOutIdx = 0;
          outReal[_eOutIdx] = _eFast - _eSlow;
@@ -11448,21 +11478,32 @@ public final class Core {
             _eSlowStart = startIdx;
          }
          _eSlowToday = _eSlowStart - emaLookback(optInSlowPeriod);
-         _eFast = 0.0;
-         for( _eN = 0; _eN < optInFastPeriod; _eN += 1 ) {
-            _eFast += (double)inReal[_eFastToday++];
-         }
-         _eFast = _eFast / optInFastPeriod;
-         while( _eFastToday <= _eSlowStart ) {
-            _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * (double)inReal[_eFastToday++]);
-         }
-         _eSlow = 0.0;
-         for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 ) {
-            _eSlow += (double)inReal[_eSlowToday++];
-         }
-         _eSlow = _eSlow / optInSlowPeriod;
-         while( _eSlowToday <= _eSlowStart ) {
-            _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * (double)inReal[_eSlowToday++]);
+         if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+            _eFast = (double)inReal[0];
+            _eSlow = (double)inReal[0];
+            _eToday = 1;
+            while( _eToday <= _eSlowStart ) {
+               _eX = (double)inReal[_eToday++];
+               _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * _eX);
+               _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * _eX);
+            }
+         } else {
+            _eFast = 0.0;
+            for( _eN = 0; _eN < optInFastPeriod; _eN += 1 ) {
+               _eFast += (double)inReal[_eFastToday++];
+            }
+            _eFast = _eFast / optInFastPeriod;
+            while( _eFastToday <= _eSlowStart ) {
+               _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * (double)inReal[_eFastToday++]);
+            }
+            _eSlow = 0.0;
+            for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 ) {
+               _eSlow += (double)inReal[_eSlowToday++];
+            }
+            _eSlow = _eSlow / optInSlowPeriod;
+            while( _eSlowToday <= _eSlowStart ) {
+               _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * (double)inReal[_eSlowToday++]);
+            }
          }
          _eOutIdx = 0;
          outReal[_eOutIdx] = _eFast - _eSlow;
@@ -16539,8 +16580,7 @@ public final class Core {
    /**
     * Rolling average absolute deviation of a series from its own simple moving
     * average over the last N periods. Measures dispersion around the window
-    * mean. Higher values indicate greater spread; zero when all values in the
-    * window are equal.
+    * mean. Higher values indicate greater spread.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/avgdev">ta-lib.org/functions/avgdev</a>.
     * <p>Values are written only where the indicator is defined. The returned
@@ -16597,8 +16637,7 @@ public final class Core {
    /**
     * Rolling average absolute deviation of a series from its own simple moving
     * average over the last N periods. Measures dispersion around the window
-    * mean. Higher values indicate greater spread; zero when all values in the
-    * window are equal.
+    * mean. Higher values indicate greater spread.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/avgdev">ta-lib.org/functions/avgdev</a>.
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
@@ -20516,6 +20555,10 @@ public final class Core {
     * more volatile.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/beta">ta-lib.org/functions/beta</a>.
+    * <p><b>Notes</b>
+    * <ul>
+    * <li><b>The inputs are assumed positive.</b> The previous price is each return's divisor. Where it is exactly 0 the return counts as 0; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</li>
+    * </ul>
     * <p>Values are written only where the indicator is defined. The returned
     * {@link OutRange} says where they start and how many there are, and the
     * library never pads with NaN. A valid range that ends before
@@ -20581,6 +20624,10 @@ public final class Core {
     * more volatile.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/beta">ta-lib.org/functions/beta</a>.
+    * <p><b>Notes</b>
+    * <ul>
+    * <li><b>The inputs are assumed positive.</b> The previous price is each return's divisor. Where it is exactly 0 the return counts as 0; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</li>
+    * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
     * {@code double} before being written to the {@code double[]} output, so a
     * result beyond {@code float} range is still representable.
@@ -100284,6 +100331,683 @@ public final class Core {
  *
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
+ *  112826 MF,CC  First version (#626).
+ */
+
+   /**
+    * Number of leading input bars {@link Core#cpr} consumes before it can
+    * produce its first value.
+    * <p>Equivalently, the index of the first bar with a value when the whole
+    * series is requested. Feed at least {@code lookback + 1} bars to get any
+    * output.
+    *
+    * @return The lookback, or {@code -1} if a parameter is out of range.
+    */
+   public int cprLookback( )
+   {
+      return 1 ;
+
+   }
+   /**
+    * How many bars ahead (positive) or behind (negative) of the bar that
+    * computed it a chart draws one output of {@link Core#cpr}.
+    * <p>Every output of this function is drawn at its own bar, so the answer is
+    * 0.
+    *
+    * @param outputIdx Position of the output in the batch signature, from 0.
+    * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
+    *        out of range or the index names no output.
+    */
+   public int cprDisplayShift( int outputIdx )
+   {
+      if( outputIdx < 0 || outputIdx >= 3 ) {
+         return Integer.MIN_VALUE;
+      }
+      return 0;
+   }
+   RetCode cprImpl( int startIdx,
+                    int endIdx,
+                    double inHigh[],
+                    double inLow[],
+                    double inClose[],
+                    MInteger outBegIdx,
+                    MInteger outNBElement,
+                    double outRealUpperBand[],
+                    double outRealMiddleBand[],
+                    double outRealLowerBand[] )
+   {
+      int i = 0;
+      int outIdx = 0;
+      double h = 0;
+      double l = 0;
+      double c = 0;
+      double p = 0;
+      double bc = 0;
+      double tc = 0;
+      if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+         return RetCode.OUT_OF_RANGE_START_INDEX ;
+      }
+      if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+         return RetCode.OUT_OF_RANGE_END_INDEX ;
+      }
+      if( outRealUpperBand == outRealMiddleBand || outRealUpperBand == outRealLowerBand || outRealMiddleBand == outRealLowerBand ) {
+         return RetCode.BAD_PARAM ;
+      }
+      if( startIdx < 1 ) {
+         startIdx = 1;
+      }
+      if( startIdx > endIdx ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.SUCCESS ;
+      }
+      outIdx = 0;
+      for( i = startIdx; i <= endIdx; i += 1 ) {
+         /* Read all three inputs before any store: an output may alias an input,
+          * and at startIdx 1 the slot written is the slot read.
+          */
+         h = inHigh[i - 1];
+         l = inLow[i - 1];
+         c = inClose[i - 1];
+         p = (h + l + c) / 3.0;
+         bc = (h + l) / 2.0;
+         tc = p - bc + p;
+         outRealMiddleBand[outIdx] = p;
+         outRealUpperBand[outIdx] = (tc < bc) ? bc : tc;
+         outRealLowerBand[outIdx] = (tc < bc) ? tc : bc;
+         outIdx += 1;
+      }
+      outNBElement.value = outIdx;
+      outBegIdx.value = startIdx;
+      return RetCode.SUCCESS ;
+   }
+   RetCode cprImpl( int startIdx,
+                    int endIdx,
+                    float inHigh[],
+                    float inLow[],
+                    float inClose[],
+                    MInteger outBegIdx,
+                    MInteger outNBElement,
+                    double outRealUpperBand[],
+                    double outRealMiddleBand[],
+                    double outRealLowerBand[] )
+   {
+      int i = 0;
+      int outIdx = 0;
+      double h = 0;
+      double l = 0;
+      double c = 0;
+      double p = 0;
+      double bc = 0;
+      double tc = 0;
+      if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+         return RetCode.OUT_OF_RANGE_START_INDEX ;
+      }
+      if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+         return RetCode.OUT_OF_RANGE_END_INDEX ;
+      }
+      if( outRealUpperBand == outRealMiddleBand || outRealUpperBand == outRealLowerBand || outRealMiddleBand == outRealLowerBand ) {
+         return RetCode.BAD_PARAM ;
+      }
+      if( startIdx < 1 ) {
+         startIdx = 1;
+      }
+      if( startIdx > endIdx ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.SUCCESS ;
+      }
+      outIdx = 0;
+      for( i = startIdx; i <= endIdx; i += 1 ) {
+         h = (double)inHigh[i - 1];
+         l = (double)inLow[i - 1];
+         c = (double)inClose[i - 1];
+         p = (h + l + c) / 3.0;
+         bc = (h + l) / 2.0;
+         tc = p - bc + p;
+         outRealMiddleBand[outIdx] = p;
+         outRealUpperBand[outIdx] = (tc < bc) ? bc : tc;
+         outRealLowerBand[outIdx] = (tc < bc) ? tc : bc;
+         outIdx += 1;
+      }
+      outNBElement.value = outIdx;
+      outBegIdx.value = startIdx;
+      return RetCode.SUCCESS ;
+   }
+   /**
+    * Central Pivot Range: a central pivot and two lines straddling it, computed
+    * from the previous bar's high, low and close and held for the current bar.
+    * The distance between the outer lines is the reading: an unusually narrow
+    * range tends to precede a trending bar, an unusually wide one a rangebound
+    * bar.
+    * <p>Formula and more info at <a
+    * href="https://ta-lib.org/functions/cpr">ta-lib.org/functions/cpr</a>.
+    * <p><b>Notes</b>
+    * <ul>
+    * <li>The levels come from the previous bar, so the bars fed in set the period of the range: daily bars give the daily range drawn over an intraday session, weekly bars the weekly one.</li>
+    * <li>The two outer lines are the midpoint of the previous bar's high and low, and that midpoint mirrored across the pivot. The mirrored line is the higher one when the previous close is above the midpoint and the lower one when it is below, so the outputs are ordered at every bar: the upper output is always the higher line. Ochoa labels the levels the same way.</li>
+    * <li>The first bar produces no value because it has no previous bar.</li>
+    * </ul>
+    * <p>Values are written only where the indicator is defined. The returned
+    * {@link OutRange} says where they start and how many there are, and the
+    * library never pads with NaN. A valid range that ends before
+    * {@link Core#cprLookback} is a <b>success with no values</b>
+    * ({@code count() == 0}), not an error.
+    *
+    * @param startIdx First bar of the requested range (inclusive).
+    * @param endIdx Last bar of the requested range (inclusive).
+    * @param inHigh High price of each bar.
+    * @param inLow Low price of each bar.
+    * @param inClose Close price of each bar.
+    * @param outRealUpperBand The higher of the two outer lines. Must hold at
+    *        least {@code endIdx - max(startIdx, cprLookback(...)) + 1} values, and
+    *        never be empty: an empty array is an absent output.
+    * @param outRealMiddleBand The central pivot. Must hold at least
+    *        {@code endIdx - max(startIdx, cprLookback(...)) + 1} values, and never be
+    *        empty: an empty array is an absent output.
+    * @param outRealLowerBand The lower of the two outer lines. Must hold at
+    *        least {@code endIdx - max(startIdx, cprLookback(...)) + 1} values, and
+    *        never be empty: an empty array is an absent output.
+    * @return The range written: {@code begIdx} is the first bar with a value,
+    *        {@code count} how many were written.
+    * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+    *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+    * @throws IllegalArgumentException if an optional parameter is outside its
+    *        documented range, two outputs share one array, or an array is absent or
+    *        too short for the range requested — any input this function
+    *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+    *        cannot hold the values produced. Declared, not read: a few candlestick
+    *        patterns take an OHLC series they never index, and it is required all the
+    *        same. Checked before anything is written, so a rejected call leaves every
+    *        buffer untouched.
+    *
+    * @see Core#typprice
+    * @see Core#medprice
+    * @see Core#donchian
+    */
+   public OutRange cpr( int startIdx,
+                        int endIdx,
+                        double inHigh[],
+                        double inLow[],
+                        double inClose[],
+                        double outRealUpperBand[],
+                        double outRealMiddleBand[],
+                        double outRealLowerBand[] )
+   {
+      requireIndexRange("CPR", startIdx, endIdx);
+      int guardStart = clampedStart("CPR", startIdx, cprLookback());
+      int guardInLen = endIdx + 1;
+      int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+      requireLength("CPR", "inHigh", inHigh, guardInLen);
+      requireLength("CPR", "inLow", inLow, guardInLen);
+      requireLength("CPR", "inClose", inClose, guardInLen);
+      requireLength("CPR", "outRealUpperBand", outRealUpperBand, guardOutLen);
+      requireLength("CPR", "outRealMiddleBand", outRealMiddleBand, guardOutLen);
+      requireLength("CPR", "outRealLowerBand", outRealLowerBand, guardOutLen);
+      MInteger outBegIdx = new MInteger();
+      MInteger outNBElement = new MInteger();
+      RetCode retCode = cprImpl(startIdx, endIdx, inHigh, inLow, inClose, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+      if( retCode != RetCode.SUCCESS ) {
+         throw failure("CPR", retCode);
+      }
+      return new OutRange(outBegIdx.value, outNBElement.value);
+   }
+   /**
+    * Central Pivot Range: a central pivot and two lines straddling it, computed
+    * from the previous bar's high, low and close and held for the current bar.
+    * The distance between the outer lines is the reading: an unusually narrow
+    * range tends to precede a trending bar, an unusually wide one a rangebound
+    * bar.
+    * <p>Formula and more info at <a
+    * href="https://ta-lib.org/functions/cpr">ta-lib.org/functions/cpr</a>.
+    * <p><b>Notes</b>
+    * <ul>
+    * <li>The levels come from the previous bar, so the bars fed in set the period of the range: daily bars give the daily range drawn over an intraday session, weekly bars the weekly one.</li>
+    * <li>The two outer lines are the midpoint of the previous bar's high and low, and that midpoint mirrored across the pivot. The mirrored line is the higher one when the previous close is above the midpoint and the lower one when it is below, so the outputs are ordered at every bar: the upper output is always the higher line. Ochoa labels the levels the same way.</li>
+    * <li>The first bar produces no value because it has no previous bar.</li>
+    * </ul>
+    * <p>This is the {@code float[]} overload. The arithmetic is performed in
+    * {@code double} before being written to the {@code double[]} output, so a
+    * result beyond {@code float} range is still representable.
+    * <p>Values are written only where the indicator is defined. The returned
+    * {@link OutRange} says where they start and how many there are, and the
+    * library never pads with NaN. A valid range that ends before
+    * {@link Core#cprLookback} is a <b>success with no values</b>
+    * ({@code count() == 0}), not an error.
+    *
+    * @param startIdx First bar of the requested range (inclusive).
+    * @param endIdx Last bar of the requested range (inclusive).
+    * @param inHigh High price of each bar.
+    * @param inLow Low price of each bar.
+    * @param inClose Close price of each bar.
+    * @param outRealUpperBand The higher of the two outer lines. Must hold at
+    *        least {@code endIdx - max(startIdx, cprLookback(...)) + 1} values, and
+    *        never be empty: an empty array is an absent output.
+    * @param outRealMiddleBand The central pivot. Must hold at least
+    *        {@code endIdx - max(startIdx, cprLookback(...)) + 1} values, and never be
+    *        empty: an empty array is an absent output.
+    * @param outRealLowerBand The lower of the two outer lines. Must hold at
+    *        least {@code endIdx - max(startIdx, cprLookback(...)) + 1} values, and
+    *        never be empty: an empty array is an absent output.
+    * @return The range written: {@code begIdx} is the first bar with a value,
+    *        {@code count} how many were written.
+    * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+    *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+    * @throws IllegalArgumentException if an optional parameter is outside its
+    *        documented range, two outputs share one array, or an array is absent or
+    *        too short for the range requested — any input this function
+    *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+    *        cannot hold the values produced. Declared, not read: a few candlestick
+    *        patterns take an OHLC series they never index, and it is required all the
+    *        same. Checked before anything is written, so a rejected call leaves every
+    *        buffer untouched.
+    *
+    * @see Core#typprice
+    * @see Core#medprice
+    * @see Core#donchian
+    */
+   public OutRange cpr( int startIdx,
+                        int endIdx,
+                        float inHigh[],
+                        float inLow[],
+                        float inClose[],
+                        double outRealUpperBand[],
+                        double outRealMiddleBand[],
+                        double outRealLowerBand[] )
+   {
+      requireIndexRange("CPR", startIdx, endIdx);
+      int guardStart = clampedStart("CPR", startIdx, cprLookback());
+      int guardInLen = endIdx + 1;
+      int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+      requireLength("CPR", "inHigh", inHigh, guardInLen);
+      requireLength("CPR", "inLow", inLow, guardInLen);
+      requireLength("CPR", "inClose", inClose, guardInLen);
+      requireLength("CPR", "outRealUpperBand", outRealUpperBand, guardOutLen);
+      requireLength("CPR", "outRealMiddleBand", outRealMiddleBand, guardOutLen);
+      requireLength("CPR", "outRealLowerBand", outRealLowerBand, guardOutLen);
+      MInteger outBegIdx = new MInteger();
+      MInteger outNBElement = new MInteger();
+      RetCode retCode = cprImpl(startIdx, endIdx, inHigh, inLow, inClose, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+      if( retCode != RetCode.SUCCESS ) {
+         throw failure("CPR", retCode);
+      }
+      return new OutRange(outBegIdx.value, outNBElement.value);
+   }
+/**** Streaming API *****/
+
+   /**
+    * A live CPR stream (unrelated to {@code java.util.stream}): one value per
+    * closed bar, bit-identical to {@link Core#cpr} over the same series.
+    * Open with {@link Core#cprOpen}; there is no close — the handle is
+    * ordinary heap state, unreferenced handles are simply garbage-collected.
+    * <p>Concurrency: a handle is single-writer — {@code update}, {@code peek},
+    * {@code value} and {@code clone} must not race with an {@code update} on
+    * the same handle. With no concurrent {@code update}, {@code peek}/
+    * {@code value}/{@code clone} never write the stream and may be called
+    * concurrently after safe publication. Independent streams (a
+    * {@code clone()} result included) are fully independent.
+    * <p>Not serializable by design: to checkpoint, retain the history and
+    * re-open — the result is bit-identical by contract.
+    */
+   public static final class CprStream {
+      private Core core;
+      private double lag1_inHigh;
+      private double lag1_inLow;
+      private double lag1_inClose;
+      private double cur_outRealUpperBand;
+      private double cur_outRealMiddleBand;
+      private double cur_outRealLowerBand;
+      private int outRangeBegIdx;
+      private int outRangeCount;
+
+      private CprStream( Core core ) { this.core = core; }
+
+      /**
+       * The bars this stream has an output for, in the input series'
+       * coordinates: {@code [begIdx, begIdx + count)}.
+       * <p>It is what {@link Core#cpr} reports over the same bars: the
+       * opener sets it to {@code (lookback, historyLen - lookback)}, every
+       * accepted {@code update} adds one to the count — a rejected one
+       * changes nothing, and neither does {@code peek} — and
+       * {@code clone()} carries it verbatim. A plain
+       * {@code open} hands back only the last value, a subset of this range,
+       * because the caller chose not to take the fill.
+       * <p>The last bar it can reach is {@link Core#INDEX_MAX}; past that
+       * {@code update} and {@code advance} throw
+       * {@link IndexOutOfBoundsException}.
+       */
+      public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+
+      /**
+       * Count one bar this stream was not fed: {@link #outRange()} advances
+       * by one and nothing else moves — {@link #value(CprOut)} keeps answering the previous
+       * output, which is this bar's output too.
+       * <p>For a bar the caller leaves out: one an {@code update} rejected
+       * and that will not be re-fed, or a session with no print. Without it
+       * two handles on one feed drift a bar apart when only one of them skips.
+       * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+       * has reached bar {@link Core#INDEX_MAX}, the last one the batch tier
+       * can address and the last this handle will count. {@code update}
+       * throws the same there.
+       */
+      public void advance() {
+         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+            throw failure("CPR advance", RetCode.OUT_OF_RANGE_END_INDEX);
+         this.outRangeCount++;
+      }
+
+      private CprStream( CprStream other ) {
+         this.core = other.core;
+         this.lag1_inHigh = other.lag1_inHigh;
+         this.lag1_inLow = other.lag1_inLow;
+         this.lag1_inClose = other.lag1_inClose;
+         this.cur_outRealUpperBand = other.cur_outRealUpperBand;
+         this.cur_outRealMiddleBand = other.cur_outRealMiddleBand;
+         this.cur_outRealLowerBand = other.cur_outRealLowerBand;
+         this.outRangeBegIdx = other.outRangeBegIdx;
+         this.outRangeCount = other.outRangeCount;
+      }
+
+      /**
+       * Commit one closed bar, writing the new current values into the {@code out} the CALLER owns.
+       * <p>Throws {@link IllegalArgumentException} if any bar value is not
+       * finite (NaN or an infinity). That check runs before anything is
+       * written, so nothing moves — {@link #outRange()} included — and
+       * {@link #value(CprOut)} still answers the previous value. Re-feed the bar when a
+       * corrected value arrives, or call {@link #advance()} to count it and
+       * carry on; two handles on one feed drift a bar apart if neither
+       * happens.
+       * This is the one place the streaming tier is stricter than
+       * the batch API, which computes on whatever it is given: a handle
+       * retains its state, so a single non-finite bar would poison every
+       * later value it produces.
+       * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+       * has reached bar {@link Core#INDEX_MAX}, which no re-feed clears: the
+       * handle has run out of index domain and only a shorter history can
+       * start a new one.
+       */
+      public void update( double inHigh, double inLow, double inClose, CprOut out ) {
+         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+            throw failure("CPR update", RetCode.OUT_OF_RANGE_END_INDEX);
+         requireArgument("CPR update", "out", out);
+         if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
+            throw nonFiniteBar("CPR update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
+         core.cprStepImpl(this, inHigh, inLow, inClose);
+         this.outRangeCount++;
+         out.realUpperBand = this.cur_outRealUpperBand;
+         out.realMiddleBand = this.cur_outRealMiddleBand;
+         out.realLowerBand = this.cur_outRealLowerBand;
+      }
+
+      /**
+       * Evaluate a forming bar without committing — bit-identical to what the
+       * next {@code update} with the same bar would write — the same
+       * transition, with every store it would make carried in a local instead.
+       * Never writes this handle, so peeks may run concurrently with each other.
+       * <p>It counts no bar, so it keeps answering past the
+       * {@link Core#INDEX_MAX} ceiling {@code update} stops at.
+       */
+      public void peek( double inHigh, double inLow, double inClose, CprOut out ) {
+         requireArgument("CPR peek", "out", out);
+         if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
+            throw nonFiniteBar("CPR peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
+         CprStream sp = this;
+         double h = 0.0;
+         double l = 0.0;
+         double c = 0.0;
+         double p = 0.0;
+         double bc = 0.0;
+         double tc = 0.0;
+         double cur_outRealLowerBand = 0.0;
+         double cur_outRealMiddleBand = 0.0;
+         double cur_outRealUpperBand = 0.0;
+         /* Read all three inputs before any store: an output may alias an input,
+          * and at startIdx 1 the slot written is the slot read.
+          */
+         h = sp.lag1_inHigh;
+         l = sp.lag1_inLow;
+         c = sp.lag1_inClose;
+         p = (h + l + c) / 3.0;
+         bc = (h + l) / 2.0;
+         tc = p - bc + p;
+         cur_outRealMiddleBand = p;
+         cur_outRealUpperBand = (tc < bc) ? bc : tc;
+         cur_outRealLowerBand = (tc < bc) ? tc : bc;
+         out.realUpperBand = cur_outRealUpperBand;
+         out.realMiddleBand = cur_outRealMiddleBand;
+         out.realLowerBand = cur_outRealLowerBand;
+      }
+
+      /**
+       * The value at the last bar this stream counted — the bar
+       * {@link #outRange()} ends on. The last history bar right after open,
+       * then whatever the latest accepted {@code update} wrote.
+       * A pure field read; {@code peek} does not change it. Overwrites {@code out}.
+       */
+      public void value( CprOut out ) {
+         requireArgument("CPR value", "out", out);
+         out.realUpperBand = this.cur_outRealUpperBand;
+         out.realMiddleBand = this.cur_outRealMiddleBand;
+         out.realLowerBand = this.cur_outRealLowerBand;
+      }
+
+      /**
+       * An independent fork of this stream: both evolve separately from here
+       * on. Buffers are copied and sub-streams cloned recursively; the
+       * {@link Core} reference is shared, since a {@code Core} is immutable
+       * for a stream's lifetime.
+       *
+       * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
+       * never {@code super.clone()}, so it throws nothing.
+       *
+       * @return an independent stream at the same bar
+       */
+      @Override
+      public CprStream clone() {
+         return new CprStream(this);
+      }
+   }
+
+   /**
+    * The outputs of one CPR bar, written by the stream into an object the
+    * CALLER owns. Allocate one and reuse it: {@code update}, {@code peek}
+    * and {@code value} overwrite its fields, so the sink itself costs
+    * nothing per bar.
+    *
+    * <p><b>Its contents are only valid until the next call that writes it.</b>
+    * It is a mutable buffer, not a reading: a reference kept past that call,
+    * or one put in a collection, sees the value change underneath it. Copy the
+    * fields out if the reading has to outlive the call.
+    *
+    * <p>Deliberately no {@code equals} or {@code hashCode}: a mutable type
+    * with value equality breaks the {@code HashMap}/{@code HashSet}
+    * invariant the moment a reused instance becomes a key. Compare the fields.
+    */
+   public static final class CprOut {
+      /** The higher of the two outer lines. */
+      public double realUpperBand;
+      /** The central pivot. */
+      public double realMiddleBand;
+      /** The lower of the two outer lines. */
+      public double realLowerBand;
+   }
+   private void cprStepImpl( CprStream sp, double inHigh, double inLow, double inClose )
+   {
+      double h = 0.0;
+      double l = 0.0;
+      double c = 0.0;
+      double p = 0.0;
+      double bc = 0.0;
+      double tc = 0.0;
+      /* Read all three inputs before any store: an output may alias an input,
+       * and at startIdx 1 the slot written is the slot read.
+       */
+      h = sp.lag1_inHigh;
+      l = sp.lag1_inLow;
+      c = sp.lag1_inClose;
+      p = (h + l + c) / 3.0;
+      bc = (h + l) / 2.0;
+      tc = p - bc + p;
+      sp.cur_outRealMiddleBand = p;
+      sp.cur_outRealUpperBand = (tc < bc) ? bc : tc;
+      sp.cur_outRealLowerBand = (tc < bc) ? tc : bc;
+      sp.lag1_inHigh = inHigh;
+      sp.lag1_inLow = inLow;
+      sp.lag1_inClose = inClose;
+   }
+   private RetCode cprOpenImpl( CprStream sp, double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[], int outStride )
+   {
+      int i = 0;
+      int outIdx = 0;
+      double h = 0;
+      double l = 0;
+      double c = 0;
+      double p = 0;
+      double bc = 0;
+      double tc = 0;
+      int historyLen = inHigh.length;
+      int endIdx = historyLen - 1;
+      if( historyLen > INDEX_MAX + 1 ) {
+         return RetCode.OUT_OF_RANGE_END_INDEX;
+      }
+      if( inLow.length != inHigh.length || inClose.length != inHigh.length ) {
+         return RetCode.BAD_PARAM;
+      }
+      if( startIdx >= historyLen ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.INSUFFICIENT_HISTORY;
+      }
+      if( startIdx < 1 ) {
+         startIdx = 1;
+      }
+      if( startIdx > endIdx ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.INSUFFICIENT_HISTORY ;
+      }
+      outIdx = 0;
+      for( i = startIdx; i <= endIdx; i += 1 ) {
+         /* Read all three inputs before any store: an output may alias an input,
+          * and at startIdx 1 the slot written is the slot read.
+          */
+         h = inHigh[i - 1];
+         l = inLow[i - 1];
+         c = inClose[i - 1];
+         p = (h + l + c) / 3.0;
+         bc = (h + l) / 2.0;
+         tc = p - bc + p;
+         outRealMiddleBand[outIdx * outStride] = p;
+         outRealUpperBand[outIdx * outStride] = (tc < bc) ? bc : tc;
+         outRealLowerBand[outIdx * outStride] = (tc < bc) ? tc : bc;
+         outIdx += 1;
+      }
+      outNBElement.value = outIdx;
+      outBegIdx.value = startIdx;
+      /* Capture the live batch state into the handle. */
+      sp.lag1_inHigh = inHigh[historyLen - 1];
+      sp.lag1_inLow = inLow[historyLen - 1];
+      sp.lag1_inClose = inClose[historyLen - 1];
+      sp.cur_outRealUpperBand = outRealUpperBand[(outNBElement.value - 1) * outStride];
+      sp.cur_outRealMiddleBand = outRealMiddleBand[(outNBElement.value - 1) * outStride];
+      sp.cur_outRealLowerBand = outRealLowerBand[(outNBElement.value - 1) * outStride];
+      return RetCode.SUCCESS;
+   }
+   /* cprOpenAndFill anchored at startIdx — the composed-open fusion seam. */
+   CprStream cprOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
+   {
+      CprStream sp = new CprStream(this);
+      RetCode retCode = cprOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
+      sp.outRangeBegIdx = outBegIdx.value;
+      sp.outRangeCount = outNBElement.value;
+      if( retCode == RetCode.SUCCESS ) {
+         return sp;
+      }
+      if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+         throw insufficientHistory("CPR openAndFill", inHigh.length, startIdx, cprLookback());
+      }
+      throw streamFailure("CPR openAndFill", retCode);
+   }
+   /* Internal startIdx-anchored open behind cprOpen (composition seam). */
+   CprStream cprOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx )
+   {
+      CprStream sp = new CprStream(this);
+      MInteger outBegIdx = new MInteger();
+      MInteger outNBElement = new MInteger();
+      double[] sink_outRealUpperBand = new double[1];
+      double[] sink_outRealMiddleBand = new double[1];
+      double[] sink_outRealLowerBand = new double[1];
+      RetCode retCode = cprOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outRealUpperBand, sink_outRealMiddleBand, sink_outRealLowerBand, 0);
+      sp.outRangeBegIdx = outBegIdx.value;
+      sp.outRangeCount = outNBElement.value;
+      if( retCode == RetCode.SUCCESS ) {
+         return sp;
+      }
+      if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+         throw insufficientHistory("CPR open", inHigh.length, startIdx, cprLookback());
+      }
+      throw streamFailure("CPR open", retCode);
+   }
+   /**
+    * Open a live CPR stream over the warm-up history; the handle's
+    * {@code value()} starts at the last history bar's value — bit-identical
+    * to {@link Core#cpr} at that bar.
+    * <p>The history must hold at least {@code cprLookback(...) + 1} bars
+    * (unstable-period aware), or {@link InsufficientHistoryException} is
+    * thrown, an empty history included. A null argument throws
+    * {@link IllegalArgumentException}, ahead of everything above.
+    */
+   public CprStream cprOpen( double inHigh[], double inLow[], double inClose[] )
+   {
+      requireArgument("CPR open", "inHigh", inHigh);
+      requireHistory("CPR open", inHigh.length);
+      requireArgument("CPR open", "inLow", inLow);
+      requireArgument("CPR open", "inClose", inClose);
+      requireHistoryLength("CPR open", "inLow", inLow.length, inHigh.length);
+      requireHistoryLength("CPR open", "inClose", inClose.length, inHigh.length);
+      return cprOpenInternal(inHigh, inLow, inClose, 0);
+   }
+   /**
+    * {@link Core#cprOpen} that also fills the output array(s) bit-identically
+    * to {@link Core#cpr} over the whole history in the same single pass
+    * (no separate batch call needed for the warm-up plot). Output arrays must
+    * not alias the inputs or each other, and must hold
+    * {@code historyLen - lookback} values — both checked before anything is
+    * written, so an undersized array is an {@link IllegalArgumentException}
+    * naming it rather than a fault from inside the fill.
+    * <p>The range written is on the returned handle:
+    * {@link CprStream#outRange()}.
+    */
+   public CprStream cprOpenAndFill( double inHigh[], double inLow[], double inClose[], double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
+   {
+      requireArgument("CPR openAndFill", "inHigh", inHigh);
+      requireHistory("CPR openAndFill", inHigh.length);
+      requireArgument("CPR openAndFill", "inLow", inLow);
+      requireArgument("CPR openAndFill", "inClose", inClose);
+      int guardOutLen = openFillCount("CPR openAndFill", inHigh.length, cprLookback());
+      requireHistoryLength("CPR openAndFill", "inLow", inLow.length, inHigh.length);
+      requireHistoryLength("CPR openAndFill", "inClose", inClose.length, inHigh.length);
+      requireLength("CPR openAndFill", "outRealUpperBand", outRealUpperBand, guardOutLen);
+      requireLength("CPR openAndFill", "outRealMiddleBand", outRealMiddleBand, guardOutLen);
+      requireLength("CPR openAndFill", "outRealLowerBand", outRealLowerBand, guardOutLen);
+      if( (Object)outRealUpperBand == (Object)inHigh || (Object)outRealUpperBand == (Object)inLow || (Object)outRealUpperBand == (Object)inClose || (Object)outRealMiddleBand == (Object)inHigh || (Object)outRealMiddleBand == (Object)inLow || (Object)outRealMiddleBand == (Object)inClose || (Object)outRealLowerBand == (Object)inHigh || (Object)outRealLowerBand == (Object)inLow || (Object)outRealLowerBand == (Object)inClose || (Object)outRealUpperBand == (Object)outRealMiddleBand || (Object)outRealUpperBand == (Object)outRealLowerBand || (Object)outRealMiddleBand == (Object)outRealLowerBand ) {
+         throw streamFailure("CPR openAndFill", RetCode.BAD_PARAM);
+      }
+      MInteger outBegIdx = new MInteger();
+      MInteger outNBElement = new MInteger();
+      return cprOpenAndFillInternal(inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+   }
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
  *  092226 MF,CC  Initial version (#431).
  */
 
@@ -102871,6 +103595,7 @@ public final class Core {
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  090426 MF,CC  First version (issue #358).
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -102999,14 +103724,19 @@ public final class Core {
       if( emaBeta < 0.5 ) {
          emaBeta = 1.0 - optInK_1;
       }
-      today = startIdx - lookbackTotal;
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         tempReal += inHigh[today] - inLow[today];
-         today += 1;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevEMA = inHigh[0] - inLow[0];
+         today = 1;
+      } else {
+         today = startIdx - lookbackTotal;
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            tempReal += inHigh[today] - inLow[today];
+            today += 1;
+         }
+         prevEMA = tempReal / optInTimePeriod;
       }
-      prevEMA = tempReal / optInTimePeriod;
       /* The ring keeps only the newest optInROCPeriod values, so pushing every EMA
        * value from the seed bar on leaves exactly the lagged terms the output
        * loop reads.
@@ -103100,14 +103830,19 @@ public final class Core {
       if( emaBeta < 0.5 ) {
          emaBeta = 1.0 - optInK_1;
       }
-      today = startIdx - lookbackTotal;
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         tempReal += (double)inHigh[today] - (double)inLow[today];
-         today += 1;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevEMA = (double)inHigh[0] - (double)inLow[0];
+         today = 1;
+      } else {
+         today = startIdx - lookbackTotal;
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            tempReal += (double)inHigh[today] - (double)inLow[today];
+            today += 1;
+         }
+         prevEMA = tempReal / optInTimePeriod;
       }
-      prevEMA = tempReal / optInTimePeriod;
       emaRing[emaRing_Idx] = prevEMA;
       emaRing_Idx++;
       if( emaRing_Idx > maxIdx_emaRing ) { emaRing_Idx = 0; }
@@ -103156,7 +103891,7 @@ public final class Core {
     * <li>The averaging length and the rate-of-change length are independent, as in Achelis's relay of the author ("an exponential moving average of the difference between the daily high and low prices ... then the percent that this moving average has changed over a specified time period") and in the MathWorks {@code chaikvolat} signature. Implementations that expose a single length are the special case where both are set to the same value.</li>
     * <li>Some vendors default the rate-of-change length to 12 rather than to Achelis's recommendation, which is the same for both lengths.</li>
     * <li>A window whose bars are all exactly flat, high equal to low, leaves the lagged average at zero. CVI reports 0 there. Tulip Indicators and pandas-ta-classic leave the division unguarded and emit NaN; trading-signals returns 0, as here.</li>
-    * <li>Implementations disagree on how the inner EMA is seeded. TA-Lib uses its own EMA convention, the simple average of the first {@code optInTimePeriod} spreads, where Tulip Indicators and trading-signals seed from a single raw spread and converge to these values only after many bars.</li>
+    * <li>Implementations disagree on how the inner EMA is seeded. TA-Lib uses its own EMA convention, the simple average of the first {@code optInTimePeriod} spreads, where Tulip Indicators and trading-signals seed from a single raw spread and converge to these values only after many bars. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, TA-Lib seeds it with the first spread instead.</li>
     * <li>CVI inherits EMA's unstable period rather than owning one: {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} moves CVI's first output too.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
@@ -103238,7 +103973,7 @@ public final class Core {
     * <li>The averaging length and the rate-of-change length are independent, as in Achelis's relay of the author ("an exponential moving average of the difference between the daily high and low prices ... then the percent that this moving average has changed over a specified time period") and in the MathWorks {@code chaikvolat} signature. Implementations that expose a single length are the special case where both are set to the same value.</li>
     * <li>Some vendors default the rate-of-change length to 12 rather than to Achelis's recommendation, which is the same for both lengths.</li>
     * <li>A window whose bars are all exactly flat, high equal to low, leaves the lagged average at zero. CVI reports 0 there. Tulip Indicators and pandas-ta-classic leave the division unguarded and emit NaN; trading-signals returns 0, as here.</li>
-    * <li>Implementations disagree on how the inner EMA is seeded. TA-Lib uses its own EMA convention, the simple average of the first {@code optInTimePeriod} spreads, where Tulip Indicators and trading-signals seed from a single raw spread and converge to these values only after many bars.</li>
+    * <li>Implementations disagree on how the inner EMA is seeded. TA-Lib uses its own EMA convention, the simple average of the first {@code optInTimePeriod} spreads, where Tulip Indicators and trading-signals seed from a single raw spread and converge to these values only after many bars. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, TA-Lib seeds it with the first spread instead.</li>
     * <li>CVI inherits EMA's unstable period rather than owning one: {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} moves CVI's first output too.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
@@ -103561,14 +104296,19 @@ public final class Core {
       if( emaBeta < 0.5 ) {
          emaBeta = 1.0 - optInK_1;
       }
-      today = startIdx - lookbackTotal;
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         tempReal += inHigh[today] - inLow[today];
-         today += 1;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevEMA = inHigh[0] - inLow[0];
+         today = 1;
+      } else {
+         today = startIdx - lookbackTotal;
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            tempReal += inHigh[today] - inLow[today];
+            today += 1;
+         }
+         prevEMA = tempReal / optInTimePeriod;
       }
-      prevEMA = tempReal / optInTimePeriod;
       /* The ring keeps only the newest optInROCPeriod values, so pushing every EMA
        * value from the seed bar on leaves exactly the lagged terms the output
        * loop reads.
@@ -103715,6 +104455,7 @@ public final class Core {
  *  070526 MF,CC  Speed optimization: compute both EMA in a single
  *                lockstep pass (bit-exact, no temporary buffers).
  *  080926 MF,CC  Explicit no-smoothing copy at a period of 1.
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -103854,7 +104595,7 @@ public final class Core {
        * The arithmetic order below is the bit-exactness contract
        * (do not reorder or fuse operations):
        *  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
-       *  - Each EMA is seeded with the sum of its first 'period'
+       *  - Each EMA's default seed is the sum of its first 'period'
        *    inputs, accumulated from 0.0 in input order (0.0+x is
        *    not x for x=-0.0), divided by the period.
        *
@@ -103866,33 +104607,45 @@ public final class Core {
       if( emaBeta < 0.5 ) {
          emaBeta = 1.0 - optInK_1;
       }
-      /* Seed EMA1 with a simple average of the first
-       * 'period' price bars.
+      /* The first-bar seed does not move with startIdx: EMA1 starts on
+       * inReal[0], EMA2 on the first EMA1 value of the call.
        */
-      today = startIdx - lookbackTotal;
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         tempReal += inReal[today++];
-      }
-      prevEMA1 = tempReal / optInTimePeriod;
-      /* Advance EMA1 alone through its unstable period, up to
-       * the bar where EMA2 seeding begins.
-       */
-      while( today <= startIdx - lookbackEMA ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-      }
-      /* Seed EMA2 with a simple average of the first 'period'
-       * EMA1 values, accumulated as EMA1 produces them.
-       */
-      tempReal = 0.0;
-      tempReal += prevEMA1;
-      i = optInTimePeriod - 1;
-      while( i-- > 0 ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevEMA1 = inReal[0];
+         today = 1;
+         while( today <= startIdx - lookbackEMA ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+         }
+         prevEMA2 = prevEMA1;
+      } else {
+         /* Seed EMA1 with a simple average of the first
+          * 'period' price bars.
+          */
+         today = startIdx - lookbackTotal;
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            tempReal += inReal[today++];
+         }
+         prevEMA1 = tempReal / optInTimePeriod;
+         /* Advance EMA1 alone through its unstable period, up to
+          * the bar where EMA2 seeding begins.
+          */
+         while( today <= startIdx - lookbackEMA ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+         }
+         /* Seed EMA2 with a simple average of the first 'period'
+          * EMA1 values, accumulated as EMA1 produces them.
+          */
+         tempReal = 0.0;
          tempReal += prevEMA1;
+         i = optInTimePeriod - 1;
+         while( i-- > 0 ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+            tempReal += prevEMA1;
+         }
+         prevEMA2 = tempReal / optInTimePeriod;
       }
-      prevEMA2 = tempReal / optInTimePeriod;
       /* Advance both EMA in lockstep through the unstable period
        * of EMA2, up to the first output bar.
        */
@@ -103971,24 +104724,33 @@ public final class Core {
       if( emaBeta < 0.5 ) {
          emaBeta = 1.0 - optInK_1;
       }
-      today = startIdx - lookbackTotal;
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         tempReal += (double)inReal[today++];
-      }
-      prevEMA1 = tempReal / optInTimePeriod;
-      while( today <= startIdx - lookbackEMA ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
-      }
-      tempReal = 0.0;
-      tempReal += prevEMA1;
-      i = optInTimePeriod - 1;
-      while( i-- > 0 ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevEMA1 = (double)inReal[0];
+         today = 1;
+         while( today <= startIdx - lookbackEMA ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
+         }
+         prevEMA2 = prevEMA1;
+      } else {
+         today = startIdx - lookbackTotal;
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            tempReal += (double)inReal[today++];
+         }
+         prevEMA1 = tempReal / optInTimePeriod;
+         while( today <= startIdx - lookbackEMA ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
+         }
+         tempReal = 0.0;
          tempReal += prevEMA1;
+         i = optInTimePeriod - 1;
+         while( i-- > 0 ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
+            tempReal += prevEMA1;
+         }
+         prevEMA2 = tempReal / optInTimePeriod;
       }
-      prevEMA2 = tempReal / optInTimePeriod;
       while( today <= startIdx ) {
          prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
          prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
@@ -104384,7 +105146,7 @@ public final class Core {
        * The arithmetic order below is the bit-exactness contract
        * (do not reorder or fuse operations):
        *  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
-       *  - Each EMA is seeded with the sum of its first 'period'
+       *  - Each EMA's default seed is the sum of its first 'period'
        *    inputs, accumulated from 0.0 in input order (0.0+x is
        *    not x for x=-0.0), divided by the period.
        *
@@ -104396,33 +105158,45 @@ public final class Core {
       if( emaBeta < 0.5 ) {
          emaBeta = 1.0 - optInK_1;
       }
-      /* Seed EMA1 with a simple average of the first
-       * 'period' price bars.
+      /* The first-bar seed does not move with startIdx: EMA1 starts on
+       * inReal[0], EMA2 on the first EMA1 value of the call.
        */
-      today = startIdx - lookbackTotal;
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         tempReal += inReal[today++];
-      }
-      prevEMA1 = tempReal / optInTimePeriod;
-      /* Advance EMA1 alone through its unstable period, up to
-       * the bar where EMA2 seeding begins.
-       */
-      while( today <= startIdx - lookbackEMA ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-      }
-      /* Seed EMA2 with a simple average of the first 'period'
-       * EMA1 values, accumulated as EMA1 produces them.
-       */
-      tempReal = 0.0;
-      tempReal += prevEMA1;
-      i = optInTimePeriod - 1;
-      while( i-- > 0 ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevEMA1 = inReal[0];
+         today = 1;
+         while( today <= startIdx - lookbackEMA ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+         }
+         prevEMA2 = prevEMA1;
+      } else {
+         /* Seed EMA1 with a simple average of the first
+          * 'period' price bars.
+          */
+         today = startIdx - lookbackTotal;
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            tempReal += inReal[today++];
+         }
+         prevEMA1 = tempReal / optInTimePeriod;
+         /* Advance EMA1 alone through its unstable period, up to
+          * the bar where EMA2 seeding begins.
+          */
+         while( today <= startIdx - lookbackEMA ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+         }
+         /* Seed EMA2 with a simple average of the first 'period'
+          * EMA1 values, accumulated as EMA1 produces them.
+          */
+         tempReal = 0.0;
          tempReal += prevEMA1;
+         i = optInTimePeriod - 1;
+         while( i-- > 0 ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+            tempReal += prevEMA1;
+         }
+         prevEMA2 = tempReal / optInTimePeriod;
       }
-      prevEMA2 = tempReal / optInTimePeriod;
       /* Advance both EMA in lockstep through the unstable period
        * of EMA2, up to the first output bar.
        */
@@ -105975,6 +106749,7 @@ public final class Core {
  *  100626 KL,CC  Initial version (#479).
  *  101026 MF,CC  The EMA betas stay as the divide wrote them above a
  *                period of 2.
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -106216,59 +106991,108 @@ public final class Core {
       } else {
          rsiValue = 50.0;
       }
-      /* Warm-up. Feeds every RSI value before startIdx through the chain and
-       * leaves rsiValue holding startIdx's own. Nothing is emitted here: the
-       * first bar whose signal window is full is startIdx, by construction of
-       * the lookback.
+      /* The first-bar seed: each EMA starts on its feeder's first value where
+       * the default seeds it. The RSI keeps its own seed and window.
        */
-      while( rsiBar < startIdx ) {
-         if( nRsi >= skipRSI ) {
-            n1 = nRsi - skipRSI;
-            if( n1 < optInFirstPeriod ) {
-               sum1 = sum1 + rsiValue;
-               if( n1 == optInFirstPeriod - 1 ) {
-                  ema1 = sum1 / optInFirstPeriod;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         while( rsiBar < startIdx ) {
+            if( nRsi >= skipRSI ) {
+               n1 = nRsi - skipRSI;
+               if( n1 == 0 ) {
+                  ema1 = rsiValue;
+               } else {
+                  ema1 = Math.fma(beta1, ema1, k1 * rsiValue);
                }
-            } else {
-               ema1 = Math.fma(beta1, ema1, k1 * rsiValue);
+               if( n1 >= lookbackEMA1 ) {
+                  n2 = n1 - lookbackEMA1;
+                  if( n2 == 0 ) {
+                     ema2 = ema1;
+                  } else {
+                     ema2 = Math.fma(beta2, ema2, k2 * ema1);
+                  }
+                  if( n2 >= lookbackEMA2 ) {
+                     dsBuffer[dsBuffer_Idx] = ema2;
+                     sumSignal = sumSignal + ema2;
+                     dsBuffer_Idx++;
+                     if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
+                  }
+               }
             }
-            if( n1 >= lookbackEMA1 ) {
-               n2 = n1 - lookbackEMA1;
-               if( n2 < optInSecondPeriod ) {
-                  sum2 = sum2 + ema1;
-                  if( n2 == optInSecondPeriod - 1 ) {
-                     ema2 = sum2 / optInSecondPeriod;
+            nRsi = nRsi + 1;
+            tempValue1 = inReal[today];
+            today = today + 1;
+            tempValue2 = tempValue1 - prevValue;
+            prevValue = tempValue1;
+            prevLoss *= (double)(optInTimePeriod - 1);
+            prevGain *= (double)(optInTimePeriod - 1);
+            gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
+            prevGain += gainDelta;
+            prevLoss += gainDelta - tempValue2;
+            prevLoss *= invPeriod;
+            prevGain *= invPeriod;
+            tempValue1 = prevGain + prevLoss;
+            if( tempValue1 > 0.0 ) {
+               rsiValue = 100.0 * (prevGain / tempValue1);
+            } else {
+               rsiValue = 50.0;
+            }
+            rsiBar = rsiBar + 1;
+         }
+      } else {
+         /* Warm-up. Feeds every RSI value before startIdx through the chain and
+          * leaves rsiValue holding startIdx's own. Nothing is emitted here: the
+          * first bar whose signal window is full is startIdx, by construction of
+          * the lookback.
+          */
+         while( rsiBar < startIdx ) {
+            if( nRsi >= skipRSI ) {
+               n1 = nRsi - skipRSI;
+               if( n1 < optInFirstPeriod ) {
+                  sum1 = sum1 + rsiValue;
+                  if( n1 == optInFirstPeriod - 1 ) {
+                     ema1 = sum1 / optInFirstPeriod;
                   }
                } else {
-                  ema2 = Math.fma(beta2, ema2, k2 * ema1);
+                  ema1 = Math.fma(beta1, ema1, k1 * rsiValue);
                }
-               if( n2 >= lookbackEMA2 ) {
-                  dsBuffer[dsBuffer_Idx] = ema2;
-                  sumSignal = sumSignal + ema2;
-                  dsBuffer_Idx++;
-                  if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
+               if( n1 >= lookbackEMA1 ) {
+                  n2 = n1 - lookbackEMA1;
+                  if( n2 < optInSecondPeriod ) {
+                     sum2 = sum2 + ema1;
+                     if( n2 == optInSecondPeriod - 1 ) {
+                        ema2 = sum2 / optInSecondPeriod;
+                     }
+                  } else {
+                     ema2 = Math.fma(beta2, ema2, k2 * ema1);
+                  }
+                  if( n2 >= lookbackEMA2 ) {
+                     dsBuffer[dsBuffer_Idx] = ema2;
+                     sumSignal = sumSignal + ema2;
+                     dsBuffer_Idx++;
+                     if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
+                  }
                }
             }
+            nRsi = nRsi + 1;
+            tempValue1 = inReal[today];
+            today = today + 1;
+            tempValue2 = tempValue1 - prevValue;
+            prevValue = tempValue1;
+            prevLoss *= (double)(optInTimePeriod - 1);
+            prevGain *= (double)(optInTimePeriod - 1);
+            gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
+            prevGain += gainDelta;
+            prevLoss += gainDelta - tempValue2;
+            prevLoss *= invPeriod;
+            prevGain *= invPeriod;
+            tempValue1 = prevGain + prevLoss;
+            if( tempValue1 > 0.0 ) {
+               rsiValue = 100.0 * (prevGain / tempValue1);
+            } else {
+               rsiValue = 50.0;
+            }
+            rsiBar = rsiBar + 1;
          }
-         nRsi = nRsi + 1;
-         tempValue1 = inReal[today];
-         today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
-         prevValue = tempValue1;
-         prevLoss *= (double)(optInTimePeriod - 1);
-         prevGain *= (double)(optInTimePeriod - 1);
-         gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
-         tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
-            rsiValue = 100.0 * (prevGain / tempValue1);
-         } else {
-            rsiValue = 50.0;
-         }
-         rsiBar = rsiBar + 1;
       }
       /* The first output. Every stage is past its seed here, even at periods
        * 2/2/2/2, so the store below and the one in the stable loop are
@@ -106443,54 +107267,100 @@ public final class Core {
       } else {
          rsiValue = 50.0;
       }
-      while( rsiBar < startIdx ) {
-         if( nRsi >= skipRSI ) {
-            n1 = nRsi - skipRSI;
-            if( n1 < optInFirstPeriod ) {
-               sum1 = sum1 + rsiValue;
-               if( n1 == optInFirstPeriod - 1 ) {
-                  ema1 = sum1 / optInFirstPeriod;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         while( rsiBar < startIdx ) {
+            if( nRsi >= skipRSI ) {
+               n1 = nRsi - skipRSI;
+               if( n1 == 0 ) {
+                  ema1 = rsiValue;
+               } else {
+                  ema1 = Math.fma(beta1, ema1, k1 * rsiValue);
                }
-            } else {
-               ema1 = Math.fma(beta1, ema1, k1 * rsiValue);
+               if( n1 >= lookbackEMA1 ) {
+                  n2 = n1 - lookbackEMA1;
+                  if( n2 == 0 ) {
+                     ema2 = ema1;
+                  } else {
+                     ema2 = Math.fma(beta2, ema2, k2 * ema1);
+                  }
+                  if( n2 >= lookbackEMA2 ) {
+                     dsBuffer[dsBuffer_Idx] = ema2;
+                     sumSignal = sumSignal + ema2;
+                     dsBuffer_Idx++;
+                     if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
+                  }
+               }
             }
-            if( n1 >= lookbackEMA1 ) {
-               n2 = n1 - lookbackEMA1;
-               if( n2 < optInSecondPeriod ) {
-                  sum2 = sum2 + ema1;
-                  if( n2 == optInSecondPeriod - 1 ) {
-                     ema2 = sum2 / optInSecondPeriod;
+            nRsi = nRsi + 1;
+            tempValue1 = (double)inReal[today];
+            today = today + 1;
+            tempValue2 = tempValue1 - prevValue;
+            prevValue = tempValue1;
+            prevLoss *= (double)(optInTimePeriod - 1);
+            prevGain *= (double)(optInTimePeriod - 1);
+            gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
+            prevGain += gainDelta;
+            prevLoss += gainDelta - tempValue2;
+            prevLoss *= invPeriod;
+            prevGain *= invPeriod;
+            tempValue1 = prevGain + prevLoss;
+            if( tempValue1 > 0.0 ) {
+               rsiValue = 100.0 * (prevGain / tempValue1);
+            } else {
+               rsiValue = 50.0;
+            }
+            rsiBar = rsiBar + 1;
+         }
+      } else {
+         while( rsiBar < startIdx ) {
+            if( nRsi >= skipRSI ) {
+               n1 = nRsi - skipRSI;
+               if( n1 < optInFirstPeriod ) {
+                  sum1 = sum1 + rsiValue;
+                  if( n1 == optInFirstPeriod - 1 ) {
+                     ema1 = sum1 / optInFirstPeriod;
                   }
                } else {
-                  ema2 = Math.fma(beta2, ema2, k2 * ema1);
+                  ema1 = Math.fma(beta1, ema1, k1 * rsiValue);
                }
-               if( n2 >= lookbackEMA2 ) {
-                  dsBuffer[dsBuffer_Idx] = ema2;
-                  sumSignal = sumSignal + ema2;
-                  dsBuffer_Idx++;
-                  if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
+               if( n1 >= lookbackEMA1 ) {
+                  n2 = n1 - lookbackEMA1;
+                  if( n2 < optInSecondPeriod ) {
+                     sum2 = sum2 + ema1;
+                     if( n2 == optInSecondPeriod - 1 ) {
+                        ema2 = sum2 / optInSecondPeriod;
+                     }
+                  } else {
+                     ema2 = Math.fma(beta2, ema2, k2 * ema1);
+                  }
+                  if( n2 >= lookbackEMA2 ) {
+                     dsBuffer[dsBuffer_Idx] = ema2;
+                     sumSignal = sumSignal + ema2;
+                     dsBuffer_Idx++;
+                     if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
+                  }
                }
             }
+            nRsi = nRsi + 1;
+            tempValue1 = (double)inReal[today];
+            today = today + 1;
+            tempValue2 = tempValue1 - prevValue;
+            prevValue = tempValue1;
+            prevLoss *= (double)(optInTimePeriod - 1);
+            prevGain *= (double)(optInTimePeriod - 1);
+            gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
+            prevGain += gainDelta;
+            prevLoss += gainDelta - tempValue2;
+            prevLoss *= invPeriod;
+            prevGain *= invPeriod;
+            tempValue1 = prevGain + prevLoss;
+            if( tempValue1 > 0.0 ) {
+               rsiValue = 100.0 * (prevGain / tempValue1);
+            } else {
+               rsiValue = 50.0;
+            }
+            rsiBar = rsiBar + 1;
          }
-         nRsi = nRsi + 1;
-         tempValue1 = (double)inReal[today];
-         today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
-         prevValue = tempValue1;
-         prevLoss *= (double)(optInTimePeriod - 1);
-         prevGain *= (double)(optInTimePeriod - 1);
-         gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
-         tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
-            rsiValue = 100.0 * (prevGain / tempValue1);
-         } else {
-            rsiValue = 50.0;
-         }
-         rsiBar = rsiBar + 1;
       }
       ema1 = Math.fma(beta1, ema1, k1 * rsiValue);
       ema2 = Math.fma(beta2, ema2, k2 * ema1);
@@ -106547,7 +107417,7 @@ public final class Core {
     * <p><b>Notes</b>
     * <ul>
     * <li>Every stage is a function TA-Lib already ships, and the output is identical, bit for bit, to {@code TA_RSI} followed by two {@code TA_EMA} calls, a {@code TA_SMA} and a {@code TA_SUB}. That chain takes five calls and their intermediate buffers; this computes it in one pass without materialising them.</li>
-    * <li>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, and the second seeds on what the first publishes. {@code TA_SetUnstablePeriod} on either {@code TA_FUNC_UNST_RSI} or {@code TA_FUNC_UNST_EMA} discards more of that warm-up, and the EMA setting counts twice because there are two exponential stages. Implementations seeding each stage from a single first sample differ over the transient and agree once it decays.</li>
+    * <li>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, and the second seeds on what the first publishes. {@code TA_SetUnstablePeriod} on either {@code TA_FUNC_UNST_RSI} or {@code TA_FUNC_UNST_EMA} discards more of that warm-up, and the EMA setting counts twice because there are two exponential stages. Implementations seeding each stage from a single first sample differ over the transient and agree once it decays. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, each is seeded with the first value it is fed instead.</li>
     * <li>The degenerate reading is whatever {@code TA_RSI} answers when neither a gain nor a loss has been seen since the seed. Some other implementations answer 100 there and will disagree over that stretch.</li>
     * <li>The periods are independent: no ordering between the two smoothing periods is required or checked. Swapping them changes the outputs, most at the start: each average is seeded on its own inputs, and that difference decays to rounding level. A signal period of 1 would make the output identically zero, so the minimum is 2.</li>
     * </ul>
@@ -106629,7 +107499,7 @@ public final class Core {
     * <p><b>Notes</b>
     * <ul>
     * <li>Every stage is a function TA-Lib already ships, and the output is identical, bit for bit, to {@code TA_RSI} followed by two {@code TA_EMA} calls, a {@code TA_SMA} and a {@code TA_SUB}. That chain takes five calls and their intermediate buffers; this computes it in one pass without materialising them.</li>
-    * <li>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, and the second seeds on what the first publishes. {@code TA_SetUnstablePeriod} on either {@code TA_FUNC_UNST_RSI} or {@code TA_FUNC_UNST_EMA} discards more of that warm-up, and the EMA setting counts twice because there are two exponential stages. Implementations seeding each stage from a single first sample differ over the transient and agree once it decays.</li>
+    * <li>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, and the second seeds on what the first publishes. {@code TA_SetUnstablePeriod} on either {@code TA_FUNC_UNST_RSI} or {@code TA_FUNC_UNST_EMA} discards more of that warm-up, and the EMA setting counts twice because there are two exponential stages. Implementations seeding each stage from a single first sample differ over the transient and agree once it decays. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, each is seeded with the first value it is fed instead.</li>
     * <li>The degenerate reading is whatever {@code TA_RSI} answers when neither a gain nor a loss has been seen since the seed. Some other implementations answer 100 there and will disagree over that stretch.</li>
     * <li>The periods are independent: no ordering between the two smoothing periods is required or checked. Swapping them changes the outputs, most at the start: each average is seeded on its own inputs, and that difference decays to rounding level. A signal period of 1 would make the output identically zero, so the minimum is 2.</li>
     * </ul>
@@ -107090,59 +107960,108 @@ public final class Core {
       } else {
          rsiValue = 50.0;
       }
-      /* Warm-up. Feeds every RSI value before startIdx through the chain and
-       * leaves rsiValue holding startIdx's own. Nothing is emitted here: the
-       * first bar whose signal window is full is startIdx, by construction of
-       * the lookback.
+      /* The first-bar seed: each EMA starts on its feeder's first value where
+       * the default seeds it. The RSI keeps its own seed and window.
        */
-      while( rsiBar < startIdx ) {
-         if( nRsi >= skipRSI ) {
-            n1 = nRsi - skipRSI;
-            if( n1 < optInFirstPeriod ) {
-               sum1 = sum1 + rsiValue;
-               if( n1 == optInFirstPeriod - 1 ) {
-                  ema1 = sum1 / optInFirstPeriod;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         while( rsiBar < startIdx ) {
+            if( nRsi >= skipRSI ) {
+               n1 = nRsi - skipRSI;
+               if( n1 == 0 ) {
+                  ema1 = rsiValue;
+               } else {
+                  ema1 = Math.fma(beta1, ema1, k1 * rsiValue);
                }
-            } else {
-               ema1 = Math.fma(beta1, ema1, k1 * rsiValue);
+               if( n1 >= lookbackEMA1 ) {
+                  n2 = n1 - lookbackEMA1;
+                  if( n2 == 0 ) {
+                     ema2 = ema1;
+                  } else {
+                     ema2 = Math.fma(beta2, ema2, k2 * ema1);
+                  }
+                  if( n2 >= lookbackEMA2 ) {
+                     dsBuffer[dsBuffer_Idx] = ema2;
+                     sumSignal = sumSignal + ema2;
+                     dsBuffer_Idx++;
+                     if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
+                  }
+               }
             }
-            if( n1 >= lookbackEMA1 ) {
-               n2 = n1 - lookbackEMA1;
-               if( n2 < optInSecondPeriod ) {
-                  sum2 = sum2 + ema1;
-                  if( n2 == optInSecondPeriod - 1 ) {
-                     ema2 = sum2 / optInSecondPeriod;
+            nRsi = nRsi + 1;
+            tempValue1 = inReal[today];
+            today = today + 1;
+            tempValue2 = tempValue1 - prevValue;
+            prevValue = tempValue1;
+            prevLoss *= (double)(optInTimePeriod - 1);
+            prevGain *= (double)(optInTimePeriod - 1);
+            gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
+            prevGain += gainDelta;
+            prevLoss += gainDelta - tempValue2;
+            prevLoss *= invPeriod;
+            prevGain *= invPeriod;
+            tempValue1 = prevGain + prevLoss;
+            if( tempValue1 > 0.0 ) {
+               rsiValue = 100.0 * (prevGain / tempValue1);
+            } else {
+               rsiValue = 50.0;
+            }
+            rsiBar = rsiBar + 1;
+         }
+      } else {
+         /* Warm-up. Feeds every RSI value before startIdx through the chain and
+          * leaves rsiValue holding startIdx's own. Nothing is emitted here: the
+          * first bar whose signal window is full is startIdx, by construction of
+          * the lookback.
+          */
+         while( rsiBar < startIdx ) {
+            if( nRsi >= skipRSI ) {
+               n1 = nRsi - skipRSI;
+               if( n1 < optInFirstPeriod ) {
+                  sum1 = sum1 + rsiValue;
+                  if( n1 == optInFirstPeriod - 1 ) {
+                     ema1 = sum1 / optInFirstPeriod;
                   }
                } else {
-                  ema2 = Math.fma(beta2, ema2, k2 * ema1);
+                  ema1 = Math.fma(beta1, ema1, k1 * rsiValue);
                }
-               if( n2 >= lookbackEMA2 ) {
-                  dsBuffer[dsBuffer_Idx] = ema2;
-                  sumSignal = sumSignal + ema2;
-                  dsBuffer_Idx++;
-                  if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
+               if( n1 >= lookbackEMA1 ) {
+                  n2 = n1 - lookbackEMA1;
+                  if( n2 < optInSecondPeriod ) {
+                     sum2 = sum2 + ema1;
+                     if( n2 == optInSecondPeriod - 1 ) {
+                        ema2 = sum2 / optInSecondPeriod;
+                     }
+                  } else {
+                     ema2 = Math.fma(beta2, ema2, k2 * ema1);
+                  }
+                  if( n2 >= lookbackEMA2 ) {
+                     dsBuffer[dsBuffer_Idx] = ema2;
+                     sumSignal = sumSignal + ema2;
+                     dsBuffer_Idx++;
+                     if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
+                  }
                }
             }
+            nRsi = nRsi + 1;
+            tempValue1 = inReal[today];
+            today = today + 1;
+            tempValue2 = tempValue1 - prevValue;
+            prevValue = tempValue1;
+            prevLoss *= (double)(optInTimePeriod - 1);
+            prevGain *= (double)(optInTimePeriod - 1);
+            gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
+            prevGain += gainDelta;
+            prevLoss += gainDelta - tempValue2;
+            prevLoss *= invPeriod;
+            prevGain *= invPeriod;
+            tempValue1 = prevGain + prevLoss;
+            if( tempValue1 > 0.0 ) {
+               rsiValue = 100.0 * (prevGain / tempValue1);
+            } else {
+               rsiValue = 50.0;
+            }
+            rsiBar = rsiBar + 1;
          }
-         nRsi = nRsi + 1;
-         tempValue1 = inReal[today];
-         today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
-         prevValue = tempValue1;
-         prevLoss *= (double)(optInTimePeriod - 1);
-         prevGain *= (double)(optInTimePeriod - 1);
-         gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
-         tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
-            rsiValue = 100.0 * (prevGain / tempValue1);
-         } else {
-            rsiValue = 50.0;
-         }
-         rsiBar = rsiBar + 1;
       }
       /* The first output. Every stage is past its seed here, even at periods
        * 2/2/2/2, so the store below and the one in the stable loop are
@@ -109427,6 +110346,7 @@ public final class Core {
  *  MMDDYY BY   Description
  *  -------------------------------------------------------------------
  *  081226 KL   Initial version (#206).
+ *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -109574,21 +110494,29 @@ public final class Core {
          return RetCode.SUCCESS ;
       }
       outBegIdx.value = startIdx;
-      /* The first EMA value is a simple average of the first 'period' force
-       * values; it then seeds the recursion. This is ema.c's seeding applied
-       * to the force series rather than to the input array.
-       */
-      today = startIdx - lookbackTotal + 1;
-      prevClose = inClose[today - 1];
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         force = (inClose[today] - prevClose) * inVolume[today];
-         prevClose = inClose[today];
-         tempReal += force;
-         today = today + 1;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevClose = inClose[0];
+         force = (inClose[1] - prevClose) * inVolume[1];
+         prevClose = inClose[1];
+         prevMA = force;
+         today = 2;
+      } else {
+         /* The first EMA value is a simple average of the first 'period' force
+          * values; it then seeds the recursion. This is ema.c's seeding applied
+          * to the force series rather than to the input array.
+          */
+         today = startIdx - lookbackTotal + 1;
+         prevClose = inClose[today - 1];
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            force = (inClose[today] - prevClose) * inVolume[today];
+            prevClose = inClose[today];
+            tempReal += force;
+            today = today + 1;
+         }
+         prevMA = tempReal / optInTimePeriod;
       }
-      prevMA = tempReal / optInTimePeriod;
       while( today <= startIdx ) {
          force = (inClose[today] - prevClose) * inVolume[today];
          prevClose = inClose[today];
@@ -109668,17 +110596,25 @@ public final class Core {
          return RetCode.SUCCESS ;
       }
       outBegIdx.value = startIdx;
-      today = startIdx - lookbackTotal + 1;
-      prevClose = (double)inClose[today - 1];
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         force = ((double)inClose[today] - prevClose) * (double)inVolume[today];
-         prevClose = (double)inClose[today];
-         tempReal += force;
-         today = today + 1;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevClose = (double)inClose[0];
+         force = ((double)inClose[1] - prevClose) * (double)inVolume[1];
+         prevClose = (double)inClose[1];
+         prevMA = force;
+         today = 2;
+      } else {
+         today = startIdx - lookbackTotal + 1;
+         prevClose = (double)inClose[today - 1];
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            force = ((double)inClose[today] - prevClose) * (double)inVolume[today];
+            prevClose = (double)inClose[today];
+            tempReal += force;
+            today = today + 1;
+         }
+         prevMA = tempReal / optInTimePeriod;
       }
-      prevMA = tempReal / optInTimePeriod;
       while( today <= startIdx ) {
          force = ((double)inClose[today] - prevClose) * (double)inVolume[today];
          prevClose = (double)inClose[today];
@@ -110188,21 +111124,29 @@ public final class Core {
           * not keep the sign of a -0.0 force: a down bar on zero volume.
           */
          outBegIdx.value = startIdx;
-         /* The first EMA value is a simple average of the first 'period' force
-          * values; it then seeds the recursion. This is ema.c's seeding applied
-          * to the force series rather than to the input array.
-          */
-         today = startIdx - lookbackTotal + 1;
-         prevClose = inClose[today - 1];
-         i = optInTimePeriod;
-         tempReal = 0.0;
-         while( i-- > 0 ) {
-            force = (inClose[today] - prevClose) * inVolume[today];
-            prevClose = inClose[today];
-            tempReal += force;
-            today = today + 1;
+         if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+            prevClose = inClose[0];
+            force = (inClose[1] - prevClose) * inVolume[1];
+            prevClose = inClose[1];
+            prevMA = force;
+            today = 2;
+         } else {
+            /* The first EMA value is a simple average of the first 'period' force
+             * values; it then seeds the recursion. This is ema.c's seeding applied
+             * to the force series rather than to the input array.
+             */
+            today = startIdx - lookbackTotal + 1;
+            prevClose = inClose[today - 1];
+            i = optInTimePeriod;
+            tempReal = 0.0;
+            while( i-- > 0 ) {
+               force = (inClose[today] - prevClose) * inVolume[today];
+               prevClose = inClose[today];
+               tempReal += force;
+               today = today + 1;
+            }
+            prevMA = tempReal / optInTimePeriod;
          }
-         prevMA = tempReal / optInTimePeriod;
          while( today <= startIdx ) {
             force = (inClose[today] - prevClose) * inVolume[today];
             prevClose = inClose[today];
@@ -110323,6 +111267,7 @@ public final class Core {
  *  052603 MF   Adapt code to compile with .NET Managed C++
  *  080926 MF,CC Explicit no-smoothing copy at a period of 1.
  *  081026 MF,CC Fold the internal variant into EMA (issue #183).
+ *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -110451,13 +111396,19 @@ public final class Core {
       }
       outBegIdx.value = startIdx;
       /* Do the EMA calculation using tight loops. */
-      today = startIdx - lookbackTotal;
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         tempReal += inReal[today++];
+      /* The first-bar seed does not move with startIdx. */
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevMA = inReal[0];
+         today = 1;
+      } else {
+         today = startIdx - lookbackTotal;
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            tempReal += inReal[today++];
+         }
+         prevMA = tempReal / optInTimePeriod;
       }
-      prevMA = tempReal / optInTimePeriod;
       while( today <= startIdx ) {
          prevMA = Math.fma(emaBeta, prevMA, optInK_1 * inReal[today++]);
       }
@@ -110522,13 +111473,18 @@ public final class Core {
          return RetCode.SUCCESS ;
       }
       outBegIdx.value = startIdx;
-      today = startIdx - lookbackTotal;
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         tempReal += (double)inReal[today++];
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevMA = (double)inReal[0];
+         today = 1;
+      } else {
+         today = startIdx - lookbackTotal;
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            tempReal += (double)inReal[today++];
+         }
+         prevMA = tempReal / optInTimePeriod;
       }
-      prevMA = tempReal / optInTimePeriod;
       while( today <= startIdx ) {
          prevMA = Math.fma(emaBeta, prevMA, optInK_1 * (double)inReal[today++]);
       }
@@ -110917,13 +111873,19 @@ public final class Core {
       }
       outBegIdx.value = startIdx;
       /* Do the EMA calculation using tight loops. */
-      today = startIdx - lookbackTotal;
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         tempReal += inReal[today++];
+      /* The first-bar seed does not move with startIdx. */
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevMA = inReal[0];
+         today = 1;
+      } else {
+         today = startIdx - lookbackTotal;
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            tempReal += inReal[today++];
+         }
+         prevMA = tempReal / optInTimePeriod;
       }
-      prevMA = tempReal / optInTimePeriod;
       while( today <= startIdx ) {
          prevMA = Math.fma(emaBeta, prevMA, optInK_1 * inReal[today++]);
       }
@@ -112830,6 +113792,7 @@ public final class Core {
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  090626 KL     First version (issue #361).
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -112966,14 +113929,19 @@ public final class Core {
       if( beta < 0.5 ) {
          beta = 1.0 - k;
       }
-      /* Seed: ema.c's DEFAULT arm, op for op. */
-      today = startIdx - lookbackTotal;
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         tempReal += inClose[today++];
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevMA = inClose[0];
+         today = 1;
+      } else {
+         /* Seed: ema.c's DEFAULT arm, op for op. */
+         today = startIdx - lookbackTotal;
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            tempReal += inClose[today++];
+         }
+         prevMA = tempReal / optInTimePeriod;
       }
-      prevMA = tempReal / optInTimePeriod;
       /* The warm-up also consumes the EMA unstable period. */
       while( today <= startIdx ) {
          prevMA = Math.fma(beta, prevMA, k * inClose[today++]);
@@ -113066,13 +114034,18 @@ public final class Core {
       if( beta < 0.5 ) {
          beta = 1.0 - k;
       }
-      today = startIdx - lookbackTotal;
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         tempReal += (double)inClose[today++];
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevMA = (double)inClose[0];
+         today = 1;
+      } else {
+         today = startIdx - lookbackTotal;
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            tempReal += (double)inClose[today++];
+         }
+         prevMA = tempReal / optInTimePeriod;
       }
-      prevMA = tempReal / optInTimePeriod;
       while( today <= startIdx ) {
          prevMA = Math.fma(beta, prevMA, k * (double)inClose[today++]);
       }
@@ -113588,14 +114561,19 @@ public final class Core {
          if( beta < 0.5 ) {
             beta = 1.0 - k;
          }
-         /* Seed: ema.c's DEFAULT arm, op for op. */
-         today = startIdx - lookbackTotal;
-         i = optInTimePeriod;
-         tempReal = 0.0;
-         while( i-- > 0 ) {
-            tempReal += inClose[today++];
+         if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+            prevMA = inClose[0];
+            today = 1;
+         } else {
+            /* Seed: ema.c's DEFAULT arm, op for op. */
+            today = startIdx - lookbackTotal;
+            i = optInTimePeriod;
+            tempReal = 0.0;
+            while( i-- > 0 ) {
+               tempReal += inClose[today++];
+            }
+            prevMA = tempReal / optInTimePeriod;
          }
-         prevMA = tempReal / optInTimePeriod;
          /* The warm-up also consumes the EMA unstable period. */
          while( today <= startIdx ) {
             prevMA = Math.fma(beta, prevMA, k * inClose[today++]);
@@ -114531,10 +115509,10 @@ public final class Core {
     * position in its rolling channel into a near-normal distribution. Extreme
     * values become rare and turning points sharp, where a plain channel
     * position spends much of its time pinned near the edges. The output is
-    * centred on zero and stays within ±7.6: the smoothed position is limited to
-    * ±0.999 before the transform. A peak or trough marks a likely turn, and the
-    * Fisher line crossing its Trigger, the same line one bar later, is the
-    * author's entry signal.
+    * centred on zero and stays within about ±7.6: the smoothed position is
+    * limited to ±0.999 before the transform. A peak or trough marks a likely
+    * turn, and the Fisher line crossing its Trigger, the same line one bar
+    * later, is the author's entry signal.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/fisher">ta-lib.org/functions/fisher</a>.
     * <p><b>Notes</b>
@@ -114607,10 +115585,10 @@ public final class Core {
     * position in its rolling channel into a near-normal distribution. Extreme
     * values become rare and turning points sharp, where a plain channel
     * position spends much of its time pinned near the edges. The output is
-    * centred on zero and stays within ±7.6: the smoothed position is limited to
-    * ±0.999 before the transform. A peak or trough marks a likely turn, and the
-    * Fisher line crossing its Trigger, the same line one bar later, is the
-    * author's entry signal.
+    * centred on zero and stays within about ±7.6: the smoothed position is
+    * limited to ±0.999 before the transform. A peak or trough marks a likely
+    * turn, and the Fisher line crossing its Trigger, the same line one bar
+    * later, is the author's entry signal.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/fisher">ta-lib.org/functions/fisher</a>.
     * <p><b>Notes</b>
@@ -139564,6 +140542,7 @@ public final class Core {
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  083126 MF,CC  First version (issue #273).
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -139703,13 +140682,21 @@ public final class Core {
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
       }
-      /* Each leg is entered at its OWN lookback, so each is the shipped function
-       * over this range and nothing here over-warms the shorter one: a caller who
+      /* Each leg is the shipped function over this range, so nothing here
+       * over-warms the shorter one: a caller who
        * wants the band converged sets TA_FUNC_UNST_ATR, exactly as they would when
        * calling TA_ATR directly. The typical price is a derived input, so it is
        * materialized only over the window the moving average reads.
        */
-      tpStartIdx = startIdx - emaLookback;
+      /* The first-bar seed: the typical price starts on bar 0 so the moving
+       * average seeds there, and is entered at startIdx itself.
+       */
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         tpStartIdx = 0;
+         emaLookback = startIdx;
+      } else {
+         tpStartIdx = startIdx - emaLookback;
+      }
       tempTP = new double[(int)((endIdx - tpStartIdx + 1) * 1)];
       tempATR = new double[(int)((endIdx - startIdx + 1) * 1)];
       OutRange _xr0 = typprice(tpStartIdx, endIdx, inHigh, inLow, inClose, tempTP);
@@ -139723,8 +140710,8 @@ public final class Core {
       tempBegIdx.value = _xr1.begIdx();
       tempNbElement.value = _xr1.count();
       retCode = RetCode.SUCCESS;
-      /* tempTP is bar-tpStartIdx relative, so entering the moving average at its
-       * own lookback puts its first output on startIdx, where the ATR's already is.
+      /* tempTP is bar-tpStartIdx relative, where startIdx is emaLookback under
+       * either seed: the moving average's first output lands where the ATR's is.
        */
       OutRange _xr2 = ema(emaLookback, endIdx - tpStartIdx, tempTP, optInTimePeriod, outRealMiddleBand);
       outBegIdx.value = _xr2.begIdx();
@@ -139802,7 +140789,12 @@ public final class Core {
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
       }
-      tpStartIdx = startIdx - emaLookback;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         tpStartIdx = 0;
+         emaLookback = startIdx;
+      } else {
+         tpStartIdx = startIdx - emaLookback;
+      }
       tempTP = new double[(int)((endIdx - tpStartIdx + 1) * 1)];
       tempATR = new double[(int)((endIdx - startIdx + 1) * 1)];
       OutRange _xr0 = typprice(tpStartIdx, endIdx, inHigh, inLow, inClose, tempTP);
@@ -140299,13 +141291,21 @@ public final class Core {
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
       }
-      /* Each leg is entered at its OWN lookback, so each is the shipped function
-       * over this range and nothing here over-warms the shorter one: a caller who
+      /* Each leg is the shipped function over this range, so nothing here
+       * over-warms the shorter one: a caller who
        * wants the band converged sets TA_FUNC_UNST_ATR, exactly as they would when
        * calling TA_ATR directly. The typical price is a derived input, so it is
        * materialized only over the window the moving average reads.
        */
-      tpStartIdx = startIdx - emaLookback;
+      /* The first-bar seed: the typical price starts on bar 0 so the moving
+       * average seeds there, and is entered at startIdx itself.
+       */
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         tpStartIdx = 0;
+         emaLookback = startIdx;
+      } else {
+         tpStartIdx = startIdx - emaLookback;
+      }
       tempTP = new double[(int)((endIdx - tpStartIdx + 1) * 1)];
       tempATR = new double[(int)((endIdx - startIdx + 1) * 1)];
       /* Sub-stream 0: typprice over `inHigh, inLow, inClose`, warmed from bar 0 up to the
@@ -140321,8 +141321,8 @@ public final class Core {
       AtrStream sub1 = atrOpenAndFillInternal(inHigh, inLow, inClose, startIdx, optInATRPeriod, tempBegIdx, tempNbElement, tempATR);
       retCode = RetCode.SUCCESS;
       lagNb1 = tempNbElement.value;
-      /* tempTP is bar-tpStartIdx relative, so entering the moving average at its
-       * own lookback puts its first output on startIdx, where the ATR's already is.
+      /* tempTP is bar-tpStartIdx relative, where startIdx is emaLookback under
+       * either seed: the moving average's first output lands where the ATR's is.
        */
       /* Sub-stream 2: ema over `tempTP`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
@@ -143207,6 +144207,7 @@ public final class Core {
  *  100126 MF,CC  First version (#491).
  *  101126 MF,CC  Each lookback is asked once per call (#522).
  *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -143417,6 +144418,10 @@ public final class Core {
       int lookbackSignal = 0;
       int lookbackMA = 0;
       int sigStart = 0;
+      int rocStart1 = 0;
+      int rocStart2 = 0;
+      int rocStart3 = 0;
+      int rocStart4 = 0;
       int lookbackMA1 = 0;
       int lookbackMA2 = 0;
       int lookbackMA3 = 0;
@@ -143549,44 +144554,59 @@ public final class Core {
       if( lookbackMA4 > lookbackMA ) {
          lookbackMA = lookbackMA4;
       }
-      tempInteger = endIdx - sigStart + 1 + lookbackMA;
+      /* The first-bar seed: each rate of change starts on its first bar, so
+       * each leg average seeds there and is entered at sigStart.
+       */
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         rocStart1 = optInROC1Period;
+         rocStart2 = optInROC2Period;
+         rocStart3 = optInROC3Period;
+         rocStart4 = optInROC4Period;
+         tempInteger = endIdx + 1;
+      } else {
+         rocStart1 = sigStart - lookbackMA1;
+         rocStart2 = sigStart - lookbackMA2;
+         rocStart3 = sigStart - lookbackMA3;
+         rocStart4 = sigStart - lookbackMA4;
+         tempInteger = endIdx - sigStart + 1 + lookbackMA;
+      }
       kstBuffer = new double[(int)(tempInteger * 1)];
       tempBuffer = new double[(int)(tempInteger * 1)];
-      OutRange _xr0 = roc(sigStart - lookbackMA1, endIdx, inReal, optInROC1Period, kstBuffer);
+      OutRange _xr0 = roc(rocStart1, endIdx, inReal, optInROC1Period, kstBuffer);
       tempBegIdx.value = _xr0.begIdx();
       rocNb.value = _xr0.count();
       retCode = RetCode.SUCCESS;
-      OutRange _xr1 = ma(0, rocNb.value - 1, kstBuffer, optInMA1Period, optInROCMAType, kstBuffer);
+      OutRange _xr1 = ma(sigStart - rocStart1, rocNb.value - 1, kstBuffer, optInMA1Period, optInROCMAType, kstBuffer);
       tempBegIdx.value = _xr1.begIdx();
       kstNb.value = _xr1.count();
       retCode = RetCode.SUCCESS;
-      OutRange _xr2 = roc(sigStart - lookbackMA2, endIdx, inReal, optInROC2Period, tempBuffer);
+      OutRange _xr2 = roc(rocStart2, endIdx, inReal, optInROC2Period, tempBuffer);
       tempBegIdx.value = _xr2.begIdx();
       rocNb.value = _xr2.count();
       retCode = RetCode.SUCCESS;
-      OutRange _xr3 = ma(0, rocNb.value - 1, tempBuffer, optInMA2Period, optInROCMAType, tempBuffer);
+      OutRange _xr3 = ma(sigStart - rocStart2, rocNb.value - 1, tempBuffer, optInMA2Period, optInROCMAType, tempBuffer);
       tempBegIdx.value = _xr3.begIdx();
       legNb.value = _xr3.count();
       retCode = RetCode.SUCCESS;
       for( i = 0; i < kstNb.value; i += 1 ) {
          kstBuffer[i] = Math.fma(2.0, tempBuffer[i], kstBuffer[i]);
       }
-      OutRange _xr4 = roc(sigStart - lookbackMA3, endIdx, inReal, optInROC3Period, tempBuffer);
+      OutRange _xr4 = roc(rocStart3, endIdx, inReal, optInROC3Period, tempBuffer);
       tempBegIdx.value = _xr4.begIdx();
       rocNb.value = _xr4.count();
       retCode = RetCode.SUCCESS;
-      OutRange _xr5 = ma(0, rocNb.value - 1, tempBuffer, optInMA3Period, optInROCMAType, tempBuffer);
+      OutRange _xr5 = ma(sigStart - rocStart3, rocNb.value - 1, tempBuffer, optInMA3Period, optInROCMAType, tempBuffer);
       tempBegIdx.value = _xr5.begIdx();
       legNb.value = _xr5.count();
       retCode = RetCode.SUCCESS;
       for( i = 0; i < kstNb.value; i += 1 ) {
          kstBuffer[i] = Math.fma(3.0, tempBuffer[i], kstBuffer[i]);
       }
-      OutRange _xr6 = roc(sigStart - lookbackMA4, endIdx, inReal, optInROC4Period, tempBuffer);
+      OutRange _xr6 = roc(rocStart4, endIdx, inReal, optInROC4Period, tempBuffer);
       tempBegIdx.value = _xr6.begIdx();
       rocNb.value = _xr6.count();
       retCode = RetCode.SUCCESS;
-      OutRange _xr7 = ma(0, rocNb.value - 1, tempBuffer, optInMA4Period, optInROCMAType, tempBuffer);
+      OutRange _xr7 = ma(sigStart - rocStart4, rocNb.value - 1, tempBuffer, optInMA4Period, optInROCMAType, tempBuffer);
       tempBegIdx.value = _xr7.begIdx();
       legNb.value = _xr7.count();
       retCode = RetCode.SUCCESS;
@@ -143629,6 +144649,10 @@ public final class Core {
       int lookbackSignal = 0;
       int lookbackMA = 0;
       int sigStart = 0;
+      int rocStart1 = 0;
+      int rocStart2 = 0;
+      int rocStart3 = 0;
+      int rocStart4 = 0;
       int lookbackMA1 = 0;
       int lookbackMA2 = 0;
       int lookbackMA3 = 0;
@@ -143753,44 +144777,56 @@ public final class Core {
       if( lookbackMA4 > lookbackMA ) {
          lookbackMA = lookbackMA4;
       }
-      tempInteger = endIdx - sigStart + 1 + lookbackMA;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         rocStart1 = optInROC1Period;
+         rocStart2 = optInROC2Period;
+         rocStart3 = optInROC3Period;
+         rocStart4 = optInROC4Period;
+         tempInteger = endIdx + 1;
+      } else {
+         rocStart1 = sigStart - lookbackMA1;
+         rocStart2 = sigStart - lookbackMA2;
+         rocStart3 = sigStart - lookbackMA3;
+         rocStart4 = sigStart - lookbackMA4;
+         tempInteger = endIdx - sigStart + 1 + lookbackMA;
+      }
       kstBuffer = new double[(int)(tempInteger * 1)];
       tempBuffer = new double[(int)(tempInteger * 1)];
-      OutRange _xr0 = roc(sigStart - lookbackMA1, endIdx, inReal, optInROC1Period, kstBuffer);
+      OutRange _xr0 = roc(rocStart1, endIdx, inReal, optInROC1Period, kstBuffer);
       tempBegIdx.value = _xr0.begIdx();
       rocNb.value = _xr0.count();
       retCode = RetCode.SUCCESS;
-      OutRange _xr1 = ma(0, rocNb.value - 1, kstBuffer, optInMA1Period, optInROCMAType, kstBuffer);
+      OutRange _xr1 = ma(sigStart - rocStart1, rocNb.value - 1, kstBuffer, optInMA1Period, optInROCMAType, kstBuffer);
       tempBegIdx.value = _xr1.begIdx();
       kstNb.value = _xr1.count();
       retCode = RetCode.SUCCESS;
-      OutRange _xr2 = roc(sigStart - lookbackMA2, endIdx, inReal, optInROC2Period, tempBuffer);
+      OutRange _xr2 = roc(rocStart2, endIdx, inReal, optInROC2Period, tempBuffer);
       tempBegIdx.value = _xr2.begIdx();
       rocNb.value = _xr2.count();
       retCode = RetCode.SUCCESS;
-      OutRange _xr3 = ma(0, rocNb.value - 1, tempBuffer, optInMA2Period, optInROCMAType, tempBuffer);
+      OutRange _xr3 = ma(sigStart - rocStart2, rocNb.value - 1, tempBuffer, optInMA2Period, optInROCMAType, tempBuffer);
       tempBegIdx.value = _xr3.begIdx();
       legNb.value = _xr3.count();
       retCode = RetCode.SUCCESS;
       for( i = 0; i < kstNb.value; i += 1 ) {
          kstBuffer[i] = Math.fma(2.0, tempBuffer[i], kstBuffer[i]);
       }
-      OutRange _xr4 = roc(sigStart - lookbackMA3, endIdx, inReal, optInROC3Period, tempBuffer);
+      OutRange _xr4 = roc(rocStart3, endIdx, inReal, optInROC3Period, tempBuffer);
       tempBegIdx.value = _xr4.begIdx();
       rocNb.value = _xr4.count();
       retCode = RetCode.SUCCESS;
-      OutRange _xr5 = ma(0, rocNb.value - 1, tempBuffer, optInMA3Period, optInROCMAType, tempBuffer);
+      OutRange _xr5 = ma(sigStart - rocStart3, rocNb.value - 1, tempBuffer, optInMA3Period, optInROCMAType, tempBuffer);
       tempBegIdx.value = _xr5.begIdx();
       legNb.value = _xr5.count();
       retCode = RetCode.SUCCESS;
       for( i = 0; i < kstNb.value; i += 1 ) {
          kstBuffer[i] = Math.fma(3.0, tempBuffer[i], kstBuffer[i]);
       }
-      OutRange _xr6 = roc(sigStart - lookbackMA4, endIdx, inReal, optInROC4Period, tempBuffer);
+      OutRange _xr6 = roc(rocStart4, endIdx, inReal, optInROC4Period, tempBuffer);
       tempBegIdx.value = _xr6.begIdx();
       rocNb.value = _xr6.count();
       retCode = RetCode.SUCCESS;
-      OutRange _xr7 = ma(0, rocNb.value - 1, tempBuffer, optInMA4Period, optInROCMAType, tempBuffer);
+      OutRange _xr7 = ma(sigStart - rocStart4, rocNb.value - 1, tempBuffer, optInMA4Period, optInROCMAType, tempBuffer);
       tempBegIdx.value = _xr7.begIdx();
       legNb.value = _xr7.count();
       retCode = RetCode.SUCCESS;
@@ -144297,6 +145333,10 @@ public final class Core {
       int lookbackSignal = 0;
       int lookbackMA = 0;
       int sigStart = 0;
+      int rocStart1 = 0;
+      int rocStart2 = 0;
+      int rocStart3 = 0;
+      int rocStart4 = 0;
       int lookbackMA1 = 0;
       int lookbackMA2 = 0;
       int lookbackMA3 = 0;
@@ -144440,28 +145480,43 @@ public final class Core {
       if( lookbackMA4 > lookbackMA ) {
          lookbackMA = lookbackMA4;
       }
-      tempInteger = endIdx - sigStart + 1 + lookbackMA;
+      /* The first-bar seed: each rate of change starts on its first bar, so
+       * each leg average seeds there and is entered at sigStart.
+       */
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         rocStart1 = optInROC1Period;
+         rocStart2 = optInROC2Period;
+         rocStart3 = optInROC3Period;
+         rocStart4 = optInROC4Period;
+         tempInteger = endIdx + 1;
+      } else {
+         rocStart1 = sigStart - lookbackMA1;
+         rocStart2 = sigStart - lookbackMA2;
+         rocStart3 = sigStart - lookbackMA3;
+         rocStart4 = sigStart - lookbackMA4;
+         tempInteger = endIdx - sigStart + 1 + lookbackMA;
+      }
       kstBuffer = new double[(int)(tempInteger * 1)];
       tempBuffer = new double[(int)(tempInteger * 1)];
       /* Sub-stream 0: roc over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
-      RocStream sub0 = rocOpenAndFillInternal(inReal, sigStart - lookbackMA1, optInROC1Period, tempBegIdx, rocNb, kstBuffer);
+      RocStream sub0 = rocOpenAndFillInternal(inReal, rocStart1, optInROC1Period, tempBegIdx, rocNb, kstBuffer);
       retCode = RetCode.SUCCESS;
       /* Sub-stream 1: ma over `kstBuffer`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
-      MaStream sub1 = maOpenInternal(java.util.Arrays.copyOfRange(kstBuffer, 0, (rocNb.value - 1) + 1), 0, optInMA1Period, optInROCMAType);
-      OutRange _xr0 = ma(0, rocNb.value - 1, kstBuffer, optInMA1Period, optInROCMAType, kstBuffer);
+      MaStream sub1 = maOpenInternal(java.util.Arrays.copyOfRange(kstBuffer, 0, (rocNb.value - 1) + 1), sigStart - rocStart1, optInMA1Period, optInROCMAType);
+      OutRange _xr0 = ma(sigStart - rocStart1, rocNb.value - 1, kstBuffer, optInMA1Period, optInROCMAType, kstBuffer);
       tempBegIdx.value = _xr0.begIdx();
       kstNb.value = _xr0.count();
       retCode = RetCode.SUCCESS;
       /* Sub-stream 2: roc over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
-      RocStream sub2 = rocOpenAndFillInternal(inReal, sigStart - lookbackMA2, optInROC2Period, tempBegIdx, rocNb, tempBuffer);
+      RocStream sub2 = rocOpenAndFillInternal(inReal, rocStart2, optInROC2Period, tempBegIdx, rocNb, tempBuffer);
       retCode = RetCode.SUCCESS;
       /* Sub-stream 3: ma over `tempBuffer`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
-      MaStream sub3 = maOpenInternal(java.util.Arrays.copyOfRange(tempBuffer, 0, (rocNb.value - 1) + 1), 0, optInMA2Period, optInROCMAType);
-      OutRange _xr1 = ma(0, rocNb.value - 1, tempBuffer, optInMA2Period, optInROCMAType, tempBuffer);
+      MaStream sub3 = maOpenInternal(java.util.Arrays.copyOfRange(tempBuffer, 0, (rocNb.value - 1) + 1), sigStart - rocStart2, optInMA2Period, optInROCMAType);
+      OutRange _xr1 = ma(sigStart - rocStart2, rocNb.value - 1, tempBuffer, optInMA2Period, optInROCMAType, tempBuffer);
       tempBegIdx.value = _xr1.begIdx();
       legNb.value = _xr1.count();
       retCode = RetCode.SUCCESS;
@@ -144477,12 +145532,12 @@ public final class Core {
       }
       /* Sub-stream 4: roc over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
-      RocStream sub4 = rocOpenAndFillInternal(inReal, sigStart - lookbackMA3, optInROC3Period, tempBegIdx, rocNb, tempBuffer);
+      RocStream sub4 = rocOpenAndFillInternal(inReal, rocStart3, optInROC3Period, tempBegIdx, rocNb, tempBuffer);
       retCode = RetCode.SUCCESS;
       /* Sub-stream 5: ma over `tempBuffer`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
-      MaStream sub5 = maOpenInternal(java.util.Arrays.copyOfRange(tempBuffer, 0, (rocNb.value - 1) + 1), 0, optInMA3Period, optInROCMAType);
-      OutRange _xr2 = ma(0, rocNb.value - 1, tempBuffer, optInMA3Period, optInROCMAType, tempBuffer);
+      MaStream sub5 = maOpenInternal(java.util.Arrays.copyOfRange(tempBuffer, 0, (rocNb.value - 1) + 1), sigStart - rocStart3, optInMA3Period, optInROCMAType);
+      OutRange _xr2 = ma(sigStart - rocStart3, rocNb.value - 1, tempBuffer, optInMA3Period, optInROCMAType, tempBuffer);
       tempBegIdx.value = _xr2.begIdx();
       legNb.value = _xr2.count();
       retCode = RetCode.SUCCESS;
@@ -144498,12 +145553,12 @@ public final class Core {
       }
       /* Sub-stream 6: roc over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
-      RocStream sub6 = rocOpenAndFillInternal(inReal, sigStart - lookbackMA4, optInROC4Period, tempBegIdx, rocNb, tempBuffer);
+      RocStream sub6 = rocOpenAndFillInternal(inReal, rocStart4, optInROC4Period, tempBegIdx, rocNb, tempBuffer);
       retCode = RetCode.SUCCESS;
       /* Sub-stream 7: ma over `tempBuffer`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
-      MaStream sub7 = maOpenInternal(java.util.Arrays.copyOfRange(tempBuffer, 0, (rocNb.value - 1) + 1), 0, optInMA4Period, optInROCMAType);
-      OutRange _xr3 = ma(0, rocNb.value - 1, tempBuffer, optInMA4Period, optInROCMAType, tempBuffer);
+      MaStream sub7 = maOpenInternal(java.util.Arrays.copyOfRange(tempBuffer, 0, (rocNb.value - 1) + 1), sigStart - rocStart4, optInMA4Period, optInROCMAType);
+      OutRange _xr3 = ma(sigStart - rocStart4, rocNb.value - 1, tempBuffer, optInMA4Period, optInROCMAType, tempBuffer);
       tempBegIdx.value = _xr3.begIdx();
       legNb.value = _xr3.count();
       retCode = RetCode.SUCCESS;
@@ -154218,6 +155273,7 @@ public final class Core {
  *                signal line and the histogram in a single lockstep
  *                pass (bit-exact, no temporary buffers).
  *  080926 MF,CC  Explicit no-smoothing signal at a signal period of 1.
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -154418,67 +155474,84 @@ public final class Core {
        * The arithmetic order below is the bit-exactness contract
        * (do not reorder or fuse operations):
        *  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
-       *  - Each EMA is seeded with the sum of its first 'period'
+       *  - Each EMA's default seed is the sum of its first 'period'
        *    inputs, accumulated from 0.0 in input order, divided by
-       *    the period. The signal EMA is seeded the same way from the
+       *    the period. The signal EMA's is formed the same way from the
        *    first 'signal period' MACD-line values.
        *
        * In-place (an output == inReal) is supported: outputs at
        * [outIdx] are written only after inReal[startIdx+outIdx] was
        * read.
        */
-      /* Seed each price EMA with a simple average of its first
-       * 'period' price bars, each window placed by that EMA's own
-       * lookback, so that the line is TA_EMA(fast) - TA_EMA(slow) bit
-       * for bit. The slow EMA then runs alone to the end of the fast
-       * window.
-       *
-       * ema_lookback(n) - n must never decrease as n grows: a fast
-       * window ending before the slow one would skip bars of the fast
-       * EMA, and one starting before it would read below the lookback.
+      /* The first-bar seed does not move with startIdx: both price EMA
+       * start on inReal[0], the signal EMA on the first MACD-line value of
+       * the call.
        */
-      today = startIdx - lookbackTotal;
-      tempReal = 0.0;
-      i = optInSlowPeriod;
-      while( i-- > 0 ) {
-         tempReal += inReal[today++];
-      }
-      prevSlow = tempReal / optInSlowPeriod;
-      fastToday = startIdx - lookbackTotal + (lookbackSlow - emaLookback(optInFastPeriod));
-      prevFast = 0.0;
-      i = optInFastPeriod;
-      while( i-- > 0 ) {
-         prevFast += inReal[fastToday++];
-      }
-      prevFast = prevFast / optInFastPeriod;
-      while( today < fastToday ) {
-         tempReal = inReal[today++];
-         prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
-      }
-      /* Advance both EMA through their unstable period, up to the
-       * first MACD-line bar.
-       */
-      while( today <= startIdx - lookbackSignal ) {
-         tempReal = inReal[today++];
-         prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
-         prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
-      }
-      macdValue = prevFast - prevSlow;
-      /* Seed the signal EMA with a simple average of the first
-       * 'signal period' MACD-line values, accumulated as they are
-       * produced.
-       */
-      prevSignal = 0.0;
-      prevSignal += macdValue;
-      i = optInSignalPeriod - 1;
-      while( i-- > 0 ) {
-         tempReal = inReal[today++];
-         prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
-         prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevFast = inReal[0];
+         prevSlow = inReal[0];
+         today = 1;
+         while( today <= startIdx - lookbackSignal ) {
+            tempReal = inReal[today++];
+            prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+         }
          macdValue = prevFast - prevSlow;
+         prevSignal = macdValue;
+      } else {
+         /* Seed each price EMA with a simple average of its first
+          * 'period' price bars, each window placed by that EMA's own
+          * lookback, so that the line is TA_EMA(fast) - TA_EMA(slow) bit
+          * for bit. The slow EMA then runs alone to the end of the fast
+          * window.
+          *
+          * ema_lookback(n) - n must never decrease as n grows: a fast
+          * window ending before the slow one would skip bars of the fast
+          * EMA, and one starting before it would read below the lookback.
+          */
+         today = startIdx - lookbackTotal;
+         tempReal = 0.0;
+         i = optInSlowPeriod;
+         while( i-- > 0 ) {
+            tempReal += inReal[today++];
+         }
+         prevSlow = tempReal / optInSlowPeriod;
+         fastToday = startIdx - lookbackTotal + (lookbackSlow - emaLookback(optInFastPeriod));
+         prevFast = 0.0;
+         i = optInFastPeriod;
+         while( i-- > 0 ) {
+            prevFast += inReal[fastToday++];
+         }
+         prevFast = prevFast / optInFastPeriod;
+         while( today < fastToday ) {
+            tempReal = inReal[today++];
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+         }
+         /* Advance both EMA through their unstable period, up to the
+          * first MACD-line bar.
+          */
+         while( today <= startIdx - lookbackSignal ) {
+            tempReal = inReal[today++];
+            prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+         }
+         macdValue = prevFast - prevSlow;
+         /* Seed the signal EMA with a simple average of the first
+          * 'signal period' MACD-line values, accumulated as they are
+          * produced.
+          */
+         prevSignal = 0.0;
          prevSignal += macdValue;
+         i = optInSignalPeriod - 1;
+         while( i-- > 0 ) {
+            tempReal = inReal[today++];
+            prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+            macdValue = prevFast - prevSlow;
+            prevSignal += macdValue;
+         }
+         prevSignal = prevSignal / optInSignalPeriod;
       }
-      prevSignal = prevSignal / optInSignalPeriod;
       /* Advance everything in lockstep through the unstable period
        * of the signal EMA, up to the first output bar.
        */
@@ -154616,41 +155689,54 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      today = startIdx - lookbackTotal;
-      tempReal = 0.0;
-      i = optInSlowPeriod;
-      while( i-- > 0 ) {
-         tempReal += (double)inReal[today++];
-      }
-      prevSlow = tempReal / optInSlowPeriod;
-      fastToday = startIdx - lookbackTotal + (lookbackSlow - emaLookback(optInFastPeriod));
-      prevFast = 0.0;
-      i = optInFastPeriod;
-      while( i-- > 0 ) {
-         prevFast += (double)inReal[fastToday++];
-      }
-      prevFast = prevFast / optInFastPeriod;
-      while( today < fastToday ) {
-         tempReal = (double)inReal[today++];
-         prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
-      }
-      while( today <= startIdx - lookbackSignal ) {
-         tempReal = (double)inReal[today++];
-         prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
-         prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
-      }
-      macdValue = prevFast - prevSlow;
-      prevSignal = 0.0;
-      prevSignal += macdValue;
-      i = optInSignalPeriod - 1;
-      while( i-- > 0 ) {
-         tempReal = (double)inReal[today++];
-         prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
-         prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevFast = (double)inReal[0];
+         prevSlow = (double)inReal[0];
+         today = 1;
+         while( today <= startIdx - lookbackSignal ) {
+            tempReal = (double)inReal[today++];
+            prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+         }
          macdValue = prevFast - prevSlow;
+         prevSignal = macdValue;
+      } else {
+         today = startIdx - lookbackTotal;
+         tempReal = 0.0;
+         i = optInSlowPeriod;
+         while( i-- > 0 ) {
+            tempReal += (double)inReal[today++];
+         }
+         prevSlow = tempReal / optInSlowPeriod;
+         fastToday = startIdx - lookbackTotal + (lookbackSlow - emaLookback(optInFastPeriod));
+         prevFast = 0.0;
+         i = optInFastPeriod;
+         while( i-- > 0 ) {
+            prevFast += (double)inReal[fastToday++];
+         }
+         prevFast = prevFast / optInFastPeriod;
+         while( today < fastToday ) {
+            tempReal = (double)inReal[today++];
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+         }
+         while( today <= startIdx - lookbackSignal ) {
+            tempReal = (double)inReal[today++];
+            prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+         }
+         macdValue = prevFast - prevSlow;
+         prevSignal = 0.0;
          prevSignal += macdValue;
+         i = optInSignalPeriod - 1;
+         while( i-- > 0 ) {
+            tempReal = (double)inReal[today++];
+            prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+            macdValue = prevFast - prevSlow;
+            prevSignal += macdValue;
+         }
+         prevSignal = prevSignal / optInSignalPeriod;
       }
-      prevSignal = prevSignal / optInSignalPeriod;
       while( today <= startIdx ) {
          tempReal = (double)inReal[today++];
          prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
@@ -155193,67 +156279,84 @@ public final class Core {
        * The arithmetic order below is the bit-exactness contract
        * (do not reorder or fuse operations):
        *  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
-       *  - Each EMA is seeded with the sum of its first 'period'
+       *  - Each EMA's default seed is the sum of its first 'period'
        *    inputs, accumulated from 0.0 in input order, divided by
-       *    the period. The signal EMA is seeded the same way from the
+       *    the period. The signal EMA's is formed the same way from the
        *    first 'signal period' MACD-line values.
        *
        * In-place (an output == inReal) is supported: outputs at
        * [outIdx] are written only after inReal[startIdx+outIdx] was
        * read.
        */
-      /* Seed each price EMA with a simple average of its first
-       * 'period' price bars, each window placed by that EMA's own
-       * lookback, so that the line is TA_EMA(fast) - TA_EMA(slow) bit
-       * for bit. The slow EMA then runs alone to the end of the fast
-       * window.
-       *
-       * ema_lookback(n) - n must never decrease as n grows: a fast
-       * window ending before the slow one would skip bars of the fast
-       * EMA, and one starting before it would read below the lookback.
+      /* The first-bar seed does not move with startIdx: both price EMA
+       * start on inReal[0], the signal EMA on the first MACD-line value of
+       * the call.
        */
-      today = startIdx - lookbackTotal;
-      tempReal = 0.0;
-      i = optInSlowPeriod;
-      while( i-- > 0 ) {
-         tempReal += inReal[today++];
-      }
-      prevSlow = tempReal / optInSlowPeriod;
-      fastToday = startIdx - lookbackTotal + (lookbackSlow - emaLookback(optInFastPeriod));
-      prevFast = 0.0;
-      i = optInFastPeriod;
-      while( i-- > 0 ) {
-         prevFast += inReal[fastToday++];
-      }
-      prevFast = prevFast / optInFastPeriod;
-      while( today < fastToday ) {
-         tempReal = inReal[today++];
-         prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
-      }
-      /* Advance both EMA through their unstable period, up to the
-       * first MACD-line bar.
-       */
-      while( today <= startIdx - lookbackSignal ) {
-         tempReal = inReal[today++];
-         prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
-         prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
-      }
-      macdValue = prevFast - prevSlow;
-      /* Seed the signal EMA with a simple average of the first
-       * 'signal period' MACD-line values, accumulated as they are
-       * produced.
-       */
-      prevSignal = 0.0;
-      prevSignal += macdValue;
-      i = optInSignalPeriod - 1;
-      while( i-- > 0 ) {
-         tempReal = inReal[today++];
-         prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
-         prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevFast = inReal[0];
+         prevSlow = inReal[0];
+         today = 1;
+         while( today <= startIdx - lookbackSignal ) {
+            tempReal = inReal[today++];
+            prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+         }
          macdValue = prevFast - prevSlow;
+         prevSignal = macdValue;
+      } else {
+         /* Seed each price EMA with a simple average of its first
+          * 'period' price bars, each window placed by that EMA's own
+          * lookback, so that the line is TA_EMA(fast) - TA_EMA(slow) bit
+          * for bit. The slow EMA then runs alone to the end of the fast
+          * window.
+          *
+          * ema_lookback(n) - n must never decrease as n grows: a fast
+          * window ending before the slow one would skip bars of the fast
+          * EMA, and one starting before it would read below the lookback.
+          */
+         today = startIdx - lookbackTotal;
+         tempReal = 0.0;
+         i = optInSlowPeriod;
+         while( i-- > 0 ) {
+            tempReal += inReal[today++];
+         }
+         prevSlow = tempReal / optInSlowPeriod;
+         fastToday = startIdx - lookbackTotal + (lookbackSlow - emaLookback(optInFastPeriod));
+         prevFast = 0.0;
+         i = optInFastPeriod;
+         while( i-- > 0 ) {
+            prevFast += inReal[fastToday++];
+         }
+         prevFast = prevFast / optInFastPeriod;
+         while( today < fastToday ) {
+            tempReal = inReal[today++];
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+         }
+         /* Advance both EMA through their unstable period, up to the
+          * first MACD-line bar.
+          */
+         while( today <= startIdx - lookbackSignal ) {
+            tempReal = inReal[today++];
+            prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+         }
+         macdValue = prevFast - prevSlow;
+         /* Seed the signal EMA with a simple average of the first
+          * 'signal period' MACD-line values, accumulated as they are
+          * produced.
+          */
+         prevSignal = 0.0;
          prevSignal += macdValue;
+         i = optInSignalPeriod - 1;
+         while( i-- > 0 ) {
+            tempReal = inReal[today++];
+            prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+            macdValue = prevFast - prevSlow;
+            prevSignal += macdValue;
+         }
+         prevSignal = prevSignal / optInSignalPeriod;
       }
-      prevSignal = prevSignal / optInSignalPeriod;
       /* Advance everything in lockstep through the unstable period
        * of the signal EMA, up to the first output bar.
        */
@@ -156545,6 +157648,7 @@ public final class Core {
  *  071126 MF,CC  Inline the fixed-26/12 MACD lockstep pass (was a
  *                delegation to macd(...,0,0,...)); bit-exact, streamable.
  *  080926 MF,CC  Explicit no-smoothing signal at a signal period of 1.
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -156686,59 +157790,76 @@ public final class Core {
        * The arithmetic order below is the bit-exactness contract
        * (do not reorder or fuse operations):
        *  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
-       *  - Each EMA is seeded with the sum of its first 'period'
+       *  - Each EMA's default seed is the sum of its first 'period'
        *    inputs, accumulated from 0.0 in input order, divided by
        *    the period. The fast and slow seed windows end on the
-       *    same bar. The signal EMA is seeded the same way from the
+       *    same bar. The signal EMA's is formed the same way from the
        *    first 'signal period' MACD-line values.
        *
        * In-place (an output == inReal) is supported: outputs at
        * [outIdx] are written only after inReal[startIdx+outIdx] was
        * read.
        */
-      /* Seed each price EMA with a simple average of its first
-       * 'period' price bars. The fast window is the tail of the
-       * slow window: consume the leading slow-only bars first,
-       * then accumulate both over the shared bars.
+      /* The first-bar seed does not move with startIdx: both price EMA
+       * start on inReal[0], the signal EMA on the first MACD-line value of
+       * the call.
        */
-      today = startIdx - lookbackTotal;
-      tempReal = 0.0;
-      i = optInSlowPeriod - optInFastPeriod;
-      while( i-- > 0 ) {
-         tempReal += inReal[today++];
-      }
-      prevFast = 0.0;
-      i = optInFastPeriod;
-      while( i-- > 0 ) {
-         prevFast += inReal[today];
-         tempReal += inReal[today++];
-      }
-      prevSlow = tempReal / optInSlowPeriod;
-      prevFast = prevFast / optInFastPeriod;
-      /* Advance both EMA through their unstable period, up to the
-       * first MACD-line bar.
-       */
-      while( today <= startIdx - lookbackSignal ) {
-         tempReal = inReal[today++];
-         prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
-         prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
-      }
-      macdValue = prevFast - prevSlow;
-      /* Seed the signal EMA with a simple average of the first
-       * 'signal period' MACD-line values, accumulated as they are
-       * produced.
-       */
-      prevSignal = 0.0;
-      prevSignal += macdValue;
-      i = optInSignalPeriod - 1;
-      while( i-- > 0 ) {
-         tempReal = inReal[today++];
-         prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
-         prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevFast = inReal[0];
+         prevSlow = inReal[0];
+         today = 1;
+         while( today <= startIdx - lookbackSignal ) {
+            tempReal = inReal[today++];
+            prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+         }
          macdValue = prevFast - prevSlow;
+         prevSignal = macdValue;
+      } else {
+         /* Seed each price EMA with a simple average of its first
+          * 'period' price bars. The fast window is the tail of the
+          * slow window: consume the leading slow-only bars first,
+          * then accumulate both over the shared bars.
+          */
+         today = startIdx - lookbackTotal;
+         tempReal = 0.0;
+         i = optInSlowPeriod - optInFastPeriod;
+         while( i-- > 0 ) {
+            tempReal += inReal[today++];
+         }
+         prevFast = 0.0;
+         i = optInFastPeriod;
+         while( i-- > 0 ) {
+            prevFast += inReal[today];
+            tempReal += inReal[today++];
+         }
+         prevSlow = tempReal / optInSlowPeriod;
+         prevFast = prevFast / optInFastPeriod;
+         /* Advance both EMA through their unstable period, up to the
+          * first MACD-line bar.
+          */
+         while( today <= startIdx - lookbackSignal ) {
+            tempReal = inReal[today++];
+            prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+         }
+         macdValue = prevFast - prevSlow;
+         /* Seed the signal EMA with a simple average of the first
+          * 'signal period' MACD-line values, accumulated as they are
+          * produced.
+          */
+         prevSignal = 0.0;
          prevSignal += macdValue;
+         i = optInSignalPeriod - 1;
+         while( i-- > 0 ) {
+            tempReal = inReal[today++];
+            prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+            macdValue = prevFast - prevSlow;
+            prevSignal += macdValue;
+         }
+         prevSignal = prevSignal / optInSignalPeriod;
       }
-      prevSignal = prevSignal / optInSignalPeriod;
       /* Advance everything in lockstep through the unstable period
        * of the signal EMA, up to the first output bar.
        */
@@ -156846,37 +157967,50 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      today = startIdx - lookbackTotal;
-      tempReal = 0.0;
-      i = optInSlowPeriod - optInFastPeriod;
-      while( i-- > 0 ) {
-         tempReal += (double)inReal[today++];
-      }
-      prevFast = 0.0;
-      i = optInFastPeriod;
-      while( i-- > 0 ) {
-         prevFast += (double)inReal[today];
-         tempReal += (double)inReal[today++];
-      }
-      prevSlow = tempReal / optInSlowPeriod;
-      prevFast = prevFast / optInFastPeriod;
-      while( today <= startIdx - lookbackSignal ) {
-         tempReal = (double)inReal[today++];
-         prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
-         prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
-      }
-      macdValue = prevFast - prevSlow;
-      prevSignal = 0.0;
-      prevSignal += macdValue;
-      i = optInSignalPeriod - 1;
-      while( i-- > 0 ) {
-         tempReal = (double)inReal[today++];
-         prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
-         prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevFast = (double)inReal[0];
+         prevSlow = (double)inReal[0];
+         today = 1;
+         while( today <= startIdx - lookbackSignal ) {
+            tempReal = (double)inReal[today++];
+            prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+         }
          macdValue = prevFast - prevSlow;
+         prevSignal = macdValue;
+      } else {
+         today = startIdx - lookbackTotal;
+         tempReal = 0.0;
+         i = optInSlowPeriod - optInFastPeriod;
+         while( i-- > 0 ) {
+            tempReal += (double)inReal[today++];
+         }
+         prevFast = 0.0;
+         i = optInFastPeriod;
+         while( i-- > 0 ) {
+            prevFast += (double)inReal[today];
+            tempReal += (double)inReal[today++];
+         }
+         prevSlow = tempReal / optInSlowPeriod;
+         prevFast = prevFast / optInFastPeriod;
+         while( today <= startIdx - lookbackSignal ) {
+            tempReal = (double)inReal[today++];
+            prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+         }
+         macdValue = prevFast - prevSlow;
+         prevSignal = 0.0;
          prevSignal += macdValue;
+         i = optInSignalPeriod - 1;
+         while( i-- > 0 ) {
+            tempReal = (double)inReal[today++];
+            prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+            macdValue = prevFast - prevSlow;
+            prevSignal += macdValue;
+         }
+         prevSignal = prevSignal / optInSignalPeriod;
       }
-      prevSignal = prevSignal / optInSignalPeriod;
       while( today <= startIdx ) {
          tempReal = (double)inReal[today++];
          prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
@@ -157370,59 +158504,76 @@ public final class Core {
        * The arithmetic order below is the bit-exactness contract
        * (do not reorder or fuse operations):
        *  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
-       *  - Each EMA is seeded with the sum of its first 'period'
+       *  - Each EMA's default seed is the sum of its first 'period'
        *    inputs, accumulated from 0.0 in input order, divided by
        *    the period. The fast and slow seed windows end on the
-       *    same bar. The signal EMA is seeded the same way from the
+       *    same bar. The signal EMA's is formed the same way from the
        *    first 'signal period' MACD-line values.
        *
        * In-place (an output == inReal) is supported: outputs at
        * [outIdx] are written only after inReal[startIdx+outIdx] was
        * read.
        */
-      /* Seed each price EMA with a simple average of its first
-       * 'period' price bars. The fast window is the tail of the
-       * slow window: consume the leading slow-only bars first,
-       * then accumulate both over the shared bars.
+      /* The first-bar seed does not move with startIdx: both price EMA
+       * start on inReal[0], the signal EMA on the first MACD-line value of
+       * the call.
        */
-      today = startIdx - lookbackTotal;
-      tempReal = 0.0;
-      i = optInSlowPeriod - optInFastPeriod;
-      while( i-- > 0 ) {
-         tempReal += inReal[today++];
-      }
-      prevFast = 0.0;
-      i = optInFastPeriod;
-      while( i-- > 0 ) {
-         prevFast += inReal[today];
-         tempReal += inReal[today++];
-      }
-      prevSlow = tempReal / optInSlowPeriod;
-      prevFast = prevFast / optInFastPeriod;
-      /* Advance both EMA through their unstable period, up to the
-       * first MACD-line bar.
-       */
-      while( today <= startIdx - lookbackSignal ) {
-         tempReal = inReal[today++];
-         prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
-         prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
-      }
-      macdValue = prevFast - prevSlow;
-      /* Seed the signal EMA with a simple average of the first
-       * 'signal period' MACD-line values, accumulated as they are
-       * produced.
-       */
-      prevSignal = 0.0;
-      prevSignal += macdValue;
-      i = optInSignalPeriod - 1;
-      while( i-- > 0 ) {
-         tempReal = inReal[today++];
-         prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
-         prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevFast = inReal[0];
+         prevSlow = inReal[0];
+         today = 1;
+         while( today <= startIdx - lookbackSignal ) {
+            tempReal = inReal[today++];
+            prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+         }
          macdValue = prevFast - prevSlow;
+         prevSignal = macdValue;
+      } else {
+         /* Seed each price EMA with a simple average of its first
+          * 'period' price bars. The fast window is the tail of the
+          * slow window: consume the leading slow-only bars first,
+          * then accumulate both over the shared bars.
+          */
+         today = startIdx - lookbackTotal;
+         tempReal = 0.0;
+         i = optInSlowPeriod - optInFastPeriod;
+         while( i-- > 0 ) {
+            tempReal += inReal[today++];
+         }
+         prevFast = 0.0;
+         i = optInFastPeriod;
+         while( i-- > 0 ) {
+            prevFast += inReal[today];
+            tempReal += inReal[today++];
+         }
+         prevSlow = tempReal / optInSlowPeriod;
+         prevFast = prevFast / optInFastPeriod;
+         /* Advance both EMA through their unstable period, up to the
+          * first MACD-line bar.
+          */
+         while( today <= startIdx - lookbackSignal ) {
+            tempReal = inReal[today++];
+            prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+         }
+         macdValue = prevFast - prevSlow;
+         /* Seed the signal EMA with a simple average of the first
+          * 'signal period' MACD-line values, accumulated as they are
+          * produced.
+          */
+         prevSignal = 0.0;
          prevSignal += macdValue;
+         i = optInSignalPeriod - 1;
+         while( i-- > 0 ) {
+            tempReal = inReal[today++];
+            prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+            macdValue = prevFast - prevSlow;
+            prevSignal += macdValue;
+         }
+         prevSignal = prevSignal / optInSignalPeriod;
       }
-      prevSignal = prevSignal / optInSignalPeriod;
       /* Advance everything in lockstep through the unstable period
        * of the signal EMA, up to the first output bar.
        */
@@ -157568,6 +158719,7 @@ public final class Core {
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  103126 MF,CC  Creation (#570).
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -157795,9 +158947,9 @@ public final class Core {
        *  - True Range: start from high-low, then compare/replace with the two
        *    previous-close distances, in that order; Wilder smoothing in ONE
        *    statement.
-       *  - Each recursion is seeded with the sum of its first 'period' inputs,
+       *  - Each recursion's default seed is the sum of its first 'period' inputs,
        *    accumulated from 0.0 in input order, divided by the period. The
-       *    signal EMA is seeded the same way from the first 'signal period'
+       *    signal EMA's is formed the same way from the first 'signal period'
        *    line values.
        *  - The line is the spread divided by the Average True Range, then
        *    scaled: what a caller dividing TA_MACD by TA_ATR computes.
@@ -157807,36 +158959,50 @@ public final class Core {
        * read, and the previous close is re-read from the input one bar back,
        * which no output store has reached.
        */
-      /* Each leg is seeded at its OWN lookback and warmed up to lineIdx, the
-       * first MACD-V line bar, so each is the shipped function entered at that
-       * bar and nothing here over-warms the shorter one: a caller who wants a
-       * leg converged sets that function's unstable period, exactly as when
-       * calling it directly.
+      /* Each leg is seeded where the shipped function seeds it and warmed up to
+       * lineIdx, the first MACD-V line bar, so each is the shipped function
+       * entered at that bar and nothing here over-warms the shorter one: a caller
+       * who wants a leg converged sets that function's unstable period, exactly
+       * as when calling it directly.
        */
       lineIdx = startIdx - lookbackSignal;
-      /* Slow EMA. */
-      today = lineIdx - lookbackSlow;
-      tempReal = 0.0;
-      i = optInSlowPeriod;
-      while( i-- > 0 ) {
-         tempReal += inClose[today++];
-      }
-      prevSlow = tempReal / optInSlowPeriod;
-      while( today <= lineIdx ) {
-         tempReal = inClose[today++];
-         prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
-      }
-      /* Fast EMA. */
-      today = lineIdx - lookbackFast;
-      tempReal = 0.0;
-      i = optInFastPeriod;
-      while( i-- > 0 ) {
-         tempReal += inClose[today++];
-      }
-      prevFast = tempReal / optInFastPeriod;
-      while( today <= lineIdx ) {
-         tempReal = inClose[today++];
-         prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+      /* The first-bar seed does not move with startIdx: both EMA start on
+       * inClose[0], the signal EMA on the first line value of the call.
+       */
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevSlow = inClose[0];
+         prevFast = inClose[0];
+         today = 1;
+         while( today <= lineIdx ) {
+            tempReal = inClose[today++];
+            prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+         }
+      } else {
+         /* Slow EMA. */
+         today = lineIdx - lookbackSlow;
+         tempReal = 0.0;
+         i = optInSlowPeriod;
+         while( i-- > 0 ) {
+            tempReal += inClose[today++];
+         }
+         prevSlow = tempReal / optInSlowPeriod;
+         while( today <= lineIdx ) {
+            tempReal = inClose[today++];
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+         }
+         /* Fast EMA. */
+         today = lineIdx - lookbackFast;
+         tempReal = 0.0;
+         i = optInFastPeriod;
+         while( i-- > 0 ) {
+            tempReal += inClose[today++];
+         }
+         prevFast = tempReal / optInFastPeriod;
+         while( today <= lineIdx ) {
+            tempReal = inClose[today++];
+            prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+         }
       }
       /* Average True Range: the first True Range consumes a previous close. */
       today = lineIdx - lookbackATR + 1;
@@ -157895,44 +159061,48 @@ public final class Core {
       if( !(Math.abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308 ) {
          lineValue = spread / prevATR * 100.0;
       }
-      /* Seed the signal EMA with a simple average of the first 'signal period'
-       * line values, accumulated as they are produced.
-       */
-      prevSignal = 0.0;
-      prevSignal += lineValue;
-      i = optInSignalPeriod - 1;
-      while( i-- > 0 ) {
-         tempLT = inLow[today];
-         tempHT = inHigh[today];
-         tempCY = inClose[today - 1];
-         tempReal = inClose[today];
-         greatest = tempHT - tempLT;
-         /* val1 */
-         val2 = Math.abs(tempCY - tempHT);
-         if( val2 > greatest ) {
-            greatest = val2;
-         }
-         val3 = Math.abs(tempCY - tempLT);
-         if( val3 > greatest ) {
-            greatest = val3;
-         }
-         prevATR = Math.fma(wBeta, prevATR, wAlpha * greatest);
-         prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
-         prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
-         spread = prevFast - prevSlow;
-         bandScale = Math.abs(prevFast);
-         if( Math.abs(prevSlow) > bandScale ) {
-            bandScale = Math.abs(prevSlow);
-         }
-         bandScale = bandScale * periodScale;
-         lineValue = 0.0;
-         if( !(Math.abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308 ) {
-            lineValue = spread / prevATR * 100.0;
-         }
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevSignal = lineValue;
+      } else {
+         /* Seed the signal EMA with a simple average of the first 'signal period'
+          * line values, accumulated as they are produced.
+          */
+         prevSignal = 0.0;
          prevSignal += lineValue;
-         today += 1;
+         i = optInSignalPeriod - 1;
+         while( i-- > 0 ) {
+            tempLT = inLow[today];
+            tempHT = inHigh[today];
+            tempCY = inClose[today - 1];
+            tempReal = inClose[today];
+            greatest = tempHT - tempLT;
+            /* val1 */
+            val2 = Math.abs(tempCY - tempHT);
+            if( val2 > greatest ) {
+               greatest = val2;
+            }
+            val3 = Math.abs(tempCY - tempLT);
+            if( val3 > greatest ) {
+               greatest = val3;
+            }
+            prevATR = Math.fma(wBeta, prevATR, wAlpha * greatest);
+            prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+            spread = prevFast - prevSlow;
+            bandScale = Math.abs(prevFast);
+            if( Math.abs(prevSlow) > bandScale ) {
+               bandScale = Math.abs(prevSlow);
+            }
+            bandScale = bandScale * periodScale;
+            lineValue = 0.0;
+            if( !(Math.abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308 ) {
+               lineValue = spread / prevATR * 100.0;
+            }
+            prevSignal += lineValue;
+            today += 1;
+         }
+         prevSignal = prevSignal / optInSignalPeriod;
       }
-      prevSignal = prevSignal / optInSignalPeriod;
       /* Advance everything in lockstep through the unstable period of the
        * signal EMA, up to the first output bar.
        */
@@ -158129,27 +159299,38 @@ public final class Core {
          return RetCode.SUCCESS ;
       }
       lineIdx = startIdx - lookbackSignal;
-      today = lineIdx - lookbackSlow;
-      tempReal = 0.0;
-      i = optInSlowPeriod;
-      while( i-- > 0 ) {
-         tempReal += (double)inClose[today++];
-      }
-      prevSlow = tempReal / optInSlowPeriod;
-      while( today <= lineIdx ) {
-         tempReal = (double)inClose[today++];
-         prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
-      }
-      today = lineIdx - lookbackFast;
-      tempReal = 0.0;
-      i = optInFastPeriod;
-      while( i-- > 0 ) {
-         tempReal += (double)inClose[today++];
-      }
-      prevFast = tempReal / optInFastPeriod;
-      while( today <= lineIdx ) {
-         tempReal = (double)inClose[today++];
-         prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevSlow = (double)inClose[0];
+         prevFast = (double)inClose[0];
+         today = 1;
+         while( today <= lineIdx ) {
+            tempReal = (double)inClose[today++];
+            prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+         }
+      } else {
+         today = lineIdx - lookbackSlow;
+         tempReal = 0.0;
+         i = optInSlowPeriod;
+         while( i-- > 0 ) {
+            tempReal += (double)inClose[today++];
+         }
+         prevSlow = tempReal / optInSlowPeriod;
+         while( today <= lineIdx ) {
+            tempReal = (double)inClose[today++];
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+         }
+         today = lineIdx - lookbackFast;
+         tempReal = 0.0;
+         i = optInFastPeriod;
+         while( i-- > 0 ) {
+            tempReal += (double)inClose[today++];
+         }
+         prevFast = tempReal / optInFastPeriod;
+         while( today <= lineIdx ) {
+            tempReal = (double)inClose[today++];
+            prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+         }
       }
       today = lineIdx - lookbackATR + 1;
       periodTotal = 0.0;
@@ -158197,40 +159378,44 @@ public final class Core {
       if( !(Math.abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308 ) {
          lineValue = spread / prevATR * 100.0;
       }
-      prevSignal = 0.0;
-      prevSignal += lineValue;
-      i = optInSignalPeriod - 1;
-      while( i-- > 0 ) {
-         tempLT = (double)inLow[today];
-         tempHT = (double)inHigh[today];
-         tempCY = (double)inClose[today - 1];
-         tempReal = (double)inClose[today];
-         greatest = tempHT - tempLT;
-         val2 = Math.abs(tempCY - tempHT);
-         if( val2 > greatest ) {
-            greatest = val2;
-         }
-         val3 = Math.abs(tempCY - tempLT);
-         if( val3 > greatest ) {
-            greatest = val3;
-         }
-         prevATR = Math.fma(wBeta, prevATR, wAlpha * greatest);
-         prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
-         prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
-         spread = prevFast - prevSlow;
-         bandScale = Math.abs(prevFast);
-         if( Math.abs(prevSlow) > bandScale ) {
-            bandScale = Math.abs(prevSlow);
-         }
-         bandScale = bandScale * periodScale;
-         lineValue = 0.0;
-         if( !(Math.abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308 ) {
-            lineValue = spread / prevATR * 100.0;
-         }
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevSignal = lineValue;
+      } else {
+         prevSignal = 0.0;
          prevSignal += lineValue;
-         today += 1;
+         i = optInSignalPeriod - 1;
+         while( i-- > 0 ) {
+            tempLT = (double)inLow[today];
+            tempHT = (double)inHigh[today];
+            tempCY = (double)inClose[today - 1];
+            tempReal = (double)inClose[today];
+            greatest = tempHT - tempLT;
+            val2 = Math.abs(tempCY - tempHT);
+            if( val2 > greatest ) {
+               greatest = val2;
+            }
+            val3 = Math.abs(tempCY - tempLT);
+            if( val3 > greatest ) {
+               greatest = val3;
+            }
+            prevATR = Math.fma(wBeta, prevATR, wAlpha * greatest);
+            prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+            spread = prevFast - prevSlow;
+            bandScale = Math.abs(prevFast);
+            if( Math.abs(prevSlow) > bandScale ) {
+               bandScale = Math.abs(prevSlow);
+            }
+            bandScale = bandScale * periodScale;
+            lineValue = 0.0;
+            if( !(Math.abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308 ) {
+               lineValue = spread / prevATR * 100.0;
+            }
+            prevSignal += lineValue;
+            today += 1;
+         }
+         prevSignal = prevSignal / optInSignalPeriod;
       }
-      prevSignal = prevSignal / optInSignalPeriod;
       while( today <= startIdx ) {
          tempLT = (double)inLow[today];
          tempHT = (double)inHigh[today];
@@ -158945,9 +160130,9 @@ public final class Core {
        *  - True Range: start from high-low, then compare/replace with the two
        *    previous-close distances, in that order; Wilder smoothing in ONE
        *    statement.
-       *  - Each recursion is seeded with the sum of its first 'period' inputs,
+       *  - Each recursion's default seed is the sum of its first 'period' inputs,
        *    accumulated from 0.0 in input order, divided by the period. The
-       *    signal EMA is seeded the same way from the first 'signal period'
+       *    signal EMA's is formed the same way from the first 'signal period'
        *    line values.
        *  - The line is the spread divided by the Average True Range, then
        *    scaled: what a caller dividing TA_MACD by TA_ATR computes.
@@ -158957,36 +160142,50 @@ public final class Core {
        * read, and the previous close is re-read from the input one bar back,
        * which no output store has reached.
        */
-      /* Each leg is seeded at its OWN lookback and warmed up to lineIdx, the
-       * first MACD-V line bar, so each is the shipped function entered at that
-       * bar and nothing here over-warms the shorter one: a caller who wants a
-       * leg converged sets that function's unstable period, exactly as when
-       * calling it directly.
+      /* Each leg is seeded where the shipped function seeds it and warmed up to
+       * lineIdx, the first MACD-V line bar, so each is the shipped function
+       * entered at that bar and nothing here over-warms the shorter one: a caller
+       * who wants a leg converged sets that function's unstable period, exactly
+       * as when calling it directly.
        */
       lineIdx = startIdx - lookbackSignal;
-      /* Slow EMA. */
-      today = lineIdx - lookbackSlow;
-      tempReal = 0.0;
-      i = optInSlowPeriod;
-      while( i-- > 0 ) {
-         tempReal += inClose[today++];
-      }
-      prevSlow = tempReal / optInSlowPeriod;
-      while( today <= lineIdx ) {
-         tempReal = inClose[today++];
-         prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
-      }
-      /* Fast EMA. */
-      today = lineIdx - lookbackFast;
-      tempReal = 0.0;
-      i = optInFastPeriod;
-      while( i-- > 0 ) {
-         tempReal += inClose[today++];
-      }
-      prevFast = tempReal / optInFastPeriod;
-      while( today <= lineIdx ) {
-         tempReal = inClose[today++];
-         prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+      /* The first-bar seed does not move with startIdx: both EMA start on
+       * inClose[0], the signal EMA on the first line value of the call.
+       */
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevSlow = inClose[0];
+         prevFast = inClose[0];
+         today = 1;
+         while( today <= lineIdx ) {
+            tempReal = inClose[today++];
+            prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+         }
+      } else {
+         /* Slow EMA. */
+         today = lineIdx - lookbackSlow;
+         tempReal = 0.0;
+         i = optInSlowPeriod;
+         while( i-- > 0 ) {
+            tempReal += inClose[today++];
+         }
+         prevSlow = tempReal / optInSlowPeriod;
+         while( today <= lineIdx ) {
+            tempReal = inClose[today++];
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+         }
+         /* Fast EMA. */
+         today = lineIdx - lookbackFast;
+         tempReal = 0.0;
+         i = optInFastPeriod;
+         while( i-- > 0 ) {
+            tempReal += inClose[today++];
+         }
+         prevFast = tempReal / optInFastPeriod;
+         while( today <= lineIdx ) {
+            tempReal = inClose[today++];
+            prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+         }
       }
       /* Average True Range: the first True Range consumes a previous close. */
       today = lineIdx - lookbackATR + 1;
@@ -159045,44 +160244,48 @@ public final class Core {
       if( !(Math.abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308 ) {
          lineValue = spread / prevATR * 100.0;
       }
-      /* Seed the signal EMA with a simple average of the first 'signal period'
-       * line values, accumulated as they are produced.
-       */
-      prevSignal = 0.0;
-      prevSignal += lineValue;
-      i = optInSignalPeriod - 1;
-      while( i-- > 0 ) {
-         tempLT = inLow[today];
-         tempHT = inHigh[today];
-         tempCY = inClose[today - 1];
-         tempReal = inClose[today];
-         greatest = tempHT - tempLT;
-         /* val1 */
-         val2 = Math.abs(tempCY - tempHT);
-         if( val2 > greatest ) {
-            greatest = val2;
-         }
-         val3 = Math.abs(tempCY - tempLT);
-         if( val3 > greatest ) {
-            greatest = val3;
-         }
-         prevATR = Math.fma(wBeta, prevATR, wAlpha * greatest);
-         prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
-         prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
-         spread = prevFast - prevSlow;
-         bandScale = Math.abs(prevFast);
-         if( Math.abs(prevSlow) > bandScale ) {
-            bandScale = Math.abs(prevSlow);
-         }
-         bandScale = bandScale * periodScale;
-         lineValue = 0.0;
-         if( !(Math.abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308 ) {
-            lineValue = spread / prevATR * 100.0;
-         }
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevSignal = lineValue;
+      } else {
+         /* Seed the signal EMA with a simple average of the first 'signal period'
+          * line values, accumulated as they are produced.
+          */
+         prevSignal = 0.0;
          prevSignal += lineValue;
-         today += 1;
+         i = optInSignalPeriod - 1;
+         while( i-- > 0 ) {
+            tempLT = inLow[today];
+            tempHT = inHigh[today];
+            tempCY = inClose[today - 1];
+            tempReal = inClose[today];
+            greatest = tempHT - tempLT;
+            /* val1 */
+            val2 = Math.abs(tempCY - tempHT);
+            if( val2 > greatest ) {
+               greatest = val2;
+            }
+            val3 = Math.abs(tempCY - tempLT);
+            if( val3 > greatest ) {
+               greatest = val3;
+            }
+            prevATR = Math.fma(wBeta, prevATR, wAlpha * greatest);
+            prevFast = Math.fma(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+            spread = prevFast - prevSlow;
+            bandScale = Math.abs(prevFast);
+            if( Math.abs(prevSlow) > bandScale ) {
+               bandScale = Math.abs(prevSlow);
+            }
+            bandScale = bandScale * periodScale;
+            lineValue = 0.0;
+            if( !(Math.abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308 ) {
+               lineValue = spread / prevATR * 100.0;
+            }
+            prevSignal += lineValue;
+            today += 1;
+         }
+         prevSignal = prevSignal / optInSignalPeriod;
       }
-      prevSignal = prevSignal / optInSignalPeriod;
       /* Advance everything in lockstep through the unstable period of the
        * signal EMA, up to the first output bar.
        */
@@ -163059,6 +164262,7 @@ public final class Core {
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  090426 MF,CC  First version (issue #359).
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -163184,9 +164388,9 @@ public final class Core {
       /* Dorsey's pipeline in one pass: EMA of the high-low range, EMA of that,
        * their ratio summed over a trailing window.
        *
-       * Each stage seeds the way ema.c does -- a simple average of that stage's
-       * first optInFastPeriod inputs -- and its boundary below is the callee
-       * LOOKBACK, never (optInFastPeriod - 1). The two coincide exactly at
+       * Each stage seeds the way ema.c does -- by default a simple average of that
+       * stage's first optInFastPeriod inputs -- and its boundary below is the
+       * callee LOOKBACK, never (optInFastPeriod - 1). The two coincide exactly at
        * unstable period 0, which is where every cross-language gate runs, so
        * confusing them is invisible until TA_SetUnstablePeriod(TA_FUNC_UNST_EMA)
        * is warmed. The seed sums accumulate from 0.0 in production order; do not
@@ -163203,65 +164407,103 @@ public final class Core {
       sum2 = 0.0;
       total = 0.0;
       tempReal = 0.0;
-      today = startIdx - lookbackTotal;
-      nBar = 0;
-      /* Runs through startIdx inclusive: that last pass fills the summation
-       * window and so produces the first output.
+      /* The first-bar seed does not move with startIdx: the first EMA starts on
+       * bar 0, the second on the first one's value where the default seeds it.
        */
-      while( today <= startIdx ) {
-         hl = inHigh[today] - inLow[today];
-         if( nBar < optInFastPeriod ) {
-            sum1 = sum1 + hl;
-            if( nBar == optInFastPeriod - 1 ) {
-               ema1 = sum1 / optInFastPeriod;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         today = 0;
+         while( today <= startIdx ) {
+            hl = inHigh[today] - inLow[today];
+            if( today == 0 ) {
+               ema1 = hl;
+            } else {
+               ema1 = Math.fma(emaBeta, ema1, optInK_1 * hl);
             }
-         } else {
-            ema1 = Math.fma(emaBeta, ema1, optInK_1 * hl);
+            if( today >= startIdx - lookbackTotal + lookbackEma ) {
+               if( today == startIdx - lookbackTotal + lookbackEma ) {
+                  ema2 = ema1;
+               } else {
+                  ema2 = Math.fma(emaBeta, ema2, optInK_1 * ema1);
+               }
+            }
+            if( today >= startIdx - lookbackTotal + lookbackEma2 ) {
+               if( ema2 == 0.0 ) {
+                  ratio = 1.0;
+               } else {
+                  ratio = ema1 / ema2;
+               }
+               ratioRing[ratioRing_Idx] = ratio;
+               total = total + ratio;
+               ratioRing_Idx++;
+               if( ratioRing_Idx > maxIdx_ratioRing ) { ratioRing_Idx = 0; }
+               if( today == startIdx ) {
+                  tempReal = total;
+                  total = total - ratioRing[ratioRing_Idx];
+               }
+            }
+            today = today + 1;
          }
-         /* The stage counter is compared BEFORE it is subtracted, never after.
-          * `n2 = nBar - lookbackEma; if( n2 >= 0 )` is correct in C and broken
-          * everywhere else: the Rust backend renders these as usize, so the
-          * subtraction underflows for the first lookbackEma bars.
+      } else {
+         today = startIdx - lookbackTotal;
+         nBar = 0;
+         /* Runs through startIdx inclusive: that last pass fills the summation
+          * window and so produces the first output.
           */
-         if( nBar >= lookbackEma ) {
-            n2 = nBar - lookbackEma;
-            if( n2 < optInFastPeriod ) {
-               sum2 = sum2 + ema1;
-               if( n2 == optInFastPeriod - 1 ) {
-                  ema2 = sum2 / optInFastPeriod;
+         while( today <= startIdx ) {
+            hl = inHigh[today] - inLow[today];
+            if( nBar < optInFastPeriod ) {
+               sum1 = sum1 + hl;
+               if( nBar == optInFastPeriod - 1 ) {
+                  ema1 = sum1 / optInFastPeriod;
                }
             } else {
-               ema2 = Math.fma(emaBeta, ema2, optInK_1 * ema1);
+               ema1 = Math.fma(emaBeta, ema1, optInK_1 * hl);
             }
-         }
-         if( nBar >= lookbackEma2 ) {
-            /* A flat market is the ratio's continuous limit, 1.0, not the zero
-             * that an oscillator centred on zero would report: MASSI's own
-             * neutral is optInSlowPeriod. Test ema2 exactly and never through an
-             * epsilon band -- a smoothed price range carries the quote unit, so a
-             * fixed band would pin the whole index at optInSlowPeriod for any
-             * instrument quoted under it (issue #253).
+            /* The stage counter is compared BEFORE it is subtracted, never after.
+             * `n2 = nBar - lookbackEma; if( n2 >= 0 )` is correct in C and broken
+             * everywhere else: the Rust backend renders these as usize, so the
+             * subtraction underflows for the first lookbackEma bars.
              */
-            if( ema2 == 0.0 ) {
-               ratio = 1.0;
-            } else {
-               ratio = ema1 / ema2;
+            if( nBar >= lookbackEma ) {
+               n2 = nBar - lookbackEma;
+               if( n2 < optInFastPeriod ) {
+                  sum2 = sum2 + ema1;
+                  if( n2 == optInFastPeriod - 1 ) {
+                     ema2 = sum2 / optInFastPeriod;
+                  }
+               } else {
+                  ema2 = Math.fma(emaBeta, ema2, optInK_1 * ema1);
+               }
             }
-            /* TA_SUM's accumulation order -- add, publish, subtract -- reproduced
-             * over a ring: the slot written here was emptied out of `total` at the
-             * end of the previous bar, so nothing has to be read before the store.
-             */
-            ratioRing[ratioRing_Idx] = ratio;
-            total = total + ratio;
-            ratioRing_Idx++;
-            if( ratioRing_Idx > maxIdx_ratioRing ) { ratioRing_Idx = 0; }
-            if( nBar == lookbackTotal ) {
-               tempReal = total;
-               total = total - ratioRing[ratioRing_Idx];
+            if( nBar >= lookbackEma2 ) {
+               /* A flat market is the ratio's continuous limit, 1.0, not the zero
+                * that an oscillator centred on zero would report: MASSI's own
+                * neutral is optInSlowPeriod. Test ema2 exactly and never through an
+                * epsilon band -- a smoothed price range carries the quote unit, so a
+                * fixed band would pin the whole index at optInSlowPeriod for any
+                * instrument quoted under it (issue #253).
+                */
+               if( ema2 == 0.0 ) {
+                  ratio = 1.0;
+               } else {
+                  ratio = ema1 / ema2;
+               }
+               /* TA_SUM's accumulation order -- add, publish, subtract -- reproduced
+                * over a ring: the slot written here was emptied out of `total` at the
+                * end of the previous bar, so nothing has to be read before the store.
+                */
+               ratioRing[ratioRing_Idx] = ratio;
+               total = total + ratio;
+               ratioRing_Idx++;
+               if( ratioRing_Idx > maxIdx_ratioRing ) { ratioRing_Idx = 0; }
+               if( nBar == lookbackTotal ) {
+                  tempReal = total;
+                  total = total - ratioRing[ratioRing_Idx];
+               }
             }
+            nBar = nBar + 1;
+            today = today + 1;
          }
-         nBar = nBar + 1;
-         today = today + 1;
       }
       /* In-place safe: this store lands lookbackTotal bars behind the input
        * cursor, so no bar is written under a read still owed to it.
@@ -163363,46 +164605,81 @@ public final class Core {
       sum2 = 0.0;
       total = 0.0;
       tempReal = 0.0;
-      today = startIdx - lookbackTotal;
-      nBar = 0;
-      while( today <= startIdx ) {
-         hl = (double)inHigh[today] - (double)inLow[today];
-         if( nBar < optInFastPeriod ) {
-            sum1 = sum1 + hl;
-            if( nBar == optInFastPeriod - 1 ) {
-               ema1 = sum1 / optInFastPeriod;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         today = 0;
+         while( today <= startIdx ) {
+            hl = (double)inHigh[today] - (double)inLow[today];
+            if( today == 0 ) {
+               ema1 = hl;
+            } else {
+               ema1 = Math.fma(emaBeta, ema1, optInK_1 * hl);
             }
-         } else {
-            ema1 = Math.fma(emaBeta, ema1, optInK_1 * hl);
+            if( today >= startIdx - lookbackTotal + lookbackEma ) {
+               if( today == startIdx - lookbackTotal + lookbackEma ) {
+                  ema2 = ema1;
+               } else {
+                  ema2 = Math.fma(emaBeta, ema2, optInK_1 * ema1);
+               }
+            }
+            if( today >= startIdx - lookbackTotal + lookbackEma2 ) {
+               if( ema2 == 0.0 ) {
+                  ratio = 1.0;
+               } else {
+                  ratio = ema1 / ema2;
+               }
+               ratioRing[ratioRing_Idx] = ratio;
+               total = total + ratio;
+               ratioRing_Idx++;
+               if( ratioRing_Idx > maxIdx_ratioRing ) { ratioRing_Idx = 0; }
+               if( today == startIdx ) {
+                  tempReal = total;
+                  total = total - ratioRing[ratioRing_Idx];
+               }
+            }
+            today = today + 1;
          }
-         if( nBar >= lookbackEma ) {
-            n2 = nBar - lookbackEma;
-            if( n2 < optInFastPeriod ) {
-               sum2 = sum2 + ema1;
-               if( n2 == optInFastPeriod - 1 ) {
-                  ema2 = sum2 / optInFastPeriod;
+      } else {
+         today = startIdx - lookbackTotal;
+         nBar = 0;
+         while( today <= startIdx ) {
+            hl = (double)inHigh[today] - (double)inLow[today];
+            if( nBar < optInFastPeriod ) {
+               sum1 = sum1 + hl;
+               if( nBar == optInFastPeriod - 1 ) {
+                  ema1 = sum1 / optInFastPeriod;
                }
             } else {
-               ema2 = Math.fma(emaBeta, ema2, optInK_1 * ema1);
+               ema1 = Math.fma(emaBeta, ema1, optInK_1 * hl);
             }
+            if( nBar >= lookbackEma ) {
+               n2 = nBar - lookbackEma;
+               if( n2 < optInFastPeriod ) {
+                  sum2 = sum2 + ema1;
+                  if( n2 == optInFastPeriod - 1 ) {
+                     ema2 = sum2 / optInFastPeriod;
+                  }
+               } else {
+                  ema2 = Math.fma(emaBeta, ema2, optInK_1 * ema1);
+               }
+            }
+            if( nBar >= lookbackEma2 ) {
+               if( ema2 == 0.0 ) {
+                  ratio = 1.0;
+               } else {
+                  ratio = ema1 / ema2;
+               }
+               ratioRing[ratioRing_Idx] = ratio;
+               total = total + ratio;
+               ratioRing_Idx++;
+               if( ratioRing_Idx > maxIdx_ratioRing ) { ratioRing_Idx = 0; }
+               if( nBar == lookbackTotal ) {
+                  tempReal = total;
+                  total = total - ratioRing[ratioRing_Idx];
+               }
+            }
+            nBar = nBar + 1;
+            today = today + 1;
          }
-         if( nBar >= lookbackEma2 ) {
-            if( ema2 == 0.0 ) {
-               ratio = 1.0;
-            } else {
-               ratio = ema1 / ema2;
-            }
-            ratioRing[ratioRing_Idx] = ratio;
-            total = total + ratio;
-            ratioRing_Idx++;
-            if( ratioRing_Idx > maxIdx_ratioRing ) { ratioRing_Idx = 0; }
-            if( nBar == lookbackTotal ) {
-               tempReal = total;
-               total = total - ratioRing[ratioRing_Idx];
-            }
-         }
-         nBar = nBar + 1;
-         today = today + 1;
       }
       outReal[0] = tempReal;
       outIdx = 1;
@@ -163446,7 +164723,7 @@ public final class Core {
     * <ul>
     * <li>The two periods are not interchangeable and are never swapped: {@code optInFastPeriod} is the length of both exponential averages, {@code optInSlowPeriod} the length of the summation window. Some implementations reorder them when the summation window is the shorter of the two; this one does not.</li>
     * <li>A window in which every bar is exactly flat, high equal to low, leaves both averages at zero. The ratio is reported as 1 there, its continuous limit, so a flat market yields exactly {@code optInSlowPeriod} rather than a spurious zero.</li>
-    * <li>Implementations disagree on how the exponential averages are seeded. TA-Lib uses its own EMA convention, the simple average of the first {@code optInFastPeriod} inputs, where Tulip Indicators, ta4j and trading-signals seed from a single raw value and converge to these values only after many bars. Published sample vectors, including the one in Achelis, are seeded that way and match only in the tail.</li>
+    * <li>Implementations disagree on how the exponential averages are seeded. TA-Lib uses its own EMA convention, the simple average of the first {@code optInFastPeriod} inputs, where Tulip Indicators, ta4j and trading-signals seed from a single raw value and converge to these values only after many bars. Published sample vectors, including the one in Achelis, are seeded that way and match only in the tail. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, each is seeded with the first value it is fed instead.</li>
     * <li>MASSI inherits EMA's unstable period rather than owning one, and inherits it twice: when {@code TA_FUNC_UNST_EMA}, set to a count or to an Auto level, discards {@code u} bars from an EMA of {@code optInFastPeriod}, MASSI's first output moves by 2u.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
@@ -163528,7 +164805,7 @@ public final class Core {
     * <ul>
     * <li>The two periods are not interchangeable and are never swapped: {@code optInFastPeriod} is the length of both exponential averages, {@code optInSlowPeriod} the length of the summation window. Some implementations reorder them when the summation window is the shorter of the two; this one does not.</li>
     * <li>A window in which every bar is exactly flat, high equal to low, leaves both averages at zero. The ratio is reported as 1 there, its continuous limit, so a flat market yields exactly {@code optInSlowPeriod} rather than a spurious zero.</li>
-    * <li>Implementations disagree on how the exponential averages are seeded. TA-Lib uses its own EMA convention, the simple average of the first {@code optInFastPeriod} inputs, where Tulip Indicators, ta4j and trading-signals seed from a single raw value and converge to these values only after many bars. Published sample vectors, including the one in Achelis, are seeded that way and match only in the tail.</li>
+    * <li>Implementations disagree on how the exponential averages are seeded. TA-Lib uses its own EMA convention, the simple average of the first {@code optInFastPeriod} inputs, where Tulip Indicators, ta4j and trading-signals seed from a single raw value and converge to these values only after many bars. Published sample vectors, including the one in Achelis, are seeded that way and match only in the tail. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, each is seeded with the first value it is fed instead.</li>
     * <li>MASSI inherits EMA's unstable period rather than owning one, and inherits it twice: when {@code TA_FUNC_UNST_EMA}, set to a count or to an Auto level, discards {@code u} bars from an EMA of {@code optInFastPeriod}, MASSI's first output moves by 2u.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
@@ -163866,9 +165143,9 @@ public final class Core {
       /* Dorsey's pipeline in one pass: EMA of the high-low range, EMA of that,
        * their ratio summed over a trailing window.
        *
-       * Each stage seeds the way ema.c does -- a simple average of that stage's
-       * first optInFastPeriod inputs -- and its boundary below is the callee
-       * LOOKBACK, never (optInFastPeriod - 1). The two coincide exactly at
+       * Each stage seeds the way ema.c does -- by default a simple average of that
+       * stage's first optInFastPeriod inputs -- and its boundary below is the
+       * callee LOOKBACK, never (optInFastPeriod - 1). The two coincide exactly at
        * unstable period 0, which is where every cross-language gate runs, so
        * confusing them is invisible until TA_SetUnstablePeriod(TA_FUNC_UNST_EMA)
        * is warmed. The seed sums accumulate from 0.0 in production order; do not
@@ -163885,65 +165162,103 @@ public final class Core {
       sum2 = 0.0;
       total = 0.0;
       tempReal = 0.0;
-      today = startIdx - lookbackTotal;
-      nBar = 0;
-      /* Runs through startIdx inclusive: that last pass fills the summation
-       * window and so produces the first output.
+      /* The first-bar seed does not move with startIdx: the first EMA starts on
+       * bar 0, the second on the first one's value where the default seeds it.
        */
-      while( today <= startIdx ) {
-         hl = inHigh[today] - inLow[today];
-         if( nBar < optInFastPeriod ) {
-            sum1 = sum1 + hl;
-            if( nBar == optInFastPeriod - 1 ) {
-               ema1 = sum1 / optInFastPeriod;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         today = 0;
+         while( today <= startIdx ) {
+            hl = inHigh[today] - inLow[today];
+            if( today == 0 ) {
+               ema1 = hl;
+            } else {
+               ema1 = Math.fma(emaBeta, ema1, optInK_1 * hl);
             }
-         } else {
-            ema1 = Math.fma(emaBeta, ema1, optInK_1 * hl);
+            if( today >= startIdx - lookbackTotal + lookbackEma ) {
+               if( today == startIdx - lookbackTotal + lookbackEma ) {
+                  ema2 = ema1;
+               } else {
+                  ema2 = Math.fma(emaBeta, ema2, optInK_1 * ema1);
+               }
+            }
+            if( today >= startIdx - lookbackTotal + lookbackEma2 ) {
+               if( ema2 == 0.0 ) {
+                  ratio = 1.0;
+               } else {
+                  ratio = ema1 / ema2;
+               }
+               ratioRing[ratioRing_Idx] = ratio;
+               total = total + ratio;
+               ratioRing_Idx++;
+               if( ratioRing_Idx > maxIdx_ratioRing ) { ratioRing_Idx = 0; }
+               if( today == startIdx ) {
+                  tempReal = total;
+                  total = total - ratioRing[ratioRing_Idx];
+               }
+            }
+            today = today + 1;
          }
-         /* The stage counter is compared BEFORE it is subtracted, never after.
-          * `n2 = nBar - lookbackEma; if( n2 >= 0 )` is correct in C and broken
-          * everywhere else: the Rust backend renders these as usize, so the
-          * subtraction underflows for the first lookbackEma bars.
+      } else {
+         today = startIdx - lookbackTotal;
+         nBar = 0;
+         /* Runs through startIdx inclusive: that last pass fills the summation
+          * window and so produces the first output.
           */
-         if( nBar >= lookbackEma ) {
-            n2 = nBar - lookbackEma;
-            if( n2 < optInFastPeriod ) {
-               sum2 = sum2 + ema1;
-               if( n2 == optInFastPeriod - 1 ) {
-                  ema2 = sum2 / optInFastPeriod;
+         while( today <= startIdx ) {
+            hl = inHigh[today] - inLow[today];
+            if( nBar < optInFastPeriod ) {
+               sum1 = sum1 + hl;
+               if( nBar == optInFastPeriod - 1 ) {
+                  ema1 = sum1 / optInFastPeriod;
                }
             } else {
-               ema2 = Math.fma(emaBeta, ema2, optInK_1 * ema1);
+               ema1 = Math.fma(emaBeta, ema1, optInK_1 * hl);
             }
-         }
-         if( nBar >= lookbackEma2 ) {
-            /* A flat market is the ratio's continuous limit, 1.0, not the zero
-             * that an oscillator centred on zero would report: MASSI's own
-             * neutral is optInSlowPeriod. Test ema2 exactly and never through an
-             * epsilon band -- a smoothed price range carries the quote unit, so a
-             * fixed band would pin the whole index at optInSlowPeriod for any
-             * instrument quoted under it (issue #253).
+            /* The stage counter is compared BEFORE it is subtracted, never after.
+             * `n2 = nBar - lookbackEma; if( n2 >= 0 )` is correct in C and broken
+             * everywhere else: the Rust backend renders these as usize, so the
+             * subtraction underflows for the first lookbackEma bars.
              */
-            if( ema2 == 0.0 ) {
-               ratio = 1.0;
-            } else {
-               ratio = ema1 / ema2;
+            if( nBar >= lookbackEma ) {
+               n2 = nBar - lookbackEma;
+               if( n2 < optInFastPeriod ) {
+                  sum2 = sum2 + ema1;
+                  if( n2 == optInFastPeriod - 1 ) {
+                     ema2 = sum2 / optInFastPeriod;
+                  }
+               } else {
+                  ema2 = Math.fma(emaBeta, ema2, optInK_1 * ema1);
+               }
             }
-            /* TA_SUM's accumulation order -- add, publish, subtract -- reproduced
-             * over a ring: the slot written here was emptied out of `total` at the
-             * end of the previous bar, so nothing has to be read before the store.
-             */
-            ratioRing[ratioRing_Idx] = ratio;
-            total = total + ratio;
-            ratioRing_Idx++;
-            if( ratioRing_Idx > maxIdx_ratioRing ) { ratioRing_Idx = 0; }
-            if( nBar == lookbackTotal ) {
-               tempReal = total;
-               total = total - ratioRing[ratioRing_Idx];
+            if( nBar >= lookbackEma2 ) {
+               /* A flat market is the ratio's continuous limit, 1.0, not the zero
+                * that an oscillator centred on zero would report: MASSI's own
+                * neutral is optInSlowPeriod. Test ema2 exactly and never through an
+                * epsilon band -- a smoothed price range carries the quote unit, so a
+                * fixed band would pin the whole index at optInSlowPeriod for any
+                * instrument quoted under it (issue #253).
+                */
+               if( ema2 == 0.0 ) {
+                  ratio = 1.0;
+               } else {
+                  ratio = ema1 / ema2;
+               }
+               /* TA_SUM's accumulation order -- add, publish, subtract -- reproduced
+                * over a ring: the slot written here was emptied out of `total` at the
+                * end of the previous bar, so nothing has to be read before the store.
+                */
+               ratioRing[ratioRing_Idx] = ratio;
+               total = total + ratio;
+               ratioRing_Idx++;
+               if( ratioRing_Idx > maxIdx_ratioRing ) { ratioRing_Idx = 0; }
+               if( nBar == lookbackTotal ) {
+                  tempReal = total;
+                  total = total - ratioRing[ratioRing_Idx];
+               }
             }
+            nBar = nBar + 1;
+            today = today + 1;
          }
-         nBar = nBar + 1;
-         today = today + 1;
       }
       /* In-place safe: this store lands lookbackTotal bars behind the input
        * cursor, so no bar is written under a read still owed to it.
@@ -188460,6 +189775,7 @@ public final class Core {
  *                two running sums, no intermediate buffer, no allocation.
  *                Bit-identical.
  *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -188698,9 +190014,10 @@ public final class Core {
       }
       if( optInMAType == MAType.EMA ) {
          /* EMA fast path: both recursions in one loop, no buffer. Bit-identical to
-          * the general path only while each EMA is seeded at its OWN lookback and
-          * keeps ema.c's recursion spelling: the fast EMA starts earlier than the
-          * slow one, and a shared seed bar would change every output.
+          * the general path only while each EMA is seeded on the bar TA_EMA seeds
+          * it and keeps ema.c's recursion spelling: under SMA_SEED the fast EMA
+          * starts earlier than the slow one, and a shared seed bar would change
+          * every output.
           */
          double _eFastK;
          double _eSlowK;
@@ -188740,21 +190057,35 @@ public final class Core {
             _eSlowStart = startIdx;
          }
          _eSlowToday = _eSlowStart - emaLookback(optInSlowPeriod);
-         _eFast = 0.0;
-         for( _eN = 0; _eN < optInFastPeriod; _eN += 1 ) {
-            _eFast += inReal[_eFastToday++];
-         }
-         _eFast = _eFast / optInFastPeriod;
-         while( _eFastToday <= _eSlowStart ) {
-            _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * inReal[_eFastToday++]);
-         }
-         _eSlow = 0.0;
-         for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 ) {
-            _eSlow += inReal[_eSlowToday++];
-         }
-         _eSlow = _eSlow / optInSlowPeriod;
-         while( _eSlowToday <= _eSlowStart ) {
-            _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * inReal[_eSlowToday++]);
+         /* The first-bar seed: both EMA start on inReal[0], as each does in
+          * the general path, so the two stay bit-identical.
+          */
+         if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+            _eFast = inReal[0];
+            _eSlow = inReal[0];
+            _eToday = 1;
+            while( _eToday <= _eSlowStart ) {
+               _eX = inReal[_eToday++];
+               _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * _eX);
+               _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * _eX);
+            }
+         } else {
+            _eFast = 0.0;
+            for( _eN = 0; _eN < optInFastPeriod; _eN += 1 ) {
+               _eFast += inReal[_eFastToday++];
+            }
+            _eFast = _eFast / optInFastPeriod;
+            while( _eFastToday <= _eSlowStart ) {
+               _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * inReal[_eFastToday++]);
+            }
+            _eSlow = 0.0;
+            for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 ) {
+               _eSlow += inReal[_eSlowToday++];
+            }
+            _eSlow = _eSlow / optInSlowPeriod;
+            while( _eSlowToday <= _eSlowStart ) {
+               _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * inReal[_eSlowToday++]);
+            }
          }
          _eOutIdx = 0;
          if( !((-0.00000000000001 < _eSlow) && (_eSlow < 0.00000000000001)) ) {
@@ -189000,21 +190331,32 @@ public final class Core {
             _eSlowStart = startIdx;
          }
          _eSlowToday = _eSlowStart - emaLookback(optInSlowPeriod);
-         _eFast = 0.0;
-         for( _eN = 0; _eN < optInFastPeriod; _eN += 1 ) {
-            _eFast += (double)inReal[_eFastToday++];
-         }
-         _eFast = _eFast / optInFastPeriod;
-         while( _eFastToday <= _eSlowStart ) {
-            _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * (double)inReal[_eFastToday++]);
-         }
-         _eSlow = 0.0;
-         for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 ) {
-            _eSlow += (double)inReal[_eSlowToday++];
-         }
-         _eSlow = _eSlow / optInSlowPeriod;
-         while( _eSlowToday <= _eSlowStart ) {
-            _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * (double)inReal[_eSlowToday++]);
+         if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+            _eFast = (double)inReal[0];
+            _eSlow = (double)inReal[0];
+            _eToday = 1;
+            while( _eToday <= _eSlowStart ) {
+               _eX = (double)inReal[_eToday++];
+               _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * _eX);
+               _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * _eX);
+            }
+         } else {
+            _eFast = 0.0;
+            for( _eN = 0; _eN < optInFastPeriod; _eN += 1 ) {
+               _eFast += (double)inReal[_eFastToday++];
+            }
+            _eFast = _eFast / optInFastPeriod;
+            while( _eFastToday <= _eSlowStart ) {
+               _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * (double)inReal[_eFastToday++]);
+            }
+            _eSlow = 0.0;
+            for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 ) {
+               _eSlow += (double)inReal[_eSlowToday++];
+            }
+            _eSlow = _eSlow / optInSlowPeriod;
+            while( _eSlowToday <= _eSlowStart ) {
+               _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * (double)inReal[_eSlowToday++]);
+            }
          }
          _eOutIdx = 0;
          if( !((-0.00000000000001 < _eSlow) && (_eSlow < 0.00000000000001)) ) {
@@ -189676,6 +191018,7 @@ public final class Core {
  *  -------------------------------------------------------------------
  *  100626 KL,CC  Initial version (#473).
  *  100726 MF,CC  Batch tier: block scan of the Fast-K window (#473).
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -189837,7 +191180,7 @@ public final class Core {
       today = startIdx - warmBars;
       blockStart = today - (optInFastK_Period - 1);
       outIdx = 0;
-      if( keyable(inHigh, startIdx - psoLookback(optInFastK_Period, optInEMAPeriod), endIdx) && keyable(inLow, startIdx - psoLookback(optInFastK_Period, optInEMAPeriod), endIdx) ) {
+      if( keyable(inHigh, this.emaVariation == EMAVariation.FIRST_BAR_SEED ? 0 : startIdx - psoLookback(optInFastK_Period, optInEMAPeriod), endIdx) && keyable(inLow, this.emaVariation == EMAVariation.FIRST_BAR_SEED ? 0 : startIdx - psoLookback(optInFastK_Period, optInEMAPeriod), endIdx) ) {
          return psoKeyedImpl(startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInEMAPeriod, outBegIdx, outNBElement, outReal);
       }
       if( optInFastK_Period < 1 ) return RetCode.INTERNAL_ERROR;
@@ -189856,6 +191199,50 @@ public final class Core {
       preLowest = new double[optInFastK_Period];
       maxIdx_preLowest = (optInFastK_Period)-1;
       preLowest_Idx = 0;
+      /* The first-bar seed: both passes run up to the bar before startIdx here,
+       * as pso_ALT1 runs them, and the scan below enters on its recursion.
+       */
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         today = optInFastK_Period - 1;
+         while( today < startIdx ) {
+            i = today - (optInFastK_Period - 1);
+            highest = inHigh[i];
+            lowest = inLow[i];
+            while( i < today ) {
+               i += 1;
+               tmp = inHigh[i];
+               if( tmp > highest ) {
+                  highest = tmp;
+               }
+               tmp = inLow[i];
+               if( tmp < lowest ) {
+                  lowest = tmp;
+               }
+            }
+            tempReal = highest - lowest;
+            if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
+               fastK = (inClose[today] - lowest) / tempReal * 100.0;
+            } else {
+               fastK = 50.0;
+            }
+            nsk = 0.1 * (fastK - 50.0);
+            if( today == optInFastK_Period - 1 ) {
+               ema1 = nsk;
+            } else {
+               ema1 = Math.fma(emaBeta, ema1, emaK * nsk);
+            }
+            if( today >= startIdx - lookbackEMA ) {
+               if( today == startIdx - lookbackEMA ) {
+                  ema2 = ema1;
+               } else {
+                  ema2 = Math.fma(emaBeta, ema2, emaK * ema1);
+               }
+            }
+            today = today + 1;
+         }
+         blockStart = today - (optInFastK_Period - 1);
+         nBar = warmBars + 1;
+      }
       while( today <= endIdx ) {
          /* Suffix extrema of the block [blockStart, today]. */
          i = today;
@@ -189976,7 +191363,7 @@ public final class Core {
       outBegIdx.value = startIdx;
       return RetCode.SUCCESS ;
    }
-   /* Exact only where keyable() held for every scanned input over [startIdx - lookback, endIdx]. */
+   /* Exact only where keyable() held for every scanned input over [startIdx - lookback, endIdx], from bar 0 under the first-bar seed. */
    RetCode psoKeyedImpl( int startIdx,
                          int endIdx,
                          double inHigh[],
@@ -190065,6 +191452,43 @@ public final class Core {
       preLowest = new long[optInFastK_Period];
       maxIdx_preLowest = (optInFastK_Period)-1;
       preLowest_Idx = 0;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         today = optInFastK_Period - 1;
+         while( today < startIdx ) {
+            i = today - (optInFastK_Period - 1);
+            highest = Double.doubleToRawLongBits(inHigh[i]);
+            lowest = Double.doubleToRawLongBits(inLow[i]);
+            while( i < today ) {
+               i += 1;
+               tmp = Double.doubleToRawLongBits(inHigh[i]);
+               highest = keyMax(highest, tmp);
+               tmp = Double.doubleToRawLongBits(inLow[i]);
+               lowest = keyMin(lowest, tmp);
+            }
+            tempReal = Double.longBitsToDouble(highest) - Double.longBitsToDouble(lowest);
+            if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(Double.longBitsToDouble(highest)) + Math.abs(Double.longBitsToDouble(lowest)))) ) {
+               fastK = (inClose[today] - Double.longBitsToDouble(lowest)) / tempReal * 100.0;
+            } else {
+               fastK = 50.0;
+            }
+            nsk = 0.1 * (fastK - 50.0);
+            if( today == optInFastK_Period - 1 ) {
+               ema1 = nsk;
+            } else {
+               ema1 = Math.fma(emaBeta, ema1, emaK * nsk);
+            }
+            if( today >= startIdx - lookbackEMA ) {
+               if( today == startIdx - lookbackEMA ) {
+                  ema2 = ema1;
+               } else {
+                  ema2 = Math.fma(emaBeta, ema2, emaK * ema1);
+               }
+            }
+            today = today + 1;
+         }
+         blockStart = today - (optInFastK_Period - 1);
+         nBar = warmBars + 1;
+      }
       while( today <= endIdx ) {
          i = today;
          highest = Double.doubleToRawLongBits(inHigh[i]);
@@ -190251,7 +191675,7 @@ public final class Core {
       today = startIdx - warmBars;
       blockStart = today - (optInFastK_Period - 1);
       outIdx = 0;
-      if( keyable(inHigh, startIdx - psoLookback(optInFastK_Period, optInEMAPeriod), endIdx) && keyable(inLow, startIdx - psoLookback(optInFastK_Period, optInEMAPeriod), endIdx) ) {
+      if( keyable(inHigh, this.emaVariation == EMAVariation.FIRST_BAR_SEED ? 0 : startIdx - psoLookback(optInFastK_Period, optInEMAPeriod), endIdx) && keyable(inLow, this.emaVariation == EMAVariation.FIRST_BAR_SEED ? 0 : startIdx - psoLookback(optInFastK_Period, optInEMAPeriod), endIdx) ) {
          return psoKeyedImpl(startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInEMAPeriod, outBegIdx, outNBElement, outReal);
       }
       if( optInFastK_Period < 1 ) return RetCode.INTERNAL_ERROR;
@@ -190270,6 +191694,47 @@ public final class Core {
       preLowest = new double[optInFastK_Period];
       maxIdx_preLowest = (optInFastK_Period)-1;
       preLowest_Idx = 0;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         today = optInFastK_Period - 1;
+         while( today < startIdx ) {
+            i = today - (optInFastK_Period - 1);
+            highest = (double)inHigh[i];
+            lowest = (double)inLow[i];
+            while( i < today ) {
+               i += 1;
+               tmp = (double)inHigh[i];
+               if( tmp > highest ) {
+                  highest = tmp;
+               }
+               tmp = (double)inLow[i];
+               if( tmp < lowest ) {
+                  lowest = tmp;
+               }
+            }
+            tempReal = highest - lowest;
+            if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
+               fastK = ((double)inClose[today] - lowest) / tempReal * 100.0;
+            } else {
+               fastK = 50.0;
+            }
+            nsk = 0.1 * (fastK - 50.0);
+            if( today == optInFastK_Period - 1 ) {
+               ema1 = nsk;
+            } else {
+               ema1 = Math.fma(emaBeta, ema1, emaK * nsk);
+            }
+            if( today >= startIdx - lookbackEMA ) {
+               if( today == startIdx - lookbackEMA ) {
+                  ema2 = ema1;
+               } else {
+                  ema2 = Math.fma(emaBeta, ema2, emaK * ema1);
+               }
+            }
+            today = today + 1;
+         }
+         blockStart = today - (optInFastK_Period - 1);
+         nBar = warmBars + 1;
+      }
       while( today <= endIdx ) {
          i = today;
          highest = (double)inHigh[i];
@@ -190380,7 +191845,7 @@ public final class Core {
       outBegIdx.value = startIdx;
       return RetCode.SUCCESS ;
    }
-   /* Exact only where keyable() held for every scanned input over [startIdx - lookback, endIdx]. */
+   /* Exact only where keyable() held for every scanned input over [startIdx - lookback, endIdx], from bar 0 under the first-bar seed. */
    RetCode psoKeyedImpl( int startIdx,
                          int endIdx,
                          float inHigh[],
@@ -190469,6 +191934,43 @@ public final class Core {
       preLowest = new long[optInFastK_Period];
       maxIdx_preLowest = (optInFastK_Period)-1;
       preLowest_Idx = 0;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         today = optInFastK_Period - 1;
+         while( today < startIdx ) {
+            i = today - (optInFastK_Period - 1);
+            highest = Double.doubleToRawLongBits((double)inHigh[i]);
+            lowest = Double.doubleToRawLongBits((double)inLow[i]);
+            while( i < today ) {
+               i += 1;
+               tmp = Double.doubleToRawLongBits((double)inHigh[i]);
+               highest = keyMax(highest, tmp);
+               tmp = Double.doubleToRawLongBits((double)inLow[i]);
+               lowest = keyMin(lowest, tmp);
+            }
+            tempReal = Double.longBitsToDouble(highest) - Double.longBitsToDouble(lowest);
+            if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(Double.longBitsToDouble(highest)) + Math.abs(Double.longBitsToDouble(lowest)))) ) {
+               fastK = ((double)inClose[today] - Double.longBitsToDouble(lowest)) / tempReal * 100.0;
+            } else {
+               fastK = 50.0;
+            }
+            nsk = 0.1 * (fastK - 50.0);
+            if( today == optInFastK_Period - 1 ) {
+               ema1 = nsk;
+            } else {
+               ema1 = Math.fma(emaBeta, ema1, emaK * nsk);
+            }
+            if( today >= startIdx - lookbackEMA ) {
+               if( today == startIdx - lookbackEMA ) {
+                  ema2 = ema1;
+               } else {
+                  ema2 = Math.fma(emaBeta, ema2, emaK * ema1);
+               }
+            }
+            today = today + 1;
+         }
+         blockStart = today - (optInFastK_Period - 1);
+         nBar = warmBars + 1;
+      }
       while( today <= endIdx ) {
          i = today;
          highest = Double.doubleToRawLongBits((double)inHigh[i]);
@@ -190583,7 +192085,7 @@ public final class Core {
     * <li>The affine step comes before the smoothing, as the author's listing spells it. Smoothing first and recentring after is the same value in real arithmetic and differs in the last bit or two in doubles.</li>
     * <li>The squash is computed as {@code tanh(SS/2)}, which is the published quotient rewritten. The quotient form is {@code inf/inf} once {@code SS} exceeds 709.78, which a bar whose close lies outside its own high/low range can reach; {@code tanh} saturates at ±1 instead.</li>
     * <li>A Fast-K window whose range is zero reads 50, the midpoint, so a flat market reads PSO 0 rather than the near-extreme the Fast-K convention of 0 would give it. The flatness test is the one STOCHF applies, against the window's own extremes rather than a fixed band.</li>
-    * <li>Each exponential pass is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, and the second pass seeds on what the first publishes. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up, through both passes. Implementations seeding each pass from a single first sample differ over the transient and agree once it decays.</li>
+    * <li>Each exponential pass is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, and the second pass seeds on what the first publishes. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up, through both passes. Implementations seeding each pass from a single first sample differ over the transient and agree once it decays. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, each is seeded with the first value it is fed instead.</li>
     * <li>Leibfarth parameterises the smoothing as the square root of a longer period, 25 in his article. The length is taken here directly, as an integer, because the sources that follow the square root disagree over how to round it.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
@@ -190663,7 +192165,7 @@ public final class Core {
     * <li>The affine step comes before the smoothing, as the author's listing spells it. Smoothing first and recentring after is the same value in real arithmetic and differs in the last bit or two in doubles.</li>
     * <li>The squash is computed as {@code tanh(SS/2)}, which is the published quotient rewritten. The quotient form is {@code inf/inf} once {@code SS} exceeds 709.78, which a bar whose close lies outside its own high/low range can reach; {@code tanh} saturates at ±1 instead.</li>
     * <li>A Fast-K window whose range is zero reads 50, the midpoint, so a flat market reads PSO 0 rather than the near-extreme the Fast-K convention of 0 would give it. The flatness test is the one STOCHF applies, against the window's own extremes rather than a fixed band.</li>
-    * <li>Each exponential pass is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, and the second pass seeds on what the first publishes. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up, through both passes. Implementations seeding each pass from a single first sample differ over the transient and agree once it decays.</li>
+    * <li>Each exponential pass is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, and the second pass seeds on what the first publishes. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up, through both passes. Implementations seeding each pass from a single first sample differ over the transient and agree once it decays. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, each is seeded with the first value it is fed instead.</li>
     * <li>Leibfarth parameterises the smoothing as the square root of a longer period, 25 in his article. The length is taken here directly, as an integer, because the sources that follow the square root disagree over how to round it.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
@@ -191088,9 +192590,9 @@ public final class Core {
        * to 6.0e-16 absolute in doubles, which no golden at a sane tolerance can
        * see; only the composite gate against TA_STOCHF + TA_EMA + TA_EMA can.
        *
-       * Each pass seeds the way ema.c does -- a simple average of that pass's
-       * first optInEMAPeriod inputs, summed from 0.0 in production order -- so
-       * the result is bit-identical to that composed chain. The stage boundary
+       * Each pass seeds the way ema.c does -- by default a simple average of that
+       * pass's first optInEMAPeriod inputs, summed from 0.0 in production order --
+       * so the result is bit-identical to that composed chain. The stage boundary
        * below is the callee LOOKBACK, not (period-1), so that a warm
        * TA_SetUnstablePeriod(TA_FUNC_UNST_EMA) folds in: the second pass then
        * seeds from the values the first would have published, exactly as the
@@ -191114,90 +192616,156 @@ public final class Core {
       lowest = 0.0;
       highestIdx = -1;
       lowestIdx = -1;
-      /* The first bar carrying a full Fast-K window. */
-      trailingIdx = startIdx - lookbackTotal;
-      today = trailingIdx + (optInFastK_Period - 1);
-      nBar = 0;
-      /* Warm-up. Runs through startIdx inclusive: its last pass produces the
-       * first output.
+      /* The first-bar seed does not move with startIdx: pass 1 starts on the
+       * first full window, pass 2 on pass 1's value where the default seeds it.
        */
-      while( today <= startIdx ) {
-         /* Set the lowest low */
-         tmp = inLow[today];
-         if( lowestIdx < trailingIdx ) {
-            lowestIdx = trailingIdx;
-            lowest = inLow[lowestIdx];
-            i = lowestIdx;
-            while( ++i <= today ) {
-               tmp = inLow[i];
-               if( tmp < lowest ) {
-                  lowestIdx = i;
-                  lowest = tmp;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         trailingIdx = 0;
+         today = optInFastK_Period - 1;
+         nBar = 0;
+         while( today <= startIdx ) {
+            /* Set the lowest low */
+            tmp = inLow[today];
+            if( lowestIdx < trailingIdx ) {
+               lowestIdx = trailingIdx;
+               lowest = inLow[lowestIdx];
+               i = lowestIdx;
+               while( ++i <= today ) {
+                  tmp = inLow[i];
+                  if( tmp < lowest ) {
+                     lowestIdx = i;
+                     lowest = tmp;
+                  }
+               }
+            } else if( tmp <= lowest ) {
+               lowestIdx = today;
+               lowest = tmp;
+            }
+            /* Set the highest high */
+            tmp = inHigh[today];
+            if( highestIdx < trailingIdx ) {
+               highestIdx = trailingIdx;
+               highest = inHigh[highestIdx];
+               i = highestIdx;
+               while( ++i <= today ) {
+                  tmp = inHigh[i];
+                  if( tmp > highest ) {
+                     highestIdx = i;
+                     highest = tmp;
+                  }
+               }
+            } else if( tmp >= highest ) {
+               highestIdx = today;
+               highest = tmp;
+            }
+            if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
+               fastK = (inClose[today] - lowest) / (highest - lowest) * 100.0;
+            } else {
+               fastK = 50.0;
+            }
+            nsk = 0.1 * (fastK - 50.0);
+            if( nBar == 0 ) {
+               ema1 = nsk;
+            } else {
+               ema1 = Math.fma(emaBeta, ema1, emaK * nsk);
+            }
+            if( nBar >= startIdx - lookbackTotal + lookbackEMA ) {
+               if( nBar == startIdx - lookbackTotal + lookbackEMA ) {
+                  ema2 = ema1;
+               } else {
+                  ema2 = Math.fma(emaBeta, ema2, emaK * ema1);
                }
             }
-         } else if( tmp <= lowest ) {
-            lowestIdx = today;
-            lowest = tmp;
+            nBar = nBar + 1;
+            trailingIdx = trailingIdx + 1;
+            today = today + 1;
          }
-         /* Set the highest high */
-         tmp = inHigh[today];
-         if( highestIdx < trailingIdx ) {
-            highestIdx = trailingIdx;
-            highest = inHigh[highestIdx];
-            i = highestIdx;
-            while( ++i <= today ) {
-               tmp = inHigh[i];
-               if( tmp > highest ) {
-                  highestIdx = i;
-                  highest = tmp;
+      } else {
+         /* The first bar carrying a full Fast-K window. */
+         trailingIdx = startIdx - lookbackTotal;
+         today = trailingIdx + (optInFastK_Period - 1);
+         nBar = 0;
+         /* Warm-up. Runs through startIdx inclusive: its last pass produces the
+          * first output.
+          */
+         while( today <= startIdx ) {
+            /* Set the lowest low */
+            tmp = inLow[today];
+            if( lowestIdx < trailingIdx ) {
+               lowestIdx = trailingIdx;
+               lowest = inLow[lowestIdx];
+               i = lowestIdx;
+               while( ++i <= today ) {
+                  tmp = inLow[i];
+                  if( tmp < lowest ) {
+                     lowestIdx = i;
+                     lowest = tmp;
+                  }
                }
+            } else if( tmp <= lowest ) {
+               lowestIdx = today;
+               lowest = tmp;
             }
-         } else if( tmp >= highest ) {
-            highestIdx = today;
-            highest = tmp;
-         }
-         /* Fast-K, spelled as stochf.c spells it: divide by the range itself and
-          * scale by 100.0 after, guarded by the very expression the division
-          * uses, against ITS OWN two extremes rather than a fixed constant
-          * (issue #253).
-          *
-          * Where STOCHF answers 0.0 on a flat window, PSO answers 50.0, the
-          * Fast-K midpoint, so that a flat market reads PSO 0 instead of
-          * -tanh(2.5) = -0.9866, a near-extreme oversold reading that nothing in
-          * the window supports (#473 Q4, the neutral-point rule of #112).
-          */
-         if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
-            fastK = (inClose[today] - lowest) / (highest - lowest) * 100.0;
-         } else {
-            fastK = 50.0;
-         }
-         nsk = 0.1 * (fastK - 50.0);
-         /* Pass 1, over the normalised Fast-K. */
-         if( nBar < optInEMAPeriod ) {
-            sum1 = sum1 + nsk;
-            if( nBar == optInEMAPeriod - 1 ) {
-               ema1 = sum1 / optInEMAPeriod;
+            /* Set the highest high */
+            tmp = inHigh[today];
+            if( highestIdx < trailingIdx ) {
+               highestIdx = trailingIdx;
+               highest = inHigh[highestIdx];
+               i = highestIdx;
+               while( ++i <= today ) {
+                  tmp = inHigh[i];
+                  if( tmp > highest ) {
+                     highestIdx = i;
+                     highest = tmp;
+                  }
+               }
+            } else if( tmp >= highest ) {
+               highestIdx = today;
+               highest = tmp;
             }
-         } else {
-            ema1 = Math.fma(emaBeta, ema1, emaK * nsk);
-         }
-         /* Pass 2, over what pass 1 publishes. Keep the comparison ahead of
-          * the subtraction: the counters are unsigned in Rust.
-          */
-         if( nBar >= lookbackEMA ) {
-            n2 = nBar - lookbackEMA;
-            if( n2 < optInEMAPeriod ) {
-               sum2 = sum2 + ema1;
-               if( n2 == optInEMAPeriod - 1 ) {
-                  ema2 = sum2 / optInEMAPeriod;
+            /* Fast-K, spelled as stochf.c spells it: divide by the range itself and
+             * scale by 100.0 after, guarded by the very expression the division
+             * uses, against ITS OWN two extremes rather than a fixed constant
+             * (issue #253).
+             *
+             * Where STOCHF answers 0.0 on a flat window, PSO answers 50.0, the
+             * Fast-K midpoint, so that a flat market reads PSO 0 instead of
+             * -tanh(2.5) = -0.9866, a near-extreme oversold reading that nothing in
+             * the window supports (#473 Q4, the neutral-point rule of #112).
+             */
+            if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
+               fastK = (inClose[today] - lowest) / (highest - lowest) * 100.0;
+            } else {
+               fastK = 50.0;
+            }
+            nsk = 0.1 * (fastK - 50.0);
+            /* Pass 1, over the normalised Fast-K. */
+            if( nBar < optInEMAPeriod ) {
+               sum1 = sum1 + nsk;
+               if( nBar == optInEMAPeriod - 1 ) {
+                  ema1 = sum1 / optInEMAPeriod;
                }
             } else {
-               ema2 = Math.fma(emaBeta, ema2, emaK * ema1);
+               ema1 = Math.fma(emaBeta, ema1, emaK * nsk);
             }
+            /* Pass 2, over what pass 1 publishes. Keep the comparison ahead of
+             * the subtraction: the counters are unsigned in Rust.
+             */
+            if( nBar >= lookbackEMA ) {
+               n2 = nBar - lookbackEMA;
+               if( n2 < optInEMAPeriod ) {
+                  sum2 = sum2 + ema1;
+                  if( n2 == optInEMAPeriod - 1 ) {
+                     ema2 = sum2 / optInEMAPeriod;
+                  }
+               } else {
+                  ema2 = Math.fma(emaBeta, ema2, emaK * ema1);
+               }
+            }
+            nBar = nBar + 1;
+            trailingIdx = trailingIdx + 1;
+            today = today + 1;
          }
-         nBar = nBar + 1;
-         trailingIdx = trailingIdx + 1;
-         today = today + 1;
       }
       /* tanh(ss/2) rather than the published (e^ss - 1)/(e^ss + 1): the same
        * function, equal within 2.2e-16 on normal data, exactly odd and well
@@ -192017,6 +193585,7 @@ public final class Core {
  *                two running sums, no intermediate buffer, no allocation.
  *                Bit-identical.
  *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -192255,9 +193824,10 @@ public final class Core {
       }
       if( optInMAType == MAType.EMA ) {
          /* EMA fast path: both recursions in one loop, no buffer. Bit-identical to
-          * the general path only while each EMA is seeded at its OWN lookback and
-          * keeps ema.c's recursion spelling: the fast EMA starts earlier than the
-          * slow one, and a shared seed bar would change every output.
+          * the general path only while each EMA is seeded on the bar TA_EMA seeds
+          * it and keeps ema.c's recursion spelling: under SMA_SEED the fast EMA
+          * starts earlier than the slow one, and a shared seed bar would change
+          * every output.
           */
          double _eFastK;
          double _eSlowK;
@@ -192297,21 +193867,35 @@ public final class Core {
             _eSlowStart = startIdx;
          }
          _eSlowToday = _eSlowStart - emaLookback(optInSlowPeriod);
-         _eFast = 0.0;
-         for( _eN = 0; _eN < optInFastPeriod; _eN += 1 ) {
-            _eFast += inVolume[_eFastToday++];
-         }
-         _eFast = _eFast / optInFastPeriod;
-         while( _eFastToday <= _eSlowStart ) {
-            _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * inVolume[_eFastToday++]);
-         }
-         _eSlow = 0.0;
-         for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 ) {
-            _eSlow += inVolume[_eSlowToday++];
-         }
-         _eSlow = _eSlow / optInSlowPeriod;
-         while( _eSlowToday <= _eSlowStart ) {
-            _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * inVolume[_eSlowToday++]);
+         /* The first-bar seed: both EMA start on inVolume[0], as each does in
+          * the general path, so the two stay bit-identical.
+          */
+         if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+            _eFast = inVolume[0];
+            _eSlow = inVolume[0];
+            _eToday = 1;
+            while( _eToday <= _eSlowStart ) {
+               _eX = inVolume[_eToday++];
+               _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * _eX);
+               _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * _eX);
+            }
+         } else {
+            _eFast = 0.0;
+            for( _eN = 0; _eN < optInFastPeriod; _eN += 1 ) {
+               _eFast += inVolume[_eFastToday++];
+            }
+            _eFast = _eFast / optInFastPeriod;
+            while( _eFastToday <= _eSlowStart ) {
+               _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * inVolume[_eFastToday++]);
+            }
+            _eSlow = 0.0;
+            for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 ) {
+               _eSlow += inVolume[_eSlowToday++];
+            }
+            _eSlow = _eSlow / optInSlowPeriod;
+            while( _eSlowToday <= _eSlowStart ) {
+               _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * inVolume[_eSlowToday++]);
+            }
          }
          _eOutIdx = 0;
          if( !((-0.00000000000001 < _eSlow) && (_eSlow < 0.00000000000001)) ) {
@@ -192557,21 +194141,32 @@ public final class Core {
             _eSlowStart = startIdx;
          }
          _eSlowToday = _eSlowStart - emaLookback(optInSlowPeriod);
-         _eFast = 0.0;
-         for( _eN = 0; _eN < optInFastPeriod; _eN += 1 ) {
-            _eFast += (double)inVolume[_eFastToday++];
-         }
-         _eFast = _eFast / optInFastPeriod;
-         while( _eFastToday <= _eSlowStart ) {
-            _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * (double)inVolume[_eFastToday++]);
-         }
-         _eSlow = 0.0;
-         for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 ) {
-            _eSlow += (double)inVolume[_eSlowToday++];
-         }
-         _eSlow = _eSlow / optInSlowPeriod;
-         while( _eSlowToday <= _eSlowStart ) {
-            _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * (double)inVolume[_eSlowToday++]);
+         if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+            _eFast = (double)inVolume[0];
+            _eSlow = (double)inVolume[0];
+            _eToday = 1;
+            while( _eToday <= _eSlowStart ) {
+               _eX = (double)inVolume[_eToday++];
+               _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * _eX);
+               _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * _eX);
+            }
+         } else {
+            _eFast = 0.0;
+            for( _eN = 0; _eN < optInFastPeriod; _eN += 1 ) {
+               _eFast += (double)inVolume[_eFastToday++];
+            }
+            _eFast = _eFast / optInFastPeriod;
+            while( _eFastToday <= _eSlowStart ) {
+               _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * (double)inVolume[_eFastToday++]);
+            }
+            _eSlow = 0.0;
+            for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 ) {
+               _eSlow += (double)inVolume[_eSlowToday++];
+            }
+            _eSlow = _eSlow / optInSlowPeriod;
+            while( _eSlowToday <= _eSlowStart ) {
+               _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * (double)inVolume[_eSlowToday++]);
+            }
          }
          _eOutIdx = 0;
          if( !((-0.00000000000001 < _eSlow) && (_eSlow < 0.00000000000001)) ) {
@@ -206438,7 +208033,7 @@ public final class Core {
     * <li>A window whose returns are all equal has no spread: the result is +Inf or -Inf by the sign of the mean excess return, and NaN when that mean is exactly 0. With an annualization of 0 it is NaN there and 0 elsewhere.</li>
     * <li>The risk-free rate is per bar, in the same unit as the returns. For an annual rate {@code R}, pass {@code (1+R)^(1/A) − 1}, where {@code A} is the annualization; it is not de-annualized for you.</li>
     * <li>An annualization of 1 gives the raw per-bar ratio.</li>
-    * <li>A zero price leaves no return to measure from it: the return of the bar after it counts as 0.</li>
+    * <li><b>The input is assumed positive.</b> The previous price is each return's divisor. Where it is exactly 0 the return counts as 0; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
     * {@link OutRange} says where they start and how many there are, and the
@@ -206515,7 +208110,7 @@ public final class Core {
     * <li>A window whose returns are all equal has no spread: the result is +Inf or -Inf by the sign of the mean excess return, and NaN when that mean is exactly 0. With an annualization of 0 it is NaN there and 0 elsewhere.</li>
     * <li>The risk-free rate is per bar, in the same unit as the returns. For an annual rate {@code R}, pass {@code (1+R)^(1/A) − 1}, where {@code A} is the annualization; it is not de-annualized for you.</li>
     * <li>An annualization of 1 gives the raw per-bar ratio.</li>
-    * <li>A zero price leaves no return to measure from it: the return of the bar after it counts as 0.</li>
+    * <li><b>The input is assumed positive.</b> The previous price is each return's divisor. Where it is exactly 0 the return counts as 0; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
     * {@code double} before being written to the {@code double[]} output, so a
@@ -210843,6 +212438,7 @@ public final class Core {
  *  082326 MF,CC  Fix #253. Test the smoothed range exactly instead of against
  *                the fixed TA_IS_ZERO band, which zeroed the oscillator for
  *                any instrument quoted small enough to fall under it.
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -211022,10 +212618,10 @@ public final class Core {
        * (streaming.rs:2076) and SMI has two, the numerator and the denominator,
        * which must be smoothed separately before they are divided.
        *
-       * Each of the three stages seeds the way ema.c does -- a simple average of
-       * that stage's first 'period' inputs -- so the result is bit-identical to
-       * TA_MAX + TA_MIN followed by four TA_EMA calls. The stage boundaries below
-       * are the callee LOOKBACKS, not (period-1), so that a warm
+       * Each of the three stages seeds the way ema.c does -- by default a simple
+       * average of that stage's first 'period' inputs -- so the result is
+       * bit-identical to TA_MAX + TA_MIN followed by four TA_EMA calls. The stage
+       * boundaries below are the callee LOOKBACKS, not (period-1), so that a warm
        * TA_SetUnstablePeriod(TA_FUNC_UNST_EMA) folds in: each stage then seeds
        * from the values its predecessor would have published, exactly as the
        * composed form does. The seed sums accumulate from 0.0 in production
@@ -211063,109 +212659,189 @@ public final class Core {
       lowest = 0.0;
       highestIdx = -1;
       lowestIdx = -1;
-      /* The first bar carrying a full high/low window. */
-      trailingIdx = startIdx - lookbackTotal;
-      today = trailingIdx + (optInTimePeriod - 1);
-      nBar = 0;
-      /* Warm-up. Runs through startIdx inclusive: the last pass here is the one
-       * that completes the signal seed, so it produces the first output pair.
+      /* The first-bar seed does not move with startIdx: the slow EMA starts on
+       * the first full window, each later stage on its feeder's value where the
+       * default seeds it.
        */
-      while( today <= startIdx ) {
-         /* Set the lowest low */
-         tmp = inLow[today];
-         if( lowestIdx < trailingIdx ) {
-            lowestIdx = trailingIdx;
-            lowest = inLow[lowestIdx];
-            i = lowestIdx;
-            while( ++i <= today ) {
-               tmp = inLow[i];
-               if( tmp < lowest ) {
-                  lowestIdx = i;
-                  lowest = tmp;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         trailingIdx = 0;
+         today = optInTimePeriod - 1;
+         nBar = 0;
+         while( today <= startIdx ) {
+            /* Set the lowest low */
+            tmp = inLow[today];
+            if( lowestIdx < trailingIdx ) {
+               lowestIdx = trailingIdx;
+               lowest = inLow[lowestIdx];
+               i = lowestIdx;
+               while( ++i <= today ) {
+                  tmp = inLow[i];
+                  if( tmp < lowest ) {
+                     lowestIdx = i;
+                     lowest = tmp;
+                  }
+               }
+            } else if( tmp <= lowest ) {
+               lowestIdx = today;
+               lowest = tmp;
+            }
+            /* Set the highest high */
+            tmp = inHigh[today];
+            if( highestIdx < trailingIdx ) {
+               highestIdx = trailingIdx;
+               highest = inHigh[highestIdx];
+               i = highestIdx;
+               while( ++i <= today ) {
+                  tmp = inHigh[i];
+                  if( tmp > highest ) {
+                     highestIdx = i;
+                     highest = tmp;
+                  }
+               }
+            } else if( tmp >= highest ) {
+               highestIdx = today;
+               highest = tmp;
+            }
+            den = highest - lowest;
+            num = inClose[today] - (highest + lowest) * 0.5;
+            if( nBar == 0 ) {
+               emaSlowNum = num;
+               emaSlowDen = den;
+            } else {
+               emaSlowNum = Math.fma(betaSlow, emaSlowNum, kSlow * num);
+               emaSlowDen = Math.fma(betaSlow, emaSlowDen, kSlow * den);
+            }
+            if( nBar >= startIdx - lookbackTotal + lookbackSlow ) {
+               if( nBar == startIdx - lookbackTotal + lookbackSlow ) {
+                  emaFastNum = emaSlowNum;
+                  emaFastDen = emaSlowDen;
+               } else {
+                  emaFastNum = Math.fma(betaFast, emaFastNum, kFast * emaSlowNum);
+                  emaFastDen = Math.fma(betaFast, emaFastDen, kFast * emaSlowDen);
                }
             }
-         } else if( tmp <= lowest ) {
-            lowestIdx = today;
-            lowest = tmp;
-         }
-         /* Set the highest high */
-         tmp = inHigh[today];
-         if( highestIdx < trailingIdx ) {
-            highestIdx = trailingIdx;
-            highest = inHigh[highestIdx];
-            i = highestIdx;
-            while( ++i <= today ) {
-               tmp = inHigh[i];
-               if( tmp > highest ) {
-                  highestIdx = i;
-                  highest = tmp;
+            if( nBar >= startIdx - lookbackTotal + lookbackSlow + lookbackFast ) {
+               halfDen = 0.5 * emaFastDen;
+               if( halfDen > 0.0 ) {
+                  smiValue = 100.0 * emaFastNum / halfDen;
+               } else {
+                  smiValue = 0.0;
+               }
+               if( nBar == startIdx - lookbackTotal + lookbackSlow + lookbackFast ) {
+                  prevSignal = smiValue;
+               } else {
+                  prevSignal = Math.fma(betaSignal, prevSignal, kSignal * smiValue);
                }
             }
-         } else if( tmp >= highest ) {
-            highestIdx = today;
-            highest = tmp;
+            nBar = nBar + 1;
+            trailingIdx = trailingIdx + 1;
+            today = today + 1;
          }
-         den = highest - lowest;
-         num = inClose[today] - (highest + lowest) * 0.5;
-         /* Stage 1: the slow EMA, over the raw momentum. */
-         if( nBar < optInSlowPeriod ) {
-            sumSlowNum = sumSlowNum + num;
-            sumSlowDen = sumSlowDen + den;
-            if( nBar == optInSlowPeriod - 1 ) {
-               emaSlowNum = sumSlowNum / optInSlowPeriod;
-               emaSlowDen = sumSlowDen / optInSlowPeriod;
-            }
-         } else {
-            emaSlowNum = Math.fma(betaSlow, emaSlowNum, kSlow * num);
-            emaSlowDen = Math.fma(betaSlow, emaSlowDen, kSlow * den);
-         }
-         /* Stage 2: the fast EMA, over what stage 1 publishes.
-          *
-          * The stage counters are compared BEFORE they are subtracted, never
-          * after. Writing this as `nFast = nBar - lookbackSlow; if( nFast >= 0 )`
-          * is correct in C, where the counters are signed, and broken everywhere
-          * else: the Rust backend renders them as `usize`, so the subtraction
-          * underflows for the first lookbackSlow bars -- a panic in a debug build
-          * and a wrap in release. It would also be invisible to the cross-language
-          * gate, which runs release servers at unstable period 0, where the branch
-          * the wrap wrongly takes happens to be a no-op because both accumulators
-          * are still 0.0.
+      } else {
+         /* The first bar carrying a full high/low window. */
+         trailingIdx = startIdx - lookbackTotal;
+         today = trailingIdx + (optInTimePeriod - 1);
+         nBar = 0;
+         /* Warm-up. Runs through startIdx inclusive: the last pass here is the one
+          * that completes the signal seed, so it produces the first output pair.
           */
-         if( nBar >= lookbackSlow ) {
-            nFast = nBar - lookbackSlow;
-            if( nFast < optInFastPeriod ) {
-               sumFastNum = sumFastNum + emaSlowNum;
-               sumFastDen = sumFastDen + emaSlowDen;
-               if( nFast == optInFastPeriod - 1 ) {
-                  emaFastNum = sumFastNum / optInFastPeriod;
-                  emaFastDen = sumFastDen / optInFastPeriod;
+         while( today <= startIdx ) {
+            /* Set the lowest low */
+            tmp = inLow[today];
+            if( lowestIdx < trailingIdx ) {
+               lowestIdx = trailingIdx;
+               lowest = inLow[lowestIdx];
+               i = lowestIdx;
+               while( ++i <= today ) {
+                  tmp = inLow[i];
+                  if( tmp < lowest ) {
+                     lowestIdx = i;
+                     lowest = tmp;
+                  }
+               }
+            } else if( tmp <= lowest ) {
+               lowestIdx = today;
+               lowest = tmp;
+            }
+            /* Set the highest high */
+            tmp = inHigh[today];
+            if( highestIdx < trailingIdx ) {
+               highestIdx = trailingIdx;
+               highest = inHigh[highestIdx];
+               i = highestIdx;
+               while( ++i <= today ) {
+                  tmp = inHigh[i];
+                  if( tmp > highest ) {
+                     highestIdx = i;
+                     highest = tmp;
+                  }
+               }
+            } else if( tmp >= highest ) {
+               highestIdx = today;
+               highest = tmp;
+            }
+            den = highest - lowest;
+            num = inClose[today] - (highest + lowest) * 0.5;
+            /* Stage 1: the slow EMA, over the raw momentum. */
+            if( nBar < optInSlowPeriod ) {
+               sumSlowNum = sumSlowNum + num;
+               sumSlowDen = sumSlowDen + den;
+               if( nBar == optInSlowPeriod - 1 ) {
+                  emaSlowNum = sumSlowNum / optInSlowPeriod;
+                  emaSlowDen = sumSlowDen / optInSlowPeriod;
                }
             } else {
-               emaFastNum = Math.fma(betaFast, emaFastNum, kFast * emaSlowNum);
-               emaFastDen = Math.fma(betaFast, emaFastDen, kFast * emaSlowDen);
+               emaSlowNum = Math.fma(betaSlow, emaSlowNum, kSlow * num);
+               emaSlowDen = Math.fma(betaSlow, emaSlowDen, kSlow * den);
             }
-         }
-         /* Stage 3: the SMI line, then the signal EMA over it. */
-         if( nBar >= lookbackSlow + lookbackFast ) {
-            nSignal = nBar - lookbackSlow - lookbackFast;
-            halfDen = 0.5 * emaFastDen;
-            if( halfDen > 0.0 ) {
-               smiValue = 100.0 * emaFastNum / halfDen;
-            } else {
-               smiValue = 0.0;
-            }
-            if( nSignal < optInSignalPeriod ) {
-               sumSignal = sumSignal + smiValue;
-               if( nSignal == optInSignalPeriod - 1 ) {
-                  prevSignal = sumSignal / optInSignalPeriod;
+            /* Stage 2: the fast EMA, over what stage 1 publishes.
+             *
+             * The stage counters are compared BEFORE they are subtracted, never
+             * after. Writing this as `nFast = nBar - lookbackSlow; if( nFast >= 0 )`
+             * is correct in C, where the counters are signed, and broken everywhere
+             * else: the Rust backend renders them as `usize`, so the subtraction
+             * underflows for the first lookbackSlow bars -- a panic in a debug build
+             * and a wrap in release. It would also be invisible to the cross-language
+             * gate, which runs release servers at unstable period 0, where the branch
+             * the wrap wrongly takes happens to be a no-op because both accumulators
+             * are still 0.0.
+             */
+            if( nBar >= lookbackSlow ) {
+               nFast = nBar - lookbackSlow;
+               if( nFast < optInFastPeriod ) {
+                  sumFastNum = sumFastNum + emaSlowNum;
+                  sumFastDen = sumFastDen + emaSlowDen;
+                  if( nFast == optInFastPeriod - 1 ) {
+                     emaFastNum = sumFastNum / optInFastPeriod;
+                     emaFastDen = sumFastDen / optInFastPeriod;
+                  }
+               } else {
+                  emaFastNum = Math.fma(betaFast, emaFastNum, kFast * emaSlowNum);
+                  emaFastDen = Math.fma(betaFast, emaFastDen, kFast * emaSlowDen);
                }
-            } else {
-               prevSignal = Math.fma(betaSignal, prevSignal, kSignal * smiValue);
             }
+            /* Stage 3: the SMI line, then the signal EMA over it. */
+            if( nBar >= lookbackSlow + lookbackFast ) {
+               nSignal = nBar - lookbackSlow - lookbackFast;
+               halfDen = 0.5 * emaFastDen;
+               if( halfDen > 0.0 ) {
+                  smiValue = 100.0 * emaFastNum / halfDen;
+               } else {
+                  smiValue = 0.0;
+               }
+               if( nSignal < optInSignalPeriod ) {
+                  sumSignal = sumSignal + smiValue;
+                  if( nSignal == optInSignalPeriod - 1 ) {
+                     prevSignal = sumSignal / optInSignalPeriod;
+                  }
+               } else {
+                  prevSignal = Math.fma(betaSignal, prevSignal, kSignal * smiValue);
+               }
+            }
+            nBar = nBar + 1;
+            trailingIdx = trailingIdx + 1;
+            today = today + 1;
          }
-         nBar = nBar + 1;
-         trailingIdx = trailingIdx + 1;
-         today = today + 1;
       }
       outSMI[0] = smiValue;
       outSMISignal[0] = prevSignal;
@@ -211359,89 +213035,163 @@ public final class Core {
       lowest = 0.0;
       highestIdx = -1;
       lowestIdx = -1;
-      trailingIdx = startIdx - lookbackTotal;
-      today = trailingIdx + (optInTimePeriod - 1);
-      nBar = 0;
-      while( today <= startIdx ) {
-         tmp = (double)inLow[today];
-         if( lowestIdx < trailingIdx ) {
-            lowestIdx = trailingIdx;
-            lowest = (double)inLow[lowestIdx];
-            i = lowestIdx;
-            while( ++i <= today ) {
-               tmp = (double)inLow[i];
-               if( tmp < lowest ) {
-                  lowestIdx = i;
-                  lowest = tmp;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         trailingIdx = 0;
+         today = optInTimePeriod - 1;
+         nBar = 0;
+         while( today <= startIdx ) {
+            tmp = (double)inLow[today];
+            if( lowestIdx < trailingIdx ) {
+               lowestIdx = trailingIdx;
+               lowest = (double)inLow[lowestIdx];
+               i = lowestIdx;
+               while( ++i <= today ) {
+                  tmp = (double)inLow[i];
+                  if( tmp < lowest ) {
+                     lowestIdx = i;
+                     lowest = tmp;
+                  }
+               }
+            } else if( tmp <= lowest ) {
+               lowestIdx = today;
+               lowest = tmp;
+            }
+            tmp = (double)inHigh[today];
+            if( highestIdx < trailingIdx ) {
+               highestIdx = trailingIdx;
+               highest = (double)inHigh[highestIdx];
+               i = highestIdx;
+               while( ++i <= today ) {
+                  tmp = (double)inHigh[i];
+                  if( tmp > highest ) {
+                     highestIdx = i;
+                     highest = tmp;
+                  }
+               }
+            } else if( tmp >= highest ) {
+               highestIdx = today;
+               highest = tmp;
+            }
+            den = highest - lowest;
+            num = (double)inClose[today] - (highest + lowest) * 0.5;
+            if( nBar == 0 ) {
+               emaSlowNum = num;
+               emaSlowDen = den;
+            } else {
+               emaSlowNum = Math.fma(betaSlow, emaSlowNum, kSlow * num);
+               emaSlowDen = Math.fma(betaSlow, emaSlowDen, kSlow * den);
+            }
+            if( nBar >= startIdx - lookbackTotal + lookbackSlow ) {
+               if( nBar == startIdx - lookbackTotal + lookbackSlow ) {
+                  emaFastNum = emaSlowNum;
+                  emaFastDen = emaSlowDen;
+               } else {
+                  emaFastNum = Math.fma(betaFast, emaFastNum, kFast * emaSlowNum);
+                  emaFastDen = Math.fma(betaFast, emaFastDen, kFast * emaSlowDen);
                }
             }
-         } else if( tmp <= lowest ) {
-            lowestIdx = today;
-            lowest = tmp;
-         }
-         tmp = (double)inHigh[today];
-         if( highestIdx < trailingIdx ) {
-            highestIdx = trailingIdx;
-            highest = (double)inHigh[highestIdx];
-            i = highestIdx;
-            while( ++i <= today ) {
-               tmp = (double)inHigh[i];
-               if( tmp > highest ) {
-                  highestIdx = i;
-                  highest = tmp;
+            if( nBar >= startIdx - lookbackTotal + lookbackSlow + lookbackFast ) {
+               halfDen = 0.5 * emaFastDen;
+               if( halfDen > 0.0 ) {
+                  smiValue = 100.0 * emaFastNum / halfDen;
+               } else {
+                  smiValue = 0.0;
+               }
+               if( nBar == startIdx - lookbackTotal + lookbackSlow + lookbackFast ) {
+                  prevSignal = smiValue;
+               } else {
+                  prevSignal = Math.fma(betaSignal, prevSignal, kSignal * smiValue);
                }
             }
-         } else if( tmp >= highest ) {
-            highestIdx = today;
-            highest = tmp;
+            nBar = nBar + 1;
+            trailingIdx = trailingIdx + 1;
+            today = today + 1;
          }
-         den = highest - lowest;
-         num = (double)inClose[today] - (highest + lowest) * 0.5;
-         if( nBar < optInSlowPeriod ) {
-            sumSlowNum = sumSlowNum + num;
-            sumSlowDen = sumSlowDen + den;
-            if( nBar == optInSlowPeriod - 1 ) {
-               emaSlowNum = sumSlowNum / optInSlowPeriod;
-               emaSlowDen = sumSlowDen / optInSlowPeriod;
+      } else {
+         trailingIdx = startIdx - lookbackTotal;
+         today = trailingIdx + (optInTimePeriod - 1);
+         nBar = 0;
+         while( today <= startIdx ) {
+            tmp = (double)inLow[today];
+            if( lowestIdx < trailingIdx ) {
+               lowestIdx = trailingIdx;
+               lowest = (double)inLow[lowestIdx];
+               i = lowestIdx;
+               while( ++i <= today ) {
+                  tmp = (double)inLow[i];
+                  if( tmp < lowest ) {
+                     lowestIdx = i;
+                     lowest = tmp;
+                  }
+               }
+            } else if( tmp <= lowest ) {
+               lowestIdx = today;
+               lowest = tmp;
             }
-         } else {
-            emaSlowNum = Math.fma(betaSlow, emaSlowNum, kSlow * num);
-            emaSlowDen = Math.fma(betaSlow, emaSlowDen, kSlow * den);
-         }
-         if( nBar >= lookbackSlow ) {
-            nFast = nBar - lookbackSlow;
-            if( nFast < optInFastPeriod ) {
-               sumFastNum = sumFastNum + emaSlowNum;
-               sumFastDen = sumFastDen + emaSlowDen;
-               if( nFast == optInFastPeriod - 1 ) {
-                  emaFastNum = sumFastNum / optInFastPeriod;
-                  emaFastDen = sumFastDen / optInFastPeriod;
+            tmp = (double)inHigh[today];
+            if( highestIdx < trailingIdx ) {
+               highestIdx = trailingIdx;
+               highest = (double)inHigh[highestIdx];
+               i = highestIdx;
+               while( ++i <= today ) {
+                  tmp = (double)inHigh[i];
+                  if( tmp > highest ) {
+                     highestIdx = i;
+                     highest = tmp;
+                  }
+               }
+            } else if( tmp >= highest ) {
+               highestIdx = today;
+               highest = tmp;
+            }
+            den = highest - lowest;
+            num = (double)inClose[today] - (highest + lowest) * 0.5;
+            if( nBar < optInSlowPeriod ) {
+               sumSlowNum = sumSlowNum + num;
+               sumSlowDen = sumSlowDen + den;
+               if( nBar == optInSlowPeriod - 1 ) {
+                  emaSlowNum = sumSlowNum / optInSlowPeriod;
+                  emaSlowDen = sumSlowDen / optInSlowPeriod;
                }
             } else {
-               emaFastNum = Math.fma(betaFast, emaFastNum, kFast * emaSlowNum);
-               emaFastDen = Math.fma(betaFast, emaFastDen, kFast * emaSlowDen);
+               emaSlowNum = Math.fma(betaSlow, emaSlowNum, kSlow * num);
+               emaSlowDen = Math.fma(betaSlow, emaSlowDen, kSlow * den);
             }
-         }
-         if( nBar >= lookbackSlow + lookbackFast ) {
-            nSignal = nBar - lookbackSlow - lookbackFast;
-            halfDen = 0.5 * emaFastDen;
-            if( halfDen > 0.0 ) {
-               smiValue = 100.0 * emaFastNum / halfDen;
-            } else {
-               smiValue = 0.0;
-            }
-            if( nSignal < optInSignalPeriod ) {
-               sumSignal = sumSignal + smiValue;
-               if( nSignal == optInSignalPeriod - 1 ) {
-                  prevSignal = sumSignal / optInSignalPeriod;
+            if( nBar >= lookbackSlow ) {
+               nFast = nBar - lookbackSlow;
+               if( nFast < optInFastPeriod ) {
+                  sumFastNum = sumFastNum + emaSlowNum;
+                  sumFastDen = sumFastDen + emaSlowDen;
+                  if( nFast == optInFastPeriod - 1 ) {
+                     emaFastNum = sumFastNum / optInFastPeriod;
+                     emaFastDen = sumFastDen / optInFastPeriod;
+                  }
+               } else {
+                  emaFastNum = Math.fma(betaFast, emaFastNum, kFast * emaSlowNum);
+                  emaFastDen = Math.fma(betaFast, emaFastDen, kFast * emaSlowDen);
                }
-            } else {
-               prevSignal = Math.fma(betaSignal, prevSignal, kSignal * smiValue);
             }
+            if( nBar >= lookbackSlow + lookbackFast ) {
+               nSignal = nBar - lookbackSlow - lookbackFast;
+               halfDen = 0.5 * emaFastDen;
+               if( halfDen > 0.0 ) {
+                  smiValue = 100.0 * emaFastNum / halfDen;
+               } else {
+                  smiValue = 0.0;
+               }
+               if( nSignal < optInSignalPeriod ) {
+                  sumSignal = sumSignal + smiValue;
+                  if( nSignal == optInSignalPeriod - 1 ) {
+                     prevSignal = sumSignal / optInSignalPeriod;
+                  }
+               } else {
+                  prevSignal = Math.fma(betaSignal, prevSignal, kSignal * smiValue);
+               }
+            }
+            nBar = nBar + 1;
+            trailingIdx = trailingIdx + 1;
+            today = today + 1;
          }
-         nBar = nBar + 1;
-         trailingIdx = trailingIdx + 1;
-         today = today + 1;
       }
       outSMI[0] = smiValue;
       outSMISignal[0] = prevSignal;
@@ -211517,7 +213267,7 @@ public final class Core {
     * <p><b>Notes</b>
     * <ul>
     * <li>A window whose bars are all flat (every high equal to its low) leaves both the numerator and the denominator at zero. Rather than divide, SMI emits 0 there, its neutral value, as CCI and IMI emit theirs. Some implementations divide unguarded and return a non-finite value.</li>
-    * <li>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, so the first published values converge toward an unlimited-history result rather than reproducing it exactly. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up. Implementations seeding from a single first sample — Tulip and TradingView among them — differ over the transient and agree once it decays.</li>
+    * <li>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, so the first published values converge toward an unlimited-history result rather than reproducing it exactly. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up. Implementations seeding from a single first sample — Tulip among them — differ over the transient and agree once it decays. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, each is seeded with the first value it is fed instead.</li>
     * <li>One output range covers both outputs, so the SMI values consumed by the signal line's own warm-up are not published.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
@@ -211610,7 +213360,7 @@ public final class Core {
     * <p><b>Notes</b>
     * <ul>
     * <li>A window whose bars are all flat (every high equal to its low) leaves both the numerator and the denominator at zero. Rather than divide, SMI emits 0 there, its neutral value, as CCI and IMI emit theirs. Some implementations divide unguarded and return a non-finite value.</li>
-    * <li>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, so the first published values converge toward an unlimited-history result rather than reproducing it exactly. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up. Implementations seeding from a single first sample — Tulip and TradingView among them — differ over the transient and agree once it decays.</li>
+    * <li>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, so the first published values converge toward an unlimited-history result rather than reproducing it exactly. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up. Implementations seeding from a single first sample — Tulip among them — differ over the transient and agree once it decays. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, each is seeded with the first value it is fed instead.</li>
     * <li>One output range covers both outputs, so the SMI values consumed by the signal line's own warm-up are not published.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
@@ -212157,10 +213907,10 @@ public final class Core {
        * (streaming.rs:2076) and SMI has two, the numerator and the denominator,
        * which must be smoothed separately before they are divided.
        *
-       * Each of the three stages seeds the way ema.c does -- a simple average of
-       * that stage's first 'period' inputs -- so the result is bit-identical to
-       * TA_MAX + TA_MIN followed by four TA_EMA calls. The stage boundaries below
-       * are the callee LOOKBACKS, not (period-1), so that a warm
+       * Each of the three stages seeds the way ema.c does -- by default a simple
+       * average of that stage's first 'period' inputs -- so the result is
+       * bit-identical to TA_MAX + TA_MIN followed by four TA_EMA calls. The stage
+       * boundaries below are the callee LOOKBACKS, not (period-1), so that a warm
        * TA_SetUnstablePeriod(TA_FUNC_UNST_EMA) folds in: each stage then seeds
        * from the values its predecessor would have published, exactly as the
        * composed form does. The seed sums accumulate from 0.0 in production
@@ -212198,109 +213948,189 @@ public final class Core {
       lowest = 0.0;
       highestIdx = -1;
       lowestIdx = -1;
-      /* The first bar carrying a full high/low window. */
-      trailingIdx = startIdx - lookbackTotal;
-      today = trailingIdx + (optInTimePeriod - 1);
-      nBar = 0;
-      /* Warm-up. Runs through startIdx inclusive: the last pass here is the one
-       * that completes the signal seed, so it produces the first output pair.
+      /* The first-bar seed does not move with startIdx: the slow EMA starts on
+       * the first full window, each later stage on its feeder's value where the
+       * default seeds it.
        */
-      while( today <= startIdx ) {
-         /* Set the lowest low */
-         tmp = inLow[today];
-         if( lowestIdx < trailingIdx ) {
-            lowestIdx = trailingIdx;
-            lowest = inLow[lowestIdx];
-            i = lowestIdx;
-            while( ++i <= today ) {
-               tmp = inLow[i];
-               if( tmp < lowest ) {
-                  lowestIdx = i;
-                  lowest = tmp;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         trailingIdx = 0;
+         today = optInTimePeriod - 1;
+         nBar = 0;
+         while( today <= startIdx ) {
+            /* Set the lowest low */
+            tmp = inLow[today];
+            if( lowestIdx < trailingIdx ) {
+               lowestIdx = trailingIdx;
+               lowest = inLow[lowestIdx];
+               i = lowestIdx;
+               while( ++i <= today ) {
+                  tmp = inLow[i];
+                  if( tmp < lowest ) {
+                     lowestIdx = i;
+                     lowest = tmp;
+                  }
+               }
+            } else if( tmp <= lowest ) {
+               lowestIdx = today;
+               lowest = tmp;
+            }
+            /* Set the highest high */
+            tmp = inHigh[today];
+            if( highestIdx < trailingIdx ) {
+               highestIdx = trailingIdx;
+               highest = inHigh[highestIdx];
+               i = highestIdx;
+               while( ++i <= today ) {
+                  tmp = inHigh[i];
+                  if( tmp > highest ) {
+                     highestIdx = i;
+                     highest = tmp;
+                  }
+               }
+            } else if( tmp >= highest ) {
+               highestIdx = today;
+               highest = tmp;
+            }
+            den = highest - lowest;
+            num = inClose[today] - (highest + lowest) * 0.5;
+            if( nBar == 0 ) {
+               emaSlowNum = num;
+               emaSlowDen = den;
+            } else {
+               emaSlowNum = Math.fma(betaSlow, emaSlowNum, kSlow * num);
+               emaSlowDen = Math.fma(betaSlow, emaSlowDen, kSlow * den);
+            }
+            if( nBar >= startIdx - lookbackTotal + lookbackSlow ) {
+               if( nBar == startIdx - lookbackTotal + lookbackSlow ) {
+                  emaFastNum = emaSlowNum;
+                  emaFastDen = emaSlowDen;
+               } else {
+                  emaFastNum = Math.fma(betaFast, emaFastNum, kFast * emaSlowNum);
+                  emaFastDen = Math.fma(betaFast, emaFastDen, kFast * emaSlowDen);
                }
             }
-         } else if( tmp <= lowest ) {
-            lowestIdx = today;
-            lowest = tmp;
-         }
-         /* Set the highest high */
-         tmp = inHigh[today];
-         if( highestIdx < trailingIdx ) {
-            highestIdx = trailingIdx;
-            highest = inHigh[highestIdx];
-            i = highestIdx;
-            while( ++i <= today ) {
-               tmp = inHigh[i];
-               if( tmp > highest ) {
-                  highestIdx = i;
-                  highest = tmp;
+            if( nBar >= startIdx - lookbackTotal + lookbackSlow + lookbackFast ) {
+               halfDen = 0.5 * emaFastDen;
+               if( halfDen > 0.0 ) {
+                  smiValue = 100.0 * emaFastNum / halfDen;
+               } else {
+                  smiValue = 0.0;
+               }
+               if( nBar == startIdx - lookbackTotal + lookbackSlow + lookbackFast ) {
+                  prevSignal = smiValue;
+               } else {
+                  prevSignal = Math.fma(betaSignal, prevSignal, kSignal * smiValue);
                }
             }
-         } else if( tmp >= highest ) {
-            highestIdx = today;
-            highest = tmp;
+            nBar = nBar + 1;
+            trailingIdx = trailingIdx + 1;
+            today = today + 1;
          }
-         den = highest - lowest;
-         num = inClose[today] - (highest + lowest) * 0.5;
-         /* Stage 1: the slow EMA, over the raw momentum. */
-         if( nBar < optInSlowPeriod ) {
-            sumSlowNum = sumSlowNum + num;
-            sumSlowDen = sumSlowDen + den;
-            if( nBar == optInSlowPeriod - 1 ) {
-               emaSlowNum = sumSlowNum / optInSlowPeriod;
-               emaSlowDen = sumSlowDen / optInSlowPeriod;
-            }
-         } else {
-            emaSlowNum = Math.fma(betaSlow, emaSlowNum, kSlow * num);
-            emaSlowDen = Math.fma(betaSlow, emaSlowDen, kSlow * den);
-         }
-         /* Stage 2: the fast EMA, over what stage 1 publishes.
-          *
-          * The stage counters are compared BEFORE they are subtracted, never
-          * after. Writing this as `nFast = nBar - lookbackSlow; if( nFast >= 0 )`
-          * is correct in C, where the counters are signed, and broken everywhere
-          * else: the Rust backend renders them as `usize`, so the subtraction
-          * underflows for the first lookbackSlow bars -- a panic in a debug build
-          * and a wrap in release. It would also be invisible to the cross-language
-          * gate, which runs release servers at unstable period 0, where the branch
-          * the wrap wrongly takes happens to be a no-op because both accumulators
-          * are still 0.0.
+      } else {
+         /* The first bar carrying a full high/low window. */
+         trailingIdx = startIdx - lookbackTotal;
+         today = trailingIdx + (optInTimePeriod - 1);
+         nBar = 0;
+         /* Warm-up. Runs through startIdx inclusive: the last pass here is the one
+          * that completes the signal seed, so it produces the first output pair.
           */
-         if( nBar >= lookbackSlow ) {
-            nFast = nBar - lookbackSlow;
-            if( nFast < optInFastPeriod ) {
-               sumFastNum = sumFastNum + emaSlowNum;
-               sumFastDen = sumFastDen + emaSlowDen;
-               if( nFast == optInFastPeriod - 1 ) {
-                  emaFastNum = sumFastNum / optInFastPeriod;
-                  emaFastDen = sumFastDen / optInFastPeriod;
+         while( today <= startIdx ) {
+            /* Set the lowest low */
+            tmp = inLow[today];
+            if( lowestIdx < trailingIdx ) {
+               lowestIdx = trailingIdx;
+               lowest = inLow[lowestIdx];
+               i = lowestIdx;
+               while( ++i <= today ) {
+                  tmp = inLow[i];
+                  if( tmp < lowest ) {
+                     lowestIdx = i;
+                     lowest = tmp;
+                  }
+               }
+            } else if( tmp <= lowest ) {
+               lowestIdx = today;
+               lowest = tmp;
+            }
+            /* Set the highest high */
+            tmp = inHigh[today];
+            if( highestIdx < trailingIdx ) {
+               highestIdx = trailingIdx;
+               highest = inHigh[highestIdx];
+               i = highestIdx;
+               while( ++i <= today ) {
+                  tmp = inHigh[i];
+                  if( tmp > highest ) {
+                     highestIdx = i;
+                     highest = tmp;
+                  }
+               }
+            } else if( tmp >= highest ) {
+               highestIdx = today;
+               highest = tmp;
+            }
+            den = highest - lowest;
+            num = inClose[today] - (highest + lowest) * 0.5;
+            /* Stage 1: the slow EMA, over the raw momentum. */
+            if( nBar < optInSlowPeriod ) {
+               sumSlowNum = sumSlowNum + num;
+               sumSlowDen = sumSlowDen + den;
+               if( nBar == optInSlowPeriod - 1 ) {
+                  emaSlowNum = sumSlowNum / optInSlowPeriod;
+                  emaSlowDen = sumSlowDen / optInSlowPeriod;
                }
             } else {
-               emaFastNum = Math.fma(betaFast, emaFastNum, kFast * emaSlowNum);
-               emaFastDen = Math.fma(betaFast, emaFastDen, kFast * emaSlowDen);
+               emaSlowNum = Math.fma(betaSlow, emaSlowNum, kSlow * num);
+               emaSlowDen = Math.fma(betaSlow, emaSlowDen, kSlow * den);
             }
-         }
-         /* Stage 3: the SMI line, then the signal EMA over it. */
-         if( nBar >= lookbackSlow + lookbackFast ) {
-            nSignal = nBar - lookbackSlow - lookbackFast;
-            halfDen = 0.5 * emaFastDen;
-            if( halfDen > 0.0 ) {
-               smiValue = 100.0 * emaFastNum / halfDen;
-            } else {
-               smiValue = 0.0;
-            }
-            if( nSignal < optInSignalPeriod ) {
-               sumSignal = sumSignal + smiValue;
-               if( nSignal == optInSignalPeriod - 1 ) {
-                  prevSignal = sumSignal / optInSignalPeriod;
+            /* Stage 2: the fast EMA, over what stage 1 publishes.
+             *
+             * The stage counters are compared BEFORE they are subtracted, never
+             * after. Writing this as `nFast = nBar - lookbackSlow; if( nFast >= 0 )`
+             * is correct in C, where the counters are signed, and broken everywhere
+             * else: the Rust backend renders them as `usize`, so the subtraction
+             * underflows for the first lookbackSlow bars -- a panic in a debug build
+             * and a wrap in release. It would also be invisible to the cross-language
+             * gate, which runs release servers at unstable period 0, where the branch
+             * the wrap wrongly takes happens to be a no-op because both accumulators
+             * are still 0.0.
+             */
+            if( nBar >= lookbackSlow ) {
+               nFast = nBar - lookbackSlow;
+               if( nFast < optInFastPeriod ) {
+                  sumFastNum = sumFastNum + emaSlowNum;
+                  sumFastDen = sumFastDen + emaSlowDen;
+                  if( nFast == optInFastPeriod - 1 ) {
+                     emaFastNum = sumFastNum / optInFastPeriod;
+                     emaFastDen = sumFastDen / optInFastPeriod;
+                  }
+               } else {
+                  emaFastNum = Math.fma(betaFast, emaFastNum, kFast * emaSlowNum);
+                  emaFastDen = Math.fma(betaFast, emaFastDen, kFast * emaSlowDen);
                }
-            } else {
-               prevSignal = Math.fma(betaSignal, prevSignal, kSignal * smiValue);
             }
+            /* Stage 3: the SMI line, then the signal EMA over it. */
+            if( nBar >= lookbackSlow + lookbackFast ) {
+               nSignal = nBar - lookbackSlow - lookbackFast;
+               halfDen = 0.5 * emaFastDen;
+               if( halfDen > 0.0 ) {
+                  smiValue = 100.0 * emaFastNum / halfDen;
+               } else {
+                  smiValue = 0.0;
+               }
+               if( nSignal < optInSignalPeriod ) {
+                  sumSignal = sumSignal + smiValue;
+                  if( nSignal == optInSignalPeriod - 1 ) {
+                     prevSignal = sumSignal / optInSignalPeriod;
+                  }
+               } else {
+                  prevSignal = Math.fma(betaSignal, prevSignal, kSignal * smiValue);
+               }
+            }
+            nBar = nBar + 1;
+            trailingIdx = trailingIdx + 1;
+            today = today + 1;
          }
-         nBar = nBar + 1;
-         trailingIdx = trailingIdx + 1;
-         today = today + 1;
       }
       outSMI[0 * outStride] = smiValue;
       outSMISignal[0 * outStride] = prevSignal;
@@ -212999,7 +214829,7 @@ public final class Core {
     * <li>A window with no return below the MAR has no downside: the result is +Inf, and NaN when every return equals the MAR. In a rising market this is common. With an annualization of 0 it is NaN there and 0 elsewhere.</li>
     * <li>The MAR is per bar, in the same unit as the returns. For an annual rate {@code R}, pass {@code (1+R)^(1/A) − 1}, where {@code A} is the annualization; it is not de-annualized for you.</li>
     * <li>An annualization of 1 gives the raw per-bar ratio.</li>
-    * <li>A zero price leaves no return to measure from it: the return of the bar after it counts as 0.</li>
+    * <li><b>The input is assumed positive.</b> The previous price is each return's divisor. Where it is exactly 0 the return counts as 0; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
     * {@link OutRange} says where they start and how many there are, and the
@@ -213078,7 +214908,7 @@ public final class Core {
     * <li>A window with no return below the MAR has no downside: the result is +Inf, and NaN when every return equals the MAR. In a rising market this is common. With an annualization of 0 it is NaN there and 0 elsewhere.</li>
     * <li>The MAR is per bar, in the same unit as the returns. For an annual rate {@code R}, pass {@code (1+R)^(1/A) − 1}, where {@code A} is the annualization; it is not de-annualized for you.</li>
     * <li>An annualization of 1 gives the raw per-bar ratio.</li>
-    * <li>A zero price leaves no return to measure from it: the return of the bar after it counts as 0.</li>
+    * <li><b>The input is assumed positive.</b> The previous price is each return's divisor. Where it is exactly 0 the return counts as 0; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
     * {@code double} before being written to the {@code double[]} output, so a
@@ -215947,8 +217777,8 @@ public final class Core {
     * critical period is the wavelength that divides the pass band from the
     * reject band: cycles longer than it pass, shorter ones fall off at 12 dB
     * per octave, and a two-bar alternation is removed entirely. The poles are a
-    * complex pair, which no EMA of an EMA and none of the {@code SWAK_*} rows
-    * can place.
+    * complex pair, which no EMA of an EMA, {@code SWAK_BUTTER} or
+    * {@code SWAK_GAUSS} can place.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/ssf">ta-lib.org/functions/ssf</a>.
     * <p><b>Notes</b>
@@ -216019,8 +217849,8 @@ public final class Core {
     * critical period is the wavelength that divides the pass band from the
     * reject band: cycles longer than it pass, shorter ones fall off at 12 dB
     * per octave, and a two-bar alternation is removed entirely. The poles are a
-    * complex pair, which no EMA of an EMA and none of the {@code SWAK_*} rows
-    * can place.
+    * complex pair, which no EMA of an EMA, {@code SWAK_BUTTER} or
+    * {@code SWAK_GAUSS} can place.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/ssf">ta-lib.org/functions/ssf</a>.
     * <p><b>Notes</b>
@@ -216503,6 +218333,7 @@ public final class Core {
  *  -------------------------------------------------------------------
  *  092926 MF,CC  Initial version (#478).
  *  100726 MF,CC  #492. The Auto rule takes the bars the shorter EMA count gives up.
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -216726,23 +218557,32 @@ public final class Core {
        */
       lookbackSlow = emaLookback(optInSlowPeriod);
       lineStart = startIdx - (lookbackTotal - lookbackSlow);
-      today = startIdx - lookbackTotal;
-      tempReal = 0.0;
-      i = optInSlowPeriod;
-      while( i-- > 0 ) {
-         tempReal += inReal[today++];
-      }
-      prevSlow = tempReal / optInSlowPeriod;
-      fastToday = startIdx - lookbackTotal + (lookbackSlow - emaLookback(optInFastPeriod));
-      prevFast = 0.0;
-      i = optInFastPeriod;
-      while( i-- > 0 ) {
-         prevFast += inReal[fastToday++];
-      }
-      prevFast = prevFast / optInFastPeriod;
-      while( today < fastToday ) {
-         tempReal = inReal[today++];
-         prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+      /* The first-bar seed does not move with startIdx: both EMA start on
+       * inReal[0]. The chain still starts at lineStart.
+       */
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevSlow = inReal[0];
+         prevFast = inReal[0];
+         today = 1;
+      } else {
+         today = startIdx - lookbackTotal;
+         tempReal = 0.0;
+         i = optInSlowPeriod;
+         while( i-- > 0 ) {
+            tempReal += inReal[today++];
+         }
+         prevSlow = tempReal / optInSlowPeriod;
+         fastToday = startIdx - lookbackTotal + (lookbackSlow - emaLookback(optInFastPeriod));
+         prevFast = 0.0;
+         i = optInFastPeriod;
+         while( i-- > 0 ) {
+            prevFast += inReal[fastToday++];
+         }
+         prevFast = prevFast / optInFastPeriod;
+         while( today < fastToday ) {
+            tempReal = inReal[today++];
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+         }
       }
       while( today <= lineStart ) {
          tempReal = inReal[today++];
@@ -217137,23 +218977,29 @@ public final class Core {
       lastIdx = optInCyclePeriod - 1;
       lookbackSlow = emaLookback(optInSlowPeriod);
       lineStart = startIdx - (lookbackTotal - lookbackSlow);
-      today = startIdx - lookbackTotal;
-      tempReal = 0.0;
-      i = optInSlowPeriod;
-      while( i-- > 0 ) {
-         tempReal += (double)inReal[today++];
-      }
-      prevSlow = tempReal / optInSlowPeriod;
-      fastToday = startIdx - lookbackTotal + (lookbackSlow - emaLookback(optInFastPeriod));
-      prevFast = 0.0;
-      i = optInFastPeriod;
-      while( i-- > 0 ) {
-         prevFast += (double)inReal[fastToday++];
-      }
-      prevFast = prevFast / optInFastPeriod;
-      while( today < fastToday ) {
-         tempReal = (double)inReal[today++];
-         prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevSlow = (double)inReal[0];
+         prevFast = (double)inReal[0];
+         today = 1;
+      } else {
+         today = startIdx - lookbackTotal;
+         tempReal = 0.0;
+         i = optInSlowPeriod;
+         while( i-- > 0 ) {
+            tempReal += (double)inReal[today++];
+         }
+         prevSlow = tempReal / optInSlowPeriod;
+         fastToday = startIdx - lookbackTotal + (lookbackSlow - emaLookback(optInFastPeriod));
+         prevFast = 0.0;
+         i = optInFastPeriod;
+         while( i-- > 0 ) {
+            prevFast += (double)inReal[fastToday++];
+         }
+         prevFast = prevFast / optInFastPeriod;
+         while( today < fastToday ) {
+            tempReal = (double)inReal[today++];
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+         }
       }
       while( today <= lineStart ) {
          tempReal = (double)inReal[today++];
@@ -217418,7 +219264,7 @@ public final class Core {
     * <p><b>Notes</b>
     * <ul>
     * <li>The smoothing factor is fixed at 0.5, as in Schaff's published code.</li>
-    * <li>The MACD line is TA-Lib's: both EMAs are seeded with a simple average over windows ending on the same bar. The published code runs the EMAs from the first bar of the data.</li>
+    * <li>The MACD line is TA-Lib's: both EMAs are seeded with a simple average over windows ending on the same bar. The published code runs the EMAs from the first bar of the data. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, both are seeded with the first bar.</li>
     * <li>If the slow period is set smaller than the fast period, the two are swapped, as in {@code MACD}.</li>
     * <li>Being recursive, an output depends on how much history precedes it. The unstable period warms the two smoothers; the EMA unstable period warms the MACD line.</li>
     * </ul>
@@ -217489,7 +219335,7 @@ public final class Core {
     * <p><b>Notes</b>
     * <ul>
     * <li>The smoothing factor is fixed at 0.5, as in Schaff's published code.</li>
-    * <li>The MACD line is TA-Lib's: both EMAs are seeded with a simple average over windows ending on the same bar. The published code runs the EMAs from the first bar of the data.</li>
+    * <li>The MACD line is TA-Lib's: both EMAs are seeded with a simple average over windows ending on the same bar. The published code runs the EMAs from the first bar of the data. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, both are seeded with the first bar.</li>
     * <li>If the slow period is set smaller than the fast period, the two are swapped, as in {@code MACD}.</li>
     * <li>Being recursive, an output depends on how much history precedes it. The unstable period warms the two smoothers; the EMA unstable period warms the MACD line.</li>
     * </ul>
@@ -218162,23 +220008,32 @@ public final class Core {
        */
       lookbackSlow = emaLookback(optInSlowPeriod);
       lineStart = startIdx - (lookbackTotal - lookbackSlow);
-      today = startIdx - lookbackTotal;
-      tempReal = 0.0;
-      i = optInSlowPeriod;
-      while( i-- > 0 ) {
-         tempReal += inReal[today++];
-      }
-      prevSlow = tempReal / optInSlowPeriod;
-      fastToday = startIdx - lookbackTotal + (lookbackSlow - emaLookback(optInFastPeriod));
-      prevFast = 0.0;
-      i = optInFastPeriod;
-      while( i-- > 0 ) {
-         prevFast += inReal[fastToday++];
-      }
-      prevFast = prevFast / optInFastPeriod;
-      while( today < fastToday ) {
-         tempReal = inReal[today++];
-         prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+      /* The first-bar seed does not move with startIdx: both EMA start on
+       * inReal[0]. The chain still starts at lineStart.
+       */
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevSlow = inReal[0];
+         prevFast = inReal[0];
+         today = 1;
+      } else {
+         today = startIdx - lookbackTotal;
+         tempReal = 0.0;
+         i = optInSlowPeriod;
+         while( i-- > 0 ) {
+            tempReal += inReal[today++];
+         }
+         prevSlow = tempReal / optInSlowPeriod;
+         fastToday = startIdx - lookbackTotal + (lookbackSlow - emaLookback(optInFastPeriod));
+         prevFast = 0.0;
+         i = optInFastPeriod;
+         while( i-- > 0 ) {
+            prevFast += inReal[fastToday++];
+         }
+         prevFast = prevFast / optInFastPeriod;
+         while( today < fastToday ) {
+            tempReal = inReal[today++];
+            prevSlow = Math.fma(slowBeta, prevSlow, slowK * tempReal);
+         }
       }
       while( today <= lineStart ) {
          tempReal = inReal[today++];
@@ -219243,6 +221098,7 @@ public final class Core {
  *               `(highest-lowest)/100.0` underflowed to 0.0 on a denormal
  *               range that the guard still called "not flat".
  *  112426 MF,CC A callee lookback that rejected its MA type is refused (#609).
+ *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -219387,6 +221243,7 @@ public final class Core {
       int trailingIdx = 0;
       int today = 0;
       int i = 0;
+      int slowKIdx = 0;
       int bufferIsAllocated = 0;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -219491,7 +221348,17 @@ public final class Core {
        * requested range. (The range of k must consider all
        * the lookback involve with the smoothing).
        */
-      trailingIdx = startIdx - lookbackTotal;
+      /* The first-bar seed: Fast-K starts on its first bar, so Slow-K seeds
+       * there; %D seeds on the first Slow-K the call uses, as by default. A type
+       * with no stage reads only its own window, so its values do not move.
+       */
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         trailingIdx = 0;
+         slowKIdx = startIdx - lookbackDSlow - lookbackK;
+      } else {
+         trailingIdx = startIdx - lookbackTotal;
+         slowKIdx = 0;
+      }
       today = trailingIdx + lookbackK;
       highestIdx = -1;
       lowestIdx = highestIdx;
@@ -219572,7 +221439,7 @@ public final class Core {
        * Some documentation will refer to the smoothed version as being
        * "K-Slow", but often this end up to be shorten to "K".
        */
-      OutRange _xr0 = ma(0, outIdx - 1, tempBuffer, optInSlowK_Period, optInSlowK_MAType, tempBuffer);
+      OutRange _xr0 = ma(slowKIdx, outIdx - 1, tempBuffer, optInSlowK_Period, optInSlowK_MAType, tempBuffer);
       outBegIdx.value = _xr0.begIdx();
       outNBElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
@@ -219634,6 +221501,7 @@ public final class Core {
       int trailingIdx = 0;
       int today = 0;
       int i = 0;
+      int slowKIdx = 0;
       int bufferIsAllocated = 0;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -219685,7 +221553,13 @@ public final class Core {
          return RetCode.SUCCESS ;
       }
       outIdx = 0;
-      trailingIdx = startIdx - lookbackTotal;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         trailingIdx = 0;
+         slowKIdx = startIdx - lookbackDSlow - lookbackK;
+      } else {
+         trailingIdx = startIdx - lookbackTotal;
+         slowKIdx = 0;
+      }
       today = trailingIdx + lookbackK;
       highestIdx = -1;
       lowestIdx = highestIdx;
@@ -219739,7 +221613,7 @@ public final class Core {
          trailingIdx += 1;
          today += 1;
       }
-      OutRange _xr0 = ma(0, outIdx - 1, tempBuffer, optInSlowK_Period, optInSlowK_MAType, tempBuffer);
+      OutRange _xr0 = ma(slowKIdx, outIdx - 1, tempBuffer, optInSlowK_Period, optInSlowK_MAType, tempBuffer);
       outBegIdx.value = _xr0.begIdx();
       outNBElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
@@ -220303,6 +222177,7 @@ public final class Core {
       int trailingIdx = 0;
       int today = 0;
       int i = 0;
+      int slowKIdx = 0;
       int bufferIsAllocated = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
@@ -220416,7 +222291,17 @@ public final class Core {
        * requested range. (The range of k must consider all
        * the lookback involve with the smoothing).
        */
-      trailingIdx = startIdx - lookbackTotal;
+      /* The first-bar seed: Fast-K starts on its first bar, so Slow-K seeds
+       * there; %D seeds on the first Slow-K the call uses, as by default. A type
+       * with no stage reads only its own window, so its values do not move.
+       */
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         trailingIdx = 0;
+         slowKIdx = startIdx - lookbackDSlow - lookbackK;
+      } else {
+         trailingIdx = startIdx - lookbackTotal;
+         slowKIdx = 0;
+      }
       today = trailingIdx + lookbackK;
       highestIdx = -1;
       lowestIdx = highestIdx;
@@ -220499,8 +222384,8 @@ public final class Core {
        */
       /* Sub-stream 0: ma over `tempBuffer`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
-      MaStream sub0 = maOpenInternal(java.util.Arrays.copyOfRange(tempBuffer, 0, (outIdx - 1) + 1), 0, optInSlowK_Period, optInSlowK_MAType);
-      OutRange _xr0 = ma(0, outIdx - 1, tempBuffer, optInSlowK_Period, optInSlowK_MAType, tempBuffer);
+      MaStream sub0 = maOpenInternal(java.util.Arrays.copyOfRange(tempBuffer, 0, (outIdx - 1) + 1), slowKIdx, optInSlowK_Period, optInSlowK_MAType);
+      OutRange _xr0 = ma(slowKIdx, outIdx - 1, tempBuffer, optInSlowK_Period, optInSlowK_MAType, tempBuffer);
       outBegIdx.value = _xr0.begIdx();
       outNBElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
@@ -220690,6 +222575,7 @@ public final class Core {
  *               `(highest-lowest)/100.0` underflowed to 0.0 on a denormal
  *               range that the guard still called "not flat".
  *  112426 MF,CC A callee lookback that rejected its MA type is refused (#609).
+ *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -220799,6 +222685,7 @@ public final class Core {
       int trailingIdx = 0;
       int today = 0;
       int i = 0;
+      int fastDIdx = 0;
       int bufferIsAllocated = 0;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -220891,7 +222778,17 @@ public final class Core {
        * requested range. (The range of k must consider all
        * the lookback involve with the smoothing).
        */
-      trailingIdx = startIdx - lookbackTotal;
+      /* The first-bar seed: Fast-K starts on its first bar, so Fast-D seeds
+       * there. A type with no stage reads only its own window, so its values do
+       * not move. fastDIdx is startIdx's slot in tempBuffer.
+       */
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         trailingIdx = 0;
+         fastDIdx = startIdx - lookbackK;
+      } else {
+         trailingIdx = startIdx - lookbackTotal;
+         fastDIdx = lookbackFastD;
+      }
       today = trailingIdx + lookbackK;
       highestIdx = -1;
       lowestIdx = highestIdx;
@@ -220970,7 +222867,7 @@ public final class Core {
       /* Fast-K calculation completed. This K calculation is returned
        * to the caller. It is smoothed to become Fast-D.
        */
-      OutRange _xr0 = ma(0, outIdx - 1, tempBuffer, optInFastD_Period, optInFastD_MAType, outFastD);
+      OutRange _xr0 = ma(fastDIdx, outIdx - 1, tempBuffer, optInFastD_Period, optInFastD_MAType, outFastD);
       outBegIdx.value = _xr0.begIdx();
       outNBElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
@@ -220988,7 +222885,7 @@ public final class Core {
       /* memmove, not memcpy: tempBuffer aliases outFastK when the caller buffer is
        * reused as scratch, so source and destination overlap (issue #94).
        */
-      System.arraycopy(tempBuffer, lookbackFastD, outFastK, 0, (int)outNBElement.value * 1);
+      System.arraycopy(tempBuffer, fastDIdx, outFastK, 0, (int)outNBElement.value * 1);
       /* Note: Keep the outBegIdx relative to the
        *       caller input before returning.
        */
@@ -221022,6 +222919,7 @@ public final class Core {
       int trailingIdx = 0;
       int today = 0;
       int i = 0;
+      int fastDIdx = 0;
       int bufferIsAllocated = 0;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -221061,7 +222959,13 @@ public final class Core {
          return RetCode.SUCCESS ;
       }
       outIdx = 0;
-      trailingIdx = startIdx - lookbackTotal;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         trailingIdx = 0;
+         fastDIdx = startIdx - lookbackK;
+      } else {
+         trailingIdx = startIdx - lookbackTotal;
+         fastDIdx = lookbackFastD;
+      }
       today = trailingIdx + lookbackK;
       highestIdx = -1;
       lowestIdx = highestIdx;
@@ -221115,7 +223019,7 @@ public final class Core {
          trailingIdx += 1;
          today += 1;
       }
-      OutRange _xr0 = ma(0, outIdx - 1, tempBuffer, optInFastD_Period, optInFastD_MAType, outFastD);
+      OutRange _xr0 = ma(fastDIdx, outIdx - 1, tempBuffer, optInFastD_Period, optInFastD_MAType, outFastD);
       outBegIdx.value = _xr0.begIdx();
       outNBElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
@@ -221124,7 +223028,7 @@ public final class Core {
          outNBElement.value = 0;
          return retCode ;
       }
-      System.arraycopy(tempBuffer, lookbackFastD, outFastK, 0, (int)outNBElement.value * 1);
+      System.arraycopy(tempBuffer, fastDIdx, outFastK, 0, (int)outNBElement.value * 1);
       outBegIdx.value = startIdx;
       return RetCode.SUCCESS ;
    }
@@ -221644,6 +223548,7 @@ public final class Core {
       int trailingIdx = 0;
       int today = 0;
       int i = 0;
+      int fastDIdx = 0;
       int bufferIsAllocated = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
@@ -221745,7 +223650,17 @@ public final class Core {
        * requested range. (The range of k must consider all
        * the lookback involve with the smoothing).
        */
-      trailingIdx = startIdx - lookbackTotal;
+      /* The first-bar seed: Fast-K starts on its first bar, so Fast-D seeds
+       * there. A type with no stage reads only its own window, so its values do
+       * not move. fastDIdx is startIdx's slot in tempBuffer.
+       */
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         trailingIdx = 0;
+         fastDIdx = startIdx - lookbackK;
+      } else {
+         trailingIdx = startIdx - lookbackTotal;
+         fastDIdx = lookbackFastD;
+      }
       today = trailingIdx + lookbackK;
       highestIdx = -1;
       lowestIdx = highestIdx;
@@ -221826,7 +223741,7 @@ public final class Core {
        */
       /* Sub-stream 0: ma over `tempBuffer`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
-      MaStream sub0 = maOpenAndFillInternal(java.util.Arrays.copyOfRange(tempBuffer, 0, (outIdx - 1) + 1), 0, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, sc_outFastD);
+      MaStream sub0 = maOpenAndFillInternal(java.util.Arrays.copyOfRange(tempBuffer, 0, (outIdx - 1) + 1), fastDIdx, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, sc_outFastD);
       retCode = RetCode.SUCCESS;
       if( (int)outNBElement.value == 0 ) {
          /* Something wrong happen? No further data? */
@@ -221842,7 +223757,7 @@ public final class Core {
       /* memmove, not memcpy: tempBuffer aliases outFastK when the caller buffer is
        * reused as scratch, so source and destination overlap (issue #94).
        */
-      System.arraycopy(tempBuffer, lookbackFastD, sc_outFastK, 0, (int)outNBElement.value * 1);
+      System.arraycopy(tempBuffer, fastDIdx, sc_outFastK, 0, (int)outNBElement.value * 1);
       /* Note: Keep the outBegIdx relative to the
        *       caller input before returning.
        */
@@ -230855,6 +232770,7 @@ public final class Core {
  *                clang leaves ~1e-14 residue), so the copy is explicit.
  *  070526 MF,CC  Speed optimization: compute the three EMA in a single
  *                lockstep pass (bit-exact, no temporary buffers).
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -230990,7 +232906,7 @@ public final class Core {
        * The arithmetic order below is the bit-exactness contract
        * (do not reorder or fuse operations):
        *  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
-       *  - Each EMA is seeded with the sum of its first 'period'
+       *  - Each EMA's default seed is the sum of its first 'period'
        *    inputs, accumulated from 0.0 in input order (0.0+x is
        *    not x for x=-0.0), divided by the period.
        *  - The combine keeps the (3.0*EMA1)-(3.0*EMA2) grouping,
@@ -231004,33 +232920,45 @@ public final class Core {
       if( emaBeta < 0.5 ) {
          emaBeta = 1.0 - optInK_1;
       }
-      /* Seed EMA1 with a simple average of the first
-       * 'period' price bars.
+      /* The first-bar seed does not move with startIdx: EMA1 starts on
+       * inReal[0], each later EMA on the first value of the one feeding it.
        */
-      today = startIdx - lookbackTotal;
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         tempReal += inReal[today++];
-      }
-      prevEMA1 = tempReal / optInTimePeriod;
-      /* Advance EMA1 alone through its unstable period, up to
-       * the bar where EMA2 seeding begins.
-       */
-      while( today <= startIdx - lookbackEMA * 2 ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-      }
-      /* Seed EMA2 with a simple average of the first 'period'
-       * EMA1 values, accumulated as EMA1 produces them.
-       */
-      tempReal = 0.0;
-      tempReal += prevEMA1;
-      i = optInTimePeriod - 1;
-      while( i-- > 0 ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevEMA1 = inReal[0];
+         today = 1;
+         while( today <= startIdx - lookbackEMA * 2 ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+         }
+         prevEMA2 = prevEMA1;
+      } else {
+         /* Seed EMA1 with a simple average of the first
+          * 'period' price bars.
+          */
+         today = startIdx - lookbackTotal;
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            tempReal += inReal[today++];
+         }
+         prevEMA1 = tempReal / optInTimePeriod;
+         /* Advance EMA1 alone through its unstable period, up to
+          * the bar where EMA2 seeding begins.
+          */
+         while( today <= startIdx - lookbackEMA * 2 ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+         }
+         /* Seed EMA2 with a simple average of the first 'period'
+          * EMA1 values, accumulated as EMA1 produces them.
+          */
+         tempReal = 0.0;
          tempReal += prevEMA1;
+         i = optInTimePeriod - 1;
+         while( i-- > 0 ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+            tempReal += prevEMA1;
+         }
+         prevEMA2 = tempReal / optInTimePeriod;
       }
-      prevEMA2 = tempReal / optInTimePeriod;
       /* Advance EMA1 and EMA2 in lockstep through the unstable
        * period of EMA2, up to the bar where EMA3 seeding begins.
        */
@@ -231038,18 +232966,22 @@ public final class Core {
          prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
          prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
       }
-      /* Seed EMA3 with a simple average of the first 'period'
-       * EMA2 values, accumulated as EMA2 produces them.
-       */
-      tempReal = 0.0;
-      tempReal += prevEMA2;
-      i = optInTimePeriod - 1;
-      while( i-- > 0 ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-         prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevEMA3 = prevEMA2;
+      } else {
+         /* Seed EMA3 with a simple average of the first 'period'
+          * EMA2 values, accumulated as EMA2 produces them.
+          */
+         tempReal = 0.0;
          tempReal += prevEMA2;
+         i = optInTimePeriod - 1;
+         while( i-- > 0 ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+            prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+            tempReal += prevEMA2;
+         }
+         prevEMA3 = tempReal / optInTimePeriod;
       }
-      prevEMA3 = tempReal / optInTimePeriod;
       /* Advance all three EMA in lockstep through the unstable
        * period of EMA3, up to the first output bar.
        */
@@ -231130,37 +233062,50 @@ public final class Core {
       if( emaBeta < 0.5 ) {
          emaBeta = 1.0 - optInK_1;
       }
-      today = startIdx - lookbackTotal;
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         tempReal += (double)inReal[today++];
-      }
-      prevEMA1 = tempReal / optInTimePeriod;
-      while( today <= startIdx - lookbackEMA * 2 ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
-      }
-      tempReal = 0.0;
-      tempReal += prevEMA1;
-      i = optInTimePeriod - 1;
-      while( i-- > 0 ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevEMA1 = (double)inReal[0];
+         today = 1;
+         while( today <= startIdx - lookbackEMA * 2 ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
+         }
+         prevEMA2 = prevEMA1;
+      } else {
+         today = startIdx - lookbackTotal;
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            tempReal += (double)inReal[today++];
+         }
+         prevEMA1 = tempReal / optInTimePeriod;
+         while( today <= startIdx - lookbackEMA * 2 ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
+         }
+         tempReal = 0.0;
          tempReal += prevEMA1;
+         i = optInTimePeriod - 1;
+         while( i-- > 0 ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
+            tempReal += prevEMA1;
+         }
+         prevEMA2 = tempReal / optInTimePeriod;
       }
-      prevEMA2 = tempReal / optInTimePeriod;
       while( today <= startIdx - lookbackEMA ) {
          prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
          prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
       }
-      tempReal = 0.0;
-      tempReal += prevEMA2;
-      i = optInTimePeriod - 1;
-      while( i-- > 0 ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
-         prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevEMA3 = prevEMA2;
+      } else {
+         tempReal = 0.0;
          tempReal += prevEMA2;
+         i = optInTimePeriod - 1;
+         while( i-- > 0 ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
+            prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+            tempReal += prevEMA2;
+         }
+         prevEMA3 = tempReal / optInTimePeriod;
       }
-      prevEMA3 = tempReal / optInTimePeriod;
       while( today <= startIdx ) {
          prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
          prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
@@ -231567,7 +233512,7 @@ public final class Core {
        * The arithmetic order below is the bit-exactness contract
        * (do not reorder or fuse operations):
        *  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
-       *  - Each EMA is seeded with the sum of its first 'period'
+       *  - Each EMA's default seed is the sum of its first 'period'
        *    inputs, accumulated from 0.0 in input order (0.0+x is
        *    not x for x=-0.0), divided by the period.
        *  - The combine keeps the (3.0*EMA1)-(3.0*EMA2) grouping,
@@ -231581,33 +233526,45 @@ public final class Core {
       if( emaBeta < 0.5 ) {
          emaBeta = 1.0 - optInK_1;
       }
-      /* Seed EMA1 with a simple average of the first
-       * 'period' price bars.
+      /* The first-bar seed does not move with startIdx: EMA1 starts on
+       * inReal[0], each later EMA on the first value of the one feeding it.
        */
-      today = startIdx - lookbackTotal;
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         tempReal += inReal[today++];
-      }
-      prevEMA1 = tempReal / optInTimePeriod;
-      /* Advance EMA1 alone through its unstable period, up to
-       * the bar where EMA2 seeding begins.
-       */
-      while( today <= startIdx - lookbackEMA * 2 ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-      }
-      /* Seed EMA2 with a simple average of the first 'period'
-       * EMA1 values, accumulated as EMA1 produces them.
-       */
-      tempReal = 0.0;
-      tempReal += prevEMA1;
-      i = optInTimePeriod - 1;
-      while( i-- > 0 ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevEMA1 = inReal[0];
+         today = 1;
+         while( today <= startIdx - lookbackEMA * 2 ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+         }
+         prevEMA2 = prevEMA1;
+      } else {
+         /* Seed EMA1 with a simple average of the first
+          * 'period' price bars.
+          */
+         today = startIdx - lookbackTotal;
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            tempReal += inReal[today++];
+         }
+         prevEMA1 = tempReal / optInTimePeriod;
+         /* Advance EMA1 alone through its unstable period, up to
+          * the bar where EMA2 seeding begins.
+          */
+         while( today <= startIdx - lookbackEMA * 2 ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+         }
+         /* Seed EMA2 with a simple average of the first 'period'
+          * EMA1 values, accumulated as EMA1 produces them.
+          */
+         tempReal = 0.0;
          tempReal += prevEMA1;
+         i = optInTimePeriod - 1;
+         while( i-- > 0 ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+            tempReal += prevEMA1;
+         }
+         prevEMA2 = tempReal / optInTimePeriod;
       }
-      prevEMA2 = tempReal / optInTimePeriod;
       /* Advance EMA1 and EMA2 in lockstep through the unstable
        * period of EMA2, up to the bar where EMA3 seeding begins.
        */
@@ -231615,18 +233572,22 @@ public final class Core {
          prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
          prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
       }
-      /* Seed EMA3 with a simple average of the first 'period'
-       * EMA2 values, accumulated as EMA2 produces them.
-       */
-      tempReal = 0.0;
-      tempReal += prevEMA2;
-      i = optInTimePeriod - 1;
-      while( i-- > 0 ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-         prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevEMA3 = prevEMA2;
+      } else {
+         /* Seed EMA3 with a simple average of the first 'period'
+          * EMA2 values, accumulated as EMA2 produces them.
+          */
+         tempReal = 0.0;
          tempReal += prevEMA2;
+         i = optInTimePeriod - 1;
+         while( i-- > 0 ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+            prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+            tempReal += prevEMA2;
+         }
+         prevEMA3 = tempReal / optInTimePeriod;
       }
-      prevEMA3 = tempReal / optInTimePeriod;
       /* Advance all three EMA in lockstep through the unstable
        * period of EMA3, up to the first output bar.
        */
@@ -233906,6 +235867,7 @@ public final class Core {
  *  070526 MF,CC  Speed optimization: single lockstep pass (bit-exact
  *                for startIdx <= lookback). Fix #98: partial-range
  *                output was mislabeled by up to one EMA lookback.
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -234012,33 +235974,45 @@ public final class Core {
       if( emaBeta < 0.5 ) {
          emaBeta = 1.0 - optInK_1;
       }
-      /* Seed EMA1 with a simple average of the first
-       * 'period' price bars.
+      /* The first-bar seed does not move with startIdx: EMA1 starts on
+       * inReal[0], each later EMA on the first value of the one feeding it.
        */
-      today = startIdx - lookbackTotal;
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         tempReal += inReal[today++];
-      }
-      prevEMA1 = tempReal / optInTimePeriod;
-      /* Advance EMA1 alone through its unstable period, up to
-       * the bar where EMA2 seeding begins.
-       */
-      while( today <= startIdx - (lookbackEMA * 2 + 1) ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-      }
-      /* Seed EMA2 with a simple average of the first 'period'
-       * EMA1 values, accumulated as EMA1 produces them.
-       */
-      tempReal = 0.0;
-      tempReal += prevEMA1;
-      i = optInTimePeriod - 1;
-      while( i-- > 0 ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevEMA1 = inReal[0];
+         today = 1;
+         while( today <= startIdx - (lookbackEMA * 2 + 1) ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+         }
+         prevEMA2 = prevEMA1;
+      } else {
+         /* Seed EMA1 with a simple average of the first
+          * 'period' price bars.
+          */
+         today = startIdx - lookbackTotal;
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            tempReal += inReal[today++];
+         }
+         prevEMA1 = tempReal / optInTimePeriod;
+         /* Advance EMA1 alone through its unstable period, up to
+          * the bar where EMA2 seeding begins.
+          */
+         while( today <= startIdx - (lookbackEMA * 2 + 1) ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+         }
+         /* Seed EMA2 with a simple average of the first 'period'
+          * EMA1 values, accumulated as EMA1 produces them.
+          */
+         tempReal = 0.0;
          tempReal += prevEMA1;
+         i = optInTimePeriod - 1;
+         while( i-- > 0 ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+            tempReal += prevEMA1;
+         }
+         prevEMA2 = tempReal / optInTimePeriod;
       }
-      prevEMA2 = tempReal / optInTimePeriod;
       /* Advance EMA1 and EMA2 in lockstep through the unstable
        * period of EMA2, up to the bar where EMA3 seeding begins.
        */
@@ -234046,18 +236020,22 @@ public final class Core {
          prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
          prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
       }
-      /* Seed EMA3 with a simple average of the first 'period'
-       * EMA2 values, accumulated as EMA2 produces them.
-       */
-      tempReal = 0.0;
-      tempReal += prevEMA2;
-      i = optInTimePeriod - 1;
-      while( i-- > 0 ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-         prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevEMA3 = prevEMA2;
+      } else {
+         /* Seed EMA3 with a simple average of the first 'period'
+          * EMA2 values, accumulated as EMA2 produces them.
+          */
+         tempReal = 0.0;
          tempReal += prevEMA2;
+         i = optInTimePeriod - 1;
+         while( i-- > 0 ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+            prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+            tempReal += prevEMA2;
+         }
+         prevEMA3 = tempReal / optInTimePeriod;
       }
-      prevEMA3 = tempReal / optInTimePeriod;
       /* Advance all three EMA in lockstep through the unstable
        * period of EMA3, up to the bar before the first output.
        */
@@ -234133,37 +236111,50 @@ public final class Core {
       if( emaBeta < 0.5 ) {
          emaBeta = 1.0 - optInK_1;
       }
-      today = startIdx - lookbackTotal;
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         tempReal += (double)inReal[today++];
-      }
-      prevEMA1 = tempReal / optInTimePeriod;
-      while( today <= startIdx - (lookbackEMA * 2 + 1) ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
-      }
-      tempReal = 0.0;
-      tempReal += prevEMA1;
-      i = optInTimePeriod - 1;
-      while( i-- > 0 ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevEMA1 = (double)inReal[0];
+         today = 1;
+         while( today <= startIdx - (lookbackEMA * 2 + 1) ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
+         }
+         prevEMA2 = prevEMA1;
+      } else {
+         today = startIdx - lookbackTotal;
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            tempReal += (double)inReal[today++];
+         }
+         prevEMA1 = tempReal / optInTimePeriod;
+         while( today <= startIdx - (lookbackEMA * 2 + 1) ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
+         }
+         tempReal = 0.0;
          tempReal += prevEMA1;
+         i = optInTimePeriod - 1;
+         while( i-- > 0 ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
+            tempReal += prevEMA1;
+         }
+         prevEMA2 = tempReal / optInTimePeriod;
       }
-      prevEMA2 = tempReal / optInTimePeriod;
       while( today <= startIdx - (lookbackEMA + 1) ) {
          prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
          prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
       }
-      tempReal = 0.0;
-      tempReal += prevEMA2;
-      i = optInTimePeriod - 1;
-      while( i-- > 0 ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
-         prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevEMA3 = prevEMA2;
+      } else {
+         tempReal = 0.0;
          tempReal += prevEMA2;
+         i = optInTimePeriod - 1;
+         while( i-- > 0 ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
+            prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+            tempReal += prevEMA2;
+         }
+         prevEMA3 = tempReal / optInTimePeriod;
       }
-      prevEMA3 = tempReal / optInTimePeriod;
       while( today <= startIdx - 1 ) {
          prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
          prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
@@ -234546,33 +236537,45 @@ public final class Core {
       if( emaBeta < 0.5 ) {
          emaBeta = 1.0 - optInK_1;
       }
-      /* Seed EMA1 with a simple average of the first
-       * 'period' price bars.
+      /* The first-bar seed does not move with startIdx: EMA1 starts on
+       * inReal[0], each later EMA on the first value of the one feeding it.
        */
-      today = startIdx - lookbackTotal;
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         tempReal += inReal[today++];
-      }
-      prevEMA1 = tempReal / optInTimePeriod;
-      /* Advance EMA1 alone through its unstable period, up to
-       * the bar where EMA2 seeding begins.
-       */
-      while( today <= startIdx - (lookbackEMA * 2 + 1) ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-      }
-      /* Seed EMA2 with a simple average of the first 'period'
-       * EMA1 values, accumulated as EMA1 produces them.
-       */
-      tempReal = 0.0;
-      tempReal += prevEMA1;
-      i = optInTimePeriod - 1;
-      while( i-- > 0 ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevEMA1 = inReal[0];
+         today = 1;
+         while( today <= startIdx - (lookbackEMA * 2 + 1) ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+         }
+         prevEMA2 = prevEMA1;
+      } else {
+         /* Seed EMA1 with a simple average of the first
+          * 'period' price bars.
+          */
+         today = startIdx - lookbackTotal;
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            tempReal += inReal[today++];
+         }
+         prevEMA1 = tempReal / optInTimePeriod;
+         /* Advance EMA1 alone through its unstable period, up to
+          * the bar where EMA2 seeding begins.
+          */
+         while( today <= startIdx - (lookbackEMA * 2 + 1) ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+         }
+         /* Seed EMA2 with a simple average of the first 'period'
+          * EMA1 values, accumulated as EMA1 produces them.
+          */
+         tempReal = 0.0;
          tempReal += prevEMA1;
+         i = optInTimePeriod - 1;
+         while( i-- > 0 ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+            tempReal += prevEMA1;
+         }
+         prevEMA2 = tempReal / optInTimePeriod;
       }
-      prevEMA2 = tempReal / optInTimePeriod;
       /* Advance EMA1 and EMA2 in lockstep through the unstable
        * period of EMA2, up to the bar where EMA3 seeding begins.
        */
@@ -234580,18 +236583,22 @@ public final class Core {
          prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
          prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
       }
-      /* Seed EMA3 with a simple average of the first 'period'
-       * EMA2 values, accumulated as EMA2 produces them.
-       */
-      tempReal = 0.0;
-      tempReal += prevEMA2;
-      i = optInTimePeriod - 1;
-      while( i-- > 0 ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-         prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevEMA3 = prevEMA2;
+      } else {
+         /* Seed EMA3 with a simple average of the first 'period'
+          * EMA2 values, accumulated as EMA2 produces them.
+          */
+         tempReal = 0.0;
          tempReal += prevEMA2;
+         i = optInTimePeriod - 1;
+         while( i-- > 0 ) {
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+            prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+            tempReal += prevEMA2;
+         }
+         prevEMA3 = tempReal / optInTimePeriod;
       }
-      prevEMA3 = tempReal / optInTimePeriod;
       /* Advance all three EMA in lockstep through the unstable
        * period of EMA3, up to the bar before the first output.
        */
@@ -235845,6 +237852,7 @@ public final class Core {
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  090426 MF,CC  First version (#360).
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -235968,9 +237976,9 @@ public final class Core {
       /* Blau's double smoothing in one pass: the signed momentum and its
        * magnitude are carried through the same two EMA stages, then divided.
        *
-       * Each stage seeds the way ema.c does -- a simple average of that stage's
-       * first 'period' inputs -- so the result is bit-identical to TA_MOM(1)
-       * followed by two TA_EMA calls on each chain. The stage boundary below is
+       * Each stage seeds the way ema.c does -- by default a simple average of that
+       * stage's first 'period' inputs -- so the result is bit-identical to
+       * TA_MOM(1) followed by two TA_EMA calls on each chain. The stage boundary below is
        * the callee LOOKBACK, not (period-1), so that a warm
        * TA_SetUnstablePeriod(TA_FUNC_UNST_EMA) folds in: the second stage then
        * seeds from the values the first would have published. The seed sums
@@ -236002,57 +238010,89 @@ public final class Core {
       sumFirstDen = 0.0;
       sumSecondNum = 0.0;
       sumSecondDen = 0.0;
-      /* The first bar carrying a close-to-close change. */
-      today = startIdx - lookbackTotal + 1;
-      prevClose = inReal[today - 1];
-      nBar = 0;
-      /* Warm-up. Runs through startIdx inclusive: the last pass here completes
-       * the second stage's seed, so it produces the first output.
+      /* The first-bar seed does not move with startIdx: stage 1 starts on the
+       * first change, stage 2 on stage 1's value where the default seeds it.
        */
-      while( today <= startIdx ) {
-         mom = inReal[today] - prevClose;
-         prevClose = inReal[today];
-         absMom = Math.abs(mom);
-         /* Stage 1: the first EMA, over the raw momentum and its magnitude. */
-         if( nBar < optInFirstPeriod ) {
-            sumFirstNum = sumFirstNum + mom;
-            sumFirstDen = sumFirstDen + absMom;
-            if( nBar == optInFirstPeriod - 1 ) {
-               emaFirstNum = sumFirstNum / optInFirstPeriod;
-               emaFirstDen = sumFirstDen / optInFirstPeriod;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevClose = inReal[0];
+         today = 1;
+         nBar = 0;
+         while( today <= startIdx ) {
+            mom = inReal[today] - prevClose;
+            prevClose = inReal[today];
+            absMom = Math.abs(mom);
+            if( nBar == 0 ) {
+               emaFirstNum = mom;
+               emaFirstDen = absMom;
+            } else {
+               emaFirstNum = Math.fma(betaFirst, emaFirstNum, kFirst * mom);
+               emaFirstDen = Math.fma(betaFirst, emaFirstDen, kFirst * absMom);
             }
-         } else {
-            emaFirstNum = Math.fma(betaFirst, emaFirstNum, kFirst * mom);
-            emaFirstDen = Math.fma(betaFirst, emaFirstDen, kFirst * absMom);
+            if( nBar >= startIdx - lookbackTotal + lookbackFirst ) {
+               if( nBar == startIdx - lookbackTotal + lookbackFirst ) {
+                  emaSecondNum = emaFirstNum;
+                  emaSecondDen = emaFirstDen;
+               } else {
+                  emaSecondNum = Math.fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
+                  emaSecondDen = Math.fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+               }
+            }
+            nBar = nBar + 1;
+            today = today + 1;
          }
-         /* Stage 2: the second EMA, over what stage 1 publishes.
-          *
-          * The stage counter is compared BEFORE it is subtracted, never after.
-          * Writing this as `nSecond = nBar - lookbackFirst; if( nSecond >= 0 )`
-          * is correct in C, where the counters are signed, and broken everywhere
-          * else: the Rust backend renders them as usize, so the subtraction
-          * underflows for the first lookbackFirst bars -- a panic in a debug
-          * build and a wrap in release. It would also be invisible to the
-          * cross-language gate, which runs release servers at unstable period 0,
-          * where the branch the wrap wrongly takes happens to be a no-op because
-          * both accumulators are still 0.0. smi.c states the same rule.
+      } else {
+         /* The first bar carrying a close-to-close change. */
+         today = startIdx - lookbackTotal + 1;
+         prevClose = inReal[today - 1];
+         nBar = 0;
+         /* Warm-up. Runs through startIdx inclusive: the last pass here completes
+          * the second stage's seed, so it produces the first output.
           */
-         if( nBar >= lookbackFirst ) {
-            nSecond = nBar - lookbackFirst;
-            if( nSecond < optInSecondPeriod ) {
-               sumSecondNum = sumSecondNum + emaFirstNum;
-               sumSecondDen = sumSecondDen + emaFirstDen;
-               if( nSecond == optInSecondPeriod - 1 ) {
-                  emaSecondNum = sumSecondNum / optInSecondPeriod;
-                  emaSecondDen = sumSecondDen / optInSecondPeriod;
+         while( today <= startIdx ) {
+            mom = inReal[today] - prevClose;
+            prevClose = inReal[today];
+            absMom = Math.abs(mom);
+            /* Stage 1: the first EMA, over the raw momentum and its magnitude. */
+            if( nBar < optInFirstPeriod ) {
+               sumFirstNum = sumFirstNum + mom;
+               sumFirstDen = sumFirstDen + absMom;
+               if( nBar == optInFirstPeriod - 1 ) {
+                  emaFirstNum = sumFirstNum / optInFirstPeriod;
+                  emaFirstDen = sumFirstDen / optInFirstPeriod;
                }
             } else {
-               emaSecondNum = Math.fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-               emaSecondDen = Math.fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+               emaFirstNum = Math.fma(betaFirst, emaFirstNum, kFirst * mom);
+               emaFirstDen = Math.fma(betaFirst, emaFirstDen, kFirst * absMom);
             }
+            /* Stage 2: the second EMA, over what stage 1 publishes.
+             *
+             * The stage counter is compared BEFORE it is subtracted, never after.
+             * Writing this as `nSecond = nBar - lookbackFirst; if( nSecond >= 0 )`
+             * is correct in C, where the counters are signed, and broken everywhere
+             * else: the Rust backend renders them as usize, so the subtraction
+             * underflows for the first lookbackFirst bars -- a panic in a debug
+             * build and a wrap in release. It would also be invisible to the
+             * cross-language gate, which runs release servers at unstable period 0,
+             * where the branch the wrap wrongly takes happens to be a no-op because
+             * both accumulators are still 0.0. smi.c states the same rule.
+             */
+            if( nBar >= lookbackFirst ) {
+               nSecond = nBar - lookbackFirst;
+               if( nSecond < optInSecondPeriod ) {
+                  sumSecondNum = sumSecondNum + emaFirstNum;
+                  sumSecondDen = sumSecondDen + emaFirstDen;
+                  if( nSecond == optInSecondPeriod - 1 ) {
+                     emaSecondNum = sumSecondNum / optInSecondPeriod;
+                     emaSecondDen = sumSecondDen / optInSecondPeriod;
+                  }
+               } else {
+                  emaSecondNum = Math.fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
+                  emaSecondDen = Math.fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+               }
+            }
+            nBar = nBar + 1;
+            today = today + 1;
          }
-         nBar = nBar + 1;
-         today = today + 1;
       }
       /* The denominator is an EMA of an EMA of |momentum|: every term is
        * non-negative and every weight positive, so it is zero only when every
@@ -236166,40 +238206,69 @@ public final class Core {
       sumFirstDen = 0.0;
       sumSecondNum = 0.0;
       sumSecondDen = 0.0;
-      today = startIdx - lookbackTotal + 1;
-      prevClose = (double)inReal[today - 1];
-      nBar = 0;
-      while( today <= startIdx ) {
-         mom = (double)inReal[today] - prevClose;
-         prevClose = (double)inReal[today];
-         absMom = Math.abs(mom);
-         if( nBar < optInFirstPeriod ) {
-            sumFirstNum = sumFirstNum + mom;
-            sumFirstDen = sumFirstDen + absMom;
-            if( nBar == optInFirstPeriod - 1 ) {
-               emaFirstNum = sumFirstNum / optInFirstPeriod;
-               emaFirstDen = sumFirstDen / optInFirstPeriod;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevClose = (double)inReal[0];
+         today = 1;
+         nBar = 0;
+         while( today <= startIdx ) {
+            mom = (double)inReal[today] - prevClose;
+            prevClose = (double)inReal[today];
+            absMom = Math.abs(mom);
+            if( nBar == 0 ) {
+               emaFirstNum = mom;
+               emaFirstDen = absMom;
+            } else {
+               emaFirstNum = Math.fma(betaFirst, emaFirstNum, kFirst * mom);
+               emaFirstDen = Math.fma(betaFirst, emaFirstDen, kFirst * absMom);
             }
-         } else {
-            emaFirstNum = Math.fma(betaFirst, emaFirstNum, kFirst * mom);
-            emaFirstDen = Math.fma(betaFirst, emaFirstDen, kFirst * absMom);
+            if( nBar >= startIdx - lookbackTotal + lookbackFirst ) {
+               if( nBar == startIdx - lookbackTotal + lookbackFirst ) {
+                  emaSecondNum = emaFirstNum;
+                  emaSecondDen = emaFirstDen;
+               } else {
+                  emaSecondNum = Math.fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
+                  emaSecondDen = Math.fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+               }
+            }
+            nBar = nBar + 1;
+            today = today + 1;
          }
-         if( nBar >= lookbackFirst ) {
-            nSecond = nBar - lookbackFirst;
-            if( nSecond < optInSecondPeriod ) {
-               sumSecondNum = sumSecondNum + emaFirstNum;
-               sumSecondDen = sumSecondDen + emaFirstDen;
-               if( nSecond == optInSecondPeriod - 1 ) {
-                  emaSecondNum = sumSecondNum / optInSecondPeriod;
-                  emaSecondDen = sumSecondDen / optInSecondPeriod;
+      } else {
+         today = startIdx - lookbackTotal + 1;
+         prevClose = (double)inReal[today - 1];
+         nBar = 0;
+         while( today <= startIdx ) {
+            mom = (double)inReal[today] - prevClose;
+            prevClose = (double)inReal[today];
+            absMom = Math.abs(mom);
+            if( nBar < optInFirstPeriod ) {
+               sumFirstNum = sumFirstNum + mom;
+               sumFirstDen = sumFirstDen + absMom;
+               if( nBar == optInFirstPeriod - 1 ) {
+                  emaFirstNum = sumFirstNum / optInFirstPeriod;
+                  emaFirstDen = sumFirstDen / optInFirstPeriod;
                }
             } else {
-               emaSecondNum = Math.fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-               emaSecondDen = Math.fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+               emaFirstNum = Math.fma(betaFirst, emaFirstNum, kFirst * mom);
+               emaFirstDen = Math.fma(betaFirst, emaFirstDen, kFirst * absMom);
             }
+            if( nBar >= lookbackFirst ) {
+               nSecond = nBar - lookbackFirst;
+               if( nSecond < optInSecondPeriod ) {
+                  sumSecondNum = sumSecondNum + emaFirstNum;
+                  sumSecondDen = sumSecondDen + emaFirstDen;
+                  if( nSecond == optInSecondPeriod - 1 ) {
+                     emaSecondNum = sumSecondNum / optInSecondPeriod;
+                     emaSecondDen = sumSecondDen / optInSecondPeriod;
+                  }
+               } else {
+                  emaSecondNum = Math.fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
+                  emaSecondDen = Math.fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+               }
+            }
+            nBar = nBar + 1;
+            today = today + 1;
          }
-         nBar = nBar + 1;
-         today = today + 1;
       }
       if( emaSecondDen > 0.0 ) {
          tsiValue = 100.0 * emaSecondNum / emaSecondDen;
@@ -236248,7 +238317,7 @@ public final class Core {
     * <p><b>Notes</b>
     * <ul>
     * <li>An input whose every change is exactly zero leaves both the numerator and the denominator at zero. Rather than divide, TSI emits 0 there, its neutral value, as CCI and IMI emit theirs. Some implementations divide unguarded and return a non-finite value.</li>
-    * <li>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, so the first published values converge toward an unlimited-history result rather than reproducing it exactly. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up. Implementations seeding from a single first sample — trading-signals among them — differ over the transient and agree once it decays.</li>
+    * <li>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, so the first published values converge toward an unlimited-history result rather than reproducing it exactly. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up. Implementations seeding from a single first sample — trading-signals among them — differ over the transient and agree once it decays. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, each is seeded with the first value it is fed instead.</li>
     * <li>The parameters are named by the order they are applied in, not fast and slow. Blau's published pair applies the longer average first, the inverse of the differenced fast/slow pairs elsewhere in the library, so swapping them silently returns a different indicator with the same lookback.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
@@ -236328,7 +238397,7 @@ public final class Core {
     * <p><b>Notes</b>
     * <ul>
     * <li>An input whose every change is exactly zero leaves both the numerator and the denominator at zero. Rather than divide, TSI emits 0 there, its neutral value, as CCI and IMI emit theirs. Some implementations divide unguarded and return a non-finite value.</li>
-    * <li>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, so the first published values converge toward an unlimited-history result rather than reproducing it exactly. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up. Implementations seeding from a single first sample — trading-signals among them — differ over the transient and agree once it decays.</li>
+    * <li>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, so the first published values converge toward an unlimited-history result rather than reproducing it exactly. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up. Implementations seeding from a single first sample — trading-signals among them — differ over the transient and agree once it decays. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, each is seeded with the first value it is fed instead.</li>
     * <li>The parameters are named by the order they are applied in, not fast and slow. Blau's published pair applies the longer average first, the inverse of the differenced fast/slow pairs elsewhere in the library, so swapping them silently returns a different indicator with the same lookback.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
@@ -236645,9 +238714,9 @@ public final class Core {
       /* Blau's double smoothing in one pass: the signed momentum and its
        * magnitude are carried through the same two EMA stages, then divided.
        *
-       * Each stage seeds the way ema.c does -- a simple average of that stage's
-       * first 'period' inputs -- so the result is bit-identical to TA_MOM(1)
-       * followed by two TA_EMA calls on each chain. The stage boundary below is
+       * Each stage seeds the way ema.c does -- by default a simple average of that
+       * stage's first 'period' inputs -- so the result is bit-identical to
+       * TA_MOM(1) followed by two TA_EMA calls on each chain. The stage boundary below is
        * the callee LOOKBACK, not (period-1), so that a warm
        * TA_SetUnstablePeriod(TA_FUNC_UNST_EMA) folds in: the second stage then
        * seeds from the values the first would have published. The seed sums
@@ -236679,57 +238748,89 @@ public final class Core {
       sumFirstDen = 0.0;
       sumSecondNum = 0.0;
       sumSecondDen = 0.0;
-      /* The first bar carrying a close-to-close change. */
-      today = startIdx - lookbackTotal + 1;
-      prevClose = inReal[today - 1];
-      nBar = 0;
-      /* Warm-up. Runs through startIdx inclusive: the last pass here completes
-       * the second stage's seed, so it produces the first output.
+      /* The first-bar seed does not move with startIdx: stage 1 starts on the
+       * first change, stage 2 on stage 1's value where the default seeds it.
        */
-      while( today <= startIdx ) {
-         mom = inReal[today] - prevClose;
-         prevClose = inReal[today];
-         absMom = Math.abs(mom);
-         /* Stage 1: the first EMA, over the raw momentum and its magnitude. */
-         if( nBar < optInFirstPeriod ) {
-            sumFirstNum = sumFirstNum + mom;
-            sumFirstDen = sumFirstDen + absMom;
-            if( nBar == optInFirstPeriod - 1 ) {
-               emaFirstNum = sumFirstNum / optInFirstPeriod;
-               emaFirstDen = sumFirstDen / optInFirstPeriod;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         prevClose = inReal[0];
+         today = 1;
+         nBar = 0;
+         while( today <= startIdx ) {
+            mom = inReal[today] - prevClose;
+            prevClose = inReal[today];
+            absMom = Math.abs(mom);
+            if( nBar == 0 ) {
+               emaFirstNum = mom;
+               emaFirstDen = absMom;
+            } else {
+               emaFirstNum = Math.fma(betaFirst, emaFirstNum, kFirst * mom);
+               emaFirstDen = Math.fma(betaFirst, emaFirstDen, kFirst * absMom);
             }
-         } else {
-            emaFirstNum = Math.fma(betaFirst, emaFirstNum, kFirst * mom);
-            emaFirstDen = Math.fma(betaFirst, emaFirstDen, kFirst * absMom);
+            if( nBar >= startIdx - lookbackTotal + lookbackFirst ) {
+               if( nBar == startIdx - lookbackTotal + lookbackFirst ) {
+                  emaSecondNum = emaFirstNum;
+                  emaSecondDen = emaFirstDen;
+               } else {
+                  emaSecondNum = Math.fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
+                  emaSecondDen = Math.fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+               }
+            }
+            nBar = nBar + 1;
+            today = today + 1;
          }
-         /* Stage 2: the second EMA, over what stage 1 publishes.
-          *
-          * The stage counter is compared BEFORE it is subtracted, never after.
-          * Writing this as `nSecond = nBar - lookbackFirst; if( nSecond >= 0 )`
-          * is correct in C, where the counters are signed, and broken everywhere
-          * else: the Rust backend renders them as usize, so the subtraction
-          * underflows for the first lookbackFirst bars -- a panic in a debug
-          * build and a wrap in release. It would also be invisible to the
-          * cross-language gate, which runs release servers at unstable period 0,
-          * where the branch the wrap wrongly takes happens to be a no-op because
-          * both accumulators are still 0.0. smi.c states the same rule.
+      } else {
+         /* The first bar carrying a close-to-close change. */
+         today = startIdx - lookbackTotal + 1;
+         prevClose = inReal[today - 1];
+         nBar = 0;
+         /* Warm-up. Runs through startIdx inclusive: the last pass here completes
+          * the second stage's seed, so it produces the first output.
           */
-         if( nBar >= lookbackFirst ) {
-            nSecond = nBar - lookbackFirst;
-            if( nSecond < optInSecondPeriod ) {
-               sumSecondNum = sumSecondNum + emaFirstNum;
-               sumSecondDen = sumSecondDen + emaFirstDen;
-               if( nSecond == optInSecondPeriod - 1 ) {
-                  emaSecondNum = sumSecondNum / optInSecondPeriod;
-                  emaSecondDen = sumSecondDen / optInSecondPeriod;
+         while( today <= startIdx ) {
+            mom = inReal[today] - prevClose;
+            prevClose = inReal[today];
+            absMom = Math.abs(mom);
+            /* Stage 1: the first EMA, over the raw momentum and its magnitude. */
+            if( nBar < optInFirstPeriod ) {
+               sumFirstNum = sumFirstNum + mom;
+               sumFirstDen = sumFirstDen + absMom;
+               if( nBar == optInFirstPeriod - 1 ) {
+                  emaFirstNum = sumFirstNum / optInFirstPeriod;
+                  emaFirstDen = sumFirstDen / optInFirstPeriod;
                }
             } else {
-               emaSecondNum = Math.fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-               emaSecondDen = Math.fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+               emaFirstNum = Math.fma(betaFirst, emaFirstNum, kFirst * mom);
+               emaFirstDen = Math.fma(betaFirst, emaFirstDen, kFirst * absMom);
             }
+            /* Stage 2: the second EMA, over what stage 1 publishes.
+             *
+             * The stage counter is compared BEFORE it is subtracted, never after.
+             * Writing this as `nSecond = nBar - lookbackFirst; if( nSecond >= 0 )`
+             * is correct in C, where the counters are signed, and broken everywhere
+             * else: the Rust backend renders them as usize, so the subtraction
+             * underflows for the first lookbackFirst bars -- a panic in a debug
+             * build and a wrap in release. It would also be invisible to the
+             * cross-language gate, which runs release servers at unstable period 0,
+             * where the branch the wrap wrongly takes happens to be a no-op because
+             * both accumulators are still 0.0. smi.c states the same rule.
+             */
+            if( nBar >= lookbackFirst ) {
+               nSecond = nBar - lookbackFirst;
+               if( nSecond < optInSecondPeriod ) {
+                  sumSecondNum = sumSecondNum + emaFirstNum;
+                  sumSecondDen = sumSecondDen + emaFirstDen;
+                  if( nSecond == optInSecondPeriod - 1 ) {
+                     emaSecondNum = sumSecondNum / optInSecondPeriod;
+                     emaSecondDen = sumSecondDen / optInSecondPeriod;
+                  }
+               } else {
+                  emaSecondNum = Math.fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
+                  emaSecondDen = Math.fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+               }
+            }
+            nBar = nBar + 1;
+            today = today + 1;
          }
-         nBar = nBar + 1;
-         today = today + 1;
       }
       /* The denominator is an EMA of an EMA of |momentum|: every term is
        * non-negative and every weight positive, so it is zero only when every
@@ -237321,6 +239422,862 @@ public final class Core {
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       return typpriceOpenAndFillInternal(inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outReal);
+   }
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  112826 MF,CC  Initial Version (#628).
+ */
+
+   /**
+    * Number of leading input bars {@link Core#ulcerRoll} consumes before it can
+    * produce its first value.
+    * <p>Equivalently, the index of the first bar with a value when the whole
+    * series is requested. Feed at least {@code lookback + 1} bars to get any
+    * output.
+    *
+    * @param optInTimePeriod Bars in the rolling high, and drawdowns in the mean
+    *        (default 14; range 2..10000; {@code Integer.MIN_VALUE} selects the
+    *        default).
+    * @return The lookback, or {@code -1} if a parameter is out of range.
+    */
+   public int ulcerRollLookback( int optInTimePeriod )
+   {
+      if( optInTimePeriod == Integer.MIN_VALUE ) {
+         optInTimePeriod = 14;
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+         return -1;
+      }
+      return 2 * (optInTimePeriod - 1) ;
+
+   }
+   /**
+    * How many bars ahead (positive) or behind (negative) of the bar that
+    * computed it a chart draws one output of {@link Core#ulcerRoll}.
+    * <p>Every output of this function is drawn at its own bar, so the answer is
+    * 0.
+    *
+    * @param optInTimePeriod Bars in the rolling high, and drawdowns in the mean
+    *        (default 14; range 2..10000; {@code Integer.MIN_VALUE} selects the
+    *        default).
+    * @param outputIdx Position of the output in the batch signature, from 0.
+    * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
+    *        out of range or the index names no output.
+    */
+   public int ulcerRollDisplayShift( int optInTimePeriod, int outputIdx )
+   {
+      if( ulcerRollLookback( optInTimePeriod ) < 0 ) {
+         return Integer.MIN_VALUE;
+      }
+      if( outputIdx < 0 || outputIdx >= 1 ) {
+         return Integer.MIN_VALUE;
+      }
+      return 0;
+   }
+   RetCode ulcerRollImpl( int startIdx,
+                          int endIdx,
+                          double inReal[],
+                          int optInTimePeriod,
+                          MInteger outBegIdx,
+                          MInteger outNBElement,
+                          double outReal[] )
+   {
+      double value = 0;
+      double highest = 0;
+      double tmp = 0;
+      double drawdown = 0;
+      double square = 0;
+      double sumSq = 0;
+      int outIdx = 0;
+      int lookbackTotal = 0;
+      int today = 0;
+      int highestAge = 0;
+      int i = 0;
+      int j = 0;
+      double[] sqDrawdown;
+      int sqDrawdown_Idx = 0;
+      int maxIdx_sqDrawdown = (30)-1;
+      if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+         return RetCode.OUT_OF_RANGE_START_INDEX ;
+      }
+      if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+         return RetCode.OUT_OF_RANGE_END_INDEX ;
+      }
+      if( optInTimePeriod == Integer.MIN_VALUE ) {
+         optInTimePeriod = 14;
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+         return RetCode.BAD_PARAM;
+      }
+      lookbackTotal = 2 * (optInTimePeriod - 1);
+      if( startIdx < lookbackTotal ) {
+         startIdx = lookbackTotal;
+      }
+      if( startIdx > endIdx ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.SUCCESS ;
+      }
+      if( optInTimePeriod < 1 ) return RetCode.INTERNAL_ERROR;
+      sqDrawdown = new double[optInTimePeriod];
+      maxIdx_sqDrawdown = (optInTimePeriod)-1;
+      sqDrawdown_Idx = 0;
+      /* Start on the oldest bar of the first output's window. highestAge counts
+       * the bars since the cached high; the value here has the first bar rescan.
+       */
+      today = startIdx - (optInTimePeriod - 1);
+      highestAge = optInTimePeriod - 1;
+      highest = 0.0;
+      outIdx = 0;
+      while( today <= endIdx ) {
+         value = inReal[today];
+         if( highestAge >= optInTimePeriod - 1 ) {
+            highest = value;
+            highestAge = 0;
+            for( i = 0; i < optInTimePeriod; i += 1 ) {
+               tmp = inReal[today - i];
+               if( tmp > highest ) {
+                  highest = tmp;
+                  highestAge = i;
+               }
+            }
+         } else if( value >= highest ) {
+            highest = value;
+            highestAge = 0;
+         } else {
+            highestAge += 1;
+         }
+         /* A zero high is a bar at its high: no drawdown. */
+         square = 0.0;
+         if( highest != 0.0 ) {
+            drawdown = 100.0 * (value - highest) / highest;
+            square = drawdown * drawdown;
+         }
+         if( today >= startIdx ) {
+            /* Keep this a fresh sum, oldest bar first: a running sum, or a sum
+             * in slot order, makes the last bit of a value depend on startIdx.
+             * The slot about to be stored is outside the window, so the sum
+             * goes around it and ends on the new square.
+             */
+            sumSq = 0.0;
+            for( j = sqDrawdown_Idx + 1; j < optInTimePeriod; j += 1 ) {
+               sumSq += sqDrawdown[j];
+            }
+            for( j = 0; j < sqDrawdown_Idx; j += 1 ) {
+               sumSq += sqDrawdown[j];
+            }
+            sumSq += square;
+            outReal[outIdx++] = Math.sqrt(sumSq / optInTimePeriod);
+         }
+         sqDrawdown[sqDrawdown_Idx] = square;
+         sqDrawdown_Idx++;
+         if( sqDrawdown_Idx > maxIdx_sqDrawdown ) { sqDrawdown_Idx = 0; }
+         today += 1;
+      }
+      outBegIdx.value = startIdx;
+      outNBElement.value = outIdx;
+      return RetCode.SUCCESS ;
+   }
+   RetCode ulcerRollImpl( int startIdx,
+                          int endIdx,
+                          float inReal[],
+                          int optInTimePeriod,
+                          MInteger outBegIdx,
+                          MInteger outNBElement,
+                          double outReal[] )
+   {
+      double value = 0;
+      double highest = 0;
+      double tmp = 0;
+      double drawdown = 0;
+      double square = 0;
+      double sumSq = 0;
+      int outIdx = 0;
+      int lookbackTotal = 0;
+      int today = 0;
+      int highestAge = 0;
+      int i = 0;
+      int j = 0;
+      double[] sqDrawdown;
+      int sqDrawdown_Idx = 0;
+      int maxIdx_sqDrawdown = (30)-1;
+      if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+         return RetCode.OUT_OF_RANGE_START_INDEX ;
+      }
+      if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+         return RetCode.OUT_OF_RANGE_END_INDEX ;
+      }
+      if( optInTimePeriod == Integer.MIN_VALUE ) {
+         optInTimePeriod = 14;
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+         return RetCode.BAD_PARAM;
+      }
+      lookbackTotal = 2 * (optInTimePeriod - 1);
+      if( startIdx < lookbackTotal ) {
+         startIdx = lookbackTotal;
+      }
+      if( startIdx > endIdx ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.SUCCESS ;
+      }
+      if( optInTimePeriod < 1 ) return RetCode.INTERNAL_ERROR;
+      sqDrawdown = new double[optInTimePeriod];
+      maxIdx_sqDrawdown = (optInTimePeriod)-1;
+      sqDrawdown_Idx = 0;
+      today = startIdx - (optInTimePeriod - 1);
+      highestAge = optInTimePeriod - 1;
+      highest = 0.0;
+      outIdx = 0;
+      while( today <= endIdx ) {
+         value = (double)inReal[today];
+         if( highestAge >= optInTimePeriod - 1 ) {
+            highest = value;
+            highestAge = 0;
+            for( i = 0; i < optInTimePeriod; i += 1 ) {
+               tmp = (double)inReal[today - i];
+               if( tmp > highest ) {
+                  highest = tmp;
+                  highestAge = i;
+               }
+            }
+         } else if( value >= highest ) {
+            highest = value;
+            highestAge = 0;
+         } else {
+            highestAge += 1;
+         }
+         square = 0.0;
+         if( highest != 0.0 ) {
+            drawdown = 100.0 * (value - highest) / highest;
+            square = drawdown * drawdown;
+         }
+         if( today >= startIdx ) {
+            sumSq = 0.0;
+            for( j = sqDrawdown_Idx + 1; j < optInTimePeriod; j += 1 ) {
+               sumSq += sqDrawdown[j];
+            }
+            for( j = 0; j < sqDrawdown_Idx; j += 1 ) {
+               sumSq += sqDrawdown[j];
+            }
+            sumSq += square;
+            outReal[outIdx++] = Math.sqrt(sumSq / optInTimePeriod);
+         }
+         sqDrawdown[sqDrawdown_Idx] = square;
+         sqDrawdown_Idx++;
+         if( sqDrawdown_Idx > maxIdx_sqDrawdown ) { sqDrawdown_Idx = 0; }
+         today += 1;
+      }
+      outBegIdx.value = startIdx;
+      outNBElement.value = outIdx;
+      return RetCode.SUCCESS ;
+   }
+   /**
+    * The Ulcer Index over a rolling high: the root mean square of the last N
+    * percent drawdowns, each taken from the highest value of the N bars ending
+    * there. It reads downside volatility only: 0 while the series keeps making
+    * new highs, rising with the depth and the duration of declines; upside
+    * swings do not count. The Ulcer Index is the denominator of the Martin
+    * ratio (Ulcer Performance Index).
+    * <p>Formula and more info at <a
+    * href="https://ta-lib.org/functions/ulcer_roll">ta-lib.org/functions/ulcer_roll</a>.
+    * <p><b>Notes</b>
+    * <ul>
+    * <li><b>The input is assumed positive.</b> The high of each bar's window is the divisor. Where it is exactly 0 the bar counts as no drawdown. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here: a high near zero is a small divisor and the output can be very large; no error is returned.</li>
+    * <li>The high rolls with each bar, the form StockCharts and TradingView publish: a drawdown is measured from a high up to N-1 bars before its own bar. In Peter Martin's original the high starts over at the first bar of each N-bar window, so a drawdown there is measured only from a high inside the window.</li>
+    * <li>A drawdown reads the N-1 bars before its own and the mean spans N drawdowns, so the first value needs 2N-1 bars.</li>
+    * <li>The result is in percent, between 0 and 100 on positive input: 5 is a root-mean-square drawdown of 5% of the high.</li>
+    * </ul>
+    * <p>Values are written only where the indicator is defined. The returned
+    * {@link OutRange} says where they start and how many there are, and the
+    * library never pads with NaN. A valid range that ends before
+    * {@link Core#ulcerRollLookback} is a <b>success with no values</b>
+    * ({@code count() == 0}), not an error.
+    *
+    * @param startIdx First bar of the requested range (inclusive).
+    * @param endIdx Last bar of the requested range (inclusive).
+    * @param inReal Input price series.
+    * @param optInTimePeriod Bars in the rolling high, and drawdowns in the mean
+    *        (default 14; range 2..10000; {@code Integer.MIN_VALUE} selects the
+    *        default).
+    * @param outReal Root mean square of the percent drawdowns from the rolling
+    *        high. Must hold at least
+    *        {@code endIdx - max(startIdx, ulcerRollLookback(...)) + 1} values, and
+    *        never be empty: an empty array is an absent output.
+    * @return The range written: {@code begIdx} is the first bar with a value,
+    *        {@code count} how many were written.
+    * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+    *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+    * @throws IllegalArgumentException if an optional parameter is outside its
+    *        documented range, two outputs share one array, or an array is absent or
+    *        too short for the range requested — any input this function
+    *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+    *        cannot hold the values produced. Declared, not read: a few candlestick
+    *        patterns take an OHLC series they never index, and it is required all the
+    *        same. Checked before anything is written, so a rejected call leaves every
+    *        buffer untouched.
+    *
+    * @see Core#max
+    * @see Core#stddev
+    * @see Core#sortino
+    */
+   public OutRange ulcerRoll( int startIdx,
+                              int endIdx,
+                              double inReal[],
+                              int optInTimePeriod,
+                              double outReal[] )
+   {
+      requireIndexRange("ULCER_ROLL", startIdx, endIdx);
+      int guardStart = clampedStart("ULCER_ROLL", startIdx, ulcerRollLookback(optInTimePeriod));
+      int guardInLen = endIdx + 1;
+      int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+      requireLength("ULCER_ROLL", "inReal", inReal, guardInLen);
+      requireLength("ULCER_ROLL", "outReal", outReal, guardOutLen);
+      MInteger outBegIdx = new MInteger();
+      MInteger outNBElement = new MInteger();
+      RetCode retCode = ulcerRollImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal);
+      if( retCode != RetCode.SUCCESS ) {
+         throw failure("ULCER_ROLL", retCode);
+      }
+      return new OutRange(outBegIdx.value, outNBElement.value);
+   }
+   /**
+    * The Ulcer Index over a rolling high: the root mean square of the last N
+    * percent drawdowns, each taken from the highest value of the N bars ending
+    * there. It reads downside volatility only: 0 while the series keeps making
+    * new highs, rising with the depth and the duration of declines; upside
+    * swings do not count. The Ulcer Index is the denominator of the Martin
+    * ratio (Ulcer Performance Index).
+    * <p>Formula and more info at <a
+    * href="https://ta-lib.org/functions/ulcer_roll">ta-lib.org/functions/ulcer_roll</a>.
+    * <p><b>Notes</b>
+    * <ul>
+    * <li><b>The input is assumed positive.</b> The high of each bar's window is the divisor. Where it is exactly 0 the bar counts as no drawdown. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here: a high near zero is a small divisor and the output can be very large; no error is returned.</li>
+    * <li>The high rolls with each bar, the form StockCharts and TradingView publish: a drawdown is measured from a high up to N-1 bars before its own bar. In Peter Martin's original the high starts over at the first bar of each N-bar window, so a drawdown there is measured only from a high inside the window.</li>
+    * <li>A drawdown reads the N-1 bars before its own and the mean spans N drawdowns, so the first value needs 2N-1 bars.</li>
+    * <li>The result is in percent, between 0 and 100 on positive input: 5 is a root-mean-square drawdown of 5% of the high.</li>
+    * </ul>
+    * <p>This is the {@code float[]} overload. The arithmetic is performed in
+    * {@code double} before being written to the {@code double[]} output, so a
+    * result beyond {@code float} range is still representable.
+    * <p>Values are written only where the indicator is defined. The returned
+    * {@link OutRange} says where they start and how many there are, and the
+    * library never pads with NaN. A valid range that ends before
+    * {@link Core#ulcerRollLookback} is a <b>success with no values</b>
+    * ({@code count() == 0}), not an error.
+    *
+    * @param startIdx First bar of the requested range (inclusive).
+    * @param endIdx Last bar of the requested range (inclusive).
+    * @param inReal Input price series.
+    * @param optInTimePeriod Bars in the rolling high, and drawdowns in the mean
+    *        (default 14; range 2..10000; {@code Integer.MIN_VALUE} selects the
+    *        default).
+    * @param outReal Root mean square of the percent drawdowns from the rolling
+    *        high. Must hold at least
+    *        {@code endIdx - max(startIdx, ulcerRollLookback(...)) + 1} values, and
+    *        never be empty: an empty array is an absent output.
+    * @return The range written: {@code begIdx} is the first bar with a value,
+    *        {@code count} how many were written.
+    * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+    *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+    * @throws IllegalArgumentException if an optional parameter is outside its
+    *        documented range, two outputs share one array, or an array is absent or
+    *        too short for the range requested — any input this function
+    *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+    *        cannot hold the values produced. Declared, not read: a few candlestick
+    *        patterns take an OHLC series they never index, and it is required all the
+    *        same. Checked before anything is written, so a rejected call leaves every
+    *        buffer untouched.
+    *
+    * @see Core#max
+    * @see Core#stddev
+    * @see Core#sortino
+    */
+   public OutRange ulcerRoll( int startIdx,
+                              int endIdx,
+                              float inReal[],
+                              int optInTimePeriod,
+                              double outReal[] )
+   {
+      requireIndexRange("ULCER_ROLL", startIdx, endIdx);
+      int guardStart = clampedStart("ULCER_ROLL", startIdx, ulcerRollLookback(optInTimePeriod));
+      int guardInLen = endIdx + 1;
+      int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+      requireLength("ULCER_ROLL", "inReal", inReal, guardInLen);
+      requireLength("ULCER_ROLL", "outReal", outReal, guardOutLen);
+      MInteger outBegIdx = new MInteger();
+      MInteger outNBElement = new MInteger();
+      RetCode retCode = ulcerRollImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal);
+      if( retCode != RetCode.SUCCESS ) {
+         throw failure("ULCER_ROLL", retCode);
+      }
+      return new OutRange(outBegIdx.value, outNBElement.value);
+   }
+/**** Streaming API *****/
+
+   /**
+    * A live ULCER_ROLL stream (unrelated to {@code java.util.stream}): one value per
+    * closed bar, bit-identical to {@link Core#ulcerRoll} over the same series.
+    * Open with {@link Core#ulcerRollOpen}; there is no close — the handle is
+    * ordinary heap state, unreferenced handles are simply garbage-collected.
+    * <p>Concurrency: a handle is single-writer — {@code update}, {@code peek},
+    * {@code value} and {@code clone} must not race with an {@code update} on
+    * the same handle. With no concurrent {@code update}, {@code peek}/
+    * {@code value}/{@code clone} never write the stream and may be called
+    * concurrently after safe publication. Independent streams (a
+    * {@code clone()} result included) are fully independent.
+    * <p>Not serializable by design: to checkpoint, retain the history and
+    * re-open — the result is bit-identical by contract.
+    */
+   public static final class UlcerRollStream {
+      private Core core;
+      private int optInTimePeriod;
+      private double highest;
+      private int highestAge;
+      private int sqDrawdown_Idx;
+      private int maxIdx_sqDrawdown;
+      private int winPos_i;
+      private int winCap_i;
+      private double[] win_i_inReal;
+      private int cbSize_sqDrawdown;
+      private double[] cb_sqDrawdown;
+      private double cur_outReal;
+      private int outRangeBegIdx;
+      private int outRangeCount;
+
+      private UlcerRollStream( Core core ) { this.core = core; }
+
+      /**
+       * The bars this stream has an output for, in the input series'
+       * coordinates: {@code [begIdx, begIdx + count)}.
+       * <p>It is what {@link Core#ulcerRoll} reports over the same bars: the
+       * opener sets it to {@code (lookback, historyLen - lookback)}, every
+       * accepted {@code update} adds one to the count — a rejected one
+       * changes nothing, and neither does {@code peek} — and
+       * {@code clone()} carries it verbatim. A plain
+       * {@code open} hands back only the last value, a subset of this range,
+       * because the caller chose not to take the fill.
+       * <p>The last bar it can reach is {@link Core#INDEX_MAX}; past that
+       * {@code update} and {@code advance} throw
+       * {@link IndexOutOfBoundsException}.
+       */
+      public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+
+      /**
+       * Count one bar this stream was not fed: {@link #outRange()} advances
+       * by one and nothing else moves — {@link #value()} keeps answering the previous
+       * output, which is this bar's output too.
+       * <p>For a bar the caller leaves out: one an {@code update} rejected
+       * and that will not be re-fed, or a session with no print. Without it
+       * two handles on one feed drift a bar apart when only one of them skips.
+       * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+       * has reached bar {@link Core#INDEX_MAX}, the last one the batch tier
+       * can address and the last this handle will count. {@code update}
+       * throws the same there.
+       */
+      public void advance() {
+         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+            throw failure("ULCER_ROLL advance", RetCode.OUT_OF_RANGE_END_INDEX);
+         this.outRangeCount++;
+      }
+
+      private UlcerRollStream( UlcerRollStream other ) {
+         this.core = other.core;
+         this.optInTimePeriod = other.optInTimePeriod;
+         this.highest = other.highest;
+         this.highestAge = other.highestAge;
+         this.sqDrawdown_Idx = other.sqDrawdown_Idx;
+         this.maxIdx_sqDrawdown = other.maxIdx_sqDrawdown;
+         this.winPos_i = other.winPos_i;
+         this.winCap_i = other.winCap_i;
+         this.win_i_inReal = other.win_i_inReal.clone();
+         this.cbSize_sqDrawdown = other.cbSize_sqDrawdown;
+         this.cb_sqDrawdown = other.cb_sqDrawdown.clone();
+         this.cur_outReal = other.cur_outReal;
+         this.outRangeBegIdx = other.outRangeBegIdx;
+         this.outRangeCount = other.outRangeCount;
+      }
+
+      /**
+       * Commit one closed bar, returning the new current value.
+       * <p>Throws {@link IllegalArgumentException} if any bar value is not
+       * finite (NaN or an infinity). That check runs before anything is
+       * written, so nothing moves — {@link #outRange()} included — and
+       * {@link #value()} still answers the previous value. Re-feed the bar when a
+       * corrected value arrives, or call {@link #advance()} to count it and
+       * carry on; two handles on one feed drift a bar apart if neither
+       * happens.
+       * This is the one place the streaming tier is stricter than
+       * the batch API, which computes on whatever it is given: a handle
+       * retains its state, so a single non-finite bar would poison every
+       * later value it produces.
+       * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+       * has reached bar {@link Core#INDEX_MAX}, which no re-feed clears: the
+       * handle has run out of index domain and only a shorter history can
+       * start a new one.
+       */
+      public double update( double inReal ) {
+         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+            throw failure("ULCER_ROLL update", RetCode.OUT_OF_RANGE_END_INDEX);
+         if( !Double.isFinite(inReal) )
+            throw nonFiniteBar("ULCER_ROLL update", "inReal");
+         core.ulcerRollStepImpl(this, inReal);
+         this.outRangeCount++;
+         return this.cur_outReal;
+      }
+
+      /**
+       * Evaluate a forming bar without committing — bit-identical to what the
+       * next {@code update} with the same bar would return — the same
+       * transition, with every store it would make carried in a local instead.
+       * Never writes this handle, so peeks may run concurrently with each other.
+       * <p>It counts no bar, so it keeps answering past the
+       * {@link Core#INDEX_MAX} ceiling {@code update} stops at.
+       */
+      public double peek( double inReal ) {
+         if( !Double.isFinite(inReal) )
+            throw nonFiniteBar("ULCER_ROLL peek", "inReal");
+         UlcerRollStream sp = this;
+         double value = 0.0;
+         double tmp = 0.0;
+         double drawdown = 0.0;
+         double square = 0.0;
+         double sumSq = 0.0;
+         int i = 0;
+         int j = 0;
+         double cur_outReal = 0.0;
+         double highest = sp.highest;
+         int highestAge = sp.highestAge;
+         int pkSlot0 = -1;
+         double pkVal0 = 0.0;
+         pkSlot0 = sp.winPos_i;
+         pkVal0 = inReal;
+         value = inReal;
+         if( highestAge >= sp.optInTimePeriod - 1 ) {
+            highest = value;
+            highestAge = 0;
+            for( i = 0; i < sp.optInTimePeriod; i += 1 ) {
+               tmp = (((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) != pkSlot0) ? sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal0;
+               if( tmp > highest ) {
+                  highest = tmp;
+                  highestAge = i;
+               }
+            }
+         } else if( value >= highest ) {
+            highest = value;
+            highestAge = 0;
+         } else {
+            highestAge += 1;
+         }
+         /* A zero high is a bar at its high: no drawdown. */
+         square = 0.0;
+         if( highest != 0.0 ) {
+            drawdown = 100.0 * (value - highest) / highest;
+            square = drawdown * drawdown;
+         }
+         /* Keep this a fresh sum, oldest bar first: a running sum, or a sum
+          * in slot order, makes the last bit of a value depend on startIdx.
+          * The slot about to be stored is outside the window, so the sum
+          * goes around it and ends on the new square.
+          */
+         sumSq = 0.0;
+         for( j = sp.sqDrawdown_Idx + 1; j < sp.optInTimePeriod; j += 1 ) {
+            sumSq += sp.cb_sqDrawdown[j];
+         }
+         for( j = 0; j < sp.sqDrawdown_Idx; j += 1 ) {
+            sumSq += sp.cb_sqDrawdown[j];
+         }
+         sumSq += square;
+         cur_outReal = Math.sqrt(sumSq / sp.optInTimePeriod);
+         return cur_outReal;
+      }
+
+      /**
+       * The value at the last bar this stream counted — the bar
+       * {@link #outRange()} ends on. The last history bar right after open,
+       * then whatever the latest accepted {@code update} returned.
+       * A pure field read; {@code peek} does not change it.
+       */
+      public double value() {
+         return this.cur_outReal;
+      }
+
+      /**
+       * An independent fork of this stream: both evolve separately from here
+       * on. Buffers are copied and sub-streams cloned recursively; the
+       * {@link Core} reference is shared, since a {@code Core} is immutable
+       * for a stream's lifetime.
+       *
+       * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
+       * never {@code super.clone()}, so it throws nothing.
+       *
+       * @return an independent stream at the same bar
+       */
+      @Override
+      public UlcerRollStream clone() {
+         return new UlcerRollStream(this);
+      }
+   }
+   private void ulcerRollStepImpl( UlcerRollStream sp, double inReal )
+   {
+      double value = 0.0;
+      double tmp = 0.0;
+      double drawdown = 0.0;
+      double square = 0.0;
+      double sumSq = 0.0;
+      int i = 0;
+      int j = 0;
+      sp.win_i_inReal[sp.winPos_i] = inReal;
+      value = inReal;
+      if( sp.highestAge >= sp.optInTimePeriod - 1 ) {
+         sp.highest = value;
+         sp.highestAge = 0;
+         for( i = 0; i < sp.optInTimePeriod; i += 1 ) {
+            tmp = sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+            if( tmp > sp.highest ) {
+               sp.highest = tmp;
+               sp.highestAge = i;
+            }
+         }
+      } else if( value >= sp.highest ) {
+         sp.highest = value;
+         sp.highestAge = 0;
+      } else {
+         sp.highestAge += 1;
+      }
+      /* A zero high is a bar at its high: no drawdown. */
+      square = 0.0;
+      if( sp.highest != 0.0 ) {
+         drawdown = 100.0 * (value - sp.highest) / sp.highest;
+         square = drawdown * drawdown;
+      }
+      /* Keep this a fresh sum, oldest bar first: a running sum, or a sum
+       * in slot order, makes the last bit of a value depend on startIdx.
+       * The slot about to be stored is outside the window, so the sum
+       * goes around it and ends on the new square.
+       */
+      sumSq = 0.0;
+      for( j = sp.sqDrawdown_Idx + 1; j < sp.optInTimePeriod; j += 1 ) {
+         sumSq += sp.cb_sqDrawdown[j];
+      }
+      for( j = 0; j < sp.sqDrawdown_Idx; j += 1 ) {
+         sumSq += sp.cb_sqDrawdown[j];
+      }
+      sumSq += square;
+      sp.cur_outReal = Math.sqrt(sumSq / sp.optInTimePeriod);
+      sp.cb_sqDrawdown[sp.sqDrawdown_Idx] = square;
+      sp.sqDrawdown_Idx = sp.sqDrawdown_Idx + 1;
+      if( sp.sqDrawdown_Idx > sp.maxIdx_sqDrawdown ) {
+         sp.sqDrawdown_Idx = 0;
+      }
+      sp.winPos_i = sp.winPos_i + 1;
+      if( sp.winPos_i >= sp.winCap_i ) {
+         sp.winPos_i = 0;
+      }
+   }
+   private RetCode ulcerRollOpenImpl( UlcerRollStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
+   {
+      double value = 0;
+      double highest = 0;
+      double tmp = 0;
+      double drawdown = 0;
+      double square = 0;
+      double sumSq = 0;
+      int outIdx = 0;
+      int lookbackTotal = 0;
+      int today = 0;
+      int highestAge = 0;
+      int i = 0;
+      int j = 0;
+      double[] sqDrawdown;
+      int sqDrawdown_Idx = 0;
+      int maxIdx_sqDrawdown = (30)-1;
+      int historyLen = inReal.length;
+      int endIdx = historyLen - 1;
+      if( historyLen > INDEX_MAX + 1 ) {
+         return RetCode.OUT_OF_RANGE_END_INDEX;
+      }
+      if( optInTimePeriod == Integer.MIN_VALUE ) {
+         optInTimePeriod = 14;
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+         return RetCode.BAD_PARAM;
+      }
+      if( startIdx >= historyLen ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.INSUFFICIENT_HISTORY;
+      }
+      lookbackTotal = 2 * (optInTimePeriod - 1);
+      if( startIdx < lookbackTotal ) {
+         startIdx = lookbackTotal;
+      }
+      if( startIdx > endIdx ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.INSUFFICIENT_HISTORY ;
+      }
+      if( optInTimePeriod < 1 ) return RetCode.INTERNAL_ERROR;
+      sqDrawdown = new double[optInTimePeriod];
+      maxIdx_sqDrawdown = (optInTimePeriod)-1;
+      sqDrawdown_Idx = 0;
+      /* Start on the oldest bar of the first output's window. highestAge counts
+       * the bars since the cached high; the value here has the first bar rescan.
+       */
+      today = startIdx - (optInTimePeriod - 1);
+      highestAge = optInTimePeriod - 1;
+      highest = 0.0;
+      outIdx = 0;
+      while( today <= endIdx ) {
+         value = inReal[today];
+         if( highestAge >= optInTimePeriod - 1 ) {
+            highest = value;
+            highestAge = 0;
+            for( i = 0; i < optInTimePeriod; i += 1 ) {
+               tmp = inReal[today - i];
+               if( tmp > highest ) {
+                  highest = tmp;
+                  highestAge = i;
+               }
+            }
+         } else if( value >= highest ) {
+            highest = value;
+            highestAge = 0;
+         } else {
+            highestAge += 1;
+         }
+         /* A zero high is a bar at its high: no drawdown. */
+         square = 0.0;
+         if( highest != 0.0 ) {
+            drawdown = 100.0 * (value - highest) / highest;
+            square = drawdown * drawdown;
+         }
+         if( today >= startIdx ) {
+            /* Keep this a fresh sum, oldest bar first: a running sum, or a sum
+             * in slot order, makes the last bit of a value depend on startIdx.
+             * The slot about to be stored is outside the window, so the sum
+             * goes around it and ends on the new square.
+             */
+            sumSq = 0.0;
+            for( j = sqDrawdown_Idx + 1; j < optInTimePeriod; j += 1 ) {
+               sumSq += sqDrawdown[j];
+            }
+            for( j = 0; j < sqDrawdown_Idx; j += 1 ) {
+               sumSq += sqDrawdown[j];
+            }
+            sumSq += square;
+            outReal[outIdx++ * outStride] = Math.sqrt(sumSq / optInTimePeriod);
+         }
+         sqDrawdown[sqDrawdown_Idx] = square;
+         sqDrawdown_Idx++;
+         if( sqDrawdown_Idx > maxIdx_sqDrawdown ) { sqDrawdown_Idx = 0; }
+         today += 1;
+      }
+      outBegIdx.value = startIdx;
+      outNBElement.value = outIdx;
+      /* Capture the live batch state into the handle. */
+      int cap_i = (int)(optInTimePeriod);
+      if( cap_i < 1 || cap_i > historyLen ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      double[] capWin_i_inReal = new double[cap_i];
+      System.arraycopy(inReal, historyLen - cap_i, capWin_i_inReal, 0, cap_i);
+      int capCb_sqDrawdown = maxIdx_sqDrawdown + 1;
+      if( capCb_sqDrawdown > historyLen + 1 ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      sp.optInTimePeriod = optInTimePeriod;
+      sp.highest = highest;
+      sp.highestAge = highestAge;
+      sp.sqDrawdown_Idx = sqDrawdown_Idx;
+      sp.maxIdx_sqDrawdown = maxIdx_sqDrawdown;
+      sp.winPos_i = 0;
+      sp.winCap_i = cap_i;
+      sp.win_i_inReal = capWin_i_inReal;
+      sp.cbSize_sqDrawdown = capCb_sqDrawdown;
+      sp.cb_sqDrawdown = sqDrawdown;
+      sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
+      return RetCode.SUCCESS;
+   }
+   /* ulcerRollOpenAndFill anchored at startIdx — the composed-open fusion seam. */
+   UlcerRollStream ulcerRollOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+   {
+      UlcerRollStream sp = new UlcerRollStream(this);
+      RetCode retCode = ulcerRollOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+      sp.outRangeBegIdx = outBegIdx.value;
+      sp.outRangeCount = outNBElement.value;
+      if( retCode == RetCode.SUCCESS ) {
+         return sp;
+      }
+      if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+         throw insufficientHistory("ULCER_ROLL openAndFill", inReal.length, startIdx, ulcerRollLookback(optInTimePeriod));
+      }
+      throw streamFailure("ULCER_ROLL openAndFill", retCode);
+   }
+   /* Internal startIdx-anchored open behind ulcerRollOpen (composition seam). */
+   UlcerRollStream ulcerRollOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
+   {
+      UlcerRollStream sp = new UlcerRollStream(this);
+      MInteger outBegIdx = new MInteger();
+      MInteger outNBElement = new MInteger();
+      double[] sink_outReal = new double[1];
+      RetCode retCode = ulcerRollOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+      sp.outRangeBegIdx = outBegIdx.value;
+      sp.outRangeCount = outNBElement.value;
+      if( retCode == RetCode.SUCCESS ) {
+         return sp;
+      }
+      if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+         throw insufficientHistory("ULCER_ROLL open", inReal.length, startIdx, ulcerRollLookback(optInTimePeriod));
+      }
+      throw streamFailure("ULCER_ROLL open", retCode);
+   }
+   /**
+    * Open a live ULCER_ROLL stream over the warm-up history; the handle's
+    * {@code value()} starts at the last history bar's value — bit-identical
+    * to {@link Core#ulcerRoll} at that bar.
+    * <p>The history must hold at least {@code ulcerRollLookback(...) + 1} bars
+    * (unstable-period aware), or {@link InsufficientHistoryException} is
+    * thrown, an empty history included. Out-of-range parameters throw {@link IllegalArgumentException}
+    * ({@link Integer#MIN_VALUE} selects a parameter's documented default,
+    * as in the batch API). A null argument throws
+    * {@link IllegalArgumentException}, ahead of everything above.
+    */
+   public UlcerRollStream ulcerRollOpen( double inReal[], int optInTimePeriod )
+   {
+      requireArgument("ULCER_ROLL open", "inReal", inReal);
+      requireHistory("ULCER_ROLL open", inReal.length);
+      return ulcerRollOpenInternal(inReal, 0, optInTimePeriod);
+   }
+   /**
+    * {@link Core#ulcerRollOpen} that also fills the output array(s) bit-identically
+    * to {@link Core#ulcerRoll} over the whole history in the same single pass
+    * (no separate batch call needed for the warm-up plot). Output arrays must
+    * not alias the inputs or each other, and must hold
+    * {@code historyLen - lookback} values — both checked before anything is
+    * written, so an undersized array is an {@link IllegalArgumentException}
+    * naming it rather than a fault from inside the fill.
+    * <p>The range written is on the returned handle:
+    * {@link UlcerRollStream#outRange()}.
+    */
+   public UlcerRollStream ulcerRollOpenAndFill( double inReal[], int optInTimePeriod, double outReal[] )
+   {
+      requireArgument("ULCER_ROLL openAndFill", "inReal", inReal);
+      requireHistory("ULCER_ROLL openAndFill", inReal.length);
+      int guardOutLen = openFillCount("ULCER_ROLL openAndFill", inReal.length, ulcerRollLookback(optInTimePeriod));
+      requireLength("ULCER_ROLL openAndFill", "outReal", outReal, guardOutLen);
+      if( (Object)outReal == (Object)inReal ) {
+         throw streamFailure("ULCER_ROLL openAndFill", RetCode.BAD_PARAM);
+      }
+      MInteger outBegIdx = new MInteger();
+      MInteger outNBElement = new MInteger();
+      return ulcerRollOpenAndFillInternal(inReal, 0, optInTimePeriod, outBegIdx, outNBElement, outReal);
    }
 /* List of contributors:
  *
@@ -246153,6 +249110,7 @@ public final class Core {
  *  101126 MF,CC  The EMA betas stay as the divide wrote them above a
  *                period of 2. The fixpoint test waits for a seeded
  *                average.
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -246357,89 +249315,140 @@ public final class Core {
       nAp = 0;
       prevAp = 0.0;
       prevEsa = 0.0;
-      today = startIdx - lookbackTotal;
-      /* Warm-up. Runs through startIdx inclusive: the last pass is the one that
-       * completes the signal window, so it leaves the first output in the state.
+      /* The first-bar seed does not move with startIdx: esa starts on bar 0,
+       * each later stage on its feeder's value where the default seeds it, and
+       * from bar 1 on prevEsa is an average, so the fixpoint test needs no count.
        */
-      while( today <= startIdx ) {
-         ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
-         /* Stage 1: the exponential average of the typical price. */
-         if( nAp < optInChannelPeriod ) {
-            sumEsa = sumEsa + ap;
-            if( nAp == optInChannelPeriod - 1 ) {
-               esa = sumEsa / optInChannelPeriod;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         today = 0;
+         while( today <= startIdx ) {
+            ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
+            if( nAp == 0 ) {
+               esa = ap;
+            } else {
+               esa = Math.fma(beta1, esa, k1 * ap);
             }
-         } else {
-            esa = Math.fma(beta1, esa, k1 * ap);
+            if( nAp >= startIdx - lookbackTotal + lookbackChannel ) {
+               num = ap - esa;
+               if( ap == prevAp && esa == prevEsa ) {
+                  num = 0.0;
+               }
+               dev = Math.abs(num);
+               if( nAp == startIdx - lookbackTotal + lookbackChannel ) {
+                  d = dev;
+               } else {
+                  d = Math.fma(beta1, d, k1 * dev);
+               }
+               if( nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel ) {
+                  scaledDev = 0.015 * d;
+                  if( scaledDev > 0.0 ) {
+                     ci = num / scaledDev;
+                  } else {
+                     ci = 0.0;
+                  }
+                  if( nAp == startIdx - lookbackTotal + lookbackChannel + lookbackChannel ) {
+                     wt1 = ci;
+                  } else {
+                     wt1 = Math.fma(beta2, wt1, k2 * ci);
+                  }
+                  if( nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel + lookbackAverage ) {
+                     wtBuffer[wtBuffer_Idx] = wt1;
+                     sumSignal = sumSignal + wt1;
+                     wtBuffer_Idx++;
+                     if( wtBuffer_Idx > maxIdx_wtBuffer ) { wtBuffer_Idx = 0; }
+                  }
+               }
+            }
+            prevAp = ap;
+            prevEsa = esa;
+            nAp = nAp + 1;
+            today = today + 1;
          }
-         /* Stage 2: the exponential average of the absolute distance, over what
-          * stage 1 publishes. The counter is compared before it is subtracted,
-          * never after: the Rust backend renders these as usize.
+      } else {
+         today = startIdx - lookbackTotal;
+         /* Warm-up. Runs through startIdx inclusive: the last pass is the one that
+          * completes the signal window, so it leaves the first output in the state.
           */
-         if( nAp >= lookbackChannel ) {
-            nDev = nAp - lookbackChannel;
-            /* GUARD 1, the fixpoint test. With a constant input the exponential
-             * step stops moving once k*|ap - esa| falls under half an ulp, and
-             * esa then FREEZES up to (n1+1)/4 ulps away from the price. That
-             * frozen residue is a real non-zero distance, so the naive form
-             * divides it by its own exponential average and walks to
-             * +/-1/0.015 = +/-66.67 -- an extreme reading produced by nothing
-             * but rounding. When the pair has not moved, the average has reached
-             * its fixpoint and the distance is exactly that residue, so the
-             * numerator is taken as zero. The test is exact, so it is
-             * independent of scale and period.
-             *
-             * Only once prevEsa is an average: on the bar that seeds esa it is
-             * still the 0.0 placeholder, which a seed of exactly 0.0 equals.
-             */
-            num = ap - esa;
-            if( nAp >= optInChannelPeriod && ap == prevAp && esa == prevEsa ) {
-               num = 0.0;
-            }
-            dev = Math.abs(num);
-            if( nDev < optInChannelPeriod ) {
-               sumD = sumD + dev;
-               if( nDev == optInChannelPeriod - 1 ) {
-                  d = sumD / optInChannelPeriod;
+         while( today <= startIdx ) {
+            ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
+            /* Stage 1: the exponential average of the typical price. */
+            if( nAp < optInChannelPeriod ) {
+               sumEsa = sumEsa + ap;
+               if( nAp == optInChannelPeriod - 1 ) {
+                  esa = sumEsa / optInChannelPeriod;
                }
             } else {
-               d = Math.fma(beta1, d, k1 * dev);
+               esa = Math.fma(beta1, esa, k1 * ap);
             }
-            /* Stage 3: the oscillator, then its own smoothing. */
-            if( nDev >= lookbackChannel ) {
-               nCi = nDev - lookbackChannel;
-               /* GUARD 2, the exact divisor. Test the PRODUCT the division uses,
-                * not the deviation: 0.015*d underflows to zero while d is still
-                * non-zero (#395). A zero divisor is 0/0 -- no distance against no
-                * average distance -- so the oscillator reads its neutral 0.0
-                * (#112), as tsi.c does.
+            /* Stage 2: the exponential average of the absolute distance, over what
+             * stage 1 publishes. The counter is compared before it is subtracted,
+             * never after: the Rust backend renders these as usize.
+             */
+            if( nAp >= lookbackChannel ) {
+               nDev = nAp - lookbackChannel;
+               /* GUARD 1, the fixpoint test. With a constant input the exponential
+                * step stops moving once k*|ap - esa| falls under half an ulp, and
+                * esa then FREEZES up to (n1+1)/4 ulps away from the price. That
+                * frozen residue is a real non-zero distance, so the naive form
+                * divides it by its own exponential average and walks to
+                * +/-1/0.015 = +/-66.67 -- an extreme reading produced by nothing
+                * but rounding. When the pair has not moved, the average has reached
+                * its fixpoint and the distance is exactly that residue, so the
+                * numerator is taken as zero. The test is exact, so it is
+                * independent of scale and period.
+                *
+                * Only once prevEsa is an average: on the bar that seeds esa it is
+                * still the 0.0 placeholder, which a seed of exactly 0.0 equals.
                 */
-               scaledDev = 0.015 * d;
-               if( scaledDev > 0.0 ) {
-                  ci = num / scaledDev;
-               } else {
-                  ci = 0.0;
+               num = ap - esa;
+               if( nAp >= optInChannelPeriod && ap == prevAp && esa == prevEsa ) {
+                  num = 0.0;
                }
-               if( nCi < optInAveragePeriod ) {
-                  sumCi = sumCi + ci;
-                  if( nCi == optInAveragePeriod - 1 ) {
-                     wt1 = sumCi / optInAveragePeriod;
+               dev = Math.abs(num);
+               if( nDev < optInChannelPeriod ) {
+                  sumD = sumD + dev;
+                  if( nDev == optInChannelPeriod - 1 ) {
+                     d = sumD / optInChannelPeriod;
                   }
                } else {
-                  wt1 = Math.fma(beta2, wt1, k2 * ci);
+                  d = Math.fma(beta1, d, k1 * dev);
                }
-               if( nCi >= lookbackAverage ) {
-                  wtBuffer[wtBuffer_Idx] = wt1;
-                  sumSignal = sumSignal + wt1;
-                  wtBuffer_Idx++;
-                  if( wtBuffer_Idx > maxIdx_wtBuffer ) { wtBuffer_Idx = 0; }
+               /* Stage 3: the oscillator, then its own smoothing. */
+               if( nDev >= lookbackChannel ) {
+                  nCi = nDev - lookbackChannel;
+                  /* GUARD 2, the exact divisor. Test the PRODUCT the division uses,
+                   * not the deviation: 0.015*d underflows to zero while d is still
+                   * non-zero (#395). A zero divisor is 0/0 -- no distance against no
+                   * average distance -- so the oscillator reads its neutral 0.0
+                   * (#112), as tsi.c does.
+                   */
+                  scaledDev = 0.015 * d;
+                  if( scaledDev > 0.0 ) {
+                     ci = num / scaledDev;
+                  } else {
+                     ci = 0.0;
+                  }
+                  if( nCi < optInAveragePeriod ) {
+                     sumCi = sumCi + ci;
+                     if( nCi == optInAveragePeriod - 1 ) {
+                        wt1 = sumCi / optInAveragePeriod;
+                     }
+                  } else {
+                     wt1 = Math.fma(beta2, wt1, k2 * ci);
+                  }
+                  if( nCi >= lookbackAverage ) {
+                     wtBuffer[wtBuffer_Idx] = wt1;
+                     sumSignal = sumSignal + wt1;
+                     wtBuffer_Idx++;
+                     if( wtBuffer_Idx > maxIdx_wtBuffer ) { wtBuffer_Idx = 0; }
+                  }
                }
             }
+            prevAp = ap;
+            prevEsa = esa;
+            nAp = nAp + 1;
+            today = today + 1;
          }
-         prevAp = ap;
-         prevEsa = esa;
-         nAp = nAp + 1;
-         today = today + 1;
       }
       /* The first output. The warm-up's last pass stored this bar's WT1 into the
        * ring and added it to the running sum, so the average is ready here.
@@ -246589,60 +249598,107 @@ public final class Core {
       nAp = 0;
       prevAp = 0.0;
       prevEsa = 0.0;
-      today = startIdx - lookbackTotal;
-      while( today <= startIdx ) {
-         ap = ((double)inHigh[today] + (double)inLow[today] + (double)inClose[today]) / 3.0;
-         if( nAp < optInChannelPeriod ) {
-            sumEsa = sumEsa + ap;
-            if( nAp == optInChannelPeriod - 1 ) {
-               esa = sumEsa / optInChannelPeriod;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         today = 0;
+         while( today <= startIdx ) {
+            ap = ((double)inHigh[today] + (double)inLow[today] + (double)inClose[today]) / 3.0;
+            if( nAp == 0 ) {
+               esa = ap;
+            } else {
+               esa = Math.fma(beta1, esa, k1 * ap);
             }
-         } else {
-            esa = Math.fma(beta1, esa, k1 * ap);
+            if( nAp >= startIdx - lookbackTotal + lookbackChannel ) {
+               num = ap - esa;
+               if( ap == prevAp && esa == prevEsa ) {
+                  num = 0.0;
+               }
+               dev = Math.abs(num);
+               if( nAp == startIdx - lookbackTotal + lookbackChannel ) {
+                  d = dev;
+               } else {
+                  d = Math.fma(beta1, d, k1 * dev);
+               }
+               if( nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel ) {
+                  scaledDev = 0.015 * d;
+                  if( scaledDev > 0.0 ) {
+                     ci = num / scaledDev;
+                  } else {
+                     ci = 0.0;
+                  }
+                  if( nAp == startIdx - lookbackTotal + lookbackChannel + lookbackChannel ) {
+                     wt1 = ci;
+                  } else {
+                     wt1 = Math.fma(beta2, wt1, k2 * ci);
+                  }
+                  if( nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel + lookbackAverage ) {
+                     wtBuffer[wtBuffer_Idx] = wt1;
+                     sumSignal = sumSignal + wt1;
+                     wtBuffer_Idx++;
+                     if( wtBuffer_Idx > maxIdx_wtBuffer ) { wtBuffer_Idx = 0; }
+                  }
+               }
+            }
+            prevAp = ap;
+            prevEsa = esa;
+            nAp = nAp + 1;
+            today = today + 1;
          }
-         if( nAp >= lookbackChannel ) {
-            nDev = nAp - lookbackChannel;
-            num = ap - esa;
-            if( nAp >= optInChannelPeriod && ap == prevAp && esa == prevEsa ) {
-               num = 0.0;
-            }
-            dev = Math.abs(num);
-            if( nDev < optInChannelPeriod ) {
-               sumD = sumD + dev;
-               if( nDev == optInChannelPeriod - 1 ) {
-                  d = sumD / optInChannelPeriod;
+      } else {
+         today = startIdx - lookbackTotal;
+         while( today <= startIdx ) {
+            ap = ((double)inHigh[today] + (double)inLow[today] + (double)inClose[today]) / 3.0;
+            if( nAp < optInChannelPeriod ) {
+               sumEsa = sumEsa + ap;
+               if( nAp == optInChannelPeriod - 1 ) {
+                  esa = sumEsa / optInChannelPeriod;
                }
             } else {
-               d = Math.fma(beta1, d, k1 * dev);
+               esa = Math.fma(beta1, esa, k1 * ap);
             }
-            if( nDev >= lookbackChannel ) {
-               nCi = nDev - lookbackChannel;
-               scaledDev = 0.015 * d;
-               if( scaledDev > 0.0 ) {
-                  ci = num / scaledDev;
-               } else {
-                  ci = 0.0;
+            if( nAp >= lookbackChannel ) {
+               nDev = nAp - lookbackChannel;
+               num = ap - esa;
+               if( nAp >= optInChannelPeriod && ap == prevAp && esa == prevEsa ) {
+                  num = 0.0;
                }
-               if( nCi < optInAveragePeriod ) {
-                  sumCi = sumCi + ci;
-                  if( nCi == optInAveragePeriod - 1 ) {
-                     wt1 = sumCi / optInAveragePeriod;
+               dev = Math.abs(num);
+               if( nDev < optInChannelPeriod ) {
+                  sumD = sumD + dev;
+                  if( nDev == optInChannelPeriod - 1 ) {
+                     d = sumD / optInChannelPeriod;
                   }
                } else {
-                  wt1 = Math.fma(beta2, wt1, k2 * ci);
+                  d = Math.fma(beta1, d, k1 * dev);
                }
-               if( nCi >= lookbackAverage ) {
-                  wtBuffer[wtBuffer_Idx] = wt1;
-                  sumSignal = sumSignal + wt1;
-                  wtBuffer_Idx++;
-                  if( wtBuffer_Idx > maxIdx_wtBuffer ) { wtBuffer_Idx = 0; }
+               if( nDev >= lookbackChannel ) {
+                  nCi = nDev - lookbackChannel;
+                  scaledDev = 0.015 * d;
+                  if( scaledDev > 0.0 ) {
+                     ci = num / scaledDev;
+                  } else {
+                     ci = 0.0;
+                  }
+                  if( nCi < optInAveragePeriod ) {
+                     sumCi = sumCi + ci;
+                     if( nCi == optInAveragePeriod - 1 ) {
+                        wt1 = sumCi / optInAveragePeriod;
+                     }
+                  } else {
+                     wt1 = Math.fma(beta2, wt1, k2 * ci);
+                  }
+                  if( nCi >= lookbackAverage ) {
+                     wtBuffer[wtBuffer_Idx] = wt1;
+                     sumSignal = sumSignal + wt1;
+                     wtBuffer_Idx++;
+                     if( wtBuffer_Idx > maxIdx_wtBuffer ) { wtBuffer_Idx = 0; }
+                  }
                }
             }
+            prevAp = ap;
+            prevEsa = esa;
+            nAp = nAp + 1;
+            today = today + 1;
          }
-         prevAp = ap;
-         prevEsa = esa;
-         nAp = nAp + 1;
-         today = today + 1;
       }
       outWT1[0] = wt1;
       outWT2[0] = sumSignal / (double)optInSignalPeriod;
@@ -246697,7 +249753,7 @@ public final class Core {
     * <li>The middle stage is an exponential CCI, not {@code TA_CCI}: CCI averages with a simple moving average and takes the mean deviation around that window's own average, where this uses two exponential averages.</li>
     * <li>On a market that has stopped moving, the exponential average stops moving too — once its step falls under half an ulp it freezes, a few ulps away from the price. That frozen gap is a real non-zero distance, so dividing by its own average walks the oscillator to ±66.67, an extreme reading produced by nothing but rounding. This answers 0 instead, by taking the distance as zero whenever the price and its average both repeat. Implementations without that test drift to the extreme on flat data, at a bar that depends on their arithmetic.</li>
     * <li>A zero divisor is tested on the scaled deviation, the quantity the division actually uses, and answers the neutral 0 rather than dividing.</li>
-    * <li>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, and each seeds on what the stage before it publishes. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up, and it counts three times because there are three exponential stages.</li>
+    * <li>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, and each seeds on what the stage before it publishes. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up, and it counts three times because there are three exponential stages. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, each is seeded with the first value it is fed instead.</li>
     * <li>The difference the author also plots is {@code TA_SUB(outWT1, outWT2)}.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
@@ -246788,7 +249844,7 @@ public final class Core {
     * <li>The middle stage is an exponential CCI, not {@code TA_CCI}: CCI averages with a simple moving average and takes the mean deviation around that window's own average, where this uses two exponential averages.</li>
     * <li>On a market that has stopped moving, the exponential average stops moving too — once its step falls under half an ulp it freezes, a few ulps away from the price. That frozen gap is a real non-zero distance, so dividing by its own average walks the oscillator to ±66.67, an extreme reading produced by nothing but rounding. This answers 0 instead, by taking the distance as zero whenever the price and its average both repeat. Implementations without that test drift to the extreme on flat data, at a bar that depends on their arithmetic.</li>
     * <li>A zero divisor is tested on the scaled deviation, the quantity the division actually uses, and answers the neutral 0 rather than dividing.</li>
-    * <li>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, and each seeds on what the stage before it publishes. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up, and it counts three times because there are three exponential stages.</li>
+    * <li>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, and each seeds on what the stage before it publishes. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up, and it counts three times because there are three exponential stages. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, each is seeded with the first value it is fed instead.</li>
     * <li>The difference the author also plots is {@code TA_SUB(outWT1, outWT2)}.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
@@ -247253,89 +250309,140 @@ public final class Core {
       nAp = 0;
       prevAp = 0.0;
       prevEsa = 0.0;
-      today = startIdx - lookbackTotal;
-      /* Warm-up. Runs through startIdx inclusive: the last pass is the one that
-       * completes the signal window, so it leaves the first output in the state.
+      /* The first-bar seed does not move with startIdx: esa starts on bar 0,
+       * each later stage on its feeder's value where the default seeds it, and
+       * from bar 1 on prevEsa is an average, so the fixpoint test needs no count.
        */
-      while( today <= startIdx ) {
-         ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
-         /* Stage 1: the exponential average of the typical price. */
-         if( nAp < optInChannelPeriod ) {
-            sumEsa = sumEsa + ap;
-            if( nAp == optInChannelPeriod - 1 ) {
-               esa = sumEsa / optInChannelPeriod;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         today = 0;
+         while( today <= startIdx ) {
+            ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
+            if( nAp == 0 ) {
+               esa = ap;
+            } else {
+               esa = Math.fma(beta1, esa, k1 * ap);
             }
-         } else {
-            esa = Math.fma(beta1, esa, k1 * ap);
+            if( nAp >= startIdx - lookbackTotal + lookbackChannel ) {
+               num = ap - esa;
+               if( ap == prevAp && esa == prevEsa ) {
+                  num = 0.0;
+               }
+               dev = Math.abs(num);
+               if( nAp == startIdx - lookbackTotal + lookbackChannel ) {
+                  d = dev;
+               } else {
+                  d = Math.fma(beta1, d, k1 * dev);
+               }
+               if( nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel ) {
+                  scaledDev = 0.015 * d;
+                  if( scaledDev > 0.0 ) {
+                     ci = num / scaledDev;
+                  } else {
+                     ci = 0.0;
+                  }
+                  if( nAp == startIdx - lookbackTotal + lookbackChannel + lookbackChannel ) {
+                     wt1 = ci;
+                  } else {
+                     wt1 = Math.fma(beta2, wt1, k2 * ci);
+                  }
+                  if( nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel + lookbackAverage ) {
+                     wtBuffer[wtBuffer_Idx] = wt1;
+                     sumSignal = sumSignal + wt1;
+                     wtBuffer_Idx++;
+                     if( wtBuffer_Idx > maxIdx_wtBuffer ) { wtBuffer_Idx = 0; }
+                  }
+               }
+            }
+            prevAp = ap;
+            prevEsa = esa;
+            nAp = nAp + 1;
+            today = today + 1;
          }
-         /* Stage 2: the exponential average of the absolute distance, over what
-          * stage 1 publishes. The counter is compared before it is subtracted,
-          * never after: the Rust backend renders these as usize.
+      } else {
+         today = startIdx - lookbackTotal;
+         /* Warm-up. Runs through startIdx inclusive: the last pass is the one that
+          * completes the signal window, so it leaves the first output in the state.
           */
-         if( nAp >= lookbackChannel ) {
-            nDev = nAp - lookbackChannel;
-            /* GUARD 1, the fixpoint test. With a constant input the exponential
-             * step stops moving once k*|ap - esa| falls under half an ulp, and
-             * esa then FREEZES up to (n1+1)/4 ulps away from the price. That
-             * frozen residue is a real non-zero distance, so the naive form
-             * divides it by its own exponential average and walks to
-             * +/-1/0.015 = +/-66.67 -- an extreme reading produced by nothing
-             * but rounding. When the pair has not moved, the average has reached
-             * its fixpoint and the distance is exactly that residue, so the
-             * numerator is taken as zero. The test is exact, so it is
-             * independent of scale and period.
-             *
-             * Only once prevEsa is an average: on the bar that seeds esa it is
-             * still the 0.0 placeholder, which a seed of exactly 0.0 equals.
-             */
-            num = ap - esa;
-            if( nAp >= optInChannelPeriod && ap == prevAp && esa == prevEsa ) {
-               num = 0.0;
-            }
-            dev = Math.abs(num);
-            if( nDev < optInChannelPeriod ) {
-               sumD = sumD + dev;
-               if( nDev == optInChannelPeriod - 1 ) {
-                  d = sumD / optInChannelPeriod;
+         while( today <= startIdx ) {
+            ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
+            /* Stage 1: the exponential average of the typical price. */
+            if( nAp < optInChannelPeriod ) {
+               sumEsa = sumEsa + ap;
+               if( nAp == optInChannelPeriod - 1 ) {
+                  esa = sumEsa / optInChannelPeriod;
                }
             } else {
-               d = Math.fma(beta1, d, k1 * dev);
+               esa = Math.fma(beta1, esa, k1 * ap);
             }
-            /* Stage 3: the oscillator, then its own smoothing. */
-            if( nDev >= lookbackChannel ) {
-               nCi = nDev - lookbackChannel;
-               /* GUARD 2, the exact divisor. Test the PRODUCT the division uses,
-                * not the deviation: 0.015*d underflows to zero while d is still
-                * non-zero (#395). A zero divisor is 0/0 -- no distance against no
-                * average distance -- so the oscillator reads its neutral 0.0
-                * (#112), as tsi.c does.
+            /* Stage 2: the exponential average of the absolute distance, over what
+             * stage 1 publishes. The counter is compared before it is subtracted,
+             * never after: the Rust backend renders these as usize.
+             */
+            if( nAp >= lookbackChannel ) {
+               nDev = nAp - lookbackChannel;
+               /* GUARD 1, the fixpoint test. With a constant input the exponential
+                * step stops moving once k*|ap - esa| falls under half an ulp, and
+                * esa then FREEZES up to (n1+1)/4 ulps away from the price. That
+                * frozen residue is a real non-zero distance, so the naive form
+                * divides it by its own exponential average and walks to
+                * +/-1/0.015 = +/-66.67 -- an extreme reading produced by nothing
+                * but rounding. When the pair has not moved, the average has reached
+                * its fixpoint and the distance is exactly that residue, so the
+                * numerator is taken as zero. The test is exact, so it is
+                * independent of scale and period.
+                *
+                * Only once prevEsa is an average: on the bar that seeds esa it is
+                * still the 0.0 placeholder, which a seed of exactly 0.0 equals.
                 */
-               scaledDev = 0.015 * d;
-               if( scaledDev > 0.0 ) {
-                  ci = num / scaledDev;
-               } else {
-                  ci = 0.0;
+               num = ap - esa;
+               if( nAp >= optInChannelPeriod && ap == prevAp && esa == prevEsa ) {
+                  num = 0.0;
                }
-               if( nCi < optInAveragePeriod ) {
-                  sumCi = sumCi + ci;
-                  if( nCi == optInAveragePeriod - 1 ) {
-                     wt1 = sumCi / optInAveragePeriod;
+               dev = Math.abs(num);
+               if( nDev < optInChannelPeriod ) {
+                  sumD = sumD + dev;
+                  if( nDev == optInChannelPeriod - 1 ) {
+                     d = sumD / optInChannelPeriod;
                   }
                } else {
-                  wt1 = Math.fma(beta2, wt1, k2 * ci);
+                  d = Math.fma(beta1, d, k1 * dev);
                }
-               if( nCi >= lookbackAverage ) {
-                  wtBuffer[wtBuffer_Idx] = wt1;
-                  sumSignal = sumSignal + wt1;
-                  wtBuffer_Idx++;
-                  if( wtBuffer_Idx > maxIdx_wtBuffer ) { wtBuffer_Idx = 0; }
+               /* Stage 3: the oscillator, then its own smoothing. */
+               if( nDev >= lookbackChannel ) {
+                  nCi = nDev - lookbackChannel;
+                  /* GUARD 2, the exact divisor. Test the PRODUCT the division uses,
+                   * not the deviation: 0.015*d underflows to zero while d is still
+                   * non-zero (#395). A zero divisor is 0/0 -- no distance against no
+                   * average distance -- so the oscillator reads its neutral 0.0
+                   * (#112), as tsi.c does.
+                   */
+                  scaledDev = 0.015 * d;
+                  if( scaledDev > 0.0 ) {
+                     ci = num / scaledDev;
+                  } else {
+                     ci = 0.0;
+                  }
+                  if( nCi < optInAveragePeriod ) {
+                     sumCi = sumCi + ci;
+                     if( nCi == optInAveragePeriod - 1 ) {
+                        wt1 = sumCi / optInAveragePeriod;
+                     }
+                  } else {
+                     wt1 = Math.fma(beta2, wt1, k2 * ci);
+                  }
+                  if( nCi >= lookbackAverage ) {
+                     wtBuffer[wtBuffer_Idx] = wt1;
+                     sumSignal = sumSignal + wt1;
+                     wtBuffer_Idx++;
+                     if( wtBuffer_Idx > maxIdx_wtBuffer ) { wtBuffer_Idx = 0; }
+                  }
                }
             }
+            prevAp = ap;
+            prevEsa = esa;
+            nAp = nAp + 1;
+            today = today + 1;
          }
-         prevAp = ap;
-         prevEsa = esa;
-         nAp = nAp + 1;
-         today = today + 1;
       }
       /* The first output. The warm-up's last pass stored this bar's WT1 into the
        * ring and added it to the running sum, so the average is ready here.
@@ -251683,6 +254790,7 @@ public final class Core {
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  090426 MF,CC  Initial version (#347).
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -251810,16 +254918,24 @@ public final class Core {
        * write, and trailingIdx >= outIdx + optInTimePeriod - 1, so the trailing
        * read never reaches a slot already written.
        */
-      trailingIdx = startIdx - lookbackTotal;
-      today = trailingIdx + lag;
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         tempReal += 2.0 * inReal[today] - inReal[trailingIdx];
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         trailingIdx = 0;
+         today = lag;
+         prevMA = 2.0 * inReal[today] - inReal[trailingIdx];
          today += 1;
          trailingIdx += 1;
+      } else {
+         trailingIdx = startIdx - lookbackTotal;
+         today = trailingIdx + lag;
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            tempReal += 2.0 * inReal[today] - inReal[trailingIdx];
+            today += 1;
+            trailingIdx += 1;
+         }
+         prevMA = tempReal / optInTimePeriod;
       }
-      prevMA = tempReal / optInTimePeriod;
       while( today <= startIdx ) {
          prevMA = Math.fma(emaBeta, prevMA, optInK_1 * (2.0 * inReal[today] - inReal[trailingIdx]));
          today += 1;
@@ -251891,16 +255007,24 @@ public final class Core {
          return RetCode.SUCCESS ;
       }
       outBegIdx.value = startIdx;
-      trailingIdx = startIdx - lookbackTotal;
-      today = trailingIdx + lag;
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         tempReal += 2.0 * (double)inReal[today] - (double)inReal[trailingIdx];
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         trailingIdx = 0;
+         today = lag;
+         prevMA = 2.0 * (double)inReal[today] - (double)inReal[trailingIdx];
          today += 1;
          trailingIdx += 1;
+      } else {
+         trailingIdx = startIdx - lookbackTotal;
+         today = trailingIdx + lag;
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            tempReal += 2.0 * (double)inReal[today] - (double)inReal[trailingIdx];
+            today += 1;
+            trailingIdx += 1;
+         }
+         prevMA = tempReal / optInTimePeriod;
       }
-      prevMA = tempReal / optInTimePeriod;
       while( today <= startIdx ) {
          prevMA = Math.fma(emaBeta, prevMA, optInK_1 * (2.0 * (double)inReal[today] - (double)inReal[trailingIdx]));
          today += 1;
@@ -251940,7 +255064,7 @@ public final class Core {
     * <li><b>The paper this indicator is usually credited to describes a different filter.</b> Ehlers and Way's <i>Zero Lag (Well, Almost)</i> specifies an error-correcting EMA with a per-bar gain search; neither the de-lagged series nor the {@code (n-1)/2} lag appears anywhere in it. What TA-Lib ships here is the de-lagged-EMA construction published under the "zero lag" name by Tulip Indicators, pandas-ta, TradingView Pine and others, for which no primary source is traceable.</li>
     * <li>{@code lag} <b>truncates</b>: {@code Integer((n-1)/2)}. For an even period that is one bar shorter than the round-to-nearest convention some descriptions use, which moves the whole line, not just its warm-up. Tulip Indicators, pandas-ta and Pine all truncate. R's TTR instead takes the lag as {@code (n+1)/2} without truncating, and for an even period interpolates between the two bars either side of it: a de-lag one to one and a half bars longer than this one, so its line stays apart from these values however long the series runs.</li>
     * <li>The de-lag is computed as {@code 2 * Price - Price[lag]} in one rounding, rather than the algebraically equal {@code Price + (Price - Price[lag])} that Tulip Indicators, TradingView Pine and the Wikipedia statement use. The second form's extra rounding is one unit in the last place of the larger price — negligible against the de-lagged value, except where that value nearly cancels. When price is near double its value {@code lag} bars ago the two forms differ by about 5e-12 relative, so expect that much disagreement against those implementations on a strongly trending series, and do not attribute it to the seed or the smoothing factor.</li>
-    * <li>Implementations disagree on how the inner EMA is seeded — TA-Lib uses its own EMA convention (the simple average of the first {@code n} de-lagged values), where Tulip Indicators seeds from a single raw price and so emits its first value earlier and converges to these values only after many bars.</li>
+    * <li>Implementations disagree on how the inner EMA is seeded — TA-Lib uses its own EMA convention (the simple average of the first {@code n} de-lagged values), where Tulip Indicators seeds from a single raw price and so emits its first value earlier and converges to these values only after many bars. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, TA-Lib seeds it with the first de-lagged value instead.</li>
     * <li>ZLEMA inherits EMA's unstable period rather than owning one: {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} moves ZLEMA's first output too.</li>
     * <li>A period of 1 performs no smoothing: the output is a copy of the input.</li>
     * </ul>
@@ -252021,7 +255145,7 @@ public final class Core {
     * <li><b>The paper this indicator is usually credited to describes a different filter.</b> Ehlers and Way's <i>Zero Lag (Well, Almost)</i> specifies an error-correcting EMA with a per-bar gain search; neither the de-lagged series nor the {@code (n-1)/2} lag appears anywhere in it. What TA-Lib ships here is the de-lagged-EMA construction published under the "zero lag" name by Tulip Indicators, pandas-ta, TradingView Pine and others, for which no primary source is traceable.</li>
     * <li>{@code lag} <b>truncates</b>: {@code Integer((n-1)/2)}. For an even period that is one bar shorter than the round-to-nearest convention some descriptions use, which moves the whole line, not just its warm-up. Tulip Indicators, pandas-ta and Pine all truncate. R's TTR instead takes the lag as {@code (n+1)/2} without truncating, and for an even period interpolates between the two bars either side of it: a de-lag one to one and a half bars longer than this one, so its line stays apart from these values however long the series runs.</li>
     * <li>The de-lag is computed as {@code 2 * Price - Price[lag]} in one rounding, rather than the algebraically equal {@code Price + (Price - Price[lag])} that Tulip Indicators, TradingView Pine and the Wikipedia statement use. The second form's extra rounding is one unit in the last place of the larger price — negligible against the de-lagged value, except where that value nearly cancels. When price is near double its value {@code lag} bars ago the two forms differ by about 5e-12 relative, so expect that much disagreement against those implementations on a strongly trending series, and do not attribute it to the seed or the smoothing factor.</li>
-    * <li>Implementations disagree on how the inner EMA is seeded — TA-Lib uses its own EMA convention (the simple average of the first {@code n} de-lagged values), where Tulip Indicators seeds from a single raw price and so emits its first value earlier and converges to these values only after many bars.</li>
+    * <li>Implementations disagree on how the inner EMA is seeded — TA-Lib uses its own EMA convention (the simple average of the first {@code n} de-lagged values), where Tulip Indicators seeds from a single raw price and so emits its first value earlier and converges to these values only after many bars. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, TA-Lib seeds it with the first de-lagged value instead.</li>
     * <li>ZLEMA inherits EMA's unstable period rather than owning one: {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} moves ZLEMA's first output too.</li>
     * <li>A period of 1 performs no smoothing: the output is a copy of the input.</li>
     * </ul>
@@ -252346,16 +255470,24 @@ public final class Core {
        * write, and trailingIdx >= outIdx + optInTimePeriod - 1, so the trailing
        * read never reaches a slot already written.
        */
-      trailingIdx = startIdx - lookbackTotal;
-      today = trailingIdx + lag;
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         tempReal += 2.0 * inReal[today] - inReal[trailingIdx];
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         trailingIdx = 0;
+         today = lag;
+         prevMA = 2.0 * inReal[today] - inReal[trailingIdx];
          today += 1;
          trailingIdx += 1;
+      } else {
+         trailingIdx = startIdx - lookbackTotal;
+         today = trailingIdx + lag;
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            tempReal += 2.0 * inReal[today] - inReal[trailingIdx];
+            today += 1;
+            trailingIdx += 1;
+         }
+         prevMA = tempReal / optInTimePeriod;
       }
-      prevMA = tempReal / optInTimePeriod;
       while( today <= startIdx ) {
          prevMA = Math.fma(emaBeta, prevMA, optInK_1 * (2.0 * inReal[today] - inReal[trailingIdx]));
          today += 1;

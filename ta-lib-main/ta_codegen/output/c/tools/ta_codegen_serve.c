@@ -120,6 +120,7 @@
 #include "ta_func/ta_CORREL.c"
 #include "ta_func/ta_COS.c"
 #include "ta_func/ta_COSH.c"
+#include "ta_func/ta_CPR.c"
 #include "ta_func/ta_CRSI.c"
 #include "ta_func/ta_CTI.c"
 #include "ta_func/ta_CUMSUM.c"
@@ -251,6 +252,7 @@
 #include "ta_func/ta_TSF.c"
 #include "ta_func/ta_TSI.c"
 #include "ta_func/ta_TYPPRICE.c"
+#include "ta_func/ta_ULCER_ROLL.c"
 #include "ta_func/ta_ULTOSC.c"
 #include "ta_func/ta_VAR.c"
 #include "ta_func/ta_VHF.c"
@@ -686,6 +688,7 @@ static int sv_steq_TA_COPPOCK( const struct TA_COPPOCK_Stream *a, const struct T
 static int sv_steq_TA_CORREL( const struct TA_CORREL_Stream *a, const struct TA_CORREL_Stream *b, const char **w, int *z );
 static int sv_steq_TA_COS( const struct TA_COS_Stream *a, const struct TA_COS_Stream *b, const char **w, int *z );
 static int sv_steq_TA_COSH( const struct TA_COSH_Stream *a, const struct TA_COSH_Stream *b, const char **w, int *z );
+static int sv_steq_TA_CPR( const struct TA_CPR_Stream *a, const struct TA_CPR_Stream *b, const char **w, int *z );
 static int sv_steq_TA_CRSI( const struct TA_CRSI_Stream *a, const struct TA_CRSI_Stream *b, const char **w, int *z );
 static int sv_steq_TA_CTI( const struct TA_CTI_Stream *a, const struct TA_CTI_Stream *b, const char **w, int *z );
 static int sv_steq_TA_CUMSUM( const struct TA_CUMSUM_Stream *a, const struct TA_CUMSUM_Stream *b, const char **w, int *z );
@@ -818,6 +821,7 @@ static int sv_steq_TA_TRIX( const struct TA_TRIX_Stream *a, const struct TA_TRIX
 static int sv_steq_TA_TSF( const struct TA_TSF_Stream *a, const struct TA_TSF_Stream *b, const char **w, int *z );
 static int sv_steq_TA_TSI( const struct TA_TSI_Stream *a, const struct TA_TSI_Stream *b, const char **w, int *z );
 static int sv_steq_TA_TYPPRICE( const struct TA_TYPPRICE_Stream *a, const struct TA_TYPPRICE_Stream *b, const char **w, int *z );
+static int sv_steq_TA_ULCER_ROLL( const struct TA_ULCER_ROLL_Stream *a, const struct TA_ULCER_ROLL_Stream *b, const char **w, int *z );
 static int sv_steq_TA_ULTOSC( const struct TA_ULTOSC_Stream *a, const struct TA_ULTOSC_Stream *b, const char **w, int *z );
 static int sv_steq_TA_VAR( const struct TA_VAR_Stream *a, const struct TA_VAR_Stream *b, const char **w, int *z );
 static int sv_steq_TA_VHF( const struct TA_VHF_Stream *a, const struct TA_VHF_Stream *b, const char **w, int *z );
@@ -3867,6 +3871,21 @@ static int sv_steq_TA_COSH( const struct TA_COSH_Stream *a, const struct TA_COSH
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_step_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
+   return 0;
+}
+
+static int sv_steq_TA_CPR( const struct TA_CPR_Stream *a, const struct TA_CPR_Stream *b, const char **w, int *z )
+{
+   int k = 0, ix = 0, ia = 0, ib = 0;
+   (void)k; (void)ix; (void)ia; (void)ib;
+   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
+   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
+   if( sv_xtier_ne(a->cur_outRealUpperBand, b->cur_outRealUpperBand, z) ) { *w = "cur_outRealUpperBand"; return 1; }
+   if( sv_xtier_ne(a->cur_outRealMiddleBand, b->cur_outRealMiddleBand, z) ) { *w = "cur_outRealMiddleBand"; return 1; }
+   if( sv_xtier_ne(a->cur_outRealLowerBand, b->cur_outRealLowerBand, z) ) { *w = "cur_outRealLowerBand"; return 1; }
+   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    return 0;
 }
 
@@ -7276,6 +7295,32 @@ static int sv_steq_TA_TYPPRICE( const struct TA_TYPPRICE_Stream *a, const struct
    return 0;
 }
 
+static int sv_steq_TA_ULCER_ROLL( const struct TA_ULCER_ROLL_Stream *a, const struct TA_ULCER_ROLL_Stream *b, const char **w, int *z )
+{
+   int k = 0, ix = 0, ia = 0, ib = 0;
+   (void)ix;
+   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
+   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
+   if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
+   if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
+   if( sv_xtier_ne(a->highest, b->highest, z) ) { *w = "highest"; return 1; }
+   if( a->highestAge != b->highestAge ) { *w = "highestAge"; return 1; }
+   if( a->sqDrawdown_Idx != b->sqDrawdown_Idx ) { *w = "sqDrawdown_Idx"; return 1; }
+   if( a->maxIdx_sqDrawdown != b->maxIdx_sqDrawdown ) { *w = "maxIdx_sqDrawdown"; return 1; }
+   if( a->winCap_i != b->winCap_i ) { *w = "winCap_i"; return 1; }
+   if( (a->win_i_inReal == NULL) != (b->win_i_inReal == NULL) ) { *w = "win_i_inReal"; return 1; }
+   if( a->win_i_inReal ) for( k = 0; k < a->winCap_i; k++ )
+   {
+      ia = (a->winPos_i + k) % a->winCap_i;
+      ib = (b->winPos_i + k) % b->winCap_i;
+      if( sv_xtier_ne(a->win_i_inReal[ia], b->win_i_inReal[ib], z) ) { *w = "win_i_inReal"; return 1; }
+   }
+   if( a->cbSize_sqDrawdown != b->cbSize_sqDrawdown ) { *w = "cbSize_sqDrawdown"; return 1; }
+   if( (a->cb_sqDrawdown == NULL) != (b->cb_sqDrawdown == NULL) ) { *w = "cb_sqDrawdown"; return 1; }
+   if( a->cb_sqDrawdown ) for( k = 0; k < a->cbSize_sqDrawdown; k++ ) if( sv_xtier_ne(a->cb_sqDrawdown[k], b->cb_sqDrawdown[k], z) ) { *w = "cb_sqDrawdown"; return 1; }
+   return 0;
+}
+
 static int sv_steq_TA_ULTOSC( const struct TA_ULTOSC_Stream *a, const struct TA_ULTOSC_Stream *b, const char **w, int *z )
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
@@ -7679,6 +7724,9 @@ static SV_NOINLINE void sv_verify_AC(const char *json, char *resp, int resp_size
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_AC_Stream *stf = NULL;
@@ -7911,6 +7959,7 @@ static SV_NOINLINE void sv_verify_AC(const char *json, char *resp, int resp_size
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -7948,6 +7997,11 @@ static SV_NOINLINE void sv_verify_ACCBANDS(const char *json, char *resp, int res
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b2, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_ACCBANDS_Stream *stf = NULL;
@@ -8227,6 +8281,7 @@ static SV_NOINLINE void sv_verify_ACCBANDS(const char *json, char *resp, int res
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -8263,6 +8318,9 @@ static SV_NOINLINE void sv_verify_ACOS(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_ACOS_Stream *stf = NULL;
@@ -8497,6 +8555,7 @@ static SV_NOINLINE void sv_verify_ACOS(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -8533,6 +8592,9 @@ static SV_NOINLINE void sv_verify_AD(const char *json, char *resp, int resp_size
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_AD_Stream *stf = NULL;
@@ -8765,6 +8827,7 @@ static SV_NOINLINE void sv_verify_AD(const char *json, char *resp, int resp_size
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -8801,6 +8864,9 @@ static SV_NOINLINE void sv_verify_ADD(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_ADD_Stream *stf = NULL;
@@ -9033,6 +9099,7 @@ static SV_NOINLINE void sv_verify_ADD(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -9072,6 +9139,9 @@ static SV_NOINLINE void sv_verify_ADOSC(const char *json, char *resp, int resp_s
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_ADOSC_Stream *stf = NULL;
@@ -9305,6 +9375,7 @@ static SV_NOINLINE void sv_verify_ADOSC(const char *json, char *resp, int resp_s
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -9342,6 +9413,9 @@ static SV_NOINLINE void sv_verify_ADR(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_ADR_Stream *stf = NULL;
@@ -9574,6 +9648,7 @@ static SV_NOINLINE void sv_verify_ADR(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -9612,6 +9687,9 @@ static SV_NOINLINE void sv_verify_ADX(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_ADX_Stream *stf = NULL;
@@ -9845,6 +9923,7 @@ static SV_NOINLINE void sv_verify_ADX(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -9883,6 +9962,9 @@ static SV_NOINLINE void sv_verify_ADXR(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_ADXR_Stream *stf = NULL;
@@ -10116,6 +10198,7 @@ static SV_NOINLINE void sv_verify_ADXR(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -10159,6 +10242,11 @@ static SV_NOINLINE void sv_verify_ALLIGATOR(const char *json, char *resp, int re
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b2, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_ALLIGATOR_Stream *stf = NULL;
@@ -10439,6 +10527,7 @@ static SV_NOINLINE void sv_verify_ALLIGATOR(const char *json, char *resp, int re
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -10478,6 +10567,9 @@ static SV_NOINLINE void sv_verify_ALMA(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_ALMA_Stream *stf = NULL;
@@ -10710,6 +10802,7 @@ static SV_NOINLINE void sv_verify_ALMA(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -10748,6 +10841,9 @@ static SV_NOINLINE void sv_verify_AO(const char *json, char *resp, int resp_size
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_AO_Stream *stf = NULL;
@@ -10980,6 +11076,7 @@ static SV_NOINLINE void sv_verify_AO(const char *json, char *resp, int resp_size
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -11032,6 +11129,9 @@ static SV_NOINLINE void sv_verify_APO(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_APO_Stream *stf = NULL;
@@ -11271,6 +11371,7 @@ static SV_NOINLINE void sv_verify_APO(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -11308,6 +11409,10 @@ static SV_NOINLINE void sv_verify_AROON(const char *json, char *resp, int resp_s
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_AROON_Stream *stf = NULL;
@@ -11567,6 +11672,7 @@ static SV_NOINLINE void sv_verify_AROON(const char *json, char *resp, int resp_s
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -11604,6 +11710,9 @@ static SV_NOINLINE void sv_verify_AROONOSC(const char *json, char *resp, int res
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_AROONOSC_Stream *stf = NULL;
@@ -11836,6 +11945,7 @@ static SV_NOINLINE void sv_verify_AROONOSC(const char *json, char *resp, int res
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -11873,6 +11983,9 @@ static SV_NOINLINE void sv_verify_ASI(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_ASI_Stream *stf = NULL;
@@ -12105,6 +12218,7 @@ static SV_NOINLINE void sv_verify_ASI(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -12141,6 +12255,9 @@ static SV_NOINLINE void sv_verify_ASIN(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_ASIN_Stream *stf = NULL;
@@ -12375,6 +12492,7 @@ static SV_NOINLINE void sv_verify_ASIN(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -12411,6 +12529,9 @@ static SV_NOINLINE void sv_verify_ATAN(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_ATAN_Stream *stf = NULL;
@@ -12645,6 +12766,7 @@ static SV_NOINLINE void sv_verify_ATAN(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -12683,6 +12805,9 @@ static SV_NOINLINE void sv_verify_ATR(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_ATR_Stream *stf = NULL;
@@ -12916,6 +13041,7 @@ static SV_NOINLINE void sv_verify_ATR(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -12953,6 +13079,9 @@ static SV_NOINLINE void sv_verify_AVGDEV(const char *json, char *resp, int resp_
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_AVGDEV_Stream *stf = NULL;
@@ -13185,6 +13314,7 @@ static SV_NOINLINE void sv_verify_AVGDEV(const char *json, char *resp, int resp_
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -13221,6 +13351,9 @@ static SV_NOINLINE void sv_verify_AVGPRICE(const char *json, char *resp, int res
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_AVGPRICE_Stream *stf = NULL;
@@ -13453,6 +13586,7 @@ static SV_NOINLINE void sv_verify_AVGPRICE(const char *json, char *resp, int res
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -13506,6 +13640,11 @@ static SV_NOINLINE void sv_verify_BBANDS(const char *json, char *resp, int resp_
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b2, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_BBANDS_Stream *stf = NULL;
@@ -13792,6 +13931,7 @@ static SV_NOINLINE void sv_verify_BBANDS(const char *json, char *resp, int resp_
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -13845,6 +13985,9 @@ static SV_NOINLINE void sv_verify_BBW(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_BBW_Stream *stf = NULL;
@@ -14084,6 +14227,7 @@ static SV_NOINLINE void sv_verify_BBW(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -14121,6 +14265,9 @@ static SV_NOINLINE void sv_verify_BETA(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_BETA_Stream *stf = NULL;
@@ -14353,6 +14500,7 @@ static SV_NOINLINE void sv_verify_BETA(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -14389,6 +14537,9 @@ static SV_NOINLINE void sv_verify_BOP(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_BOP_Stream *stf = NULL;
@@ -14621,6 +14772,7 @@ static SV_NOINLINE void sv_verify_BOP(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -14658,6 +14810,9 @@ static SV_NOINLINE void sv_verify_CCI(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_CCI_Stream *stf = NULL;
@@ -14890,6 +15045,7 @@ static SV_NOINLINE void sv_verify_CCI(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -31406,6 +31562,10 @@ static SV_NOINLINE void sv_verify_CE(const char *json, char *resp, int resp_size
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_CE_Stream *stf = NULL;
@@ -31666,6 +31826,7 @@ static SV_NOINLINE void sv_verify_CE(const char *json, char *resp, int resp_size
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -31702,6 +31863,9 @@ static SV_NOINLINE void sv_verify_CEIL(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_CEIL_Stream *stf = NULL;
@@ -31934,6 +32098,7 @@ static SV_NOINLINE void sv_verify_CEIL(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -31971,6 +32136,9 @@ static SV_NOINLINE void sv_verify_CG(const char *json, char *resp, int resp_size
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_CG_Stream *stf = NULL;
@@ -32203,6 +32371,7 @@ static SV_NOINLINE void sv_verify_CG(const char *json, char *resp, int resp_size
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -32240,6 +32409,9 @@ static SV_NOINLINE void sv_verify_CHOP(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_CHOP_Stream *stf = NULL;
@@ -32472,6 +32644,7 @@ static SV_NOINLINE void sv_verify_CHOP(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -32509,6 +32682,9 @@ static SV_NOINLINE void sv_verify_CHOPTR(const char *json, char *resp, int resp_
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_CHOPTR_Stream *stf = NULL;
@@ -32741,6 +32917,7 @@ static SV_NOINLINE void sv_verify_CHOPTR(const char *json, char *resp, int resp_
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -32781,6 +32958,10 @@ static SV_NOINLINE void sv_verify_CKSP(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_CKSP_Stream *stf = NULL;
@@ -33041,6 +33222,7 @@ static SV_NOINLINE void sv_verify_CKSP(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -33078,6 +33260,9 @@ static SV_NOINLINE void sv_verify_CMF(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_CMF_Stream *stf = NULL;
@@ -33310,6 +33495,7 @@ static SV_NOINLINE void sv_verify_CMF(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -33348,6 +33534,9 @@ static SV_NOINLINE void sv_verify_CMO(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_CMO_Stream *stf = NULL;
@@ -33581,6 +33770,7 @@ static SV_NOINLINE void sv_verify_CMO(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -33618,6 +33808,9 @@ static SV_NOINLINE void sv_verify_CMOU(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_CMOU_Stream *stf = NULL;
@@ -33850,6 +34043,7 @@ static SV_NOINLINE void sv_verify_CMOU(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -33889,6 +34083,9 @@ static SV_NOINLINE void sv_verify_COPPOCK(const char *json, char *resp, int resp
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_COPPOCK_Stream *stf = NULL;
@@ -34121,6 +34318,7 @@ static SV_NOINLINE void sv_verify_COPPOCK(const char *json, char *resp, int resp
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -34158,6 +34356,9 @@ static SV_NOINLINE void sv_verify_CORREL(const char *json, char *resp, int resp_
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_CORREL_Stream *stf = NULL;
@@ -34390,6 +34591,7 @@ static SV_NOINLINE void sv_verify_CORREL(const char *json, char *resp, int resp_
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -34426,6 +34628,9 @@ static SV_NOINLINE void sv_verify_COS(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_COS_Stream *stf = NULL;
@@ -34660,6 +34865,7 @@ static SV_NOINLINE void sv_verify_COS(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -34696,6 +34902,9 @@ static SV_NOINLINE void sv_verify_COSH(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_COSH_Stream *stf = NULL;
@@ -34930,6 +35139,328 @@ static SV_NOINLINE void sv_verify_COSH(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
+    pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
+}
+
+static SV_NOINLINE void sv_verify_CPR(const char *json, char *resp, int resp_size, int svN, int svK, int svCandle) {
+    (void)svK;
+    (void)svCandle;
+    TA_RetCode rc;
+    int svBeg = 0, svNb = 0, lb, li, npref, pos, allOk = 1, peekAll = 1;
+    int peekChecked = 0;
+    int peekReps = 0, peekRepAll = 1;
+    int peekRejects = 0;
+    TA_RetCode pkRc = TA_SUCCESS;
+    int cloneChecked = 0, cloneOk = 1, cloneLegs = 0;
+    int valueChecked = 0, valueOk = 1, valueLegs = 0;
+    const char *valueBad = "-";
+    const char *cloneBad = "-";
+    int shortHistChecked = 0, shortHistOk = 1;
+    const char *shortHistBad = "-";
+    const char *peekBad = "-";
+    int fillOk = 1, fillChecked = 0, fillBars = 0;
+    int stateChecked = 0, stateOk = 1, stateLegs = 0;
+    const char *stateWhat = "-";
+    TA_CPR_Stream *stEq = NULL;
+    int rangeChecked = 0, rangeOk = 1, rangeLegs = 0, rangeSites = 0;
+    int rB = 0, rN = 0;
+    int svZsign = 0;
+    int pref[4]; int pc[4];
+    rc = TA_CPR(0, svN - 1, sv_h, sv_l, sv_c, &svBeg, &svNb, sv_b0, sv_b1, sv_b2);
+    lb = TA_CPR_Lookback();
+    if( rc != TA_SUCCESS || svNb <= 0 ) {
+        int openRejects = 0;
+        { TA_CPR_Stream *st = NULL; double v0 = 0.0; double v1 = 0.0; double v2 = 0.0; TA_RetCode orc = TA_CPR_Open(&st, sv_h, sv_l, sv_c, svN, &v0, &v1, &v2);
+          if( orc != TA_SUCCESS && !st ) openRejects = 1; else TA_CPR_Close(st); }
+        snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
+        return;
+    }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b2, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
+    {
+        int fBeg = 0, fNb = 0, ft;
+        TA_CPR_Stream *stf = NULL;
+        TA_RetCode frc;
+        for( ft = 0; ft < SV_MAXN; ft++ ) {
+           sv_f0[ft] = SV_FILL_CANARY;
+           sv_f1[ft] = SV_FILL_CANARY;
+           sv_f2[ft] = SV_FILL_CANARY;
+        }
+        frc = TA_CPR_OpenAndFill(&stf, sv_h, sv_l, sv_c, svN, &fBeg, &fNb, sv_f0, sv_f1, sv_f2);
+        fillChecked = 1;
+        if( frc != TA_SUCCESS || !stf || fBeg != svBeg || fNb != svNb ) fillOk = 0;
+        if( fillOk && stf )
+        {
+           double vq0 = 0.0; double vq1 = 0.0; double vq2 = 0.0;
+           valueChecked = 1; valueLegs++;
+           if( TA_CPR_Value( stf, &vq0, &vq1, &vq2 ) != TA_SUCCESS ) { valueOk = 0; valueBad = "Value after OpenAndFill is not the last filled bar: Value rejected a live stream"; }
+           if( sv_bitne(vq0, sv_f0[svNb - 1]) ) { valueOk = 0; valueBad = "Value after OpenAndFill is not the last filled bar"; }
+           if( sv_bitne(vq1, sv_f1[svNb - 1]) ) { valueOk = 0; valueBad = "Value after OpenAndFill is not the last filled bar"; }
+           if( sv_bitne(vq2, sv_f2[svNb - 1]) ) { valueOk = 0; valueBad = "Value after OpenAndFill is not the last filled bar"; }
+        }
+        for( ft = 0; fillOk && ft < svNb; ft++ ) {
+            if( sv_xtier_ne(sv_f0[ft], sv_b0[ft], &svZsign) ) fillOk = 0;
+            if( sv_xtier_ne(sv_f1[ft], sv_b1[ft], &svZsign) ) fillOk = 0;
+            if( sv_xtier_ne(sv_f2[ft], sv_b2[ft], &svZsign) ) fillOk = 0;
+            fillBars++;
+        }
+        if( frc == TA_SUCCESS )
+           for( ft = fNb; fillOk && ft < SV_MAXN; ft++ ) {
+              if( sv_f0[ft] != SV_FILL_CANARY ) fillOk = 0;
+              if( sv_f1[ft] != SV_FILL_CANARY ) fillOk = 0;
+              if( sv_f2[ft] != SV_FILL_CANARY ) fillOk = 0;
+           }
+        if( frc == TA_SUCCESS && stf )
+        {
+            rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+            rB = -1; rN = -1;
+            if( TA_CPR_OutRange( stf, &rB, &rN ) != TA_SUCCESS || rB != svBeg || rN != svNb ) rangeOk = 0;
+        }
+        if( stf ) TA_CPR_Close(stf);
+    }
+    {
+        int alB = 0, alN = 0;
+        TA_CPR_Stream *sal = NULL;
+        TA_RetCode alrc = TA_CPR_OpenAndFill(&sal, sv_h, sv_l, sv_c, svN, &alB, &alN, sv_h, sv_f1, sv_f2);
+        if( !( alrc == TA_BAD_PARAM && !sal ) ) fillOk = 0;
+        if( sal ) TA_CPR_Close(sal);
+    }
+    {
+        int aaB = 0, aaN = 0;
+        TA_CPR_Stream *saa = NULL;
+        TA_RetCode aarc = TA_CPR_OpenAndFill(&saa, sv_h, sv_l, sv_c, svN, &aaB, &aaN, sv_f0, sv_f0, sv_f2);
+        if( !( aarc == TA_BAD_PARAM && !saa ) ) fillOk = 0;
+        if( saa ) TA_CPR_Close(saa);
+    }
+    npref = 0;
+    pc[0] = lb + 1; pc[1] = lb + 13; pc[2] = svN / 2; pc[3] = svN - 1;
+    for( li = 0; li < 4; li++ ) {
+        int P = pc[li]; int seen = 0, k;
+        if( P < lb + 1 ) P = lb + 1;
+        if( P > svN - 1 ) P = svN - 1;
+        if( P < 1 ) continue;
+        for( k = 0; k < npref; k++ ) if( pref[k] == P ) seen = 1;
+        if( !seen ) pref[npref++] = P;
+    }
+    {
+        double e0 = 0.0; double e1 = 0.0; double e2 = 0.0;
+        if( TA_CPR_Open( &stEq, sv_h, sv_l, sv_c, svN, &e0, &e1, &e2 ) != TA_SUCCESS ) stEq = NULL;
+    }
+    pos = json_appendf(resp, resp_size, 0, "{\"retCode\":0,\"beg\":%d,\"nb\":%d,\"legs\":%d", svBeg, svNb, npref);
+    for( li = 0; li < npref; li++ ) {
+        int P = pref[li]; int t, ok = 1, pkOk = 1, badBar = -1, badOut = -1;
+        double bv = 0.0, sv = 0.0;
+        TA_CPR_Stream *st = NULL;
+        double v0 = 0.0, pk0 = 0.0, rp0 = 0.0;
+        double v1 = 0.0, pk1 = 0.0, rp1 = 0.0;
+        double v2 = 0.0, pk2 = 0.0, rp2 = 0.0;
+        rc = TA_CPR_Open(&st, sv_h, sv_l, sv_c, P, &v0, &v1, &v2);
+        if( rc != TA_SUCCESS || !st ) { ok = 0; badBar = P - 1; }
+        if( ok && sv_xtier_ne(v0, sv_b0[(P - 1) - svBeg], &svZsign) ) { ok = 0; badBar = P - 1; badOut = 0; bv = sv_b0[(P - 1) - svBeg]; sv = v0; }
+        if( ok && sv_xtier_ne(v1, sv_b1[(P - 1) - svBeg], &svZsign) ) { ok = 0; badBar = P - 1; badOut = 1; bv = sv_b1[(P - 1) - svBeg]; sv = v1; }
+        if( ok && sv_xtier_ne(v2, sv_b2[(P - 1) - svBeg], &svZsign) ) { ok = 0; badBar = P - 1; badOut = 2; bv = sv_b2[(P - 1) - svBeg]; sv = v2; }
+        if( ok && st )
+        {
+           double vq0 = 0.0; double vq1 = 0.0; double vq2 = 0.0;
+           valueChecked = 1; valueLegs++;
+           if( TA_CPR_Value( st, &vq0, &vq1, &vq2 ) != TA_SUCCESS ) { valueOk = 0; valueBad = "Value after Open is not the last history bar: Value rejected a live stream"; }
+           if( sv_bitne(vq0, v0) ) { valueOk = 0; valueBad = "Value after Open is not the last history bar"; }
+           if( sv_bitne(vq1, v1) ) { valueOk = 0; valueBad = "Value after Open is not the last history bar"; }
+           if( sv_bitne(vq2, v2) ) { valueOk = 0; valueBad = "Value after Open is not the last history bar"; }
+        }
+        for( t = P; ok && t < svN; t++ ) {
+            pkRc = TA_CPR_Peek(st, sv_h[t], sv_l[t], sv_c[t], &pk0, &pk1, &pk2);
+            if( pkRc != TA_SUCCESS ) peekRejects++;
+            if( (t % SV_PEEK_EVERY) == 0 )
+            {
+               if( TA_CPR_Peek(st, sv_h[t - 1], sv_l[t - 1], sv_c[t - 1], &rp0, &rp1, &rp2) != TA_SUCCESS ) peekRejects++;
+               if( pkRc == TA_SUCCESS && TA_CPR_Peek(st, sv_h[t], sv_l[t], sv_c[t], &rp0, &rp1, &rp2) == TA_SUCCESS )
+               {
+                  peekReps++;
+                  if( sv_bitne(rp0, pk0) || sv_bitne(rp1, pk1) || sv_bitne(rp2, pk2) ) peekRepAll = 0;
+               }
+               else peekRejects++;
+            }
+            TA_CPR_Update(st, sv_h[t], sv_l[t], sv_c[t], &v0, &v1, &v2);
+            if( pkRc == TA_SUCCESS && (sv_bitne(pk0, v0) || sv_bitne(pk1, v1) || sv_bitne(pk2, v2)) ) pkOk = 0;
+            if(  sv_xtier_ne(v0, sv_b0[t - svBeg], &svZsign) ) { ok = 0; badBar = t; badOut = 0; bv = sv_b0[t - svBeg]; sv = v0; }
+            if(  sv_xtier_ne(v1, sv_b1[t - svBeg], &svZsign) ) { ok = 0; badBar = t; badOut = 1; bv = sv_b1[t - svBeg]; sv = v1; }
+            if(  sv_xtier_ne(v2, sv_b2[t - svBeg], &svZsign) ) { ok = 0; badBar = t; badOut = 2; bv = sv_b2[t - svBeg]; sv = v2; }
+            if( ok )
+            {
+               double vq0 = 0.0; double vq1 = 0.0; double vq2 = 0.0;
+               valueChecked = 1; valueLegs++;
+               if( TA_CPR_Value( st, &vq0, &vq1, &vq2 ) != TA_SUCCESS ) { valueOk = 0; valueBad = "Value after Update is not the bar just committed: Value rejected a live stream"; }
+               if( sv_bitne(vq0, v0) ) { valueOk = 0; valueBad = "Value after Update is not the bar just committed"; }
+               if( sv_bitne(vq1, v1) ) { valueOk = 0; valueBad = "Value after Update is not the bar just committed"; }
+               if( sv_bitne(vq2, v2) ) { valueOk = 0; valueBad = "Value after Update is not the bar just committed"; }
+            }
+        }
+        if( ok && st && stEq )
+        {
+            stateChecked = 1; stateLegs++;
+            if( sv_steq_TA_CPR( st, stEq, &stateWhat, &svZsign ) ) stateOk = 0;
+        }
+        if( ok && st )
+        {
+            rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+            rB = -1; rN = -1;
+            if( TA_CPR_OutRange( st, &rB, &rN ) != TA_SUCCESS || rB != svBeg || rN != svNb ) rangeOk = 0;
+        }
+        if( ok && st && TA_CPR_Advance( st ) != TA_SUCCESS ) rangeOk = 0;
+        if( ok && st )
+        {
+            rangeChecked = 1; rangeLegs++; rangeSites |= 16;
+            rB = -1; rN = -1;
+            if( TA_CPR_OutRange( st, &rB, &rN ) != TA_SUCCESS || rB != svBeg || rN != svNb + 1 ) rangeOk = 0;
+        }
+        if( st ) TA_CPR_Close(st);
+        pos = json_appendf(resp, resp_size, pos, ",\"p%d\":%d,\"match%d\":%d,\"peek%d\":%d", li, P, li, ok, li, pkOk);
+        if( !ok ) { allOk = 0; pos = json_appendf(resp, resp_size, pos, ",\"bar%d\":%d,\"out%d\":%d,\"batchv%d\":\"%a\",\"streamv%d\":\"%a\"", li, badBar, li, badOut, li, bv, li, sv); }
+        if( !pkOk ) peekAll = 0;
+    }
+    if( stEq )
+    {
+        TA_CPR_Stream *stPk = NULL; double q0 = 0.0; double q1 = 0.0; double q2 = 0.0;
+        if( TA_CPR_Open( &stPk, sv_h, sv_l, sv_c, svN, &q0, &q1, &q2 ) == TA_SUCCESS && stPk )
+        {
+            int pi;
+            for( pi = svBeg; pi < svN; pi += SV_PEEK_EVERY )
+            {
+                if( TA_CPR_Peek(stPk, sv_h[pi], sv_l[pi], sv_c[pi], &q0, &q1, &q2) == TA_SUCCESS ) peekChecked++;
+                else peekRejects++;
+            }
+            {
+                const char *pkWhat = "-";
+                if( sv_steq_TA_CPR( stPk, stEq, &pkWhat, &svZsign ) ) { peekAll = 0; peekBad = pkWhat; }
+            }
+        }
+        if( stPk ) TA_CPR_Close(stPk);
+    }
+    {
+        TA_CPR_Stream *cA = NULL, *cB = NULL;
+        double ca0 = 0.0; double ca1 = 0.0; double ca2 = 0.0; double cb0 = 0.0; double cb1 = 0.0; double cb2 = 0.0; double cv0 = 0.0; double cv1 = 0.0; double cv2 = 0.0;
+        int cp0 = lb + 1, cmid, t, cOk = 1, cfBeg = 0, cfNb = 0;
+        double *fk0 = NULL;
+        double *fk1 = NULL;
+        double *fk2 = NULL;
+        if( cp0 <= svN - 1 )
+        {
+            if( TA_CPR_OpenAndFill(&cA, sv_h, sv_l, sv_c, cp0, &cfBeg, &cfNb, &ca0, &ca1, &ca2) != TA_SUCCESS || !cA ) { cOk = 0; cloneBad = "OpenAndFill rejected the fork leg's prefix"; }
+            cmid = (cp0 + svN) / 2;
+            for( t = cp0; cOk && t < cmid; t++ )
+            {
+                TA_CPR_Update(cA, sv_h[t], sv_l[t], sv_c[t], &ca0, &ca1, &ca2);
+                if( sv_xtier_ne(ca0, sv_b0[t - svBeg], &svZsign) ) { cOk = 0; cloneBad = "the filled handle left batch before the fork"; }
+                if( sv_xtier_ne(ca1, sv_b1[t - svBeg], &svZsign) ) { cOk = 0; cloneBad = "the filled handle left batch before the fork"; }
+                if( sv_xtier_ne(ca2, sv_b2[t - svBeg], &svZsign) ) { cOk = 0; cloneBad = "the filled handle left batch before the fork"; }
+            }
+            if( cOk )
+            {
+                if( TA_CPR_Clone(cA, &cB) != TA_SUCCESS || !cB ) { cOk = 0; cloneBad = "clone rejected"; }
+                else if( cB == cA ) { cOk = 0; cloneBad = "clone returned the original"; }
+            }
+            if( cOk )
+            {
+                if( TA_CPR_Value(cB, &cv0, &cv1, &cv2) != TA_SUCCESS ) { cOk = 0; cloneBad = "Value rejected the fork"; }
+                if( cOk && (sv_bitne(cv0, ca0)) ) { cOk = 0; cloneBad = "the fork's Value is not the bar it forked at"; }
+                if( cOk && (sv_bitne(cv1, ca1)) ) { cOk = 0; cloneBad = "the fork's Value is not the bar it forked at"; }
+                if( cOk && (sv_bitne(cv2, ca2)) ) { cOk = 0; cloneBad = "the fork's Value is not the bar it forked at"; }
+            }
+            if( cOk && TA_CPR_Advance(cB) != TA_SUCCESS ) { cOk = 0; cloneBad = "Advance rejected the fork"; }
+            if( cOk && TA_CPR_Advance(cB) != TA_SUCCESS ) { cOk = 0; cloneBad = "Advance rejected the fork"; }
+            if( cOk && !(fk0 = (double *)malloc( sizeof(double) * (size_t)svN )) ) { cOk = 0; cloneBad = "no memory for the fork's outputs"; }
+            if( cOk && !(fk1 = (double *)malloc( sizeof(double) * (size_t)svN )) ) { cOk = 0; cloneBad = "no memory for the fork's outputs"; }
+            if( cOk && !(fk2 = (double *)malloc( sizeof(double) * (size_t)svN )) ) { cOk = 0; cloneBad = "no memory for the fork's outputs"; }
+            for( t = cmid; cOk && t < svN; t++ )
+            {
+                TA_CPR_Update(cB, sv_h[t], sv_l[t], sv_c[t], &cb0, &cb1, &cb2);
+                fk0[t] = cb0;
+                if( sv_xtier_ne(cb0, sv_b0[t - svBeg], &svZsign) ) { cOk = 0; cloneBad = "the fork left batch"; }
+                fk1[t] = cb1;
+                if( sv_xtier_ne(cb1, sv_b1[t - svBeg], &svZsign) ) { cOk = 0; cloneBad = "the fork left batch"; }
+                fk2[t] = cb2;
+                if( sv_xtier_ne(cb2, sv_b2[t - svBeg], &svZsign) ) { cOk = 0; cloneBad = "the fork left batch"; }
+            }
+            for( t = cmid; cOk && t < svN; t++ )
+            {
+                TA_CPR_Update(cA, sv_h[t], sv_l[t], sv_c[t], &ca0, &ca1, &ca2);
+                if( sv_bitne(ca0, fk0[t]) ) { cOk = 0; cloneBad = "the fork and the original disagree"; }
+                if( sv_xtier_ne(ca0, sv_b0[t - svBeg], &svZsign) ) { cOk = 0; cloneBad = "the original left batch after the fork"; }
+                if( sv_bitne(ca1, fk1[t]) ) { cOk = 0; cloneBad = "the fork and the original disagree"; }
+                if( sv_xtier_ne(ca1, sv_b1[t - svBeg], &svZsign) ) { cOk = 0; cloneBad = "the original left batch after the fork"; }
+                if( sv_bitne(ca2, fk2[t]) ) { cOk = 0; cloneBad = "the fork and the original disagree"; }
+                if( sv_xtier_ne(ca2, sv_b2[t - svBeg], &svZsign) ) { cOk = 0; cloneBad = "the original left batch after the fork"; }
+            }
+            free( fk0 );
+            free( fk1 );
+            free( fk2 );
+            cloneChecked = 1; cloneLegs++;
+            if( !cOk ) cloneOk = 0;
+            if( cOk )
+            {
+                int rbA = -1, rnA = -1, rbB = -1, rnB = -1;
+                rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                if( TA_CPR_OutRange( cA, &rbA, &rnA ) != TA_SUCCESS || rbA != svBeg || rnA != svNb ) { rangeOk = 0; cloneBad = "the original's range moved"; }
+                if( TA_CPR_OutRange( cB, &rbB, &rnB ) != TA_SUCCESS || rbB != svBeg || rnB != svNb + 2 ) { rangeOk = 0; cloneBad = "the fork's range is not the batch range plus the two bars it counted"; }
+            }
+            if( cA ) TA_CPR_Close(cA);
+            if( cB ) TA_CPR_Close(cB);
+        }
+    }
+    if( stEq ) { TA_CPR_Close(stEq); stEq = NULL; }
+    {
+        int Sidx = lb + (svN - lb) / 3;
+        if( Sidx > lb && Sidx < svN - 1 ) {
+            int svBegS = 0, svNbS = 0;
+            rc = TA_CPR(Sidx, svN - 1, sv_h, sv_l, sv_c, &svBegS, &svNbS, sv_b0, sv_b1, sv_b2);
+            if( rc == TA_SUCCESS && svNbS > 0 ) {
+                int ok = 1, badBar = -1, badOut = -1; double bv = 0.0, sv = 0.0;
+                double v0 = 0.0;
+                double v1 = 0.0;
+                double v2 = 0.0;
+                TA_CPR_Stream *stA = NULL;
+                TA_RetCode arc = TA_CPR_OpenInternal(&stA, sv_h, sv_l, sv_c, Sidx, svN, &v0, &v1, &v2);
+                if( arc != TA_SUCCESS || !stA ) ok = 0;
+                if( ok && sv_xtier_ne(v0, sv_b0[(svN - 1) - svBegS], &svZsign) ) { ok = 0; badBar = svN - 1; badOut = 0; bv = sv_b0[(svN - 1) - svBegS]; sv = v0; }
+                if( ok && sv_xtier_ne(v1, sv_b1[(svN - 1) - svBegS], &svZsign) ) { ok = 0; badBar = svN - 1; badOut = 1; bv = sv_b1[(svN - 1) - svBegS]; sv = v1; }
+                if( ok && sv_xtier_ne(v2, sv_b2[(svN - 1) - svBegS], &svZsign) ) { ok = 0; badBar = svN - 1; badOut = 2; bv = sv_b2[(svN - 1) - svBegS]; sv = v2; }
+                if( ok && stA )
+                {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                    rB = -1; rN = -1;
+                    if( TA_CPR_OutRange( stA, &rB, &rN ) != TA_SUCCESS || rB != svBegS || rN != svNbS ) rangeOk = 0;
+                }
+                if( stA ) TA_CPR_Close(stA);
+                if( !ok ) allOk = 0;
+                (void)badBar; (void)badOut; (void)bv; (void)sv;
+            }
+        }
+    }
+    if( lb >= 1 && lb < svN ) {
+        shortHistChecked = 1;
+        { TA_CPR_Stream *stSH = NULL; double sh0 = 0.0; double sh1 = 0.0; double sh2 = 0.0; TA_RetCode shrc = TA_CPR_Open(&stSH, sv_h, sv_l, sv_c, lb, &sh0, &sh1, &sh2);
+          if( shrc == TA_SUCCESS ) { shortHistOk = 0; shortHistBad = "open accepted a history shorter than one output"; TA_CPR_Close(stSH); }
+          else if( shrc != TA_INSUFFICIENT_HISTORY ) { shortHistOk = 0; shortHistBad = "open rejected with the wrong retCode"; }
+          }
+        { TA_CPR_Stream *stSF = NULL; int sfB = 0, sfN = 0; TA_RetCode sfrc = TA_CPR_OpenAndFill(&stSF, sv_h, sv_l, sv_c, lb, &sfB, &sfN, sv_f0, sv_f1, sv_f2);
+          if( sfrc == TA_SUCCESS ) { shortHistOk = 0; shortHistBad = "openAndFill accepted a history shorter than one output"; TA_CPR_Close(stSF); }
+          else if( sfrc != TA_INSUFFICIENT_HISTORY ) { shortHistOk = 0; shortHistBad = "openAndFill rejected with the wrong retCode"; }
+          }
+    }
+    if( shortHistChecked && !shortHistOk ) allOk = 0;
+    if( fillChecked && !fillOk ) allOk = 0;
+    if( stateChecked && !stateOk ) allOk = 0;
+    if( cloneChecked && !cloneOk ) allOk = 0;
+    if( valueChecked && !valueOk ) allOk = 0;
+    pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
+    if( rangeChecked && !rangeOk ) allOk = 0;
+    pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -34970,6 +35501,9 @@ static SV_NOINLINE void sv_verify_CRSI(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_CRSI_Stream *stf = NULL;
@@ -35203,6 +35737,7 @@ static SV_NOINLINE void sv_verify_CRSI(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -35240,6 +35775,9 @@ static SV_NOINLINE void sv_verify_CTI(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_CTI_Stream *stf = NULL;
@@ -35472,6 +36010,7 @@ static SV_NOINLINE void sv_verify_CTI(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -35508,6 +36047,9 @@ static SV_NOINLINE void sv_verify_CUMSUM(const char *json, char *resp, int resp_
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_CUMSUM_Stream *stf = NULL;
@@ -35740,6 +36282,7 @@ static SV_NOINLINE void sv_verify_CUMSUM(const char *json, char *resp, int resp_
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -35779,6 +36322,9 @@ static SV_NOINLINE void sv_verify_CVI(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_CVI_Stream *stf = NULL;
@@ -36012,6 +36558,7 @@ static SV_NOINLINE void sv_verify_CVI(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -36050,6 +36597,9 @@ static SV_NOINLINE void sv_verify_DEMA(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_DEMA_Stream *stf = NULL;
@@ -36283,6 +36833,7 @@ static SV_NOINLINE void sv_verify_DEMA(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -36319,6 +36870,9 @@ static SV_NOINLINE void sv_verify_DIV(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_DIV_Stream *stf = NULL;
@@ -36551,6 +37105,7 @@ static SV_NOINLINE void sv_verify_DIV(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -36588,6 +37143,11 @@ static SV_NOINLINE void sv_verify_DONCHIAN(const char *json, char *resp, int res
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b2, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_DONCHIAN_Stream *stf = NULL;
@@ -36867,6 +37427,7 @@ static SV_NOINLINE void sv_verify_DONCHIAN(const char *json, char *resp, int res
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -36910,6 +37471,9 @@ static SV_NOINLINE void sv_verify_DOSC(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_DOSC_Stream *stf = NULL;
@@ -37144,6 +37708,7 @@ static SV_NOINLINE void sv_verify_DOSC(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -37181,6 +37746,9 @@ static SV_NOINLINE void sv_verify_DPO(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_DPO_Stream *stf = NULL;
@@ -37413,6 +37981,7 @@ static SV_NOINLINE void sv_verify_DPO(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -37451,6 +38020,9 @@ static SV_NOINLINE void sv_verify_DX(const char *json, char *resp, int resp_size
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_DX_Stream *stf = NULL;
@@ -37684,6 +38256,7 @@ static SV_NOINLINE void sv_verify_DX(const char *json, char *resp, int resp_size
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -37722,6 +38295,9 @@ static SV_NOINLINE void sv_verify_EFI(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_EFI_Stream *stf = NULL;
@@ -37955,6 +38531,7 @@ static SV_NOINLINE void sv_verify_EFI(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -37993,6 +38570,9 @@ static SV_NOINLINE void sv_verify_EMA(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_EMA_Stream *stf = NULL;
@@ -38226,6 +38806,7 @@ static SV_NOINLINE void sv_verify_EMA(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -38264,6 +38845,9 @@ static SV_NOINLINE void sv_verify_EMV(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_EMV_Stream *stf = NULL;
@@ -38496,6 +39080,7 @@ static SV_NOINLINE void sv_verify_EMV(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -38533,6 +39118,9 @@ static SV_NOINLINE void sv_verify_ER(const char *json, char *resp, int resp_size
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_ER_Stream *stf = NULL;
@@ -38765,6 +39353,7 @@ static SV_NOINLINE void sv_verify_ER(const char *json, char *resp, int resp_size
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -38803,6 +39392,10 @@ static SV_NOINLINE void sv_verify_ERI(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_ERI_Stream *stf = NULL;
@@ -39063,6 +39656,7 @@ static SV_NOINLINE void sv_verify_ERI(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -39099,6 +39693,9 @@ static SV_NOINLINE void sv_verify_EXP(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_EXP_Stream *stf = NULL;
@@ -39333,6 +39930,7 @@ static SV_NOINLINE void sv_verify_EXP(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -39371,6 +39969,10 @@ static SV_NOINLINE void sv_verify_FISHER(const char *json, char *resp, int resp_
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_FISHER_Stream *stf = NULL;
@@ -39631,6 +40233,7 @@ static SV_NOINLINE void sv_verify_FISHER(const char *json, char *resp, int resp_
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -39667,6 +40270,9 @@ static SV_NOINLINE void sv_verify_FLOOR(const char *json, char *resp, int resp_s
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_FLOOR_Stream *stf = NULL;
@@ -39899,6 +40505,7 @@ static SV_NOINLINE void sv_verify_FLOOR(const char *json, char *resp, int resp_s
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -39936,6 +40543,9 @@ static SV_NOINLINE void sv_verify_FOSC(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_FOSC_Stream *stf = NULL;
@@ -40168,6 +40778,7 @@ static SV_NOINLINE void sv_verify_FOSC(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -40206,6 +40817,10 @@ static SV_NOINLINE void sv_verify_FRACTAL(const char *json, char *resp, int resp
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_ib0, (unsigned long)svNb * sizeof(int));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_ib1, (unsigned long)svNb * sizeof(int));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_FRACTAL_Stream *stf = NULL;
@@ -40458,6 +41073,7 @@ static SV_NOINLINE void sv_verify_FRACTAL(const char *json, char *resp, int resp
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -40496,6 +41112,9 @@ static SV_NOINLINE void sv_verify_FRAMA(const char *json, char *resp, int resp_s
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_FRAMA_Stream *stf = NULL;
@@ -40729,6 +41348,7 @@ static SV_NOINLINE void sv_verify_FRAMA(const char *json, char *resp, int resp_s
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -40772,6 +41392,10 @@ static SV_NOINLINE void sv_verify_GATOR(const char *json, char *resp, int resp_s
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_GATOR_Stream *stf = NULL;
@@ -41032,6 +41656,7 @@ static SV_NOINLINE void sv_verify_GATOR(const char *json, char *resp, int resp_s
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -41069,6 +41694,12 @@ static SV_NOINLINE void sv_verify_HA(const char *json, char *resp, int resp_size
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b2, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b3, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_HA_Stream *stf = NULL;
@@ -41369,6 +42000,7 @@ static SV_NOINLINE void sv_verify_HA(const char *json, char *resp, int resp_size
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -41406,6 +42038,9 @@ static SV_NOINLINE void sv_verify_HMA(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_HMA_Stream *stf = NULL;
@@ -41638,6 +42273,7 @@ static SV_NOINLINE void sv_verify_HMA(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -41675,6 +42311,9 @@ static SV_NOINLINE void sv_verify_HT_DCPERIOD(const char *json, char *resp, int 
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_HT_DCPERIOD_Stream *stf = NULL;
@@ -41908,6 +42547,7 @@ static SV_NOINLINE void sv_verify_HT_DCPERIOD(const char *json, char *resp, int 
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -41945,6 +42585,9 @@ static SV_NOINLINE void sv_verify_HT_DCPHASE(const char *json, char *resp, int r
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_HT_DCPHASE_Stream *stf = NULL;
@@ -42178,6 +42821,7 @@ static SV_NOINLINE void sv_verify_HT_DCPHASE(const char *json, char *resp, int r
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -42215,6 +42859,10 @@ static SV_NOINLINE void sv_verify_HT_PHASOR(const char *json, char *resp, int re
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_HT_PHASOR_Stream *stf = NULL;
@@ -42475,6 +43123,7 @@ static SV_NOINLINE void sv_verify_HT_PHASOR(const char *json, char *resp, int re
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -42512,6 +43161,10 @@ static SV_NOINLINE void sv_verify_HT_SINE(const char *json, char *resp, int resp
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_HT_SINE_Stream *stf = NULL;
@@ -42772,6 +43425,7 @@ static SV_NOINLINE void sv_verify_HT_SINE(const char *json, char *resp, int resp
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -42809,6 +43463,9 @@ static SV_NOINLINE void sv_verify_HT_TRENDLINE(const char *json, char *resp, int
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_HT_TRENDLINE_Stream *stf = NULL;
@@ -43042,6 +43699,7 @@ static SV_NOINLINE void sv_verify_HT_TRENDLINE(const char *json, char *resp, int
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -43079,6 +43737,9 @@ static SV_NOINLINE void sv_verify_HT_TRENDMODE(const char *json, char *resp, int
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_ib0, (unsigned long)svNb * sizeof(int));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_HT_TRENDMODE_Stream *stf = NULL;
@@ -43305,6 +43966,7 @@ static SV_NOINLINE void sv_verify_HT_TRENDMODE(const char *json, char *resp, int
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -43341,6 +44003,9 @@ static SV_NOINLINE void sv_verify_IBS(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_IBS_Stream *stf = NULL;
@@ -43573,6 +44238,7 @@ static SV_NOINLINE void sv_verify_IBS(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -43612,6 +44278,12 @@ static SV_NOINLINE void sv_verify_ICHIMOKU(const char *json, char *resp, int res
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b2, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b3, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_ICHIMOKU_Stream *stf = NULL;
@@ -43911,6 +44583,7 @@ static SV_NOINLINE void sv_verify_ICHIMOKU(const char *json, char *resp, int res
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -43948,6 +44621,9 @@ static SV_NOINLINE void sv_verify_IMI(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_IMI_Stream *stf = NULL;
@@ -44180,6 +44856,7 @@ static SV_NOINLINE void sv_verify_IMI(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -44218,6 +44895,9 @@ static SV_NOINLINE void sv_verify_KAMA(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_KAMA_Stream *stf = NULL;
@@ -44451,6 +45131,7 @@ static SV_NOINLINE void sv_verify_KAMA(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -44493,6 +45174,11 @@ static SV_NOINLINE void sv_verify_KC(const char *json, char *resp, int resp_size
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b2, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_KC_Stream *stf = NULL;
@@ -44774,6 +45460,7 @@ static SV_NOINLINE void sv_verify_KC(const char *json, char *resp, int resp_size
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -44828,6 +45515,11 @@ static SV_NOINLINE void sv_verify_KDJ(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b2, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_KDJ_Stream *stf = NULL;
@@ -45114,6 +45806,7 @@ static SV_NOINLINE void sv_verify_KDJ(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -45159,6 +45852,10 @@ static SV_NOINLINE void sv_verify_KST(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_KST_Stream *stf = NULL;
@@ -45418,6 +46115,7 @@ static SV_NOINLINE void sv_verify_KST(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -45478,6 +46176,10 @@ static SV_NOINLINE void sv_verify_KSTEXT(const char *json, char *resp, int resp_
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_KSTEXT_Stream *stf = NULL;
@@ -45744,6 +46446,7 @@ static SV_NOINLINE void sv_verify_KSTEXT(const char *json, char *resp, int resp_
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -45781,6 +46484,9 @@ static SV_NOINLINE void sv_verify_KURTOSIS(const char *json, char *resp, int res
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_KURTOSIS_Stream *stf = NULL;
@@ -46013,6 +46719,7 @@ static SV_NOINLINE void sv_verify_KURTOSIS(const char *json, char *resp, int res
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -46053,6 +46760,10 @@ static SV_NOINLINE void sv_verify_KVO(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_KVO_Stream *stf = NULL;
@@ -46313,6 +47024,7 @@ static SV_NOINLINE void sv_verify_KVO(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -46350,6 +47062,9 @@ static SV_NOINLINE void sv_verify_LINEARREG(const char *json, char *resp, int re
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_LINEARREG_Stream *stf = NULL;
@@ -46582,6 +47297,7 @@ static SV_NOINLINE void sv_verify_LINEARREG(const char *json, char *resp, int re
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -46619,6 +47335,9 @@ static SV_NOINLINE void sv_verify_LINEARREG_ANGLE(const char *json, char *resp, 
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_LINEARREG_ANGLE_Stream *stf = NULL;
@@ -46851,6 +47570,7 @@ static SV_NOINLINE void sv_verify_LINEARREG_ANGLE(const char *json, char *resp, 
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -46888,6 +47608,9 @@ static SV_NOINLINE void sv_verify_LINEARREG_INTERCEPT(const char *json, char *re
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_LINEARREG_INTERCEPT_Stream *stf = NULL;
@@ -47120,6 +47843,7 @@ static SV_NOINLINE void sv_verify_LINEARREG_INTERCEPT(const char *json, char *re
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -47157,6 +47881,9 @@ static SV_NOINLINE void sv_verify_LINEARREG_SLOPE(const char *json, char *resp, 
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_LINEARREG_SLOPE_Stream *stf = NULL;
@@ -47389,6 +48116,7 @@ static SV_NOINLINE void sv_verify_LINEARREG_SLOPE(const char *json, char *resp, 
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -47425,6 +48153,9 @@ static SV_NOINLINE void sv_verify_LN(const char *json, char *resp, int resp_size
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_LN_Stream *stf = NULL;
@@ -47659,6 +48390,7 @@ static SV_NOINLINE void sv_verify_LN(const char *json, char *resp, int resp_size
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -47695,6 +48427,9 @@ static SV_NOINLINE void sv_verify_LOG10(const char *json, char *resp, int resp_s
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_LOG10_Stream *stf = NULL;
@@ -47929,6 +48664,7 @@ static SV_NOINLINE void sv_verify_LOG10(const char *json, char *resp, int resp_s
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -47980,6 +48716,9 @@ static SV_NOINLINE void sv_verify_MA(const char *json, char *resp, int resp_size
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_MA_Stream *stf = NULL;
@@ -48219,6 +48958,7 @@ static SV_NOINLINE void sv_verify_MA(const char *json, char *resp, int resp_size
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -48259,6 +48999,11 @@ static SV_NOINLINE void sv_verify_MACD(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b2, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_MACD_Stream *stf = NULL;
@@ -48539,6 +49284,7 @@ static SV_NOINLINE void sv_verify_MACD(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -48594,6 +49340,11 @@ static SV_NOINLINE void sv_verify_MACDEXT(const char *json, char *resp, int resp
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b2, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_MACDEXT_Stream *stf = NULL;
@@ -48880,6 +49631,7 @@ static SV_NOINLINE void sv_verify_MACDEXT(const char *json, char *resp, int resp
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -48918,6 +49670,11 @@ static SV_NOINLINE void sv_verify_MACDFIX(const char *json, char *resp, int resp
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b2, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_MACDFIX_Stream *stf = NULL;
@@ -49198,6 +49955,7 @@ static SV_NOINLINE void sv_verify_MACDFIX(const char *json, char *resp, int resp
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -49240,6 +49998,11 @@ static SV_NOINLINE void sv_verify_MACDV(const char *json, char *resp, int resp_s
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b2, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_MACDV_Stream *stf = NULL;
@@ -49521,6 +50284,7 @@ static SV_NOINLINE void sv_verify_MACDV(const char *json, char *resp, int resp_s
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -49574,6 +50338,11 @@ static SV_NOINLINE void sv_verify_MAENV(const char *json, char *resp, int resp_s
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b2, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_MAENV_Stream *stf = NULL;
@@ -49860,6 +50629,7 @@ static SV_NOINLINE void sv_verify_MAENV(const char *json, char *resp, int resp_s
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -49899,6 +50669,10 @@ static SV_NOINLINE void sv_verify_MAMA(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_MAMA_Stream *stf = NULL;
@@ -50159,6 +50933,7 @@ static SV_NOINLINE void sv_verify_MAMA(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -50195,6 +50970,9 @@ static SV_NOINLINE void sv_verify_MARKETFI(const char *json, char *resp, int res
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_MARKETFI_Stream *stf = NULL;
@@ -50427,6 +51205,7 @@ static SV_NOINLINE void sv_verify_MARKETFI(const char *json, char *resp, int res
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -50466,6 +51245,9 @@ static SV_NOINLINE void sv_verify_MASSI(const char *json, char *resp, int resp_s
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_MASSI_Stream *stf = NULL;
@@ -50699,6 +51481,7 @@ static SV_NOINLINE void sv_verify_MASSI(const char *json, char *resp, int resp_s
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -50752,6 +51535,9 @@ static SV_NOINLINE void sv_verify_MAVP(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_MAVP_Stream *stf = NULL;
@@ -50991,6 +51777,7 @@ static SV_NOINLINE void sv_verify_MAVP(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -51028,6 +51815,9 @@ static SV_NOINLINE void sv_verify_MAX(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_MAX_Stream *stf = NULL;
@@ -51260,6 +52050,7 @@ static SV_NOINLINE void sv_verify_MAX(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -51297,6 +52088,9 @@ static SV_NOINLINE void sv_verify_MAXINDEX(const char *json, char *resp, int res
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_ib0, (unsigned long)svNb * sizeof(int));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_MAXINDEX_Stream *stf = NULL;
@@ -51522,6 +52316,7 @@ static SV_NOINLINE void sv_verify_MAXINDEX(const char *json, char *resp, int res
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -51560,6 +52355,9 @@ static SV_NOINLINE void sv_verify_MCGD(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_MCGD_Stream *stf = NULL;
@@ -51793,6 +52591,7 @@ static SV_NOINLINE void sv_verify_MCGD(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -51830,6 +52629,9 @@ static SV_NOINLINE void sv_verify_MEDIAN(const char *json, char *resp, int resp_
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_MEDIAN_Stream *stf = NULL;
@@ -52062,6 +52864,7 @@ static SV_NOINLINE void sv_verify_MEDIAN(const char *json, char *resp, int resp_
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -52098,6 +52901,9 @@ static SV_NOINLINE void sv_verify_MEDPRICE(const char *json, char *resp, int res
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_MEDPRICE_Stream *stf = NULL;
@@ -52330,6 +53136,7 @@ static SV_NOINLINE void sv_verify_MEDPRICE(const char *json, char *resp, int res
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -52367,6 +53174,9 @@ static SV_NOINLINE void sv_verify_MFI(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_MFI_Stream *stf = NULL;
@@ -52599,6 +53409,7 @@ static SV_NOINLINE void sv_verify_MFI(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -52636,6 +53447,9 @@ static SV_NOINLINE void sv_verify_MIDPOINT(const char *json, char *resp, int res
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_MIDPOINT_Stream *stf = NULL;
@@ -52868,6 +53682,7 @@ static SV_NOINLINE void sv_verify_MIDPOINT(const char *json, char *resp, int res
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -52905,6 +53720,9 @@ static SV_NOINLINE void sv_verify_MIDPRICE(const char *json, char *resp, int res
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_MIDPRICE_Stream *stf = NULL;
@@ -53137,6 +53955,7 @@ static SV_NOINLINE void sv_verify_MIDPRICE(const char *json, char *resp, int res
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -53174,6 +53993,9 @@ static SV_NOINLINE void sv_verify_MIN(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_MIN_Stream *stf = NULL;
@@ -53406,6 +54228,7 @@ static SV_NOINLINE void sv_verify_MIN(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -53443,6 +54266,9 @@ static SV_NOINLINE void sv_verify_MININDEX(const char *json, char *resp, int res
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_ib0, (unsigned long)svNb * sizeof(int));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_MININDEX_Stream *stf = NULL;
@@ -53668,6 +54494,7 @@ static SV_NOINLINE void sv_verify_MININDEX(const char *json, char *resp, int res
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -53705,6 +54532,10 @@ static SV_NOINLINE void sv_verify_MINMAX(const char *json, char *resp, int resp_
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_MINMAX_Stream *stf = NULL;
@@ -53964,6 +54795,7 @@ static SV_NOINLINE void sv_verify_MINMAX(const char *json, char *resp, int resp_
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -54001,6 +54833,10 @@ static SV_NOINLINE void sv_verify_MINMAXINDEX(const char *json, char *resp, int 
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_ib0, (unsigned long)svNb * sizeof(int));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_ib1, (unsigned long)svNb * sizeof(int));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_MINMAXINDEX_Stream *stf = NULL;
@@ -54253,6 +55089,7 @@ static SV_NOINLINE void sv_verify_MINMAXINDEX(const char *json, char *resp, int 
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -54291,6 +55128,9 @@ static SV_NOINLINE void sv_verify_MINUS_DI(const char *json, char *resp, int res
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_MINUS_DI_Stream *stf = NULL;
@@ -54524,6 +55364,7 @@ static SV_NOINLINE void sv_verify_MINUS_DI(const char *json, char *resp, int res
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -54562,6 +55403,9 @@ static SV_NOINLINE void sv_verify_MINUS_DM(const char *json, char *resp, int res
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_MINUS_DM_Stream *stf = NULL;
@@ -54795,6 +55639,7 @@ static SV_NOINLINE void sv_verify_MINUS_DM(const char *json, char *resp, int res
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -54832,6 +55677,9 @@ static SV_NOINLINE void sv_verify_MOM(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_MOM_Stream *stf = NULL;
@@ -55064,6 +55912,7 @@ static SV_NOINLINE void sv_verify_MOM(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -55100,6 +55949,9 @@ static SV_NOINLINE void sv_verify_MULT(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_MULT_Stream *stf = NULL;
@@ -55332,6 +56184,7 @@ static SV_NOINLINE void sv_verify_MULT(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -55370,6 +56223,9 @@ static SV_NOINLINE void sv_verify_NATR(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_NATR_Stream *stf = NULL;
@@ -55603,6 +56459,7 @@ static SV_NOINLINE void sv_verify_NATR(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -55639,6 +56496,9 @@ static SV_NOINLINE void sv_verify_NVI(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_NVI_Stream *stf = NULL;
@@ -55871,6 +56731,7 @@ static SV_NOINLINE void sv_verify_NVI(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -55907,6 +56768,9 @@ static SV_NOINLINE void sv_verify_OBV(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_OBV_Stream *stf = NULL;
@@ -56139,6 +57003,7 @@ static SV_NOINLINE void sv_verify_OBV(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -56192,6 +57057,9 @@ static SV_NOINLINE void sv_verify_PERCENTB(const char *json, char *resp, int res
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_PERCENTB_Stream *stf = NULL;
@@ -56431,6 +57299,7 @@ static SV_NOINLINE void sv_verify_PERCENTB(const char *json, char *resp, int res
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -56469,6 +57338,9 @@ static SV_NOINLINE void sv_verify_PERCENTILE(const char *json, char *resp, int r
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_PERCENTILE_Stream *stf = NULL;
@@ -56701,6 +57573,7 @@ static SV_NOINLINE void sv_verify_PERCENTILE(const char *json, char *resp, int r
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -56738,6 +57611,9 @@ static SV_NOINLINE void sv_verify_PERCENTRANK(const char *json, char *resp, int 
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_PERCENTRANK_Stream *stf = NULL;
@@ -56970,6 +57846,7 @@ static SV_NOINLINE void sv_verify_PERCENTRANK(const char *json, char *resp, int 
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -57008,6 +57885,9 @@ static SV_NOINLINE void sv_verify_PLUS_DI(const char *json, char *resp, int resp
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_PLUS_DI_Stream *stf = NULL;
@@ -57241,6 +58121,7 @@ static SV_NOINLINE void sv_verify_PLUS_DI(const char *json, char *resp, int resp
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -57279,6 +58160,9 @@ static SV_NOINLINE void sv_verify_PLUS_DM(const char *json, char *resp, int resp
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_PLUS_DM_Stream *stf = NULL;
@@ -57512,6 +58396,7 @@ static SV_NOINLINE void sv_verify_PLUS_DM(const char *json, char *resp, int resp
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -57564,6 +58449,9 @@ static SV_NOINLINE void sv_verify_PPO(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_PPO_Stream *stf = NULL;
@@ -57803,6 +58691,7 @@ static SV_NOINLINE void sv_verify_PPO(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -57842,6 +58731,9 @@ static SV_NOINLINE void sv_verify_PSO(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_PSO_Stream *stf = NULL;
@@ -58075,6 +58967,7 @@ static SV_NOINLINE void sv_verify_PSO(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -58111,6 +59004,9 @@ static SV_NOINLINE void sv_verify_PVI(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_PVI_Stream *stf = NULL;
@@ -58343,6 +59239,7 @@ static SV_NOINLINE void sv_verify_PVI(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -58395,6 +59292,9 @@ static SV_NOINLINE void sv_verify_PVO(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_PVO_Stream *stf = NULL;
@@ -58634,6 +59534,7 @@ static SV_NOINLINE void sv_verify_PVO(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -58670,6 +59571,9 @@ static SV_NOINLINE void sv_verify_PVT(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_PVT_Stream *stf = NULL;
@@ -58902,6 +59806,7 @@ static SV_NOINLINE void sv_verify_PVT(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -58939,6 +59844,9 @@ static SV_NOINLINE void sv_verify_QSTICK(const char *json, char *resp, int resp_
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_QSTICK_Stream *stf = NULL;
@@ -59171,6 +60079,7 @@ static SV_NOINLINE void sv_verify_QSTICK(const char *json, char *resp, int resp_
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -59209,6 +60118,9 @@ static SV_NOINLINE void sv_verify_RMA(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_RMA_Stream *stf = NULL;
@@ -59442,6 +60354,7 @@ static SV_NOINLINE void sv_verify_RMA(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -59479,6 +60392,9 @@ static SV_NOINLINE void sv_verify_ROC(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_ROC_Stream *stf = NULL;
@@ -59711,6 +60627,7 @@ static SV_NOINLINE void sv_verify_ROC(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -59748,6 +60665,9 @@ static SV_NOINLINE void sv_verify_ROCP(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_ROCP_Stream *stf = NULL;
@@ -59980,6 +60900,7 @@ static SV_NOINLINE void sv_verify_ROCP(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -60017,6 +60938,9 @@ static SV_NOINLINE void sv_verify_ROCR(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_ROCR_Stream *stf = NULL;
@@ -60249,6 +61173,7 @@ static SV_NOINLINE void sv_verify_ROCR(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -60286,6 +61211,9 @@ static SV_NOINLINE void sv_verify_ROCR100(const char *json, char *resp, int resp
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_ROCR100_Stream *stf = NULL;
@@ -60518,6 +61446,7 @@ static SV_NOINLINE void sv_verify_ROCR100(const char *json, char *resp, int resp
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -60556,6 +61485,9 @@ static SV_NOINLINE void sv_verify_ROGERSSATCHELL(const char *json, char *resp, i
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_ROGERSSATCHELL_Stream *stf = NULL;
@@ -60788,6 +61720,7 @@ static SV_NOINLINE void sv_verify_ROGERSSATCHELL(const char *json, char *resp, i
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -60826,6 +61759,9 @@ static SV_NOINLINE void sv_verify_RSI(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_RSI_Stream *stf = NULL;
@@ -61059,6 +61995,7 @@ static SV_NOINLINE void sv_verify_RSI(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -61098,6 +62035,9 @@ static SV_NOINLINE void sv_verify_RVI(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_RVI_Stream *stf = NULL;
@@ -61331,6 +62271,7 @@ static SV_NOINLINE void sv_verify_RVI(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -61370,6 +62311,9 @@ static SV_NOINLINE void sv_verify_RVIR(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_RVIR_Stream *stf = NULL;
@@ -61603,6 +62547,7 @@ static SV_NOINLINE void sv_verify_RVIR(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -61640,6 +62585,9 @@ static SV_NOINLINE void sv_verify_RVOL(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_RVOL_Stream *stf = NULL;
@@ -61872,6 +62820,7 @@ static SV_NOINLINE void sv_verify_RVOL(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -61910,6 +62859,9 @@ static SV_NOINLINE void sv_verify_SAR(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_SAR_Stream *stf = NULL;
@@ -62142,6 +63094,7 @@ static SV_NOINLINE void sv_verify_SAR(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -62186,6 +63139,9 @@ static SV_NOINLINE void sv_verify_SAREXT(const char *json, char *resp, int resp_
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_SAREXT_Stream *stf = NULL;
@@ -62418,6 +63374,7 @@ static SV_NOINLINE void sv_verify_SAREXT(const char *json, char *resp, int resp_
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -62457,6 +63414,9 @@ static SV_NOINLINE void sv_verify_SHARPE(const char *json, char *resp, int resp_
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_SHARPE_Stream *stf = NULL;
@@ -62689,6 +63649,7 @@ static SV_NOINLINE void sv_verify_SHARPE(const char *json, char *resp, int resp_
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -62726,6 +63687,9 @@ static SV_NOINLINE void sv_verify_SI(const char *json, char *resp, int resp_size
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_SI_Stream *stf = NULL;
@@ -62958,6 +63922,7 @@ static SV_NOINLINE void sv_verify_SI(const char *json, char *resp, int resp_size
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -62994,6 +63959,9 @@ static SV_NOINLINE void sv_verify_SIN(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_SIN_Stream *stf = NULL;
@@ -63228,6 +64196,7 @@ static SV_NOINLINE void sv_verify_SIN(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -63264,6 +64233,9 @@ static SV_NOINLINE void sv_verify_SINH(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_SINH_Stream *stf = NULL;
@@ -63498,6 +64470,7 @@ static SV_NOINLINE void sv_verify_SINH(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -63535,6 +64508,9 @@ static SV_NOINLINE void sv_verify_SKEW(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_SKEW_Stream *stf = NULL;
@@ -63767,6 +64743,7 @@ static SV_NOINLINE void sv_verify_SKEW(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -63804,6 +64781,9 @@ static SV_NOINLINE void sv_verify_SMA(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_SMA_Stream *stf = NULL;
@@ -64036,6 +65016,7 @@ static SV_NOINLINE void sv_verify_SMA(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -64077,6 +65058,10 @@ static SV_NOINLINE void sv_verify_SMI(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_SMI_Stream *stf = NULL;
@@ -64337,6 +65322,7 @@ static SV_NOINLINE void sv_verify_SMI(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -64376,6 +65362,9 @@ static SV_NOINLINE void sv_verify_SORTINO(const char *json, char *resp, int resp
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_SORTINO_Stream *stf = NULL;
@@ -64608,6 +65597,7 @@ static SV_NOINLINE void sv_verify_SORTINO(const char *json, char *resp, int resp
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -64644,6 +65634,9 @@ static SV_NOINLINE void sv_verify_SQRT(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_SQRT_Stream *stf = NULL;
@@ -64876,6 +65869,7 @@ static SV_NOINLINE void sv_verify_SQRT(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -64918,6 +65912,10 @@ static SV_NOINLINE void sv_verify_SQZMOM(const char *json, char *resp, int resp_
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_ib0, (unsigned long)svNb * sizeof(int));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_SQZMOM_Stream *stf = NULL;
@@ -65170,6 +66168,7 @@ static SV_NOINLINE void sv_verify_SQZMOM(const char *json, char *resp, int resp_
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -65208,6 +66207,9 @@ static SV_NOINLINE void sv_verify_SSF(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_SSF_Stream *stf = NULL;
@@ -65441,6 +66443,7 @@ static SV_NOINLINE void sv_verify_SSF(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -65483,6 +66486,9 @@ static SV_NOINLINE void sv_verify_STC(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_STC_Stream *stf = NULL;
@@ -65717,6 +66723,7 @@ static SV_NOINLINE void sv_verify_STC(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -65755,6 +66762,9 @@ static SV_NOINLINE void sv_verify_STDDEV(const char *json, char *resp, int resp_
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_STDDEV_Stream *stf = NULL;
@@ -65987,6 +66997,7 @@ static SV_NOINLINE void sv_verify_STDDEV(const char *json, char *resp, int resp_
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -66041,6 +67052,10 @@ static SV_NOINLINE void sv_verify_STOCH(const char *json, char *resp, int resp_s
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_STOCH_Stream *stf = NULL;
@@ -66307,6 +67322,7 @@ static SV_NOINLINE void sv_verify_STOCH(const char *json, char *resp, int resp_s
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -66359,6 +67375,10 @@ static SV_NOINLINE void sv_verify_STOCHF(const char *json, char *resp, int resp_
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_STOCHF_Stream *stf = NULL;
@@ -66625,6 +67645,7 @@ static SV_NOINLINE void sv_verify_STOCHF(const char *json, char *resp, int resp_
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -66680,6 +67701,10 @@ static SV_NOINLINE void sv_verify_STOCHRSI(const char *json, char *resp, int res
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_STOCHRSI_Stream *stf = NULL;
@@ -66947,6 +67972,7 @@ static SV_NOINLINE void sv_verify_STOCHRSI(const char *json, char *resp, int res
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -66983,6 +68009,9 @@ static SV_NOINLINE void sv_verify_SUB(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_SUB_Stream *stf = NULL;
@@ -67215,6 +68244,7 @@ static SV_NOINLINE void sv_verify_SUB(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -67252,6 +68282,9 @@ static SV_NOINLINE void sv_verify_SUM(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_SUM_Stream *stf = NULL;
@@ -67484,6 +68517,7 @@ static SV_NOINLINE void sv_verify_SUM(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -67523,6 +68557,10 @@ static SV_NOINLINE void sv_verify_SUPERTREND(const char *json, char *resp, int r
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_ib0, (unsigned long)svNb * sizeof(int));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_SUPERTREND_Stream *stf = NULL;
@@ -67776,6 +68814,7 @@ static SV_NOINLINE void sv_verify_SUPERTREND(const char *json, char *resp, int r
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -67814,6 +68853,9 @@ static SV_NOINLINE void sv_verify_SWAK_2PHP(const char *json, char *resp, int re
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_SWAK_2PHP_Stream *stf = NULL;
@@ -68047,6 +69089,7 @@ static SV_NOINLINE void sv_verify_SWAK_2PHP(const char *json, char *resp, int re
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -68086,6 +69129,9 @@ static SV_NOINLINE void sv_verify_SWAK_BP(const char *json, char *resp, int resp
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_SWAK_BP_Stream *stf = NULL;
@@ -68319,6 +69365,7 @@ static SV_NOINLINE void sv_verify_SWAK_BP(const char *json, char *resp, int resp
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -68357,6 +69404,9 @@ static SV_NOINLINE void sv_verify_SWAK_BUTTER(const char *json, char *resp, int 
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_SWAK_BUTTER_Stream *stf = NULL;
@@ -68590,6 +69640,7 @@ static SV_NOINLINE void sv_verify_SWAK_BUTTER(const char *json, char *resp, int 
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -68628,6 +69679,9 @@ static SV_NOINLINE void sv_verify_SWAK_GAUSS(const char *json, char *resp, int r
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_SWAK_GAUSS_Stream *stf = NULL;
@@ -68861,6 +69915,7 @@ static SV_NOINLINE void sv_verify_SWAK_GAUSS(const char *json, char *resp, int r
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -68899,6 +69954,9 @@ static SV_NOINLINE void sv_verify_SWAK_HP(const char *json, char *resp, int resp
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_SWAK_HP_Stream *stf = NULL;
@@ -69132,6 +70190,7 @@ static SV_NOINLINE void sv_verify_SWAK_HP(const char *json, char *resp, int resp
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -69171,6 +70230,9 @@ static SV_NOINLINE void sv_verify_T3(const char *json, char *resp, int resp_size
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_T3_Stream *stf = NULL;
@@ -69404,6 +70466,7 @@ static SV_NOINLINE void sv_verify_T3(const char *json, char *resp, int resp_size
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -69440,6 +70503,9 @@ static SV_NOINLINE void sv_verify_TAN(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_TAN_Stream *stf = NULL;
@@ -69674,6 +70740,7 @@ static SV_NOINLINE void sv_verify_TAN(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -69710,6 +70777,9 @@ static SV_NOINLINE void sv_verify_TANH(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_TANH_Stream *stf = NULL;
@@ -69944,6 +71014,7 @@ static SV_NOINLINE void sv_verify_TANH(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -69982,6 +71053,9 @@ static SV_NOINLINE void sv_verify_TEMA(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_TEMA_Stream *stf = NULL;
@@ -70215,6 +71289,7 @@ static SV_NOINLINE void sv_verify_TEMA(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -70251,6 +71326,9 @@ static SV_NOINLINE void sv_verify_TRANGE(const char *json, char *resp, int resp_
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_TRANGE_Stream *stf = NULL;
@@ -70483,6 +71561,7 @@ static SV_NOINLINE void sv_verify_TRANGE(const char *json, char *resp, int resp_
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -70520,6 +71599,9 @@ static SV_NOINLINE void sv_verify_TRIMA(const char *json, char *resp, int resp_s
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_TRIMA_Stream *stf = NULL;
@@ -70752,6 +71834,7 @@ static SV_NOINLINE void sv_verify_TRIMA(const char *json, char *resp, int resp_s
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -70790,6 +71873,9 @@ static SV_NOINLINE void sv_verify_TRIX(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_TRIX_Stream *stf = NULL;
@@ -71023,6 +72109,7 @@ static SV_NOINLINE void sv_verify_TRIX(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -71060,6 +72147,9 @@ static SV_NOINLINE void sv_verify_TSF(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_TSF_Stream *stf = NULL;
@@ -71292,6 +72382,7 @@ static SV_NOINLINE void sv_verify_TSF(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -71331,6 +72422,9 @@ static SV_NOINLINE void sv_verify_TSI(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_TSI_Stream *stf = NULL;
@@ -71564,6 +72658,7 @@ static SV_NOINLINE void sv_verify_TSI(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -71600,6 +72695,9 @@ static SV_NOINLINE void sv_verify_TYPPRICE(const char *json, char *resp, int res
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_TYPPRICE_Stream *stf = NULL;
@@ -71832,6 +72930,280 @@ static SV_NOINLINE void sv_verify_TYPPRICE(const char *json, char *resp, int res
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
+    pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
+}
+
+static SV_NOINLINE void sv_verify_ULCER_ROLL(const char *json, char *resp, int resp_size, int svN, int svK, int svCandle) {
+    (void)svK;
+    (void)svCandle;
+    int optInTimePeriod = json_find_int(json, "optInTimePeriod");
+    TA_RetCode rc;
+    int svBeg = 0, svNb = 0, lb, li, npref, pos, allOk = 1, peekAll = 1;
+    int peekChecked = 0;
+    int peekReps = 0, peekRepAll = 1;
+    int peekRejects = 0;
+    TA_RetCode pkRc = TA_SUCCESS;
+    int cloneChecked = 0, cloneOk = 1, cloneLegs = 0;
+    int valueChecked = 0, valueOk = 1, valueLegs = 0;
+    const char *valueBad = "-";
+    const char *cloneBad = "-";
+    int shortHistChecked = 0, shortHistOk = 1;
+    const char *shortHistBad = "-";
+    const char *peekBad = "-";
+    int fillOk = 1, fillChecked = 0, fillBars = 0;
+    int stateChecked = 0, stateOk = 1, stateLegs = 0;
+    const char *stateWhat = "-";
+    TA_ULCER_ROLL_Stream *stEq = NULL;
+    int rangeChecked = 0, rangeOk = 1, rangeLegs = 0, rangeSites = 0;
+    int rB = 0, rN = 0;
+    int svZsign = 0;
+    int pref[4]; int pc[4];
+    rc = TA_ULCER_ROLL(0, svN - 1, sv_c, optInTimePeriod, &svBeg, &svNb, sv_b0);
+    lb = TA_ULCER_ROLL_Lookback(optInTimePeriod);
+    if( rc != TA_SUCCESS || svNb <= 0 ) {
+        int openRejects = 0;
+        { TA_ULCER_ROLL_Stream *st = NULL; double v0 = 0.0; TA_RetCode orc = TA_ULCER_ROLL_Open(&st, sv_c, svN, optInTimePeriod, &v0);
+          if( orc != TA_SUCCESS && !st ) openRejects = 1; else TA_ULCER_ROLL_Close(st); }
+        snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
+        return;
+    }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
+    {
+        int fBeg = 0, fNb = 0, ft;
+        TA_ULCER_ROLL_Stream *stf = NULL;
+        TA_RetCode frc;
+        for( ft = 0; ft < SV_MAXN; ft++ ) {
+           sv_f0[ft] = SV_FILL_CANARY;
+        }
+        frc = TA_ULCER_ROLL_OpenAndFill(&stf, sv_c, svN, optInTimePeriod, &fBeg, &fNb, sv_f0);
+        fillChecked = 1;
+        if( frc != TA_SUCCESS || !stf || fBeg != svBeg || fNb != svNb ) fillOk = 0;
+        if( fillOk && stf )
+        {
+           double vq0 = 0.0;
+           valueChecked = 1; valueLegs++;
+           if( TA_ULCER_ROLL_Value( stf, &vq0 ) != TA_SUCCESS ) { valueOk = 0; valueBad = "Value after OpenAndFill is not the last filled bar: Value rejected a live stream"; }
+           if( sv_bitne(vq0, sv_f0[svNb - 1]) ) { valueOk = 0; valueBad = "Value after OpenAndFill is not the last filled bar"; }
+        }
+        for( ft = 0; fillOk && ft < svNb; ft++ ) {
+            if( sv_xtier_ne(sv_f0[ft], sv_b0[ft], &svZsign) ) fillOk = 0;
+            fillBars++;
+        }
+        if( frc == TA_SUCCESS )
+           for( ft = fNb; fillOk && ft < SV_MAXN; ft++ ) {
+              if( sv_f0[ft] != SV_FILL_CANARY ) fillOk = 0;
+           }
+        if( frc == TA_SUCCESS && stf )
+        {
+            rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+            rB = -1; rN = -1;
+            if( TA_ULCER_ROLL_OutRange( stf, &rB, &rN ) != TA_SUCCESS || rB != svBeg || rN != svNb ) rangeOk = 0;
+        }
+        if( stf ) TA_ULCER_ROLL_Close(stf);
+    }
+    {
+        int alB = 0, alN = 0;
+        TA_ULCER_ROLL_Stream *sal = NULL;
+        TA_RetCode alrc = TA_ULCER_ROLL_OpenAndFill(&sal, sv_c, svN, optInTimePeriod, &alB, &alN, sv_c);
+        if( !( alrc == TA_BAD_PARAM && !sal ) ) fillOk = 0;
+        if( sal ) TA_ULCER_ROLL_Close(sal);
+    }
+    npref = 0;
+    pc[0] = lb + 1; pc[1] = lb + 13; pc[2] = svN / 2; pc[3] = svN - 1;
+    for( li = 0; li < 4; li++ ) {
+        int P = pc[li]; int seen = 0, k;
+        if( P < lb + 1 ) P = lb + 1;
+        if( P > svN - 1 ) P = svN - 1;
+        if( P < 1 ) continue;
+        for( k = 0; k < npref; k++ ) if( pref[k] == P ) seen = 1;
+        if( !seen ) pref[npref++] = P;
+    }
+    {
+        double e0 = 0.0;
+        if( TA_ULCER_ROLL_Open( &stEq, sv_c, svN, optInTimePeriod, &e0 ) != TA_SUCCESS ) stEq = NULL;
+    }
+    pos = json_appendf(resp, resp_size, 0, "{\"retCode\":0,\"beg\":%d,\"nb\":%d,\"legs\":%d", svBeg, svNb, npref);
+    for( li = 0; li < npref; li++ ) {
+        int P = pref[li]; int t, ok = 1, pkOk = 1, badBar = -1, badOut = -1;
+        double bv = 0.0, sv = 0.0;
+        TA_ULCER_ROLL_Stream *st = NULL;
+        double v0 = 0.0, pk0 = 0.0, rp0 = 0.0;
+        rc = TA_ULCER_ROLL_Open(&st, sv_c, P, optInTimePeriod, &v0);
+        if( rc != TA_SUCCESS || !st ) { ok = 0; badBar = P - 1; }
+        if( ok && sv_xtier_ne(v0, sv_b0[(P - 1) - svBeg], &svZsign) ) { ok = 0; badBar = P - 1; badOut = 0; bv = sv_b0[(P - 1) - svBeg]; sv = v0; }
+        if( ok && st )
+        {
+           double vq0 = 0.0;
+           valueChecked = 1; valueLegs++;
+           if( TA_ULCER_ROLL_Value( st, &vq0 ) != TA_SUCCESS ) { valueOk = 0; valueBad = "Value after Open is not the last history bar: Value rejected a live stream"; }
+           if( sv_bitne(vq0, v0) ) { valueOk = 0; valueBad = "Value after Open is not the last history bar"; }
+        }
+        for( t = P; ok && t < svN; t++ ) {
+            pkRc = TA_ULCER_ROLL_Peek(st, sv_c[t], &pk0);
+            if( pkRc != TA_SUCCESS ) peekRejects++;
+            if( (t % SV_PEEK_EVERY) == 0 )
+            {
+               if( TA_ULCER_ROLL_Peek(st, sv_c[t - 1], &rp0) != TA_SUCCESS ) peekRejects++;
+               if( pkRc == TA_SUCCESS && TA_ULCER_ROLL_Peek(st, sv_c[t], &rp0) == TA_SUCCESS )
+               {
+                  peekReps++;
+                  if( sv_bitne(rp0, pk0) ) peekRepAll = 0;
+               }
+               else peekRejects++;
+            }
+            TA_ULCER_ROLL_Update(st, sv_c[t], &v0);
+            if( pkRc == TA_SUCCESS && (sv_bitne(pk0, v0)) ) pkOk = 0;
+            if(  sv_xtier_ne(v0, sv_b0[t - svBeg], &svZsign) ) { ok = 0; badBar = t; badOut = 0; bv = sv_b0[t - svBeg]; sv = v0; }
+            if( ok )
+            {
+               double vq0 = 0.0;
+               valueChecked = 1; valueLegs++;
+               if( TA_ULCER_ROLL_Value( st, &vq0 ) != TA_SUCCESS ) { valueOk = 0; valueBad = "Value after Update is not the bar just committed: Value rejected a live stream"; }
+               if( sv_bitne(vq0, v0) ) { valueOk = 0; valueBad = "Value after Update is not the bar just committed"; }
+            }
+        }
+        if( ok && st && stEq )
+        {
+            stateChecked = 1; stateLegs++;
+            if( sv_steq_TA_ULCER_ROLL( st, stEq, &stateWhat, &svZsign ) ) stateOk = 0;
+        }
+        if( ok && st )
+        {
+            rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+            rB = -1; rN = -1;
+            if( TA_ULCER_ROLL_OutRange( st, &rB, &rN ) != TA_SUCCESS || rB != svBeg || rN != svNb ) rangeOk = 0;
+        }
+        if( ok && st && TA_ULCER_ROLL_Advance( st ) != TA_SUCCESS ) rangeOk = 0;
+        if( ok && st )
+        {
+            rangeChecked = 1; rangeLegs++; rangeSites |= 16;
+            rB = -1; rN = -1;
+            if( TA_ULCER_ROLL_OutRange( st, &rB, &rN ) != TA_SUCCESS || rB != svBeg || rN != svNb + 1 ) rangeOk = 0;
+        }
+        if( st ) TA_ULCER_ROLL_Close(st);
+        pos = json_appendf(resp, resp_size, pos, ",\"p%d\":%d,\"match%d\":%d,\"peek%d\":%d", li, P, li, ok, li, pkOk);
+        if( !ok ) { allOk = 0; pos = json_appendf(resp, resp_size, pos, ",\"bar%d\":%d,\"out%d\":%d,\"batchv%d\":\"%a\",\"streamv%d\":\"%a\"", li, badBar, li, badOut, li, bv, li, sv); }
+        if( !pkOk ) peekAll = 0;
+    }
+    if( stEq )
+    {
+        TA_ULCER_ROLL_Stream *stPk = NULL; double q0 = 0.0;
+        if( TA_ULCER_ROLL_Open( &stPk, sv_c, svN, optInTimePeriod, &q0 ) == TA_SUCCESS && stPk )
+        {
+            int pi;
+            for( pi = svBeg; pi < svN; pi += SV_PEEK_EVERY )
+            {
+                if( TA_ULCER_ROLL_Peek(stPk, sv_c[pi], &q0) == TA_SUCCESS ) peekChecked++;
+                else peekRejects++;
+            }
+            {
+                const char *pkWhat = "-";
+                if( sv_steq_TA_ULCER_ROLL( stPk, stEq, &pkWhat, &svZsign ) ) { peekAll = 0; peekBad = pkWhat; }
+            }
+        }
+        if( stPk ) TA_ULCER_ROLL_Close(stPk);
+    }
+    {
+        TA_ULCER_ROLL_Stream *cA = NULL, *cB = NULL;
+        double ca0 = 0.0; double cb0 = 0.0; double cv0 = 0.0;
+        int cp0 = lb + 1, cmid, t, cOk = 1, cfBeg = 0, cfNb = 0;
+        double *fk0 = NULL;
+        if( cp0 <= svN - 1 )
+        {
+            if( TA_ULCER_ROLL_OpenAndFill(&cA, sv_c, cp0, optInTimePeriod, &cfBeg, &cfNb, &ca0) != TA_SUCCESS || !cA ) { cOk = 0; cloneBad = "OpenAndFill rejected the fork leg's prefix"; }
+            cmid = (cp0 + svN) / 2;
+            for( t = cp0; cOk && t < cmid; t++ )
+            {
+                TA_ULCER_ROLL_Update(cA, sv_c[t], &ca0);
+                if( sv_xtier_ne(ca0, sv_b0[t - svBeg], &svZsign) ) { cOk = 0; cloneBad = "the filled handle left batch before the fork"; }
+            }
+            if( cOk )
+            {
+                if( TA_ULCER_ROLL_Clone(cA, &cB) != TA_SUCCESS || !cB ) { cOk = 0; cloneBad = "clone rejected"; }
+                else if( cB == cA ) { cOk = 0; cloneBad = "clone returned the original"; }
+            }
+            if( cOk )
+            {
+                if( TA_ULCER_ROLL_Value(cB, &cv0) != TA_SUCCESS ) { cOk = 0; cloneBad = "Value rejected the fork"; }
+                if( cOk && (sv_bitne(cv0, ca0)) ) { cOk = 0; cloneBad = "the fork's Value is not the bar it forked at"; }
+            }
+            if( cOk && TA_ULCER_ROLL_Advance(cB) != TA_SUCCESS ) { cOk = 0; cloneBad = "Advance rejected the fork"; }
+            if( cOk && TA_ULCER_ROLL_Advance(cB) != TA_SUCCESS ) { cOk = 0; cloneBad = "Advance rejected the fork"; }
+            if( cOk && !(fk0 = (double *)malloc( sizeof(double) * (size_t)svN )) ) { cOk = 0; cloneBad = "no memory for the fork's outputs"; }
+            for( t = cmid; cOk && t < svN; t++ )
+            {
+                TA_ULCER_ROLL_Update(cB, sv_c[t], &cb0);
+                fk0[t] = cb0;
+                if( sv_xtier_ne(cb0, sv_b0[t - svBeg], &svZsign) ) { cOk = 0; cloneBad = "the fork left batch"; }
+            }
+            for( t = cmid; cOk && t < svN; t++ )
+            {
+                TA_ULCER_ROLL_Update(cA, sv_c[t], &ca0);
+                if( sv_bitne(ca0, fk0[t]) ) { cOk = 0; cloneBad = "the fork and the original disagree"; }
+                if( sv_xtier_ne(ca0, sv_b0[t - svBeg], &svZsign) ) { cOk = 0; cloneBad = "the original left batch after the fork"; }
+            }
+            free( fk0 );
+            cloneChecked = 1; cloneLegs++;
+            if( !cOk ) cloneOk = 0;
+            if( cOk )
+            {
+                int rbA = -1, rnA = -1, rbB = -1, rnB = -1;
+                rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                if( TA_ULCER_ROLL_OutRange( cA, &rbA, &rnA ) != TA_SUCCESS || rbA != svBeg || rnA != svNb ) { rangeOk = 0; cloneBad = "the original's range moved"; }
+                if( TA_ULCER_ROLL_OutRange( cB, &rbB, &rnB ) != TA_SUCCESS || rbB != svBeg || rnB != svNb + 2 ) { rangeOk = 0; cloneBad = "the fork's range is not the batch range plus the two bars it counted"; }
+            }
+            if( cA ) TA_ULCER_ROLL_Close(cA);
+            if( cB ) TA_ULCER_ROLL_Close(cB);
+        }
+    }
+    if( stEq ) { TA_ULCER_ROLL_Close(stEq); stEq = NULL; }
+    {
+        int Sidx = lb + (svN - lb) / 3;
+        if( Sidx > lb && Sidx < svN - 1 ) {
+            int svBegS = 0, svNbS = 0;
+            rc = TA_ULCER_ROLL(Sidx, svN - 1, sv_c, optInTimePeriod, &svBegS, &svNbS, sv_b0);
+            if( rc == TA_SUCCESS && svNbS > 0 ) {
+                int ok = 1, badBar = -1, badOut = -1; double bv = 0.0, sv = 0.0;
+                double v0 = 0.0;
+                TA_ULCER_ROLL_Stream *stA = NULL;
+                TA_RetCode arc = TA_ULCER_ROLL_OpenInternal(&stA, sv_c, Sidx, svN, optInTimePeriod, &v0);
+                if( arc != TA_SUCCESS || !stA ) ok = 0;
+                if( ok && sv_xtier_ne(v0, sv_b0[(svN - 1) - svBegS], &svZsign) ) { ok = 0; badBar = svN - 1; badOut = 0; bv = sv_b0[(svN - 1) - svBegS]; sv = v0; }
+                if( ok && stA )
+                {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                    rB = -1; rN = -1;
+                    if( TA_ULCER_ROLL_OutRange( stA, &rB, &rN ) != TA_SUCCESS || rB != svBegS || rN != svNbS ) rangeOk = 0;
+                }
+                if( stA ) TA_ULCER_ROLL_Close(stA);
+                if( !ok ) allOk = 0;
+                (void)badBar; (void)badOut; (void)bv; (void)sv;
+            }
+        }
+    }
+    if( lb >= 1 && lb < svN ) {
+        shortHistChecked = 1;
+        { TA_ULCER_ROLL_Stream *stSH = NULL; double sh0 = 0.0; TA_RetCode shrc = TA_ULCER_ROLL_Open(&stSH, sv_c, lb, optInTimePeriod, &sh0);
+          if( shrc == TA_SUCCESS ) { shortHistOk = 0; shortHistBad = "open accepted a history shorter than one output"; TA_ULCER_ROLL_Close(stSH); }
+          else if( shrc != TA_INSUFFICIENT_HISTORY ) { shortHistOk = 0; shortHistBad = "open rejected with the wrong retCode"; }
+          }
+        { TA_ULCER_ROLL_Stream *stSF = NULL; int sfB = 0, sfN = 0; TA_RetCode sfrc = TA_ULCER_ROLL_OpenAndFill(&stSF, sv_c, lb, optInTimePeriod, &sfB, &sfN, sv_f0);
+          if( sfrc == TA_SUCCESS ) { shortHistOk = 0; shortHistBad = "openAndFill accepted a history shorter than one output"; TA_ULCER_ROLL_Close(stSF); }
+          else if( sfrc != TA_INSUFFICIENT_HISTORY ) { shortHistOk = 0; shortHistBad = "openAndFill rejected with the wrong retCode"; }
+          }
+    }
+    if( shortHistChecked && !shortHistOk ) allOk = 0;
+    if( fillChecked && !fillOk ) allOk = 0;
+    if( stateChecked && !stateOk ) allOk = 0;
+    if( cloneChecked && !cloneOk ) allOk = 0;
+    if( valueChecked && !valueOk ) allOk = 0;
+    pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
+    if( rangeChecked && !rangeOk ) allOk = 0;
+    pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -71871,6 +73243,9 @@ static SV_NOINLINE void sv_verify_ULTOSC(const char *json, char *resp, int resp_
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_ULTOSC_Stream *stf = NULL;
@@ -72103,6 +73478,7 @@ static SV_NOINLINE void sv_verify_ULTOSC(const char *json, char *resp, int resp_
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -72141,6 +73517,9 @@ static SV_NOINLINE void sv_verify_VAR(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_VAR_Stream *stf = NULL;
@@ -72373,6 +73752,7 @@ static SV_NOINLINE void sv_verify_VAR(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -72410,6 +73790,9 @@ static SV_NOINLINE void sv_verify_VHF(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_VHF_Stream *stf = NULL;
@@ -72642,6 +74025,7 @@ static SV_NOINLINE void sv_verify_VHF(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -72681,6 +74065,9 @@ static SV_NOINLINE void sv_verify_VIDYA(const char *json, char *resp, int resp_s
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_VIDYA_Stream *stf = NULL;
@@ -72914,6 +74301,7 @@ static SV_NOINLINE void sv_verify_VIDYA(const char *json, char *resp, int resp_s
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -72951,6 +74339,10 @@ static SV_NOINLINE void sv_verify_VORTEX(const char *json, char *resp, int resp_
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_VORTEX_Stream *stf = NULL;
@@ -73210,6 +74602,7 @@ static SV_NOINLINE void sv_verify_VORTEX(const char *json, char *resp, int resp_
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -73246,6 +74639,9 @@ static SV_NOINLINE void sv_verify_VWAP(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_VWAP_Stream *stf = NULL;
@@ -73478,6 +74874,7 @@ static SV_NOINLINE void sv_verify_VWAP(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -73515,6 +74912,9 @@ static SV_NOINLINE void sv_verify_VWMA(const char *json, char *resp, int resp_si
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_VWMA_Stream *stf = NULL;
@@ -73747,6 +75147,7 @@ static SV_NOINLINE void sv_verify_VWMA(const char *json, char *resp, int resp_si
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -73783,6 +75184,9 @@ static SV_NOINLINE void sv_verify_WAD(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_WAD_Stream *stf = NULL;
@@ -74015,6 +75419,7 @@ static SV_NOINLINE void sv_verify_WAD(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -74055,6 +75460,10 @@ static SV_NOINLINE void sv_verify_WAVETREND(const char *json, char *resp, int re
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_WAVETREND_Stream *stf = NULL;
@@ -74315,6 +75724,7 @@ static SV_NOINLINE void sv_verify_WAVETREND(const char *json, char *resp, int re
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -74351,6 +75761,9 @@ static SV_NOINLINE void sv_verify_WCLPRICE(const char *json, char *resp, int res
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_WCLPRICE_Stream *stf = NULL;
@@ -74583,6 +75996,7 @@ static SV_NOINLINE void sv_verify_WCLPRICE(const char *json, char *resp, int res
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -74620,6 +76034,9 @@ static SV_NOINLINE void sv_verify_WILLR(const char *json, char *resp, int resp_s
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_WILLR_Stream *stf = NULL;
@@ -74852,6 +76269,7 @@ static SV_NOINLINE void sv_verify_WILLR(const char *json, char *resp, int resp_s
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -74889,6 +76307,9 @@ static SV_NOINLINE void sv_verify_WMA(const char *json, char *resp, int resp_siz
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_WMA_Stream *stf = NULL;
@@ -75121,6 +76542,7 @@ static SV_NOINLINE void sv_verify_WMA(const char *json, char *resp, int resp_siz
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -75159,6 +76581,11 @@ static SV_NOINLINE void sv_verify_ZIGZAG(const char *json, char *resp, int resp_
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_ib0, (unsigned long)svNb * sizeof(int));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_ib1, (unsigned long)svNb * sizeof(int));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_ZIGZAG_Stream *stf = NULL;
@@ -75438,6 +76865,7 @@ static SV_NOINLINE void sv_verify_ZIGZAG(const char *json, char *resp, int resp_
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -75476,6 +76904,9 @@ static SV_NOINLINE void sv_verify_ZLEMA(const char *json, char *resp, int resp_s
         snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
         return;
     }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
     {
         int fBeg = 0, fNb = 0, ft;
         TA_ZLEMA_Stream *stf = NULL;
@@ -75709,6 +77140,7 @@ static SV_NOINLINE void sv_verify_ZLEMA(const char *json, char *resp, int resp_s
     pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
     if( rangeChecked && !rangeOk ) allOk = 0;
     pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
     pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
 }
 
@@ -75825,6 +77257,7 @@ static void handle_stream_verify(const char *json, char *resp, int resp_size) {
     if( fnLen == 9 && strncmp(fn, "TA_CORREL", 9) == 0 ) { sv_verify_CORREL(json, resp, resp_size, svN, svK, svCandle); return; }
     if( fnLen == 6 && strncmp(fn, "TA_COS", 6) == 0 ) { sv_verify_COS(json, resp, resp_size, svN, svK, svCandle); return; }
     if( fnLen == 7 && strncmp(fn, "TA_COSH", 7) == 0 ) { sv_verify_COSH(json, resp, resp_size, svN, svK, svCandle); return; }
+    if( fnLen == 6 && strncmp(fn, "TA_CPR", 6) == 0 ) { sv_verify_CPR(json, resp, resp_size, svN, svK, svCandle); return; }
     if( fnLen == 7 && strncmp(fn, "TA_CRSI", 7) == 0 ) { sv_verify_CRSI(json, resp, resp_size, svN, svK, svCandle); return; }
     if( fnLen == 6 && strncmp(fn, "TA_CTI", 6) == 0 ) { sv_verify_CTI(json, resp, resp_size, svN, svK, svCandle); return; }
     if( fnLen == 9 && strncmp(fn, "TA_CUMSUM", 9) == 0 ) { sv_verify_CUMSUM(json, resp, resp_size, svN, svK, svCandle); return; }
@@ -75957,6 +77390,7 @@ static void handle_stream_verify(const char *json, char *resp, int resp_size) {
     if( fnLen == 6 && strncmp(fn, "TA_TSF", 6) == 0 ) { sv_verify_TSF(json, resp, resp_size, svN, svK, svCandle); return; }
     if( fnLen == 6 && strncmp(fn, "TA_TSI", 6) == 0 ) { sv_verify_TSI(json, resp, resp_size, svN, svK, svCandle); return; }
     if( fnLen == 11 && strncmp(fn, "TA_TYPPRICE", 11) == 0 ) { sv_verify_TYPPRICE(json, resp, resp_size, svN, svK, svCandle); return; }
+    if( fnLen == 13 && strncmp(fn, "TA_ULCER_ROLL", 13) == 0 ) { sv_verify_ULCER_ROLL(json, resp, resp_size, svN, svK, svCandle); return; }
     if( fnLen == 9 && strncmp(fn, "TA_ULTOSC", 9) == 0 ) { sv_verify_ULTOSC(json, resp, resp_size, svN, svK, svCandle); return; }
     if( fnLen == 6 && strncmp(fn, "TA_VAR", 6) == 0 ) { sv_verify_VAR(json, resp, resp_size, svN, svK, svCandle); return; }
     if( fnLen == 6 && strncmp(fn, "TA_VHF", 6) == 0 ) { sv_verify_VHF(json, resp, resp_size, svN, svK, svCandle); return; }
@@ -76019,6 +77453,10 @@ static unsigned long long sr_ambient(unsigned long long h)
     }
     for( i = 0; i < TA_NB_CANDLE_SETTING; i++ )
         h = fuzz_hash_bytes(h, &TA_Globals->candleSettings[i], sizeof(TA_CandleSetting));
+    {
+        TA_EMAVariation v = TA_GetEMAVariation();
+        h = fuzz_hash_bytes(h, &v, sizeof(v));
+    }
     return h;
 }
 
@@ -89013,6 +90451,144 @@ static void sr_COSH( const char *json, int endIdx, char *resp, int resp_size, in
             }
         }
         if( srH2 ) TA_COSH_Close( srH2 );
+    }
+
+    if( srOk )
+    {
+        g_srKeyUsed[srSlot] = 1;
+        g_srKey[srSlot] = srKey;
+        g_srOpenBars[srSlot] = srOpenBars;
+        g_srFillBars[srSlot] = srFillBars;
+    }
+
+sr_out:
+    *pos = json_appendf(resp, resp_size, *pos,
+        ",\"ride_ok\":%d,\"ride_skip\":%d,\"ride_dedup\":%d,\"ride_open_bars\":%d,\"ride_fill_bars\":%d,\"ride_benign\":%d,\"ride_m\":%d,\"ride_lb\":%d"
+        ",\"ride_rej\":%d,\"ride_rc_batch\":%d,\"ride_rc_open\":%d,\"ride_rc_fill\":%d",
+        srOk, srSkip, srDedup, srOpenBars, srFillBars, srBenign, srM, srLb,
+        srRej, (int)srRcB, (int)srRcO, (int)srRcF);
+    if( !srOk )
+        *pos = json_appendf(resp, resp_size, *pos,
+            ",\"ride_leg\":%d,\"ride_bar\":%d,\"ride_out\":%d,\"ride_batch\":\"%016llx\",\"ride_stream\":\"%016llx\"",
+            srLeg, srBar, srOut, sr_bits(srA), sr_bits(srB));
+}
+
+static void sr_CPR( const char *json, int endIdx, char *resp, int resp_size, int *pos )
+{
+    int srLb = -1, srM = 0, srAvail, srT, srK, srCmp;
+    int srSkip = 0, srDedup = 0, srOk = 1, srBenign = 0;
+    int srOpenBars = 0, srFillBars = 0;
+    int srLeg = 0, srBar = -1, srOut = -1;
+    double srA = 0.0, srB = 0.0;
+    int srBeg = 0, srNb = 0, srSlot = 0, srRej = 0;
+    unsigned long long srKey;
+    TA_RetCode srRc, srRcB = TA_SUCCESS, srRcO = TA_SUCCESS, srRcF = TA_SUCCESS;
+
+    if( !sr_gate(json) ) return;
+
+    srLb = TA_CPR_Lookback(  );
+    srAvail = json_find_int(json, "use_preloaded") && g_refN > 0 ? g_refN : endIdx + 1;
+    { int _c = sr_count_array(json, "inHigh"); if( _c >= 0 && _c < srAvail ) srAvail = _c; }
+    { int _c = sr_count_array(json, "inLow"); if( _c >= 0 && _c < srAvail ) srAvail = _c; }
+    { int _c = sr_count_array(json, "inClose"); if( _c >= 0 && _c < srAvail ) srAvail = _c; }
+    srM = srLb >= 0 ? 2 * srLb + 10 : srAvail;
+    if( srM > srAvail ) srM = srAvail;
+    if( srM > SR_MAX_BARS ) { srSkip = 1; goto sr_out; }
+    if( srM < 1 ) { srSkip = 2; goto sr_out; }
+    if( srLb >= 0 && srM < srLb + 2 ) { srSkip = 3; goto sr_out; }
+    if( !sr_finite(g_inBuf0, srM) || !sr_finite(g_inBuf1, srM) || !sr_finite(g_inBuf2, srM) || 0 ) { srSkip = 4; goto sr_out; }
+
+    srKey = sr_ambient(fuzz_hash_init());
+    srKey = fuzz_hash_bytes(srKey, "TA_CPR", 6);
+    srKey = fuzz_hash_bytes(srKey, &srM, sizeof(srM));
+    srKey = fuzz_hash_bytes(srKey, g_inBuf0, (unsigned long)srM * sizeof(double));
+    srKey = fuzz_hash_bytes(srKey, g_inBuf1, (unsigned long)srM * sizeof(double));
+    srKey = fuzz_hash_bytes(srKey, g_inBuf2, (unsigned long)srM * sizeof(double));
+    srKey = fuzz_hash_fin(srKey);
+    srSlot = (int)(srKey % (unsigned long long)SR_SEEN_N);
+    if( g_srKeyUsed[srSlot] && g_srKey[srSlot] == srKey )
+    {
+        srDedup = 1;
+        srOpenBars = g_srOpenBars[srSlot];
+        srFillBars = g_srFillBars[srSlot];
+        goto sr_out;
+    }
+
+    srRc = TA_CPR( 0, srM - 1, g_inBuf0, g_inBuf1, g_inBuf2, &srBeg, &srNb, sr_b0, sr_b1, sr_b2 );
+    if( srRc != TA_SUCCESS )
+    {
+        TA_CPR_Stream *srHR = NULL;
+        double srO0 = 0.0;
+        double srO1 = 0.0;
+        double srO2 = 0.0;
+        int srRBeg = 0, srRNb = 0;
+        srRcB = srRc;
+        srRcO = TA_CPR_Open( &srHR, g_inBuf0, g_inBuf1, g_inBuf2, srM, &srO0, &srO1, &srO2 );
+        if( srHR ) TA_CPR_Close( srHR );
+        srHR = NULL;
+        srRcF = TA_CPR_OpenAndFill( &srHR, g_inBuf0, g_inBuf1, g_inBuf2, srM, &srRBeg, &srRNb, sr_f0, sr_f1, sr_f2 );
+        if( srHR ) TA_CPR_Close( srHR );
+        srCmp = srRcO == srRcB;
+        if( srCmp ) srRej++;
+        if( !srCmp ) { srOk = 0; srLeg = 3; }
+        srCmp = srRcF == srRcB;
+        if( srCmp ) srRej++;
+        if( !srCmp ) { srOk = 0; srLeg = 3; }
+        goto sr_out;
+    }
+    if( srLb < 0 ) { srSkip = 7; goto sr_out; }
+    if( srNb <= 0 ) { srSkip = 5; goto sr_out; }
+    if( srBeg != srLb ) { srSkip = 6; goto sr_out; }
+
+    {
+        TA_CPR_Stream *srH = NULL;
+        double srO0 = 0.0;
+        double srO1 = 0.0;
+        double srO2 = 0.0;
+        srRc = TA_CPR_Open( &srH, g_inBuf0, g_inBuf1, g_inBuf2, srLb + 1, &srO0, &srO1, &srO2 );
+        if( srRc != TA_SUCCESS || !srH ) { srOk = 0; srLeg = 1; srBar = srLb; }
+        if( srOk )
+        {
+            srCmp = 1;
+            if( srCmp && sv_xtier_ne(sr_b0[srLb - srBeg], srO0, &srBenign) ) { srCmp = 0; srOut = 0; srA = sr_b0[srLb - srBeg]; srB = srO0; }
+            if( srCmp && sv_xtier_ne(sr_b1[srLb - srBeg], srO1, &srBenign) ) { srCmp = 0; srOut = 1; srA = sr_b1[srLb - srBeg]; srB = srO1; }
+            if( srCmp && sv_xtier_ne(sr_b2[srLb - srBeg], srO2, &srBenign) ) { srCmp = 0; srOut = 2; srA = sr_b2[srLb - srBeg]; srB = srO2; }
+            if( srCmp ) srOpenBars++;
+            if( !srCmp ) { srOk = 0; srLeg = 1; srBar = srLb; }
+            for( srT = srLb + 1; srOk && srT < srM; srT++ )
+            {
+                srRc = TA_CPR_Update( srH, g_inBuf0[srT], g_inBuf1[srT], g_inBuf2[srT], &srO0, &srO1, &srO2 );
+                if( srRc != TA_SUCCESS ) { srOk = 0; srLeg = 1; srBar = srT; break; }
+                srCmp = 1;
+                if( srCmp && sv_xtier_ne(sr_b0[srT - srBeg], srO0, &srBenign) ) { srCmp = 0; srOut = 0; srA = sr_b0[srT - srBeg]; srB = srO0; }
+                if( srCmp && sv_xtier_ne(sr_b1[srT - srBeg], srO1, &srBenign) ) { srCmp = 0; srOut = 1; srA = sr_b1[srT - srBeg]; srB = srO1; }
+                if( srCmp && sv_xtier_ne(sr_b2[srT - srBeg], srO2, &srBenign) ) { srCmp = 0; srOut = 2; srA = sr_b2[srT - srBeg]; srB = srO2; }
+                if( srCmp ) srOpenBars++;
+                if( !srCmp ) { srOk = 0; srLeg = 1; srBar = srT; }
+            }
+        }
+        if( srH ) TA_CPR_Close( srH );
+    }
+
+    if( srOk )
+    {
+        TA_CPR_Stream *srH2 = NULL;
+        int srFBeg = 0, srFNb = 0;
+        srRc = TA_CPR_OpenAndFill( &srH2, g_inBuf0, g_inBuf1, g_inBuf2, srM, &srFBeg, &srFNb, sr_f0, sr_f1, sr_f2 );
+        if( srRc != TA_SUCCESS || !srH2 || srFBeg != srBeg || srFNb != srNb ) { srOk = 0; srLeg = 2; srBar = -1; }
+        if( srOk )
+        {
+            for( srK = 0; srOk && srK < srNb; srK++ )
+            {
+                srCmp = 1;
+                if( srCmp && sv_xtier_ne(sr_b0[srK], sr_f0[srK], &srBenign) ) { srCmp = 0; srOut = 0; srA = sr_b0[srK]; srB = sr_f0[srK]; }
+                if( srCmp && sv_xtier_ne(sr_b1[srK], sr_f1[srK], &srBenign) ) { srCmp = 0; srOut = 1; srA = sr_b1[srK]; srB = sr_f1[srK]; }
+                if( srCmp && sv_xtier_ne(sr_b2[srK], sr_f2[srK], &srBenign) ) { srCmp = 0; srOut = 2; srA = sr_b2[srK]; srB = sr_f2[srK]; }
+                if( srCmp ) srFillBars++;
+                if( !srCmp ) { srOk = 0; srLeg = 2; srBar = srBeg + srK; }
+            }
+        }
+        if( srH2 ) TA_CPR_Close( srH2 );
     }
 
     if( srOk )
@@ -105970,6 +107546,131 @@ sr_out:
             srLeg, srBar, srOut, sr_bits(srA), sr_bits(srB));
 }
 
+static void sr_ULCER_ROLL( const char *json, int endIdx, int optInTimePeriod, char *resp, int resp_size, int *pos )
+{
+    int srLb = -1, srM = 0, srAvail, srT, srK, srCmp;
+    int srSkip = 0, srDedup = 0, srOk = 1, srBenign = 0;
+    int srOpenBars = 0, srFillBars = 0;
+    int srLeg = 0, srBar = -1, srOut = -1;
+    double srA = 0.0, srB = 0.0;
+    int srBeg = 0, srNb = 0, srSlot = 0, srRej = 0;
+    unsigned long long srKey;
+    TA_RetCode srRc, srRcB = TA_SUCCESS, srRcO = TA_SUCCESS, srRcF = TA_SUCCESS;
+
+    if( !sr_gate(json) ) return;
+
+    srLb = TA_ULCER_ROLL_Lookback( optInTimePeriod );
+    srAvail = json_find_int(json, "use_preloaded") && g_refN > 0 ? g_refN : endIdx + 1;
+    { int _c = sr_count_array(json, "inReal"); if( _c >= 0 && _c < srAvail ) srAvail = _c; }
+    srM = srLb >= 0 ? 2 * srLb + 10 : srAvail;
+    if( srM > srAvail ) srM = srAvail;
+    if( srM > SR_MAX_BARS ) { srSkip = 1; goto sr_out; }
+    if( srM < 1 ) { srSkip = 2; goto sr_out; }
+    if( srLb >= 0 && srM < srLb + 2 ) { srSkip = 3; goto sr_out; }
+    if( !sr_finite(g_inBuf0, srM) || 0 ) { srSkip = 4; goto sr_out; }
+
+    srKey = sr_ambient(fuzz_hash_init());
+    srKey = fuzz_hash_bytes(srKey, "TA_ULCER_ROLL", 13);
+    srKey = fuzz_hash_bytes(srKey, &srM, sizeof(srM));
+    srKey = fuzz_hash_bytes(srKey, &optInTimePeriod, sizeof(optInTimePeriod));
+    srKey = fuzz_hash_bytes(srKey, g_inBuf0, (unsigned long)srM * sizeof(double));
+    srKey = fuzz_hash_fin(srKey);
+    srSlot = (int)(srKey % (unsigned long long)SR_SEEN_N);
+    if( g_srKeyUsed[srSlot] && g_srKey[srSlot] == srKey )
+    {
+        srDedup = 1;
+        srOpenBars = g_srOpenBars[srSlot];
+        srFillBars = g_srFillBars[srSlot];
+        goto sr_out;
+    }
+
+    srRc = TA_ULCER_ROLL( 0, srM - 1, g_inBuf0, optInTimePeriod, &srBeg, &srNb, sr_b0 );
+    if( srRc != TA_SUCCESS )
+    {
+        TA_ULCER_ROLL_Stream *srHR = NULL;
+        double srO0 = 0.0;
+        int srRBeg = 0, srRNb = 0;
+        srRcB = srRc;
+        srRcO = TA_ULCER_ROLL_Open( &srHR, g_inBuf0, srM, optInTimePeriod, &srO0 );
+        if( srHR ) TA_ULCER_ROLL_Close( srHR );
+        srHR = NULL;
+        srRcF = TA_ULCER_ROLL_OpenAndFill( &srHR, g_inBuf0, srM, optInTimePeriod, &srRBeg, &srRNb, sr_f0 );
+        if( srHR ) TA_ULCER_ROLL_Close( srHR );
+        srCmp = srRcO == srRcB;
+        if( srCmp ) srRej++;
+        if( !srCmp ) { srOk = 0; srLeg = 3; }
+        srCmp = srRcF == srRcB;
+        if( srCmp ) srRej++;
+        if( !srCmp ) { srOk = 0; srLeg = 3; }
+        goto sr_out;
+    }
+    if( srLb < 0 ) { srSkip = 7; goto sr_out; }
+    if( srNb <= 0 ) { srSkip = 5; goto sr_out; }
+    if( srBeg != srLb ) { srSkip = 6; goto sr_out; }
+
+    {
+        TA_ULCER_ROLL_Stream *srH = NULL;
+        double srO0 = 0.0;
+        srRc = TA_ULCER_ROLL_Open( &srH, g_inBuf0, srLb + 1, optInTimePeriod, &srO0 );
+        if( srRc != TA_SUCCESS || !srH ) { srOk = 0; srLeg = 1; srBar = srLb; }
+        if( srOk )
+        {
+            srCmp = 1;
+            if( srCmp && sv_xtier_ne(sr_b0[srLb - srBeg], srO0, &srBenign) ) { srCmp = 0; srOut = 0; srA = sr_b0[srLb - srBeg]; srB = srO0; }
+            if( srCmp ) srOpenBars++;
+            if( !srCmp ) { srOk = 0; srLeg = 1; srBar = srLb; }
+            for( srT = srLb + 1; srOk && srT < srM; srT++ )
+            {
+                srRc = TA_ULCER_ROLL_Update( srH, g_inBuf0[srT], &srO0 );
+                if( srRc != TA_SUCCESS ) { srOk = 0; srLeg = 1; srBar = srT; break; }
+                srCmp = 1;
+                if( srCmp && sv_xtier_ne(sr_b0[srT - srBeg], srO0, &srBenign) ) { srCmp = 0; srOut = 0; srA = sr_b0[srT - srBeg]; srB = srO0; }
+                if( srCmp ) srOpenBars++;
+                if( !srCmp ) { srOk = 0; srLeg = 1; srBar = srT; }
+            }
+        }
+        if( srH ) TA_ULCER_ROLL_Close( srH );
+    }
+
+    if( srOk )
+    {
+        TA_ULCER_ROLL_Stream *srH2 = NULL;
+        int srFBeg = 0, srFNb = 0;
+        srRc = TA_ULCER_ROLL_OpenAndFill( &srH2, g_inBuf0, srM, optInTimePeriod, &srFBeg, &srFNb, sr_f0 );
+        if( srRc != TA_SUCCESS || !srH2 || srFBeg != srBeg || srFNb != srNb ) { srOk = 0; srLeg = 2; srBar = -1; }
+        if( srOk )
+        {
+            for( srK = 0; srOk && srK < srNb; srK++ )
+            {
+                srCmp = 1;
+                if( srCmp && sv_xtier_ne(sr_b0[srK], sr_f0[srK], &srBenign) ) { srCmp = 0; srOut = 0; srA = sr_b0[srK]; srB = sr_f0[srK]; }
+                if( srCmp ) srFillBars++;
+                if( !srCmp ) { srOk = 0; srLeg = 2; srBar = srBeg + srK; }
+            }
+        }
+        if( srH2 ) TA_ULCER_ROLL_Close( srH2 );
+    }
+
+    if( srOk )
+    {
+        g_srKeyUsed[srSlot] = 1;
+        g_srKey[srSlot] = srKey;
+        g_srOpenBars[srSlot] = srOpenBars;
+        g_srFillBars[srSlot] = srFillBars;
+    }
+
+sr_out:
+    *pos = json_appendf(resp, resp_size, *pos,
+        ",\"ride_ok\":%d,\"ride_skip\":%d,\"ride_dedup\":%d,\"ride_open_bars\":%d,\"ride_fill_bars\":%d,\"ride_benign\":%d,\"ride_m\":%d,\"ride_lb\":%d"
+        ",\"ride_rej\":%d,\"ride_rc_batch\":%d,\"ride_rc_open\":%d,\"ride_rc_fill\":%d",
+        srOk, srSkip, srDedup, srOpenBars, srFillBars, srBenign, srM, srLb,
+        srRej, (int)srRcB, (int)srRcO, (int)srRcF);
+    if( !srOk )
+        *pos = json_appendf(resp, resp_size, *pos,
+            ",\"ride_leg\":%d,\"ride_bar\":%d,\"ride_out\":%d,\"ride_batch\":\"%016llx\",\"ride_stream\":\"%016llx\"",
+            srLeg, srBar, srOut, sr_bits(srA), sr_bits(srB));
+}
+
 static void sr_ULTOSC( const char *json, int endIdx, int optInTimePeriod1, int optInTimePeriod2, int optInTimePeriod3, char *resp, int resp_size, int *pos )
 {
     int srLb = -1, srM = 0, srAvail, srT, srK, srCmp;
@@ -117694,6 +119395,109 @@ static void handle_request(const char *json, char *resp, int resp_size) {
         pos = json_appendf(resp, resp_size, pos, ",\"used_float\":%d", usedFloat);
 #ifndef TA_REF_SERVE
         sr_COSH( json, endIdx, resp, resp_size, &pos );
+#endif /* TA_REF_SERVE */
+        pos = json_appendf(resp, resp_size, pos, "}");
+    }
+    else if ( methodLen == 6 && strncmp(method, "TA_CPR", 6) == 0 ) {
+        int startIdx = json_find_int(json, "startIdx");
+        int endIdx = json_find_int(json, "endIdx");
+        int use_preloaded = json_find_int(json, "use_preloaded");
+        if( use_preloaded && g_refN > 0 ) {
+            memcpy(g_inBuf0, g_refHigh, g_refN * sizeof(double));
+            memcpy(g_inBuf1, g_refLow, g_refN * sizeof(double));
+            memcpy(g_inBuf2, g_refClose, g_refN * sizeof(double));
+        } else {
+            json_find_double_array(json, "inHigh", g_inBuf0, MAX_ARRAY_SIZE);
+            json_find_double_array(json, "inLow", g_inBuf1, MAX_ARRAY_SIZE);
+            json_find_double_array(json, "inClose", g_inBuf2, MAX_ARRAY_SIZE);
+        }
+        int outBegIdx = 0, outNBElement = 0;
+        int bench_iters = json_find_int(json, "iters");
+        if( bench_iters < 1 ) bench_iters = 1;
+        int bench_mode = json_find_int(json, "bench_mode");
+#ifdef TA_REF_SERVE
+        if( bench_mode != 0 ) {
+            snprintf(resp, resp_size, "{\"retCode\":0,\"timing_ns\":0,\"unsupported_mode\":1}");
+            return;
+        }
+#endif /* TA_REF_SERVE */
+        TA_RetCode rc = 0;
+        if( use_preloaded ) {
+            memcpy(g_inBuf0, g_refHigh, g_refN * sizeof(double));
+            memcpy(g_inBuf1, g_refLow, g_refN * sizeof(double));
+            memcpy(g_inBuf2, g_refClose, g_refN * sizeof(double));
+        }
+        long _t0 = 0;
+        for( int _bi = 0; _bi <= bench_iters; _bi++ ) {
+        if( _bi == 1 ) _t0 = get_nanotime();
+        if( bench_mode == 0 )
+        rc = TA_CPR(
+            startIdx, endIdx,
+            g_inBuf0,
+            g_inBuf1,
+            g_inBuf2,
+            &outBegIdx, &outNBElement, g_outBuf0, g_outBuf1, g_outBuf2);
+#ifndef TA_REF_SERVE
+        else if( bench_mode == 1 ) {
+            TA_CPR_Stream *_h = NULL;
+            double _openOut0 = 0;
+            double _openOut1 = 0;
+            double _openOut2 = 0;
+            rc = TA_CPR_Open( &_h, g_inBuf0, g_inBuf1, g_inBuf2, endIdx + 1, &_openOut0, &_openOut1, &_openOut2 );
+            if( _h ) TA_CPR_Close( _h );
+        }
+        else {
+            TA_CPR_Stream *_h = NULL;
+            rc = TA_CPR_OpenAndFill( &_h, g_inBuf0, g_inBuf1, g_inBuf2, endIdx + 1, &outBegIdx, &outNBElement, g_outBuf0, g_outBuf1, g_outBuf2 );
+            if( _h ) TA_CPR_Close( _h );
+        }
+#endif /* TA_REF_SERVE */
+        }
+        long elapsed_ns = (get_nanotime() - _t0) / bench_iters;
+#ifndef TA_REF_SERVE
+        if( json_find_int(json, "want_hash") && !json_find_int(json, "full_output") ) {
+            unsigned long long _oh = fuzz_hash_init();
+            if( rc == TA_SUCCESS && outNBElement > 0 ) {
+                _oh = fuzz_hash_bytes(_oh, g_outBuf0, (unsigned long)outNBElement * sizeof(double));
+                _oh = fuzz_hash_bytes(_oh, g_outBuf1, (unsigned long)outNBElement * sizeof(double));
+                _oh = fuzz_hash_bytes(_oh, g_outBuf2, (unsigned long)outNBElement * sizeof(double));
+            }
+            _oh = fuzz_hash_fin(_oh);
+            int _hp = json_appendf(resp, resp_size, 0, "{\"retCode\":%d,\"outBegIdx\":%d,\"outNBElement\":%d,\"out_hash\":\"%016llx\"", (int)rc, outBegIdx, outNBElement, _oh);
+#ifndef TA_REF_SERVE
+            sr_CPR( json, endIdx, resp, resp_size, &_hp );
+#endif /* TA_REF_SERVE */
+            json_appendf(resp, resp_size, _hp, "}");
+            return;
+        }
+#endif /* TA_REF_SERVE */
+        int usedFloat = 0;
+        if( json_find_int(json, "use_float") ) {
+            for( int _fi = 0; _fi <= endIdx; _fi++ ) g_sinBuf0[_fi] = (float)g_inBuf0[_fi];
+            for( int _fi = 0; _fi <= endIdx; _fi++ ) g_sinBuf1[_fi] = (float)g_inBuf1[_fi];
+            for( int _fi = 0; _fi <= endIdx; _fi++ ) g_sinBuf2[_fi] = (float)g_inBuf2[_fi];
+            rc = TA_S_CPR(
+                startIdx, endIdx,
+                g_sinBuf0,
+                g_sinBuf1,
+                g_sinBuf2,
+                &outBegIdx, &outNBElement, g_outBuf0, g_outBuf1, g_outBuf2);
+            usedFloat = 1;
+        }
+        int pos = json_appendf(resp, resp_size, 0,
+            "{\"retCode\":%d,\"outBegIdx\":%d,\"outNBElement\":%d,\"out_len\":%d,\"timing_ns\":%ld",
+            (int)rc, outBegIdx, outNBElement, (int)MAX_ARRAY_SIZE, elapsed_ns);
+        if( !json_find_int(json, "no_output") ) {
+        pos = json_appendf(resp, resp_size, pos, ",\"outReal\":");
+        pos = json_write_double_array(resp, resp_size, pos, g_outBuf0, outNBElement);
+        pos = json_appendf(resp, resp_size, pos, ",\"outReal1\":");
+        pos = json_write_double_array(resp, resp_size, pos, g_outBuf1, outNBElement);
+        pos = json_appendf(resp, resp_size, pos, ",\"outReal2\":");
+        pos = json_write_double_array(resp, resp_size, pos, g_outBuf2, outNBElement);
+        }
+        pos = json_appendf(resp, resp_size, pos, ",\"used_float\":%d", usedFloat);
+#ifndef TA_REF_SERVE
+        sr_CPR( json, endIdx, resp, resp_size, &pos );
 #endif /* TA_REF_SERVE */
         pos = json_appendf(resp, resp_size, pos, "}");
     }
@@ -129944,6 +131748,92 @@ static void handle_request(const char *json, char *resp, int resp_size) {
 #endif /* TA_REF_SERVE */
         pos = json_appendf(resp, resp_size, pos, "}");
     }
+    else if ( methodLen == 13 && strncmp(method, "TA_ULCER_ROLL", 13) == 0 ) {
+        int startIdx = json_find_int(json, "startIdx");
+        int endIdx = json_find_int(json, "endIdx");
+        int use_preloaded = json_find_int(json, "use_preloaded");
+        if( use_preloaded && g_refN > 0 ) {
+            memcpy(g_inBuf0, g_refClose, g_refN * sizeof(double));
+        } else {
+            json_find_double_array(json, "inReal", g_inBuf0, MAX_ARRAY_SIZE);
+        }
+        int optInTimePeriod = json_find_int(json, "optInTimePeriod");
+        int outBegIdx = 0, outNBElement = 0;
+        int bench_iters = json_find_int(json, "iters");
+        if( bench_iters < 1 ) bench_iters = 1;
+        int bench_mode = json_find_int(json, "bench_mode");
+#ifdef TA_REF_SERVE
+        if( bench_mode != 0 ) {
+            snprintf(resp, resp_size, "{\"retCode\":0,\"timing_ns\":0,\"unsupported_mode\":1}");
+            return;
+        }
+#endif /* TA_REF_SERVE */
+        TA_RetCode rc = 0;
+        if( use_preloaded ) {
+            memcpy(g_inBuf0, g_refClose, g_refN * sizeof(double));
+        }
+        long _t0 = 0;
+        for( int _bi = 0; _bi <= bench_iters; _bi++ ) {
+        if( _bi == 1 ) _t0 = get_nanotime();
+        if( bench_mode == 0 )
+        rc = TA_ULCER_ROLL(
+            startIdx, endIdx,
+            g_inBuf0,
+            optInTimePeriod,
+            &outBegIdx, &outNBElement, g_outBuf0);
+#ifndef TA_REF_SERVE
+        else if( bench_mode == 1 ) {
+            TA_ULCER_ROLL_Stream *_h = NULL;
+            double _openOut0 = 0;
+            rc = TA_ULCER_ROLL_Open( &_h, g_inBuf0, endIdx + 1, optInTimePeriod, &_openOut0 );
+            if( _h ) TA_ULCER_ROLL_Close( _h );
+        }
+        else {
+            TA_ULCER_ROLL_Stream *_h = NULL;
+            rc = TA_ULCER_ROLL_OpenAndFill( &_h, g_inBuf0, endIdx + 1, optInTimePeriod, &outBegIdx, &outNBElement, g_outBuf0 );
+            if( _h ) TA_ULCER_ROLL_Close( _h );
+        }
+#endif /* TA_REF_SERVE */
+        }
+        long elapsed_ns = (get_nanotime() - _t0) / bench_iters;
+#ifndef TA_REF_SERVE
+        if( json_find_int(json, "want_hash") && !json_find_int(json, "full_output") ) {
+            unsigned long long _oh = fuzz_hash_init();
+            if( rc == TA_SUCCESS && outNBElement > 0 ) {
+                _oh = fuzz_hash_bytes(_oh, g_outBuf0, (unsigned long)outNBElement * sizeof(double));
+            }
+            _oh = fuzz_hash_fin(_oh);
+            int _hp = json_appendf(resp, resp_size, 0, "{\"retCode\":%d,\"outBegIdx\":%d,\"outNBElement\":%d,\"out_hash\":\"%016llx\"", (int)rc, outBegIdx, outNBElement, _oh);
+#ifndef TA_REF_SERVE
+            sr_ULCER_ROLL( json, endIdx, optInTimePeriod, resp, resp_size, &_hp );
+#endif /* TA_REF_SERVE */
+            json_appendf(resp, resp_size, _hp, "}");
+            return;
+        }
+#endif /* TA_REF_SERVE */
+        int usedFloat = 0;
+        if( json_find_int(json, "use_float") ) {
+            for( int _fi = 0; _fi <= endIdx; _fi++ ) g_sinBuf0[_fi] = (float)g_inBuf0[_fi];
+            rc = TA_S_ULCER_ROLL(
+                startIdx, endIdx,
+                g_sinBuf0,
+                optInTimePeriod,
+                &outBegIdx, &outNBElement, g_outBuf0);
+            usedFloat = 1;
+        }
+        int pos = json_appendf(resp, resp_size, 0,
+            "{\"retCode\":%d,\"outBegIdx\":%d,\"outNBElement\":%d,\"out_len\":%d,\"timing_ns\":%ld",
+            (int)rc, outBegIdx, outNBElement, (int)MAX_ARRAY_SIZE, elapsed_ns);
+        if( !json_find_int(json, "no_output") ) {
+        pos = json_appendf(resp, resp_size, pos, ",\"outReal\":");
+        pos = json_write_double_array(resp, resp_size, pos, g_outBuf0, outNBElement);
+        }
+        pos = json_appendf(resp, resp_size, pos, ",\"used_float\":%d", usedFloat);
+#ifndef TA_REF_SERVE
+        sr_ULCER_ROLL( json, endIdx, optInTimePeriod, resp, resp_size, &pos );
+#endif /* TA_REF_SERVE */
+        pos = json_appendf(resp, resp_size, pos, "}");
+    }
     else if ( methodLen == 9 && strncmp(method, "TA_ULTOSC", 9) == 0 ) {
         int startIdx = json_find_int(json, "startIdx");
         int endIdx = json_find_int(json, "endIdx");
@@ -131839,6 +133729,11 @@ static void handle_request(const char *json, char *resp, int resp_size) {
         snprintf(resp, resp_size,
             "{\"lookback\":%d}", lookback);
     }
+    else if ( methodLen == 15 && strncmp(method, "TA_CPR_Lookback", 15) == 0 ) {
+        int lookback = TA_CPR_Lookback();
+        snprintf(resp, resp_size,
+            "{\"lookback\":%d}", lookback);
+    }
     else if ( methodLen == 16 && strncmp(method, "TA_CRSI_Lookback", 16) == 0 ) {
         int optInTimePeriod = json_find_int(json, "optInTimePeriod");
         int optInStreakPeriod = json_find_int(json, "optInStreakPeriod");
@@ -132708,6 +134603,12 @@ static void handle_request(const char *json, char *resp, int resp_size) {
         snprintf(resp, resp_size,
             "{\"lookback\":%d}", lookback);
     }
+    else if ( methodLen == 22 && strncmp(method, "TA_ULCER_ROLL_Lookback", 22) == 0 ) {
+        int optInTimePeriod = json_find_int(json, "optInTimePeriod");
+        int lookback = TA_ULCER_ROLL_Lookback(optInTimePeriod);
+        snprintf(resp, resp_size,
+            "{\"lookback\":%d}", lookback);
+    }
     else if ( methodLen == 18 && strncmp(method, "TA_ULTOSC_Lookback", 18) == 0 ) {
         int optInTimePeriod1 = json_find_int(json, "optInTimePeriod1");
         int optInTimePeriod2 = json_find_int(json, "optInTimePeriod2");
@@ -132898,6 +134799,7 @@ static void handle_request(const char *json, char *resp, int resp_size) {
         pos = json_appendf(resp, resp_size, pos, ",\"TA_CORREL\"");
         pos = json_appendf(resp, resp_size, pos, ",\"TA_COS\"");
         pos = json_appendf(resp, resp_size, pos, ",\"TA_COSH\"");
+        pos = json_appendf(resp, resp_size, pos, ",\"TA_CPR\"");
         pos = json_appendf(resp, resp_size, pos, ",\"TA_CRSI\"");
         pos = json_appendf(resp, resp_size, pos, ",\"TA_CTI\"");
         pos = json_appendf(resp, resp_size, pos, ",\"TA_CUMSUM\"");
@@ -133030,6 +134932,7 @@ static void handle_request(const char *json, char *resp, int resp_size) {
         pos = json_appendf(resp, resp_size, pos, ",\"TA_TSF\"");
         pos = json_appendf(resp, resp_size, pos, ",\"TA_TSI\"");
         pos = json_appendf(resp, resp_size, pos, ",\"TA_TYPPRICE\"");
+        pos = json_appendf(resp, resp_size, pos, ",\"TA_ULCER_ROLL\"");
         pos = json_appendf(resp, resp_size, pos, ",\"TA_ULTOSC\"");
         pos = json_appendf(resp, resp_size, pos, ",\"TA_VAR\"");
         pos = json_appendf(resp, resp_size, pos, ",\"TA_VHF\"");
@@ -133063,6 +134966,15 @@ static void handle_request(const char *json, char *resp, int resp_size) {
               snprintf(resp, resp_size, "{\"error\":\"Invalid unstable period id or value\"}");
         }
     }
+#ifndef TA_REF_SERVE
+    else if ( methodLen == 17 && strncmp(method, "set_ema_variation", 17) == 0 ) {
+        int value = json_find_int(json, "value");
+        if( TA_SetEMAVariation((TA_EMAVariation)value) == TA_SUCCESS )
+           snprintf(resp, resp_size, "{\"status\":\"ok\"}");
+        else
+           snprintf(resp, resp_size, "{\"error\":\"Invalid EMA variation\"}");
+    }
+#endif /* TA_REF_SERVE */
     else if ( methodLen == 19 && strncmp(method, "set_candle_settings", 19) == 0 ) {
         int settingType = json_find_int(json, "settingType");
         int rangeType   = json_find_int(json, "rangeType");

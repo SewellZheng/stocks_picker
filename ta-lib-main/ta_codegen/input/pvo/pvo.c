@@ -15,6 +15,7 @@
  *                two running sums, no intermediate buffer, no allocation.
  *                Bit-identical.
  *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
 int pvo_lookback(int optInFastPeriod, int optInSlowPeriod, TA_MAType optInMAType)
@@ -178,9 +179,10 @@ TA_RetCode pvo(int startIdx, int endIdx,
    if( optInMAType == TA_MAType_EMA )
    {
       /* EMA fast path: both recursions in one loop, no buffer. Bit-identical to
-       * the general path only while each EMA is seeded at its OWN lookback and
-       * keeps ema.c's recursion spelling: the fast EMA starts earlier than the
-       * slow one, and a shared seed bar would change every output.
+       * the general path only while each EMA is seeded on the bar TA_EMA seeds
+       * it and keeps ema.c's recursion spelling: under SMA_SEED the fast EMA
+       * starts earlier than the slow one, and a shared seed bar would change
+       * every output.
        */
       double _eFastK, _eSlowK, _eFast, _eSlow, _eX;
       double _eFastBeta, _eSlowBeta;
@@ -209,19 +211,37 @@ TA_RetCode pvo(int startIdx, int endIdx,
          _eSlowStart = startIdx;
       _eSlowToday = _eSlowStart - ema_lookback( optInSlowPeriod );
 
-      _eFast = 0.0;
-      for( _eN = 0; _eN < optInFastPeriod; _eN++ )
-         _eFast += inVolume[_eFastToday++];
-      _eFast = _eFast / optInFastPeriod;
-      while( _eFastToday <= _eSlowStart )
-         _eFast = _eFastK * inVolume[_eFastToday++] + _eFastBeta * _eFast;
+      /* The first-bar seed: both EMA start on inVolume[0], as each does in
+       * the general path, so the two stay bit-identical.
+       */
+      if( TA_GetEMAVariation() == TA_EMAVariation_FIRST_BAR_SEED )
+      {
+         _eFast = inVolume[0];
+         _eSlow = inVolume[0];
+         _eToday = 1;
+         while( _eToday <= _eSlowStart )
+         {
+            _eX = inVolume[_eToday++];
+            _eFast = _eFastK * _eX + _eFastBeta * _eFast;
+            _eSlow = _eSlowK * _eX + _eSlowBeta * _eSlow;
+         }
+      }
+      else
+      {
+         _eFast = 0.0;
+         for( _eN = 0; _eN < optInFastPeriod; _eN++ )
+            _eFast += inVolume[_eFastToday++];
+         _eFast = _eFast / optInFastPeriod;
+         while( _eFastToday <= _eSlowStart )
+            _eFast = _eFastK * inVolume[_eFastToday++] + _eFastBeta * _eFast;
 
-      _eSlow = 0.0;
-      for( _eN = 0; _eN < optInSlowPeriod; _eN++ )
-         _eSlow += inVolume[_eSlowToday++];
-      _eSlow = _eSlow / optInSlowPeriod;
-      while( _eSlowToday <= _eSlowStart )
-         _eSlow = _eSlowK * inVolume[_eSlowToday++] + _eSlowBeta * _eSlow;
+         _eSlow = 0.0;
+         for( _eN = 0; _eN < optInSlowPeriod; _eN++ )
+            _eSlow += inVolume[_eSlowToday++];
+         _eSlow = _eSlow / optInSlowPeriod;
+         while( _eSlowToday <= _eSlowStart )
+            _eSlow = _eSlowK * inVolume[_eSlowToday++] + _eSlowBeta * _eSlow;
+      }
 
       _eOutIdx = 0;
       if( !TA_IS_ZERO(_eSlow) )

@@ -232,22 +232,16 @@ pub(crate) fn opt_param_type(t: &ParamType) -> String {
     }
 }
 
-/// Build the `TA_MAType_*` → qualified-member map the [`ExprEmitter::var`] hook
-/// uses to render `optInMAType == TA_MAType_SMA` comparisons in the batch
-/// functions. Derived from the `MAType` enum in `enums.yaml`, so a new
-/// `TA_MAType_X` row needs no generator edit.
+/// Build the map from every `enums.yaml` constant (`TA_MAType_SMA`) to its
+/// qualified member that the [`ExprEmitter::var`] hook uses for
+/// `optInMAType == TA_MAType_SMA` and setting comparisons.
 pub(crate) fn build_matype_map(
     enums: &HashMap<String, EnumDef>,
 ) -> std::collections::HashMap<String, String> {
     enums
-        .get("MAType")
-        .map(|e| {
-            e.variants
-                .iter()
-                .map(|v| (v.c_name.clone(), format!("{}::{}", e.name, v.name)))
-                .collect()
-        })
-        .unwrap_or_default()
+        .values()
+        .flat_map(|e| e.variants.iter().map(move |v| (v.c_name.clone(), e.member_path(&v.name, crate::ir::Lang::Rust))))
+        .collect()
 }
 
 impl RustRenderCtx {
@@ -1898,14 +1892,14 @@ pub(crate) fn gen_opt_param_validation_with(
                     e.variants
                         .iter()
                         .find(|v| f64::from(v.value) == default)
-                        .map(|v| v.name.clone())
+                        .map(|v| e.member_path(&v.name, crate::ir::Lang::Rust))
                 });
                 if let Some(resolved) = resolved {
                     out.push_str(&format!(
-                        "{pad}if {name} == {enum_name}::{} {{\n",
-                        def_variant.name
+                        "{pad}if {name} == {} {{\n",
+                        enums[enum_name].member_path(&def_variant.name, crate::ir::Lang::Rust)
                     ));
-                    out.push_str(&format!("{pad}    {name} = {enum_name}::{resolved};\n"));
+                    out.push_str(&format!("{pad}    {name} = {resolved};\n"));
                     out.push_str(&format!("{pad}}}\n"));
                 }
             }
@@ -4168,8 +4162,8 @@ pub fn render_statement(
 /// switch subject is the enum itself; it used to be the bare value, which is all
 /// an `i32` subject could match against.
 fn render_switch_label(label: &str, enums: &HashMap<String, EnumDef>) -> String {
-    if let Some((enum_name, variant)) = lookup_variant(label, enums) {
-        format!("{enum_name}::{}", variant.name)
+    if let Some((def, variant)) = lookup_variant(label, enums) {
+        def.member_path(&variant.name, crate::ir::Lang::Rust)
     } else {
         label.to_string()
     }
@@ -5498,6 +5492,7 @@ fn render_func_call(
                 let [c] = args else { panic!("UNLIKELY takes one condition") };
                 format!("({})", render_expr(c, ctx, opt_real_params, registry, helpers))
             }
+            SpecialBuiltin::EmaVariation => "self.ema_variation".to_string(),
             SpecialBuiltin::UnstablePeriod | SpecialBuiltin::UnstableAuto => {
                 if let Some(Expr::Var(func_name)) = args.first() {
                     let base = func_name

@@ -116,6 +116,25 @@ pub(crate) fn ma_pseudo_member_doc(variant: &str) -> Option<&'static str> {
     }
 }
 
+/// What `EMAVariation` selects, for every backend's doc comment on the type.
+pub(crate) const EMA_VARIATION_DOC: &str =
+    "How the EMA family is seeded: a setting, not a parameter, and no lookback \
+     depends on it.";
+
+/// The doc of one `EMAVariation` member. A member with no entry fails generation.
+#[must_use]
+pub(crate) fn ema_variation_member_doc(variant: &str) -> &'static str {
+    match variant {
+        "SMA_SEED" => "The default: each stage starts from the simple average of its first period inputs.",
+        "FIRST_BAR_SEED" => {
+            "Each stage fed by the input starts from the first value of the series in the \
+             caller's array, and each later stage from the first value the stage before it \
+             publishes: TA-Lib's MetaStock mode up to 0.7.1."
+        }
+        other => panic!("EMAVariation member {other} has no doc"),
+    }
+}
+
 /// The enum types some function declares an optional parameter with.
 ///
 /// Those are the only enums that get generated limit constants, because they are
@@ -269,19 +288,19 @@ pub(crate) fn enum_value_bounds(
     enum_value_bounds_of(enums.get(enum_name)?)
 }
 
-/// `Type.MEMBER` for `value`, when the enum declares a member with that value.
-///
-/// Java and C# spell a qualified enum member identically, so both render from
-/// here. They differ only in the fallback for a value no member carries: C# can
-/// cast, Java cannot — hence `Option` rather than a shared default.
+/// The qualified member for `value` in `lang`, when the enum declares a member
+/// with that value. The backends differ in the fallback for a value no member
+/// carries: C# can cast, Java cannot — hence `Option` rather than a shared default.
 #[must_use]
 pub(crate) fn enum_member_literal(
     enums: &HashMap<String, EnumDef>,
     enum_name: &str,
     value: i32,
+    lang: crate::ir::Lang,
 ) -> Option<String> {
-    let v = enums.get(enum_name)?.variants.iter().find(|v| v.value == value)?;
-    Some(format!("{enum_name}.{}", v.name))
+    let e = enums.get(enum_name)?;
+    let v = e.variants.iter().find(|v| v.value == value)?;
+    Some(e.member_path(&v.name, lang))
 }
 
 /// The candlestick helper functions (`ta_candlerange`, `ta_candleaverage`) whose

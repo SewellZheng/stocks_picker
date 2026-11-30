@@ -13,6 +13,7 @@
  *  082326 MF,CC  Fix #253. Test the smoothed range exactly instead of against
  *                the fixed TA_IS_ZERO band, which zeroed the oscillator for
  *                any instrument quoted small enough to fall under it.
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
    /**
@@ -192,10 +193,10 @@
        * (streaming.rs:2076) and SMI has two, the numerator and the denominator,
        * which must be smoothed separately before they are divided.
        *
-       * Each of the three stages seeds the way ema.c does -- a simple average of
-       * that stage's first 'period' inputs -- so the result is bit-identical to
-       * TA_MAX + TA_MIN followed by four TA_EMA calls. The stage boundaries below
-       * are the callee LOOKBACKS, not (period-1), so that a warm
+       * Each of the three stages seeds the way ema.c does -- by default a simple
+       * average of that stage's first 'period' inputs -- so the result is
+       * bit-identical to TA_MAX + TA_MIN followed by four TA_EMA calls. The stage
+       * boundaries below are the callee LOOKBACKS, not (period-1), so that a warm
        * TA_SetUnstablePeriod(TA_FUNC_UNST_EMA) folds in: each stage then seeds
        * from the values its predecessor would have published, exactly as the
        * composed form does. The seed sums accumulate from 0.0 in production
@@ -233,109 +234,189 @@
       lowest = 0.0;
       highestIdx = -1;
       lowestIdx = -1;
-      /* The first bar carrying a full high/low window. */
-      trailingIdx = startIdx - lookbackTotal;
-      today = trailingIdx + (optInTimePeriod - 1);
-      nBar = 0;
-      /* Warm-up. Runs through startIdx inclusive: the last pass here is the one
-       * that completes the signal seed, so it produces the first output pair.
+      /* The first-bar seed does not move with startIdx: the slow EMA starts on
+       * the first full window, each later stage on its feeder's value where the
+       * default seeds it.
        */
-      while( today <= startIdx ) {
-         /* Set the lowest low */
-         tmp = inLow[today];
-         if( lowestIdx < trailingIdx ) {
-            lowestIdx = trailingIdx;
-            lowest = inLow[lowestIdx];
-            i = lowestIdx;
-            while( ++i <= today ) {
-               tmp = inLow[i];
-               if( tmp < lowest ) {
-                  lowestIdx = i;
-                  lowest = tmp;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         trailingIdx = 0;
+         today = optInTimePeriod - 1;
+         nBar = 0;
+         while( today <= startIdx ) {
+            /* Set the lowest low */
+            tmp = inLow[today];
+            if( lowestIdx < trailingIdx ) {
+               lowestIdx = trailingIdx;
+               lowest = inLow[lowestIdx];
+               i = lowestIdx;
+               while( ++i <= today ) {
+                  tmp = inLow[i];
+                  if( tmp < lowest ) {
+                     lowestIdx = i;
+                     lowest = tmp;
+                  }
+               }
+            } else if( tmp <= lowest ) {
+               lowestIdx = today;
+               lowest = tmp;
+            }
+            /* Set the highest high */
+            tmp = inHigh[today];
+            if( highestIdx < trailingIdx ) {
+               highestIdx = trailingIdx;
+               highest = inHigh[highestIdx];
+               i = highestIdx;
+               while( ++i <= today ) {
+                  tmp = inHigh[i];
+                  if( tmp > highest ) {
+                     highestIdx = i;
+                     highest = tmp;
+                  }
+               }
+            } else if( tmp >= highest ) {
+               highestIdx = today;
+               highest = tmp;
+            }
+            den = highest - lowest;
+            num = inClose[today] - (highest + lowest) * 0.5;
+            if( nBar == 0 ) {
+               emaSlowNum = num;
+               emaSlowDen = den;
+            } else {
+               emaSlowNum = Math.fma(betaSlow, emaSlowNum, kSlow * num);
+               emaSlowDen = Math.fma(betaSlow, emaSlowDen, kSlow * den);
+            }
+            if( nBar >= startIdx - lookbackTotal + lookbackSlow ) {
+               if( nBar == startIdx - lookbackTotal + lookbackSlow ) {
+                  emaFastNum = emaSlowNum;
+                  emaFastDen = emaSlowDen;
+               } else {
+                  emaFastNum = Math.fma(betaFast, emaFastNum, kFast * emaSlowNum);
+                  emaFastDen = Math.fma(betaFast, emaFastDen, kFast * emaSlowDen);
                }
             }
-         } else if( tmp <= lowest ) {
-            lowestIdx = today;
-            lowest = tmp;
-         }
-         /* Set the highest high */
-         tmp = inHigh[today];
-         if( highestIdx < trailingIdx ) {
-            highestIdx = trailingIdx;
-            highest = inHigh[highestIdx];
-            i = highestIdx;
-            while( ++i <= today ) {
-               tmp = inHigh[i];
-               if( tmp > highest ) {
-                  highestIdx = i;
-                  highest = tmp;
+            if( nBar >= startIdx - lookbackTotal + lookbackSlow + lookbackFast ) {
+               halfDen = 0.5 * emaFastDen;
+               if( halfDen > 0.0 ) {
+                  smiValue = 100.0 * emaFastNum / halfDen;
+               } else {
+                  smiValue = 0.0;
+               }
+               if( nBar == startIdx - lookbackTotal + lookbackSlow + lookbackFast ) {
+                  prevSignal = smiValue;
+               } else {
+                  prevSignal = Math.fma(betaSignal, prevSignal, kSignal * smiValue);
                }
             }
-         } else if( tmp >= highest ) {
-            highestIdx = today;
-            highest = tmp;
+            nBar = nBar + 1;
+            trailingIdx = trailingIdx + 1;
+            today = today + 1;
          }
-         den = highest - lowest;
-         num = inClose[today] - (highest + lowest) * 0.5;
-         /* Stage 1: the slow EMA, over the raw momentum. */
-         if( nBar < optInSlowPeriod ) {
-            sumSlowNum = sumSlowNum + num;
-            sumSlowDen = sumSlowDen + den;
-            if( nBar == optInSlowPeriod - 1 ) {
-               emaSlowNum = sumSlowNum / optInSlowPeriod;
-               emaSlowDen = sumSlowDen / optInSlowPeriod;
-            }
-         } else {
-            emaSlowNum = Math.fma(betaSlow, emaSlowNum, kSlow * num);
-            emaSlowDen = Math.fma(betaSlow, emaSlowDen, kSlow * den);
-         }
-         /* Stage 2: the fast EMA, over what stage 1 publishes.
-          *
-          * The stage counters are compared BEFORE they are subtracted, never
-          * after. Writing this as `nFast = nBar - lookbackSlow; if( nFast >= 0 )`
-          * is correct in C, where the counters are signed, and broken everywhere
-          * else: the Rust backend renders them as `usize`, so the subtraction
-          * underflows for the first lookbackSlow bars -- a panic in a debug build
-          * and a wrap in release. It would also be invisible to the cross-language
-          * gate, which runs release servers at unstable period 0, where the branch
-          * the wrap wrongly takes happens to be a no-op because both accumulators
-          * are still 0.0.
+      } else {
+         /* The first bar carrying a full high/low window. */
+         trailingIdx = startIdx - lookbackTotal;
+         today = trailingIdx + (optInTimePeriod - 1);
+         nBar = 0;
+         /* Warm-up. Runs through startIdx inclusive: the last pass here is the one
+          * that completes the signal seed, so it produces the first output pair.
           */
-         if( nBar >= lookbackSlow ) {
-            nFast = nBar - lookbackSlow;
-            if( nFast < optInFastPeriod ) {
-               sumFastNum = sumFastNum + emaSlowNum;
-               sumFastDen = sumFastDen + emaSlowDen;
-               if( nFast == optInFastPeriod - 1 ) {
-                  emaFastNum = sumFastNum / optInFastPeriod;
-                  emaFastDen = sumFastDen / optInFastPeriod;
+         while( today <= startIdx ) {
+            /* Set the lowest low */
+            tmp = inLow[today];
+            if( lowestIdx < trailingIdx ) {
+               lowestIdx = trailingIdx;
+               lowest = inLow[lowestIdx];
+               i = lowestIdx;
+               while( ++i <= today ) {
+                  tmp = inLow[i];
+                  if( tmp < lowest ) {
+                     lowestIdx = i;
+                     lowest = tmp;
+                  }
+               }
+            } else if( tmp <= lowest ) {
+               lowestIdx = today;
+               lowest = tmp;
+            }
+            /* Set the highest high */
+            tmp = inHigh[today];
+            if( highestIdx < trailingIdx ) {
+               highestIdx = trailingIdx;
+               highest = inHigh[highestIdx];
+               i = highestIdx;
+               while( ++i <= today ) {
+                  tmp = inHigh[i];
+                  if( tmp > highest ) {
+                     highestIdx = i;
+                     highest = tmp;
+                  }
+               }
+            } else if( tmp >= highest ) {
+               highestIdx = today;
+               highest = tmp;
+            }
+            den = highest - lowest;
+            num = inClose[today] - (highest + lowest) * 0.5;
+            /* Stage 1: the slow EMA, over the raw momentum. */
+            if( nBar < optInSlowPeriod ) {
+               sumSlowNum = sumSlowNum + num;
+               sumSlowDen = sumSlowDen + den;
+               if( nBar == optInSlowPeriod - 1 ) {
+                  emaSlowNum = sumSlowNum / optInSlowPeriod;
+                  emaSlowDen = sumSlowDen / optInSlowPeriod;
                }
             } else {
-               emaFastNum = Math.fma(betaFast, emaFastNum, kFast * emaSlowNum);
-               emaFastDen = Math.fma(betaFast, emaFastDen, kFast * emaSlowDen);
+               emaSlowNum = Math.fma(betaSlow, emaSlowNum, kSlow * num);
+               emaSlowDen = Math.fma(betaSlow, emaSlowDen, kSlow * den);
             }
-         }
-         /* Stage 3: the SMI line, then the signal EMA over it. */
-         if( nBar >= lookbackSlow + lookbackFast ) {
-            nSignal = nBar - lookbackSlow - lookbackFast;
-            halfDen = 0.5 * emaFastDen;
-            if( halfDen > 0.0 ) {
-               smiValue = 100.0 * emaFastNum / halfDen;
-            } else {
-               smiValue = 0.0;
-            }
-            if( nSignal < optInSignalPeriod ) {
-               sumSignal = sumSignal + smiValue;
-               if( nSignal == optInSignalPeriod - 1 ) {
-                  prevSignal = sumSignal / optInSignalPeriod;
+            /* Stage 2: the fast EMA, over what stage 1 publishes.
+             *
+             * The stage counters are compared BEFORE they are subtracted, never
+             * after. Writing this as `nFast = nBar - lookbackSlow; if( nFast >= 0 )`
+             * is correct in C, where the counters are signed, and broken everywhere
+             * else: the Rust backend renders them as `usize`, so the subtraction
+             * underflows for the first lookbackSlow bars -- a panic in a debug build
+             * and a wrap in release. It would also be invisible to the cross-language
+             * gate, which runs release servers at unstable period 0, where the branch
+             * the wrap wrongly takes happens to be a no-op because both accumulators
+             * are still 0.0.
+             */
+            if( nBar >= lookbackSlow ) {
+               nFast = nBar - lookbackSlow;
+               if( nFast < optInFastPeriod ) {
+                  sumFastNum = sumFastNum + emaSlowNum;
+                  sumFastDen = sumFastDen + emaSlowDen;
+                  if( nFast == optInFastPeriod - 1 ) {
+                     emaFastNum = sumFastNum / optInFastPeriod;
+                     emaFastDen = sumFastDen / optInFastPeriod;
+                  }
+               } else {
+                  emaFastNum = Math.fma(betaFast, emaFastNum, kFast * emaSlowNum);
+                  emaFastDen = Math.fma(betaFast, emaFastDen, kFast * emaSlowDen);
                }
-            } else {
-               prevSignal = Math.fma(betaSignal, prevSignal, kSignal * smiValue);
             }
+            /* Stage 3: the SMI line, then the signal EMA over it. */
+            if( nBar >= lookbackSlow + lookbackFast ) {
+               nSignal = nBar - lookbackSlow - lookbackFast;
+               halfDen = 0.5 * emaFastDen;
+               if( halfDen > 0.0 ) {
+                  smiValue = 100.0 * emaFastNum / halfDen;
+               } else {
+                  smiValue = 0.0;
+               }
+               if( nSignal < optInSignalPeriod ) {
+                  sumSignal = sumSignal + smiValue;
+                  if( nSignal == optInSignalPeriod - 1 ) {
+                     prevSignal = sumSignal / optInSignalPeriod;
+                  }
+               } else {
+                  prevSignal = Math.fma(betaSignal, prevSignal, kSignal * smiValue);
+               }
+            }
+            nBar = nBar + 1;
+            trailingIdx = trailingIdx + 1;
+            today = today + 1;
          }
-         nBar = nBar + 1;
-         trailingIdx = trailingIdx + 1;
-         today = today + 1;
       }
       outSMI[0] = smiValue;
       outSMISignal[0] = prevSignal;
@@ -529,89 +610,163 @@
       lowest = 0.0;
       highestIdx = -1;
       lowestIdx = -1;
-      trailingIdx = startIdx - lookbackTotal;
-      today = trailingIdx + (optInTimePeriod - 1);
-      nBar = 0;
-      while( today <= startIdx ) {
-         tmp = (double)inLow[today];
-         if( lowestIdx < trailingIdx ) {
-            lowestIdx = trailingIdx;
-            lowest = (double)inLow[lowestIdx];
-            i = lowestIdx;
-            while( ++i <= today ) {
-               tmp = (double)inLow[i];
-               if( tmp < lowest ) {
-                  lowestIdx = i;
-                  lowest = tmp;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         trailingIdx = 0;
+         today = optInTimePeriod - 1;
+         nBar = 0;
+         while( today <= startIdx ) {
+            tmp = (double)inLow[today];
+            if( lowestIdx < trailingIdx ) {
+               lowestIdx = trailingIdx;
+               lowest = (double)inLow[lowestIdx];
+               i = lowestIdx;
+               while( ++i <= today ) {
+                  tmp = (double)inLow[i];
+                  if( tmp < lowest ) {
+                     lowestIdx = i;
+                     lowest = tmp;
+                  }
+               }
+            } else if( tmp <= lowest ) {
+               lowestIdx = today;
+               lowest = tmp;
+            }
+            tmp = (double)inHigh[today];
+            if( highestIdx < trailingIdx ) {
+               highestIdx = trailingIdx;
+               highest = (double)inHigh[highestIdx];
+               i = highestIdx;
+               while( ++i <= today ) {
+                  tmp = (double)inHigh[i];
+                  if( tmp > highest ) {
+                     highestIdx = i;
+                     highest = tmp;
+                  }
+               }
+            } else if( tmp >= highest ) {
+               highestIdx = today;
+               highest = tmp;
+            }
+            den = highest - lowest;
+            num = (double)inClose[today] - (highest + lowest) * 0.5;
+            if( nBar == 0 ) {
+               emaSlowNum = num;
+               emaSlowDen = den;
+            } else {
+               emaSlowNum = Math.fma(betaSlow, emaSlowNum, kSlow * num);
+               emaSlowDen = Math.fma(betaSlow, emaSlowDen, kSlow * den);
+            }
+            if( nBar >= startIdx - lookbackTotal + lookbackSlow ) {
+               if( nBar == startIdx - lookbackTotal + lookbackSlow ) {
+                  emaFastNum = emaSlowNum;
+                  emaFastDen = emaSlowDen;
+               } else {
+                  emaFastNum = Math.fma(betaFast, emaFastNum, kFast * emaSlowNum);
+                  emaFastDen = Math.fma(betaFast, emaFastDen, kFast * emaSlowDen);
                }
             }
-         } else if( tmp <= lowest ) {
-            lowestIdx = today;
-            lowest = tmp;
-         }
-         tmp = (double)inHigh[today];
-         if( highestIdx < trailingIdx ) {
-            highestIdx = trailingIdx;
-            highest = (double)inHigh[highestIdx];
-            i = highestIdx;
-            while( ++i <= today ) {
-               tmp = (double)inHigh[i];
-               if( tmp > highest ) {
-                  highestIdx = i;
-                  highest = tmp;
+            if( nBar >= startIdx - lookbackTotal + lookbackSlow + lookbackFast ) {
+               halfDen = 0.5 * emaFastDen;
+               if( halfDen > 0.0 ) {
+                  smiValue = 100.0 * emaFastNum / halfDen;
+               } else {
+                  smiValue = 0.0;
+               }
+               if( nBar == startIdx - lookbackTotal + lookbackSlow + lookbackFast ) {
+                  prevSignal = smiValue;
+               } else {
+                  prevSignal = Math.fma(betaSignal, prevSignal, kSignal * smiValue);
                }
             }
-         } else if( tmp >= highest ) {
-            highestIdx = today;
-            highest = tmp;
+            nBar = nBar + 1;
+            trailingIdx = trailingIdx + 1;
+            today = today + 1;
          }
-         den = highest - lowest;
-         num = (double)inClose[today] - (highest + lowest) * 0.5;
-         if( nBar < optInSlowPeriod ) {
-            sumSlowNum = sumSlowNum + num;
-            sumSlowDen = sumSlowDen + den;
-            if( nBar == optInSlowPeriod - 1 ) {
-               emaSlowNum = sumSlowNum / optInSlowPeriod;
-               emaSlowDen = sumSlowDen / optInSlowPeriod;
+      } else {
+         trailingIdx = startIdx - lookbackTotal;
+         today = trailingIdx + (optInTimePeriod - 1);
+         nBar = 0;
+         while( today <= startIdx ) {
+            tmp = (double)inLow[today];
+            if( lowestIdx < trailingIdx ) {
+               lowestIdx = trailingIdx;
+               lowest = (double)inLow[lowestIdx];
+               i = lowestIdx;
+               while( ++i <= today ) {
+                  tmp = (double)inLow[i];
+                  if( tmp < lowest ) {
+                     lowestIdx = i;
+                     lowest = tmp;
+                  }
+               }
+            } else if( tmp <= lowest ) {
+               lowestIdx = today;
+               lowest = tmp;
             }
-         } else {
-            emaSlowNum = Math.fma(betaSlow, emaSlowNum, kSlow * num);
-            emaSlowDen = Math.fma(betaSlow, emaSlowDen, kSlow * den);
-         }
-         if( nBar >= lookbackSlow ) {
-            nFast = nBar - lookbackSlow;
-            if( nFast < optInFastPeriod ) {
-               sumFastNum = sumFastNum + emaSlowNum;
-               sumFastDen = sumFastDen + emaSlowDen;
-               if( nFast == optInFastPeriod - 1 ) {
-                  emaFastNum = sumFastNum / optInFastPeriod;
-                  emaFastDen = sumFastDen / optInFastPeriod;
+            tmp = (double)inHigh[today];
+            if( highestIdx < trailingIdx ) {
+               highestIdx = trailingIdx;
+               highest = (double)inHigh[highestIdx];
+               i = highestIdx;
+               while( ++i <= today ) {
+                  tmp = (double)inHigh[i];
+                  if( tmp > highest ) {
+                     highestIdx = i;
+                     highest = tmp;
+                  }
+               }
+            } else if( tmp >= highest ) {
+               highestIdx = today;
+               highest = tmp;
+            }
+            den = highest - lowest;
+            num = (double)inClose[today] - (highest + lowest) * 0.5;
+            if( nBar < optInSlowPeriod ) {
+               sumSlowNum = sumSlowNum + num;
+               sumSlowDen = sumSlowDen + den;
+               if( nBar == optInSlowPeriod - 1 ) {
+                  emaSlowNum = sumSlowNum / optInSlowPeriod;
+                  emaSlowDen = sumSlowDen / optInSlowPeriod;
                }
             } else {
-               emaFastNum = Math.fma(betaFast, emaFastNum, kFast * emaSlowNum);
-               emaFastDen = Math.fma(betaFast, emaFastDen, kFast * emaSlowDen);
+               emaSlowNum = Math.fma(betaSlow, emaSlowNum, kSlow * num);
+               emaSlowDen = Math.fma(betaSlow, emaSlowDen, kSlow * den);
             }
-         }
-         if( nBar >= lookbackSlow + lookbackFast ) {
-            nSignal = nBar - lookbackSlow - lookbackFast;
-            halfDen = 0.5 * emaFastDen;
-            if( halfDen > 0.0 ) {
-               smiValue = 100.0 * emaFastNum / halfDen;
-            } else {
-               smiValue = 0.0;
-            }
-            if( nSignal < optInSignalPeriod ) {
-               sumSignal = sumSignal + smiValue;
-               if( nSignal == optInSignalPeriod - 1 ) {
-                  prevSignal = sumSignal / optInSignalPeriod;
+            if( nBar >= lookbackSlow ) {
+               nFast = nBar - lookbackSlow;
+               if( nFast < optInFastPeriod ) {
+                  sumFastNum = sumFastNum + emaSlowNum;
+                  sumFastDen = sumFastDen + emaSlowDen;
+                  if( nFast == optInFastPeriod - 1 ) {
+                     emaFastNum = sumFastNum / optInFastPeriod;
+                     emaFastDen = sumFastDen / optInFastPeriod;
+                  }
+               } else {
+                  emaFastNum = Math.fma(betaFast, emaFastNum, kFast * emaSlowNum);
+                  emaFastDen = Math.fma(betaFast, emaFastDen, kFast * emaSlowDen);
                }
-            } else {
-               prevSignal = Math.fma(betaSignal, prevSignal, kSignal * smiValue);
             }
+            if( nBar >= lookbackSlow + lookbackFast ) {
+               nSignal = nBar - lookbackSlow - lookbackFast;
+               halfDen = 0.5 * emaFastDen;
+               if( halfDen > 0.0 ) {
+                  smiValue = 100.0 * emaFastNum / halfDen;
+               } else {
+                  smiValue = 0.0;
+               }
+               if( nSignal < optInSignalPeriod ) {
+                  sumSignal = sumSignal + smiValue;
+                  if( nSignal == optInSignalPeriod - 1 ) {
+                     prevSignal = sumSignal / optInSignalPeriod;
+                  }
+               } else {
+                  prevSignal = Math.fma(betaSignal, prevSignal, kSignal * smiValue);
+               }
+            }
+            nBar = nBar + 1;
+            trailingIdx = trailingIdx + 1;
+            today = today + 1;
          }
-         nBar = nBar + 1;
-         trailingIdx = trailingIdx + 1;
-         today = today + 1;
       }
       outSMI[0] = smiValue;
       outSMISignal[0] = prevSignal;
@@ -687,7 +842,7 @@
     * <p><b>Notes</b>
     * <ul>
     * <li>A window whose bars are all flat (every high equal to its low) leaves both the numerator and the denominator at zero. Rather than divide, SMI emits 0 there, its neutral value, as CCI and IMI emit theirs. Some implementations divide unguarded and return a non-finite value.</li>
-    * <li>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, so the first published values converge toward an unlimited-history result rather than reproducing it exactly. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up. Implementations seeding from a single first sample — Tulip and TradingView among them — differ over the transient and agree once it decays.</li>
+    * <li>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, so the first published values converge toward an unlimited-history result rather than reproducing it exactly. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up. Implementations seeding from a single first sample — Tulip among them — differ over the transient and agree once it decays. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, each is seeded with the first value it is fed instead.</li>
     * <li>One output range covers both outputs, so the SMI values consumed by the signal line's own warm-up are not published.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
@@ -780,7 +935,7 @@
     * <p><b>Notes</b>
     * <ul>
     * <li>A window whose bars are all flat (every high equal to its low) leaves both the numerator and the denominator at zero. Rather than divide, SMI emits 0 there, its neutral value, as CCI and IMI emit theirs. Some implementations divide unguarded and return a non-finite value.</li>
-    * <li>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, so the first published values converge toward an unlimited-history result rather than reproducing it exactly. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up. Implementations seeding from a single first sample — Tulip and TradingView among them — differ over the transient and agree once it decays.</li>
+    * <li>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, so the first published values converge toward an unlimited-history result rather than reproducing it exactly. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up. Implementations seeding from a single first sample — Tulip among them — differ over the transient and agree once it decays. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, each is seeded with the first value it is fed instead.</li>
     * <li>One output range covers both outputs, so the SMI values consumed by the signal line's own warm-up are not published.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
@@ -1327,10 +1482,10 @@
        * (streaming.rs:2076) and SMI has two, the numerator and the denominator,
        * which must be smoothed separately before they are divided.
        *
-       * Each of the three stages seeds the way ema.c does -- a simple average of
-       * that stage's first 'period' inputs -- so the result is bit-identical to
-       * TA_MAX + TA_MIN followed by four TA_EMA calls. The stage boundaries below
-       * are the callee LOOKBACKS, not (period-1), so that a warm
+       * Each of the three stages seeds the way ema.c does -- by default a simple
+       * average of that stage's first 'period' inputs -- so the result is
+       * bit-identical to TA_MAX + TA_MIN followed by four TA_EMA calls. The stage
+       * boundaries below are the callee LOOKBACKS, not (period-1), so that a warm
        * TA_SetUnstablePeriod(TA_FUNC_UNST_EMA) folds in: each stage then seeds
        * from the values its predecessor would have published, exactly as the
        * composed form does. The seed sums accumulate from 0.0 in production
@@ -1368,109 +1523,189 @@
       lowest = 0.0;
       highestIdx = -1;
       lowestIdx = -1;
-      /* The first bar carrying a full high/low window. */
-      trailingIdx = startIdx - lookbackTotal;
-      today = trailingIdx + (optInTimePeriod - 1);
-      nBar = 0;
-      /* Warm-up. Runs through startIdx inclusive: the last pass here is the one
-       * that completes the signal seed, so it produces the first output pair.
+      /* The first-bar seed does not move with startIdx: the slow EMA starts on
+       * the first full window, each later stage on its feeder's value where the
+       * default seeds it.
        */
-      while( today <= startIdx ) {
-         /* Set the lowest low */
-         tmp = inLow[today];
-         if( lowestIdx < trailingIdx ) {
-            lowestIdx = trailingIdx;
-            lowest = inLow[lowestIdx];
-            i = lowestIdx;
-            while( ++i <= today ) {
-               tmp = inLow[i];
-               if( tmp < lowest ) {
-                  lowestIdx = i;
-                  lowest = tmp;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         trailingIdx = 0;
+         today = optInTimePeriod - 1;
+         nBar = 0;
+         while( today <= startIdx ) {
+            /* Set the lowest low */
+            tmp = inLow[today];
+            if( lowestIdx < trailingIdx ) {
+               lowestIdx = trailingIdx;
+               lowest = inLow[lowestIdx];
+               i = lowestIdx;
+               while( ++i <= today ) {
+                  tmp = inLow[i];
+                  if( tmp < lowest ) {
+                     lowestIdx = i;
+                     lowest = tmp;
+                  }
+               }
+            } else if( tmp <= lowest ) {
+               lowestIdx = today;
+               lowest = tmp;
+            }
+            /* Set the highest high */
+            tmp = inHigh[today];
+            if( highestIdx < trailingIdx ) {
+               highestIdx = trailingIdx;
+               highest = inHigh[highestIdx];
+               i = highestIdx;
+               while( ++i <= today ) {
+                  tmp = inHigh[i];
+                  if( tmp > highest ) {
+                     highestIdx = i;
+                     highest = tmp;
+                  }
+               }
+            } else if( tmp >= highest ) {
+               highestIdx = today;
+               highest = tmp;
+            }
+            den = highest - lowest;
+            num = inClose[today] - (highest + lowest) * 0.5;
+            if( nBar == 0 ) {
+               emaSlowNum = num;
+               emaSlowDen = den;
+            } else {
+               emaSlowNum = Math.fma(betaSlow, emaSlowNum, kSlow * num);
+               emaSlowDen = Math.fma(betaSlow, emaSlowDen, kSlow * den);
+            }
+            if( nBar >= startIdx - lookbackTotal + lookbackSlow ) {
+               if( nBar == startIdx - lookbackTotal + lookbackSlow ) {
+                  emaFastNum = emaSlowNum;
+                  emaFastDen = emaSlowDen;
+               } else {
+                  emaFastNum = Math.fma(betaFast, emaFastNum, kFast * emaSlowNum);
+                  emaFastDen = Math.fma(betaFast, emaFastDen, kFast * emaSlowDen);
                }
             }
-         } else if( tmp <= lowest ) {
-            lowestIdx = today;
-            lowest = tmp;
-         }
-         /* Set the highest high */
-         tmp = inHigh[today];
-         if( highestIdx < trailingIdx ) {
-            highestIdx = trailingIdx;
-            highest = inHigh[highestIdx];
-            i = highestIdx;
-            while( ++i <= today ) {
-               tmp = inHigh[i];
-               if( tmp > highest ) {
-                  highestIdx = i;
-                  highest = tmp;
+            if( nBar >= startIdx - lookbackTotal + lookbackSlow + lookbackFast ) {
+               halfDen = 0.5 * emaFastDen;
+               if( halfDen > 0.0 ) {
+                  smiValue = 100.0 * emaFastNum / halfDen;
+               } else {
+                  smiValue = 0.0;
+               }
+               if( nBar == startIdx - lookbackTotal + lookbackSlow + lookbackFast ) {
+                  prevSignal = smiValue;
+               } else {
+                  prevSignal = Math.fma(betaSignal, prevSignal, kSignal * smiValue);
                }
             }
-         } else if( tmp >= highest ) {
-            highestIdx = today;
-            highest = tmp;
+            nBar = nBar + 1;
+            trailingIdx = trailingIdx + 1;
+            today = today + 1;
          }
-         den = highest - lowest;
-         num = inClose[today] - (highest + lowest) * 0.5;
-         /* Stage 1: the slow EMA, over the raw momentum. */
-         if( nBar < optInSlowPeriod ) {
-            sumSlowNum = sumSlowNum + num;
-            sumSlowDen = sumSlowDen + den;
-            if( nBar == optInSlowPeriod - 1 ) {
-               emaSlowNum = sumSlowNum / optInSlowPeriod;
-               emaSlowDen = sumSlowDen / optInSlowPeriod;
-            }
-         } else {
-            emaSlowNum = Math.fma(betaSlow, emaSlowNum, kSlow * num);
-            emaSlowDen = Math.fma(betaSlow, emaSlowDen, kSlow * den);
-         }
-         /* Stage 2: the fast EMA, over what stage 1 publishes.
-          *
-          * The stage counters are compared BEFORE they are subtracted, never
-          * after. Writing this as `nFast = nBar - lookbackSlow; if( nFast >= 0 )`
-          * is correct in C, where the counters are signed, and broken everywhere
-          * else: the Rust backend renders them as `usize`, so the subtraction
-          * underflows for the first lookbackSlow bars -- a panic in a debug build
-          * and a wrap in release. It would also be invisible to the cross-language
-          * gate, which runs release servers at unstable period 0, where the branch
-          * the wrap wrongly takes happens to be a no-op because both accumulators
-          * are still 0.0.
+      } else {
+         /* The first bar carrying a full high/low window. */
+         trailingIdx = startIdx - lookbackTotal;
+         today = trailingIdx + (optInTimePeriod - 1);
+         nBar = 0;
+         /* Warm-up. Runs through startIdx inclusive: the last pass here is the one
+          * that completes the signal seed, so it produces the first output pair.
           */
-         if( nBar >= lookbackSlow ) {
-            nFast = nBar - lookbackSlow;
-            if( nFast < optInFastPeriod ) {
-               sumFastNum = sumFastNum + emaSlowNum;
-               sumFastDen = sumFastDen + emaSlowDen;
-               if( nFast == optInFastPeriod - 1 ) {
-                  emaFastNum = sumFastNum / optInFastPeriod;
-                  emaFastDen = sumFastDen / optInFastPeriod;
+         while( today <= startIdx ) {
+            /* Set the lowest low */
+            tmp = inLow[today];
+            if( lowestIdx < trailingIdx ) {
+               lowestIdx = trailingIdx;
+               lowest = inLow[lowestIdx];
+               i = lowestIdx;
+               while( ++i <= today ) {
+                  tmp = inLow[i];
+                  if( tmp < lowest ) {
+                     lowestIdx = i;
+                     lowest = tmp;
+                  }
+               }
+            } else if( tmp <= lowest ) {
+               lowestIdx = today;
+               lowest = tmp;
+            }
+            /* Set the highest high */
+            tmp = inHigh[today];
+            if( highestIdx < trailingIdx ) {
+               highestIdx = trailingIdx;
+               highest = inHigh[highestIdx];
+               i = highestIdx;
+               while( ++i <= today ) {
+                  tmp = inHigh[i];
+                  if( tmp > highest ) {
+                     highestIdx = i;
+                     highest = tmp;
+                  }
+               }
+            } else if( tmp >= highest ) {
+               highestIdx = today;
+               highest = tmp;
+            }
+            den = highest - lowest;
+            num = inClose[today] - (highest + lowest) * 0.5;
+            /* Stage 1: the slow EMA, over the raw momentum. */
+            if( nBar < optInSlowPeriod ) {
+               sumSlowNum = sumSlowNum + num;
+               sumSlowDen = sumSlowDen + den;
+               if( nBar == optInSlowPeriod - 1 ) {
+                  emaSlowNum = sumSlowNum / optInSlowPeriod;
+                  emaSlowDen = sumSlowDen / optInSlowPeriod;
                }
             } else {
-               emaFastNum = Math.fma(betaFast, emaFastNum, kFast * emaSlowNum);
-               emaFastDen = Math.fma(betaFast, emaFastDen, kFast * emaSlowDen);
+               emaSlowNum = Math.fma(betaSlow, emaSlowNum, kSlow * num);
+               emaSlowDen = Math.fma(betaSlow, emaSlowDen, kSlow * den);
             }
-         }
-         /* Stage 3: the SMI line, then the signal EMA over it. */
-         if( nBar >= lookbackSlow + lookbackFast ) {
-            nSignal = nBar - lookbackSlow - lookbackFast;
-            halfDen = 0.5 * emaFastDen;
-            if( halfDen > 0.0 ) {
-               smiValue = 100.0 * emaFastNum / halfDen;
-            } else {
-               smiValue = 0.0;
-            }
-            if( nSignal < optInSignalPeriod ) {
-               sumSignal = sumSignal + smiValue;
-               if( nSignal == optInSignalPeriod - 1 ) {
-                  prevSignal = sumSignal / optInSignalPeriod;
+            /* Stage 2: the fast EMA, over what stage 1 publishes.
+             *
+             * The stage counters are compared BEFORE they are subtracted, never
+             * after. Writing this as `nFast = nBar - lookbackSlow; if( nFast >= 0 )`
+             * is correct in C, where the counters are signed, and broken everywhere
+             * else: the Rust backend renders them as `usize`, so the subtraction
+             * underflows for the first lookbackSlow bars -- a panic in a debug build
+             * and a wrap in release. It would also be invisible to the cross-language
+             * gate, which runs release servers at unstable period 0, where the branch
+             * the wrap wrongly takes happens to be a no-op because both accumulators
+             * are still 0.0.
+             */
+            if( nBar >= lookbackSlow ) {
+               nFast = nBar - lookbackSlow;
+               if( nFast < optInFastPeriod ) {
+                  sumFastNum = sumFastNum + emaSlowNum;
+                  sumFastDen = sumFastDen + emaSlowDen;
+                  if( nFast == optInFastPeriod - 1 ) {
+                     emaFastNum = sumFastNum / optInFastPeriod;
+                     emaFastDen = sumFastDen / optInFastPeriod;
+                  }
+               } else {
+                  emaFastNum = Math.fma(betaFast, emaFastNum, kFast * emaSlowNum);
+                  emaFastDen = Math.fma(betaFast, emaFastDen, kFast * emaSlowDen);
                }
-            } else {
-               prevSignal = Math.fma(betaSignal, prevSignal, kSignal * smiValue);
             }
+            /* Stage 3: the SMI line, then the signal EMA over it. */
+            if( nBar >= lookbackSlow + lookbackFast ) {
+               nSignal = nBar - lookbackSlow - lookbackFast;
+               halfDen = 0.5 * emaFastDen;
+               if( halfDen > 0.0 ) {
+                  smiValue = 100.0 * emaFastNum / halfDen;
+               } else {
+                  smiValue = 0.0;
+               }
+               if( nSignal < optInSignalPeriod ) {
+                  sumSignal = sumSignal + smiValue;
+                  if( nSignal == optInSignalPeriod - 1 ) {
+                     prevSignal = sumSignal / optInSignalPeriod;
+                  }
+               } else {
+                  prevSignal = Math.fma(betaSignal, prevSignal, kSignal * smiValue);
+               }
+            }
+            nBar = nBar + 1;
+            trailingIdx = trailingIdx + 1;
+            today = today + 1;
          }
-         nBar = nBar + 1;
-         trailingIdx = trailingIdx + 1;
-         today = today + 1;
       }
       outSMI[0 * outStride] = smiValue;
       outSMISignal[0 * outStride] = prevSignal;

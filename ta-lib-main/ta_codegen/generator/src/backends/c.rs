@@ -2159,7 +2159,7 @@ fn try_render_switch_as_ternary(
 /// Looks up the label in the enum registry to resolve the plain C enumerator name.
 /// Falls back to the raw label if not an enum variant.
 pub(crate) fn render_c_switch_label(label: &str, enums: &HashMap<String, EnumDef>) -> String {
-    if let Some((_enum_name, variant)) = lookup_variant(label, enums) {
+    if let Some((_def, variant)) = lookup_variant(label, enums) {
         variant.c_name.clone()
     } else {
         label.to_string()
@@ -2852,6 +2852,7 @@ fn render_func_call(
                 let [c] = args else { panic!("UNLIKELY takes one condition") };
                 format!("TA_UNLIKELY({})", render_expr(c, ctx, registry, helpers))
             }
+            SpecialBuiltin::EmaVariation => "TA_GLOBALS_EMA_VARIATION".to_string(),
             SpecialBuiltin::UnstablePeriod | SpecialBuiltin::UnstableAuto => {
                 // UNSTABLE_PERIOD(FUNC_UNST_ATR, count) -> strip FUNC_UNST_ prefix first
                 if let Some(Expr::Var(func_name)) = args.first() {

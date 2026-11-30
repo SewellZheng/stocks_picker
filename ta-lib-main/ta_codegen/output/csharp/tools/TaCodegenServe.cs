@@ -322,6 +322,7 @@ public class TaCodegenServe {
             else if (method == "TA_CORREL") return Handle_CORREL(p, startIdx, endIdx);
             else if (method == "TA_COS") return Handle_COS(p, startIdx, endIdx);
             else if (method == "TA_COSH") return Handle_COSH(p, startIdx, endIdx);
+            else if (method == "TA_CPR") return Handle_CPR(p, startIdx, endIdx);
             else if (method == "TA_CRSI") return Handle_CRSI(p, startIdx, endIdx);
             else if (method == "TA_CTI") return Handle_CTI(p, startIdx, endIdx);
             else if (method == "TA_CUMSUM") return Handle_CUMSUM(p, startIdx, endIdx);
@@ -454,6 +455,7 @@ public class TaCodegenServe {
             else if (method == "TA_TSF") return Handle_TSF(p, startIdx, endIdx);
             else if (method == "TA_TSI") return Handle_TSI(p, startIdx, endIdx);
             else if (method == "TA_TYPPRICE") return Handle_TYPPRICE(p, startIdx, endIdx);
+            else if (method == "TA_ULCER_ROLL") return Handle_ULCER_ROLL(p, startIdx, endIdx);
             else if (method == "TA_ULTOSC") return Handle_ULTOSC(p, startIdx, endIdx);
             else if (method == "TA_VAR") return Handle_VAR(p, startIdx, endIdx);
             else if (method == "TA_VHF") return Handle_VHF(p, startIdx, endIdx);
@@ -669,6 +671,8 @@ public class TaCodegenServe {
                 sb.Append("\"TA_COS\"");
                 sb.Append(",");
                 sb.Append("\"TA_COSH\"");
+                sb.Append(",");
+                sb.Append("\"TA_CPR\"");
                 sb.Append(",");
                 sb.Append("\"TA_CRSI\"");
                 sb.Append(",");
@@ -934,6 +938,8 @@ public class TaCodegenServe {
                 sb.Append(",");
                 sb.Append("\"TA_TYPPRICE\"");
                 sb.Append(",");
+                sb.Append("\"TA_ULCER_ROLL\"");
+                sb.Append(",");
                 sb.Append("\"TA_ULTOSC\"");
                 sb.Append(",");
                 sb.Append("\"TA_VAR\"");
@@ -981,6 +987,16 @@ public class TaCodegenServe {
                     return "{\"status\":\"ok\"}";
                 }
                 return "{\"error\":\"Invalid id\"}";
+            }
+            else if (method == "set_ema_variation") {
+                rideGen++;
+                int value = GetInt(p, "value", -1);
+                try {
+                    core = core.ToBuilder().EmaVariation((EMAVariation)value).Build();
+                } catch (ArgumentOutOfRangeException) {
+                    return "{\"error\":\"Invalid EMA variation\"}";
+                }
+                return "{\"status\":\"ok\"}";
             }
             else if (method == "set_candle_settings") {
                 rideGen++;
@@ -1308,6 +1324,9 @@ public class TaCodegenServe {
 
     // ---- stream_verify: C# stream vs C# batch, bitwise ----
 
+    static string SvDigest(int ev, int beg, int nb, ulong h) =>
+        ",\"ema_variation\":" + ev + ",\"batch_beg\":" + beg + ",\"batch_nb\":" + nb + ",\"batch_hash\":\"" + h.ToString("x16") + "\"";
+
     /* Strict comparator for SAME-TIER legs: peek vs update, Value vs update,
        clone vs clone, and the int.MinValue sentinel pair all run ONE code path
        twice, so they have no licence to differ in a single bit. -0.0 != +0.0
@@ -1432,8 +1451,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -1449,6 +1470,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -1604,7 +1629,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_ACCBANDS(JsonElement req) {
@@ -1643,8 +1668,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -1660,6 +1687,12 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashF64(svHash, b2, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -1886,7 +1919,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_ACOS(JsonElement req) {
@@ -1922,8 +1955,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -1939,6 +1974,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -2085,7 +2124,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_AD(JsonElement req) {
@@ -2121,8 +2160,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -2138,6 +2179,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -2290,7 +2335,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_ADD(JsonElement req) {
@@ -2326,8 +2371,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -2343,6 +2390,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -2491,7 +2542,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_ADOSC(JsonElement req) {
@@ -2529,8 +2580,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)5, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -2547,6 +2600,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -2706,7 +2763,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_ADR(JsonElement req) {
@@ -2743,8 +2800,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -2760,6 +2819,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -2915,7 +2978,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_ADX(JsonElement req) {
@@ -2952,8 +3015,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)0, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -2970,6 +3035,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -3127,7 +3196,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_ADXR(JsonElement req) {
@@ -3164,8 +3233,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)0, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -3182,6 +3253,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -3339,7 +3414,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_ALLIGATOR(JsonElement req) {
@@ -3383,8 +3458,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)24, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -3401,6 +3478,12 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashF64(svHash, b2, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -3621,7 +3704,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_ALMA(JsonElement req) {
@@ -3660,8 +3743,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -3677,6 +3762,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -3830,7 +3919,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_AO(JsonElement req) {
@@ -3868,8 +3957,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -3885,6 +3976,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -4040,7 +4135,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_APO(JsonElement req) {
@@ -4092,8 +4187,10 @@ public class TaCodegenServe {
             return "{\"retCode\":2,\"legs\":0,\"nb\":0,\"openRejects\":" + (eOk ? 1 : 0) + ",\"enumRejects\":" + ((eOpen ? 1 : 0) + (eFill ? 1 : 0)) + ",\"ok\":" + (eOk ? 1 : 0) + ",\"peek_ok\":1}";
         }
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)37, svK);
             cb = cb.UnstablePeriod((FuncUnstId)29, svK);
             cb = cb.UnstablePeriod((FuncUnstId)24, svK);
@@ -4116,6 +4213,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -4269,7 +4370,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_AROON(JsonElement req) {
@@ -4307,8 +4408,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -4324,6 +4427,11 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -4509,7 +4617,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_AROONOSC(JsonElement req) {
@@ -4546,8 +4654,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -4563,6 +4673,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -4718,7 +4832,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_ASI(JsonElement req) {
@@ -4755,8 +4869,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -4772,6 +4888,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -4924,7 +5044,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_ASIN(JsonElement req) {
@@ -4960,8 +5080,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -4977,6 +5099,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -5123,7 +5249,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_ATAN(JsonElement req) {
@@ -5159,8 +5285,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -5176,6 +5304,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -5322,7 +5454,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_ATR(JsonElement req) {
@@ -5359,8 +5491,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)2, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -5377,6 +5511,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -5534,7 +5672,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_AVGDEV(JsonElement req) {
@@ -5571,8 +5709,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -5588,6 +5728,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -5741,7 +5885,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_AVGPRICE(JsonElement req) {
@@ -5777,8 +5921,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -5794,6 +5940,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -5946,7 +6096,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_BBANDS(JsonElement req) {
@@ -6005,8 +6155,10 @@ public class TaCodegenServe {
             return "{\"retCode\":2,\"legs\":0,\"nb\":0,\"openRejects\":" + (eOk ? 1 : 0) + ",\"enumRejects\":" + ((eOpen ? 1 : 0) + (eFill ? 1 : 0)) + ",\"ok\":" + (eOk ? 1 : 0) + ",\"peek_ok\":1}";
         }
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)37, svK);
             cb = cb.UnstablePeriod((FuncUnstId)29, svK);
             cb = cb.UnstablePeriod((FuncUnstId)24, svK);
@@ -6029,6 +6181,12 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashF64(svHash, b2, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -6243,7 +6401,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_BBW(JsonElement req) {
@@ -6296,8 +6454,10 @@ public class TaCodegenServe {
             return "{\"retCode\":2,\"legs\":0,\"nb\":0,\"openRejects\":" + (eOk ? 1 : 0) + ",\"enumRejects\":" + ((eOpen ? 1 : 0) + (eFill ? 1 : 0)) + ",\"ok\":" + (eOk ? 1 : 0) + ",\"peek_ok\":1}";
         }
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)37, svK);
             cb = cb.UnstablePeriod((FuncUnstId)29, svK);
             cb = cb.UnstablePeriod((FuncUnstId)24, svK);
@@ -6320,6 +6480,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -6473,7 +6637,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_BETA(JsonElement req) {
@@ -6510,8 +6674,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -6527,6 +6693,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -6682,7 +6852,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_BOP(JsonElement req) {
@@ -6718,8 +6888,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -6735,6 +6907,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -6887,7 +7063,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_CCI(JsonElement req) {
@@ -6924,8 +7100,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -6941,6 +7119,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -7098,7 +7280,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_CDL2CROWS(JsonElement req) {
@@ -7139,7 +7321,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -7366,7 +7548,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -7593,7 +7775,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -7820,7 +8002,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -8047,7 +8229,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -8274,7 +8456,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -8501,7 +8683,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -8729,7 +8911,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -8956,7 +9138,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -9183,7 +9365,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -9410,7 +9592,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -9637,7 +9819,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -9864,7 +10046,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -10091,7 +10273,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -10319,7 +10501,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -10546,7 +10728,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -10773,7 +10955,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -11000,7 +11182,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -11227,7 +11409,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -11455,7 +11637,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -11683,7 +11865,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -11910,7 +12092,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -12137,7 +12319,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -12364,7 +12546,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -12591,7 +12773,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -12818,7 +13000,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -13045,7 +13227,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -13272,7 +13454,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -13499,7 +13681,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -13726,7 +13908,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -13953,7 +14135,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -14180,7 +14362,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -14407,7 +14589,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -14634,7 +14816,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -14861,7 +15043,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -15088,7 +15270,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -15315,7 +15497,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -15542,7 +15724,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -15769,7 +15951,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -15996,7 +16178,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -16223,7 +16405,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -16451,7 +16633,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -16679,7 +16861,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -16907,7 +17089,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -17134,7 +17316,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -17361,7 +17543,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -17588,7 +17770,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -17815,7 +17997,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -18042,7 +18224,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -18269,7 +18451,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -18496,7 +18678,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -18723,7 +18905,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -18950,7 +19132,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -19177,7 +19359,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -19404,7 +19586,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -19631,7 +19813,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -19858,7 +20040,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -20085,7 +20267,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -20312,7 +20494,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -20539,7 +20721,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -20766,7 +20948,7 @@ public class TaCodegenServe {
         long zsignMut = 0;
         int rounds = (candleLegs != 0) ? 5 : 1;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = SvApplyCandleRound(cb, rd);
             Core c2;
             try { c2 = cb.Build(); }
@@ -20991,8 +21173,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)2, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -21009,6 +21193,11 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -21198,7 +21387,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_CEIL(JsonElement req) {
@@ -21234,8 +21423,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -21251,6 +21442,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -21397,7 +21592,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_CG(JsonElement req) {
@@ -21434,8 +21629,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -21451,6 +21648,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -21604,7 +21805,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_CHOP(JsonElement req) {
@@ -21641,8 +21842,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -21658,6 +21861,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -21815,7 +22022,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_CHOPTR(JsonElement req) {
@@ -21852,8 +22059,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -21869,6 +22078,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -22026,7 +22239,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_CKSP(JsonElement req) {
@@ -22066,8 +22279,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)2, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -22084,6 +22299,11 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -22273,7 +22493,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_CMF(JsonElement req) {
@@ -22310,8 +22530,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -22327,6 +22549,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -22486,7 +22712,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_CMO(JsonElement req) {
@@ -22523,8 +22749,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)3, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -22541,6 +22769,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -22694,7 +22926,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_CMOU(JsonElement req) {
@@ -22731,8 +22963,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -22748,6 +22982,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -22901,7 +23139,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_COPPOCK(JsonElement req) {
@@ -22940,8 +23178,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -22957,6 +23197,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -23110,7 +23354,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_CORREL(JsonElement req) {
@@ -23147,8 +23391,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -23164,6 +23410,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -23319,7 +23569,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_COS(JsonElement req) {
@@ -23355,8 +23605,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -23372,6 +23624,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -23518,7 +23774,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_COSH(JsonElement req) {
@@ -23554,8 +23810,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -23571,6 +23829,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -23717,7 +23979,287 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
+    }
+
+    static string Sv_CPR(JsonElement req) {
+        int svShape = GetInt(req, "gen_shape", 0);
+        int svSeed = GetInt(req, "gen_seed", 0);
+        int svN = GetInt(req, "gen_n", 0);
+        if (svN < 2) svN = 2;
+        if (svN > 256) svN = 256;
+        int svK = GetInt(req, "unstablePeriod", 0);
+        double[] fz_o = new double[svN];
+        double[] fz_h = new double[svN];
+        double[] fz_l = new double[svN];
+        double[] fz_c = new double[svN];
+        double[] fz_v = new double[svN];
+        double[] fz_oi = new double[svN];
+        FuzzData.FuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+        double[] b0 = new double[svN];
+        double[] b1 = new double[svN];
+        double[] b2 = new double[svN];
+        long legs = 0;
+        int roundMask = 0;
+        bool allOk = true;
+        bool peekAll = true;
+        long peekReps = 0;
+        long peekRejects = 0;
+        bool peekRepAll = true;
+        int fillChecked = 0;
+        bool fillOk = true;
+        int beg = 0, nb = 0;
+        string diag = "";
+        int rangeChecked = 0;
+        bool rangeOk = true;
+        long rangeLegs = 0;
+        int rangeSites = 0;
+        long zsign = 0;
+        long updAlloc = 0;
+        int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
+        for (int rd = 0; rd < rounds; rd++) {
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
+            Core c2;
+            try { c2 = cb.Build(); }
+            catch (ArgumentOutOfRangeException) {
+                return "{\"error\":\"unstablePeriod out of range\"}";
+            }
+            RetCode rc;
+            try { rc = c2.CprImpl(0, svN - 1, fz_h, fz_l, fz_c, out beg, out nb, b0, b1, b2); }
+            catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
+            int lb = c2.CprLookback();
+            if (rc != RetCode.Success || nb == 0) {
+                bool openRejects;
+                try { _ = c2.CprOpen(fz_h, fz_l, fz_c); openRejects = false; }
+                catch (ArgumentException) { openRejects = true; }
+                return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
+            }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashF64(svHash, b2, nb);
+            svHash = SvHashFin(svHash);
+            fillChecked = 1;
+            try {
+                double[] f0 = new double[svN];
+                Array.Fill(f0, (double)-1.2345678901234e300);
+                double[] f1 = new double[svN];
+                Array.Fill(f1, (double)-1.2345678901234e300);
+                double[] f2 = new double[svN];
+                Array.Fill(f2, (double)-1.2345678901234e300);
+                Core.CprStream _fh = c2.CprOpenAndFill(fz_h, fz_l, fz_c, f0, f1, f2);
+                OutRange _fr = _fh.OutRange;
+                rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+                if (_fr.BegIdx != beg || _fr.Count != nb) rangeOk = false;
+                if (_fr.BegIdx != beg || _fr.Count != nb) fillOk = false;
+                else {
+                    for (int bi = 0; bi < nb; bi++) if (SvXtierNe(f0[bi], b0[bi], ref zsign)) fillOk = false;
+                    for (int bi = 0; bi < nb; bi++) if (SvXtierNe(f1[bi], b1[bi], ref zsign)) fillOk = false;
+                    for (int bi = 0; bi < nb; bi++) if (SvXtierNe(f2[bi], b2[bi], ref zsign)) fillOk = false;
+                    for (int bi = nb; bi < svN; bi++) if (f0[bi] != (double)-1.2345678901234e300) fillOk = false;
+                    for (int bi = nb; bi < svN; bi++) if (f1[bi] != (double)-1.2345678901234e300) fillOk = false;
+                    for (int bi = nb; bi < svN; bi++) if (f2[bi] != (double)-1.2345678901234e300) fillOk = false;
+                }
+                /* R2: aliasing cross product -- every real output x every input,
+                   then every same-typed output pair. Each must throw. */
+                try { _ = c2.CprOpenAndFill(fz_h, fz_l, fz_c, fz_h, f1, f2); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 0 aliases input inHigh */ }
+                try { _ = c2.CprOpenAndFill(fz_h, fz_l, fz_c, fz_l, f1, f2); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 0 aliases input inLow */ }
+                try { _ = c2.CprOpenAndFill(fz_h, fz_l, fz_c, fz_c, f1, f2); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 0 aliases input inClose */ }
+                try { _ = c2.CprOpenAndFill(fz_h, fz_l, fz_c, f0, fz_h, f2); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 1 aliases input inHigh */ }
+                try { _ = c2.CprOpenAndFill(fz_h, fz_l, fz_c, f0, fz_l, f2); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 1 aliases input inLow */ }
+                try { _ = c2.CprOpenAndFill(fz_h, fz_l, fz_c, f0, fz_c, f2); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 1 aliases input inClose */ }
+                try { _ = c2.CprOpenAndFill(fz_h, fz_l, fz_c, f0, f1, fz_h); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 2 aliases input inHigh */ }
+                try { _ = c2.CprOpenAndFill(fz_h, fz_l, fz_c, f0, f1, fz_l); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 2 aliases input inLow */ }
+                try { _ = c2.CprOpenAndFill(fz_h, fz_l, fz_c, f0, f1, fz_c); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 2 aliases input inClose */ }
+                try { _ = c2.CprOpenAndFill(fz_h, fz_l, fz_c, f0, f0, f2); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 1 aliases output 0 */ }
+                try { _ = c2.CprOpenAndFill(fz_h, fz_l, fz_c, f0, f1, f0); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 2 aliases output 0 */ }
+                try { _ = c2.CprOpenAndFill(fz_h, fz_l, fz_c, f0, f1, f1); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 2 aliases output 1 */ }
+                double[] ovD = new double[svN + 1];
+                double[] ovIn = new double[svN + 1];
+                Array.Copy(fz_h, ovIn, svN);
+                /* R2b: PARTIAL overlap -- only spans can express it, and it is
+                   the only shape that separates Overlaps from identity. */
+                try { _ = c2.CprOpenAndFill(fz_h, fz_l, fz_c, ovD.AsSpan(0, svN), ovD.AsSpan(1, svN), f2); fillOk = false; }
+                catch (ArgumentException) { /* expected: outputs 0/1 partially overlap (offset) */ }
+                try { _ = c2.CprOpenAndFill(fz_h, fz_l, fz_c, ovD.AsSpan(0, svN), ovD.AsSpan(0, svN + 1), f2); fillOk = false; }
+                catch (ArgumentException) { /* expected: outputs 0/1 partially overlap (same start, longer) */ }
+                try { _ = c2.CprOpenAndFill(fz_h, fz_l, fz_c, ovD.AsSpan(0, svN), f1, ovD.AsSpan(1, svN)); fillOk = false; }
+                catch (ArgumentException) { /* expected: outputs 0/2 partially overlap (offset) */ }
+                try { _ = c2.CprOpenAndFill(fz_h, fz_l, fz_c, ovD.AsSpan(0, svN), f1, ovD.AsSpan(0, svN + 1)); fillOk = false; }
+                catch (ArgumentException) { /* expected: outputs 0/2 partially overlap (same start, longer) */ }
+                try { _ = c2.CprOpenAndFill(fz_h, fz_l, fz_c, f0, ovD.AsSpan(0, svN), ovD.AsSpan(1, svN)); fillOk = false; }
+                catch (ArgumentException) { /* expected: outputs 1/2 partially overlap (offset) */ }
+                try { _ = c2.CprOpenAndFill(fz_h, fz_l, fz_c, f0, ovD.AsSpan(0, svN), ovD.AsSpan(0, svN + 1)); fillOk = false; }
+                catch (ArgumentException) { /* expected: outputs 1/2 partially overlap (same start, longer) */ }
+                try { _ = c2.CprOpenAndFill(ovIn.AsSpan(0, svN), fz_l, fz_c, ovIn.AsSpan(1, svN), f1, f2); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 0 partially overlaps an input */ }
+                try { _ = c2.CprOpenAndFill(ovIn.AsSpan(0, svN), fz_l, fz_c, f0, ovIn.AsSpan(1, svN), f2); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 1 partially overlaps an input */ }
+                try { _ = c2.CprOpenAndFill(ovIn.AsSpan(0, svN), fz_l, fz_c, f0, f1, ovIn.AsSpan(1, svN)); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 2 partially overlaps an input */ }
+            } catch (ArgumentException) { fillOk = false; }
+            int[] pcs = { lb + 1, lb + 13, svN / 2, svN - 1 };
+            Array.Sort(pcs);
+            int prevP = -1;
+            for (int pi = 0; pi < pcs.Length; pi++) {
+                int p = pcs[pi];
+                if (p < lb + 1 || p > svN - 1 || p == prevP) continue;
+                prevP = p;
+                Core.CprStream st;
+                try { st = c2.CprOpen(fz_h[..p], fz_l[..p], fz_c[..p]); }
+                catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"openRejectP\":" + p; continue; }
+                legs++; roundMask |= 1 << rd;
+                Core.CprValue v0 = st.Value;
+                if (SvXtierNe(v0.RealUpperBand, b0[p - 1 - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":0,\"where\":\"open\""; }
+                if (SvXtierNe(v0.RealMiddleBand, b1[p - 1 - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":1,\"where\":\"open\""; }
+                if (SvXtierNe(v0.RealLowerBand, b2[p - 1 - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":2,\"where\":\"open\""; }
+                for (int t = p; t < svN; t++) {
+                    bool pkTook = true;
+                    Core.CprValue pk = default;
+                    try { pk = st.Peek(fz_h[t], fz_l[t], fz_c[t]); } catch (ArgumentException) { pkTook = false; peekRejects++; }
+                    if (t % 7 == 0) {
+                        bool rpTook = pkTook;
+                        try { _ = st.Peek(fz_h[t - 1], fz_l[t - 1], fz_c[t - 1]); } catch (ArgumentException) { peekRejects++; }
+                        Core.CprValue rp = default;
+                        try { rp = st.Peek(fz_h[t], fz_l[t], fz_c[t]); } catch (ArgumentException) { rpTook = false; }
+                        if (rpTook) {
+                            peekReps++;
+                            if (SvBne(rp.RealUpperBand, pk.RealUpperBand)) peekRepAll = false;
+                            if (SvBne(rp.RealMiddleBand, pk.RealMiddleBand)) peekRepAll = false;
+                            if (SvBne(rp.RealLowerBand, pk.RealLowerBand)) peekRepAll = false;
+                        } else { peekRejects++; }
+                    }
+                    Core.CprValue up = st.Update(fz_h[t], fz_l[t], fz_c[t]);
+                    if (pkTook && (SvBne(pk.RealUpperBand, up.RealUpperBand))) peekAll = false;
+                    if (pkTook && (SvBne(pk.RealMiddleBand, up.RealMiddleBand))) peekAll = false;
+                    if (pkTook && (SvBne(pk.RealLowerBand, up.RealLowerBand))) peekAll = false;
+                    try { _ = st.Peek(fz_h[t - 1], fz_l[t - 1], fz_c[t - 1]); } catch (ArgumentException) { peekRejects++; }
+                    Core.CprValue vc = st.Value;
+                    if (SvBne(vc.RealUpperBand, up.RealUpperBand)) { allOk = false; if (diag.Length == 0) diag = ",\"valueNeUpdate\":" + t; }
+                    if (SvBne(vc.RealMiddleBand, up.RealMiddleBand)) { allOk = false; if (diag.Length == 0) diag = ",\"valueNeUpdate\":" + t; }
+                    if (SvBne(vc.RealLowerBand, up.RealLowerBand)) { allOk = false; if (diag.Length == 0) diag = ",\"valueNeUpdate\":" + t; }
+                    if (SvXtierNe(up.RealUpperBand, b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"badBar\":" + t + ",\"badOut\":0,\"batchv\":\"" + BitConverter.DoubleToInt64Bits(b0[t - beg]).ToString("x16") + "\",\"streamv\":\"" + BitConverter.DoubleToInt64Bits(up.RealUpperBand).ToString("x16") + "\""; }
+                    if (SvXtierNe(up.RealMiddleBand, b1[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"badBar\":" + t + ",\"badOut\":1,\"batchv\":\"" + BitConverter.DoubleToInt64Bits(b1[t - beg]).ToString("x16") + "\",\"streamv\":\"" + BitConverter.DoubleToInt64Bits(up.RealMiddleBand).ToString("x16") + "\""; }
+                    if (SvXtierNe(up.RealLowerBand, b2[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"badBar\":" + t + ",\"badOut\":2,\"batchv\":\"" + BitConverter.DoubleToInt64Bits(b2[t - beg]).ToString("x16") + "\",\"streamv\":\"" + BitConverter.DoubleToInt64Bits(up.RealLowerBand).ToString("x16") + "\""; }
+                }
+                if (allOk) {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+                    if (st.OutRange.BegIdx != beg || st.OutRange.Count != nb) rangeOk = false;
+                    rangeLegs++; rangeSites |= 16;
+                    st.Advance();
+                    if (st.OutRange.BegIdx != beg || st.OutRange.Count != nb + 1) rangeOk = false;
+                }
+            }
+            {
+                int p0 = lb + 1;
+                if (p0 <= svN - 1) {
+                    try {
+                        double[] f0 = new double[svN];
+                        Array.Fill(f0, (double)-1.2345678901234e300);
+                        double[] f1 = new double[svN];
+                        Array.Fill(f1, (double)-1.2345678901234e300);
+                        double[] f2 = new double[svN];
+                        Array.Fill(f2, (double)-1.2345678901234e300);
+                        Core.CprStream sA = c2.CprOpenAndFill(fz_h[..p0], fz_l[..p0], fz_c[..p0], f0, f1, f2);
+                        int mid = (p0 + svN) / 2;
+                        for (int t = p0; t < mid; t++) {
+                            Core.CprValue uP = sA.Update(fz_h[t], fz_l[t], fz_c[t]);
+                            if (SvXtierNe(uP.RealUpperBand, b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyPreDiverged\":" + t; }
+                            if (SvXtierNe(uP.RealMiddleBand, b1[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyPreDiverged\":" + t; }
+                            if (SvXtierNe(uP.RealLowerBand, b2[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyPreDiverged\":" + t; }
+                        }
+                        Core.CprStream sB = sA.Clone();
+                        sB.Advance();
+                        sB.Advance();
+                        var fk = new Core.CprValue[svN];
+                        for (int t = mid; t < svN; t++) {
+                            fk[t] = sB.Update(fz_h[t], fz_l[t], fz_c[t]);
+                            if (SvXtierNe(fk[t].RealUpperBand, b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyForkDiverged\":" + t; }
+                            if (SvXtierNe(fk[t].RealMiddleBand, b1[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyForkDiverged\":" + t; }
+                            if (SvXtierNe(fk[t].RealLowerBand, b2[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyForkDiverged\":" + t; }
+                        }
+                        for (int t = mid; t < svN; t++) {
+                            Core.CprValue uA = sA.Update(fz_h[t], fz_l[t], fz_c[t]);
+                            if (SvBne(uA.RealUpperBand, fk[t].RealUpperBand) || SvXtierNe(uA.RealUpperBand, b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyDiverged\":" + t; }
+                            if (SvBne(uA.RealMiddleBand, fk[t].RealMiddleBand) || SvXtierNe(uA.RealMiddleBand, b1[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyDiverged\":" + t; }
+                            if (SvBne(uA.RealLowerBand, fk[t].RealLowerBand) || SvXtierNe(uA.RealLowerBand, b2[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        if (allOk) {
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                            if (sA.OutRange.BegIdx != beg || sA.OutRange.Count != nb) { rangeOk = false; if (diag.Length == 0) diag = ",\"copyRangeSrc\":1"; }
+                            if (sB.OutRange.BegIdx != beg || sB.OutRange.Count != nb + 2) { rangeOk = false; if (diag.Length == 0) diag = ",\"copyRange\":1"; }
+                        }
+                    } catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"copyOpenReject\":1"; }
+                }
+            }
+            {
+                int pa = lb + 1;
+                if (pa <= svN - 1) {
+                    try {
+                        Core.CprStream sQ = c2.CprOpen(fz_h[..pa], fz_l[..pa], fz_c[..pa]);
+                        double sink = 0.0;
+                        long a0 = GC.GetAllocatedBytesForCurrentThread();
+                        for (int t = pa; t < svN; t++) {
+                            Core.CprValue uq = sQ.Update(fz_h[t], fz_l[t], fz_c[t]);
+                            sink += uq.RealUpperBand;
+                        }
+                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
+                        svUpdSink += sink;
+                        if (ad > updAlloc) updAlloc = ad;
+                        if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
+                    } catch (ArgumentException) { /* open rejects here -- nothing to measure */ }
+                }
+            }
+            if (lb >= 1 && lb < svN) {
+                try { _ = c2.CprOpen(fz_h[..lb], fz_l[..lb], fz_c[..lb]); allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryAccepted\":1"; }
+                catch (InsufficientHistoryException) { /* expected, typed */ }
+                catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryWrongType\":1"; }
+                {
+                    double[] f0 = new double[svN];
+                    Array.Fill(f0, (double)-1.2345678901234e300);
+                    double[] f1 = new double[svN];
+                    Array.Fill(f1, (double)-1.2345678901234e300);
+                    double[] f2 = new double[svN];
+                    Array.Fill(f2, (double)-1.2345678901234e300);
+                    try { _ = c2.CprOpenAndFill(fz_h[..lb], fz_l[..lb], fz_c[..lb], f0, f1, f2); allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryFillAccepted\":1"; }
+                    catch (InsufficientHistoryException) { /* expected, typed */ }
+                    catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryFillWrongType\":1"; }
+                }
+            }
+            {
+                int Sidx = lb + (svN - lb) / 3;
+                if (Sidx > lb && Sidx < svN - 1) {
+                    int begS = 0, nbS = 0;
+                    RetCode rcS;
+                    try { rcS = c2.CprImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, out begS, out nbS, b0, b1, b2); }
+                    catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
+                    if (rcS == RetCode.Success && nbS > 0) {
+                        try {
+                            Core.CprStream stA = c2.CprOpenInternal(fz_h[..svN], fz_l[..svN], fz_c[..svN], Sidx);
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                            if (stA.OutRange.BegIdx != begS || stA.OutRange.Count != nbS) rangeOk = false;
+                        } catch (ArgumentException) { rangeOk = false; if (diag.Length == 0) diag = ",\"anchoredOpenRejected\":1"; }
+                    }
+                }
+            }
+        }
+        string extra = ",\"updAlloc\":" + updAlloc;
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_CRSI(JsonElement req) {
@@ -23756,8 +24298,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)21, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -23774,6 +24318,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -23927,7 +24475,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_CTI(JsonElement req) {
@@ -23964,8 +24512,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -23981,6 +24531,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -24134,7 +24688,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_CUMSUM(JsonElement req) {
@@ -24170,8 +24724,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -24187,6 +24743,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -24333,7 +24893,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_CVI(JsonElement req) {
@@ -24371,8 +24931,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)5, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -24389,6 +24951,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -24544,7 +25110,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_DEMA(JsonElement req) {
@@ -24581,8 +25147,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)5, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -24599,6 +25167,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -24752,7 +25324,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_DIV(JsonElement req) {
@@ -24788,8 +25360,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -24805,6 +25379,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -24953,7 +25531,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_DONCHIAN(JsonElement req) {
@@ -24992,8 +25570,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -25009,6 +25589,12 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashF64(svHash, b2, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -25229,7 +25815,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_DOSC(JsonElement req) {
@@ -25269,8 +25855,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)5, svK);
             cb = cb.UnstablePeriod((FuncUnstId)21, svK);
             Core c2;
@@ -25288,6 +25876,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -25441,7 +26033,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_DPO(JsonElement req) {
@@ -25478,8 +26070,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -25495,6 +26089,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -25648,7 +26246,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_DX(JsonElement req) {
@@ -25685,8 +26283,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)4, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -25703,6 +26303,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -25860,7 +26464,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_EFI(JsonElement req) {
@@ -25897,8 +26501,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)5, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -25915,6 +26521,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -26070,7 +26680,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_EMA(JsonElement req) {
@@ -26107,8 +26717,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)5, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -26125,6 +26737,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -26278,7 +26894,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_EMV(JsonElement req) {
@@ -26316,8 +26932,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -26333,6 +26951,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -26490,7 +27112,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_ER(JsonElement req) {
@@ -26527,8 +27149,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -26544,6 +27168,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -26697,7 +27325,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_ERI(JsonElement req) {
@@ -26735,8 +27363,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)5, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -26753,6 +27383,11 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -26942,7 +27577,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_EXP(JsonElement req) {
@@ -26978,8 +27613,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -26995,6 +27632,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -27141,7 +27782,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_FISHER(JsonElement req) {
@@ -27179,8 +27820,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)36, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -27197,6 +27840,11 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -27382,7 +28030,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_FLOOR(JsonElement req) {
@@ -27418,8 +28066,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -27435,6 +28085,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -27581,7 +28235,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_FOSC(JsonElement req) {
@@ -27618,8 +28272,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -27635,6 +28291,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -27788,7 +28448,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_FRACTAL(JsonElement req) {
@@ -27827,8 +28487,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -27844,6 +28506,11 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashI32(svHash, b0, nb);
+            svHash = SvHashI32(svHash, b1, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 int[] f0 = new int[svN];
@@ -28015,7 +28682,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_FRAMA(JsonElement req) {
@@ -28052,8 +28719,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)27, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -28070,6 +28739,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -28225,7 +28898,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_GATOR(JsonElement req) {
@@ -28268,8 +28941,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)24, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -28286,6 +28961,11 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -28471,7 +29151,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_HA(JsonElement req) {
@@ -28510,8 +29190,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)25, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -28528,6 +29210,13 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashF64(svHash, b2, nb);
+            svHash = SvHashF64(svHash, b3, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -28795,7 +29484,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_HMA(JsonElement req) {
@@ -28832,8 +29521,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -28849,6 +29540,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -29002,7 +29697,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_HT_DCPERIOD(JsonElement req) {
@@ -29038,8 +29733,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)6, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -29056,6 +29753,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -29202,7 +29903,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_HT_DCPHASE(JsonElement req) {
@@ -29238,8 +29939,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)7, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -29256,6 +29959,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -29402,7 +30109,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_HT_PHASOR(JsonElement req) {
@@ -29439,8 +30146,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)8, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -29457,6 +30166,11 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -29630,7 +30344,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_HT_SINE(JsonElement req) {
@@ -29667,8 +30381,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)9, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -29685,6 +30401,11 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -29858,7 +30579,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_HT_TRENDLINE(JsonElement req) {
@@ -29894,8 +30615,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)10, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -29912,6 +30635,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -30058,7 +30785,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_HT_TRENDMODE(JsonElement req) {
@@ -30094,8 +30821,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)11, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -30112,6 +30841,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashI32(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 int[] f0 = new int[svN];
@@ -30252,7 +30985,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_IBS(JsonElement req) {
@@ -30288,8 +31021,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -30305,6 +31040,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -30455,7 +31194,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_ICHIMOKU(JsonElement req) {
@@ -30497,8 +31236,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -30514,6 +31255,13 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashF64(svHash, b2, nb);
+            svHash = SvHashF64(svHash, b3, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -30775,7 +31523,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_IMI(JsonElement req) {
@@ -30812,8 +31560,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -30829,6 +31579,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -30984,7 +31738,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_KAMA(JsonElement req) {
@@ -31021,8 +31775,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)13, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -31039,6 +31795,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -31192,7 +31952,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_KC(JsonElement req) {
@@ -31233,8 +31993,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)2, svK);
             cb = cb.UnstablePeriod((FuncUnstId)5, svK);
             Core c2;
@@ -31252,6 +32014,12 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashF64(svHash, b2, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -31478,7 +32246,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_KDJ(JsonElement req) {
@@ -31539,8 +32307,10 @@ public class TaCodegenServe {
             return "{\"retCode\":2,\"legs\":0,\"nb\":0,\"openRejects\":" + (eOk ? 1 : 0) + ",\"enumRejects\":" + ((eOpen ? 1 : 0) + (eFill ? 1 : 0)) + ",\"ok\":" + (eOk ? 1 : 0) + ",\"peek_ok\":1}";
         }
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)37, svK);
             cb = cb.UnstablePeriod((FuncUnstId)29, svK);
             cb = cb.UnstablePeriod((FuncUnstId)24, svK);
@@ -31563,6 +32333,12 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashF64(svHash, b2, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -31789,7 +32565,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_KST(JsonElement req) {
@@ -31835,8 +32611,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -31852,6 +32630,11 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -32033,7 +32816,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_KSTEXT(JsonElement req) {
@@ -32097,8 +32880,10 @@ public class TaCodegenServe {
             return "{\"retCode\":2,\"legs\":0,\"nb\":0,\"openRejects\":" + (eOk ? 1 : 0) + ",\"enumRejects\":" + ((eOpen ? 1 : 0) + (eFill ? 1 : 0)) + ",\"ok\":" + (eOk ? 1 : 0) + ",\"peek_ok\":1}";
         }
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)37, svK);
             cb = cb.UnstablePeriod((FuncUnstId)29, svK);
             cb = cb.UnstablePeriod((FuncUnstId)24, svK);
@@ -32121,6 +32906,11 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -32302,7 +33092,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_KURTOSIS(JsonElement req) {
@@ -32339,8 +33129,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -32356,6 +33148,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -32509,7 +33305,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_KVO(JsonElement req) {
@@ -32549,8 +33345,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)5, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -32567,6 +33365,11 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -32760,7 +33563,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_LINEARREG(JsonElement req) {
@@ -32797,8 +33600,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -32814,6 +33619,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -32967,7 +33776,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_LINEARREG_ANGLE(JsonElement req) {
@@ -33004,8 +33813,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -33021,6 +33832,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -33174,7 +33989,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_LINEARREG_INTERCEPT(JsonElement req) {
@@ -33211,8 +34026,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -33228,6 +34045,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -33381,7 +34202,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_LINEARREG_SLOPE(JsonElement req) {
@@ -33418,8 +34239,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -33435,6 +34258,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -33588,7 +34415,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_LN(JsonElement req) {
@@ -33624,8 +34451,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -33641,6 +34470,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -33787,7 +34620,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_LOG10(JsonElement req) {
@@ -33823,8 +34656,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -33840,6 +34675,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -33986,7 +34825,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_MA(JsonElement req) {
@@ -34037,8 +34876,10 @@ public class TaCodegenServe {
             return "{\"retCode\":2,\"legs\":0,\"nb\":0,\"openRejects\":" + (eOk ? 1 : 0) + ",\"enumRejects\":" + ((eOpen ? 1 : 0) + (eFill ? 1 : 0)) + ",\"ok\":" + (eOk ? 1 : 0) + ",\"peek_ok\":1}";
         }
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)37, svK);
             cb = cb.UnstablePeriod((FuncUnstId)29, svK);
             cb = cb.UnstablePeriod((FuncUnstId)24, svK);
@@ -34061,6 +34902,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -34214,7 +35059,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_MACD(JsonElement req) {
@@ -34255,8 +35100,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)5, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -34273,6 +35120,12 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashF64(svHash, b2, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -34487,7 +35340,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_MACDEXT(JsonElement req) {
@@ -34550,8 +35403,10 @@ public class TaCodegenServe {
             return "{\"retCode\":2,\"legs\":0,\"nb\":0,\"openRejects\":" + (eOk ? 1 : 0) + ",\"enumRejects\":" + ((eOpen ? 1 : 0) + (eFill ? 1 : 0)) + ",\"ok\":" + (eOk ? 1 : 0) + ",\"peek_ok\":1}";
         }
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)37, svK);
             cb = cb.UnstablePeriod((FuncUnstId)29, svK);
             cb = cb.UnstablePeriod((FuncUnstId)24, svK);
@@ -34574,6 +35429,12 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashF64(svHash, b2, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -34788,7 +35649,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_MACDFIX(JsonElement req) {
@@ -34827,8 +35688,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)5, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -34845,6 +35708,12 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashF64(svHash, b2, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -35059,7 +35928,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_MACDV(JsonElement req) {
@@ -35100,8 +35969,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)5, svK);
             cb = cb.UnstablePeriod((FuncUnstId)2, svK);
             Core c2;
@@ -35119,6 +35990,12 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashF64(svHash, b2, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -35345,7 +36222,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_MAENV(JsonElement req) {
@@ -35404,8 +36281,10 @@ public class TaCodegenServe {
             return "{\"retCode\":2,\"legs\":0,\"nb\":0,\"openRejects\":" + (eOk ? 1 : 0) + ",\"enumRejects\":" + ((eOpen ? 1 : 0) + (eFill ? 1 : 0)) + ",\"ok\":" + (eOk ? 1 : 0) + ",\"peek_ok\":1}";
         }
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)37, svK);
             cb = cb.UnstablePeriod((FuncUnstId)29, svK);
             cb = cb.UnstablePeriod((FuncUnstId)24, svK);
@@ -35428,6 +36307,12 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashF64(svHash, b2, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -35642,7 +36527,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_MAMA(JsonElement req) {
@@ -35681,8 +36566,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)14, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -35699,6 +36586,11 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -35872,7 +36764,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_MARKETFI(JsonElement req) {
@@ -35908,8 +36800,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -35925,6 +36819,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -36075,7 +36973,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_MASSI(JsonElement req) {
@@ -36113,8 +37011,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)5, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -36131,6 +37031,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -36286,7 +37190,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_MAVP(JsonElement req) {
@@ -36339,8 +37243,10 @@ public class TaCodegenServe {
             return "{\"retCode\":2,\"legs\":0,\"nb\":0,\"openRejects\":" + (eOk ? 1 : 0) + ",\"enumRejects\":" + ((eOpen ? 1 : 0) + (eFill ? 1 : 0)) + ",\"ok\":" + (eOk ? 1 : 0) + ",\"peek_ok\":1}";
         }
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)37, svK);
             cb = cb.UnstablePeriod((FuncUnstId)29, svK);
             cb = cb.UnstablePeriod((FuncUnstId)24, svK);
@@ -36363,6 +37269,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -36518,7 +37428,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_MAX(JsonElement req) {
@@ -36555,8 +37465,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -36572,6 +37484,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -36725,7 +37641,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_MAXINDEX(JsonElement req) {
@@ -36762,8 +37678,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -36779,6 +37697,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashI32(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 int[] f0 = new int[svN];
@@ -36926,7 +37848,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_MCGD(JsonElement req) {
@@ -36963,8 +37885,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)28, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -36981,6 +37905,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -37134,7 +38062,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_MEDIAN(JsonElement req) {
@@ -37171,8 +38099,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -37188,6 +38118,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -37341,7 +38275,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_MEDPRICE(JsonElement req) {
@@ -37377,8 +38311,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -37394,6 +38330,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -37542,7 +38482,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_MFI(JsonElement req) {
@@ -37579,8 +38519,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -37596,6 +38538,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -37755,7 +38701,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_MIDPOINT(JsonElement req) {
@@ -37792,8 +38738,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -37809,6 +38757,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -37962,7 +38914,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_MIDPRICE(JsonElement req) {
@@ -37999,8 +38951,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -38016,6 +38970,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -38171,7 +39129,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_MIN(JsonElement req) {
@@ -38208,8 +39166,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -38225,6 +39185,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -38378,7 +39342,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_MININDEX(JsonElement req) {
@@ -38415,8 +39379,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -38432,6 +39398,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashI32(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 int[] f0 = new int[svN];
@@ -38579,7 +39549,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_MINMAX(JsonElement req) {
@@ -38617,8 +39587,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -38634,6 +39606,11 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -38815,7 +39792,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_MINMAXINDEX(JsonElement req) {
@@ -38853,8 +39830,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -38870,6 +39849,11 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashI32(svHash, b0, nb);
+            svHash = SvHashI32(svHash, b1, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 int[] f0 = new int[svN];
@@ -39041,7 +40025,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_MINUS_DI(JsonElement req) {
@@ -39078,8 +40062,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)16, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -39096,6 +40082,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -39253,7 +40243,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_MINUS_DM(JsonElement req) {
@@ -39290,8 +40280,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)17, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -39308,6 +40300,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -39463,7 +40459,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_MOM(JsonElement req) {
@@ -39500,8 +40496,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -39517,6 +40515,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -39670,7 +40672,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_MULT(JsonElement req) {
@@ -39706,8 +40708,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -39723,6 +40727,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -39871,7 +40879,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_NATR(JsonElement req) {
@@ -39908,8 +40916,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)18, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -39926,6 +40936,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -40083,7 +41097,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_NVI(JsonElement req) {
@@ -40119,8 +41133,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -40136,6 +41152,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -40284,7 +41304,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_OBV(JsonElement req) {
@@ -40320,8 +41340,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -40337,6 +41359,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -40485,7 +41511,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_PERCENTB(JsonElement req) {
@@ -40538,8 +41564,10 @@ public class TaCodegenServe {
             return "{\"retCode\":2,\"legs\":0,\"nb\":0,\"openRejects\":" + (eOk ? 1 : 0) + ",\"enumRejects\":" + ((eOpen ? 1 : 0) + (eFill ? 1 : 0)) + ",\"ok\":" + (eOk ? 1 : 0) + ",\"peek_ok\":1}";
         }
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)37, svK);
             cb = cb.UnstablePeriod((FuncUnstId)29, svK);
             cb = cb.UnstablePeriod((FuncUnstId)24, svK);
@@ -40562,6 +41590,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -40715,7 +41747,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_PERCENTILE(JsonElement req) {
@@ -40753,8 +41785,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -40770,6 +41804,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -40923,7 +41961,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_PERCENTRANK(JsonElement req) {
@@ -40960,8 +41998,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -40977,6 +42017,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -41130,7 +42174,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_PLUS_DI(JsonElement req) {
@@ -41167,8 +42211,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)19, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -41185,6 +42231,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -41342,7 +42392,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_PLUS_DM(JsonElement req) {
@@ -41379,8 +42429,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)20, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -41397,6 +42449,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -41552,7 +42608,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_PPO(JsonElement req) {
@@ -41604,8 +42660,10 @@ public class TaCodegenServe {
             return "{\"retCode\":2,\"legs\":0,\"nb\":0,\"openRejects\":" + (eOk ? 1 : 0) + ",\"enumRejects\":" + ((eOpen ? 1 : 0) + (eFill ? 1 : 0)) + ",\"ok\":" + (eOk ? 1 : 0) + ",\"peek_ok\":1}";
         }
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)37, svK);
             cb = cb.UnstablePeriod((FuncUnstId)29, svK);
             cb = cb.UnstablePeriod((FuncUnstId)24, svK);
@@ -41628,6 +42686,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -41781,7 +42843,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_PSO(JsonElement req) {
@@ -41819,8 +42881,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)5, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -41837,6 +42901,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -41994,7 +43062,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_PVI(JsonElement req) {
@@ -42030,8 +43098,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -42047,6 +43117,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -42195,7 +43269,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_PVO(JsonElement req) {
@@ -42247,8 +43321,10 @@ public class TaCodegenServe {
             return "{\"retCode\":2,\"legs\":0,\"nb\":0,\"openRejects\":" + (eOk ? 1 : 0) + ",\"enumRejects\":" + ((eOpen ? 1 : 0) + (eFill ? 1 : 0)) + ",\"ok\":" + (eOk ? 1 : 0) + ",\"peek_ok\":1}";
         }
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)37, svK);
             cb = cb.UnstablePeriod((FuncUnstId)29, svK);
             cb = cb.UnstablePeriod((FuncUnstId)24, svK);
@@ -42271,6 +43347,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -42424,7 +43504,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_PVT(JsonElement req) {
@@ -42460,8 +43540,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -42477,6 +43559,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -42625,7 +43711,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_QSTICK(JsonElement req) {
@@ -42662,8 +43748,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -42679,6 +43767,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -42834,7 +43926,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_RMA(JsonElement req) {
@@ -42871,8 +43963,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)24, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -42889,6 +43983,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -43042,7 +44140,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_ROC(JsonElement req) {
@@ -43079,8 +44177,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -43096,6 +44196,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -43249,7 +44353,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_ROCP(JsonElement req) {
@@ -43286,8 +44390,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -43303,6 +44409,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -43456,7 +44566,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_ROCR(JsonElement req) {
@@ -43493,8 +44603,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -43510,6 +44622,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -43663,7 +44779,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_ROCR100(JsonElement req) {
@@ -43700,8 +44816,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -43717,6 +44835,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -43870,7 +44992,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_ROGERSSATCHELL(JsonElement req) {
@@ -43908,8 +45030,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -43925,6 +45049,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -44084,7 +45212,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_RSI(JsonElement req) {
@@ -44121,8 +45249,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)21, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -44139,6 +45269,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -44292,7 +45426,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_RVI(JsonElement req) {
@@ -44330,8 +45464,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)26, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -44348,6 +45484,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -44501,7 +45641,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_RVIR(JsonElement req) {
@@ -44539,8 +45679,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)26, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -44557,6 +45699,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -44712,7 +45858,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_RVOL(JsonElement req) {
@@ -44749,8 +45895,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -44766,6 +45914,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -44919,7 +46071,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_SAR(JsonElement req) {
@@ -44957,8 +46109,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -44974,6 +46128,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -45122,7 +46280,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_SAREXT(JsonElement req) {
@@ -45166,8 +46324,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -45183,6 +46343,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -45331,7 +46495,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_SHARPE(JsonElement req) {
@@ -45370,8 +46534,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -45387,6 +46553,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -45540,7 +46710,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_SI(JsonElement req) {
@@ -45577,8 +46747,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -45594,6 +46766,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -45746,7 +46922,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_SIN(JsonElement req) {
@@ -45782,8 +46958,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -45799,6 +46977,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -45945,7 +47127,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_SINH(JsonElement req) {
@@ -45981,8 +47163,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -45998,6 +47182,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -46144,7 +47332,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_SKEW(JsonElement req) {
@@ -46181,8 +47369,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -46198,6 +47388,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -46351,7 +47545,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_SMA(JsonElement req) {
@@ -46388,8 +47582,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -46405,6 +47601,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -46558,7 +47758,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_SMI(JsonElement req) {
@@ -46599,8 +47799,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)5, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -46617,6 +47819,11 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -46806,7 +48013,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_SORTINO(JsonElement req) {
@@ -46845,8 +48052,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -46862,6 +48071,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -47015,7 +48228,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_SQRT(JsonElement req) {
@@ -47051,8 +48264,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -47068,6 +48283,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -47214,7 +48433,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_SQZMOM(JsonElement req) {
@@ -47257,8 +48476,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -47274,6 +48495,11 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashI32(svHash, b1, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -47448,7 +48674,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_SSF(JsonElement req) {
@@ -47485,8 +48711,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)37, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -47503,6 +48731,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -47656,7 +48888,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_STC(JsonElement req) {
@@ -47695,8 +48927,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)30, svK);
             cb = cb.UnstablePeriod((FuncUnstId)5, svK);
             Core c2;
@@ -47714,6 +48948,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -47867,7 +49105,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_STDDEV(JsonElement req) {
@@ -47905,8 +49143,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -47922,6 +49162,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -48075,7 +49319,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_STOCH(JsonElement req) {
@@ -48133,8 +49377,10 @@ public class TaCodegenServe {
             return "{\"retCode\":2,\"legs\":0,\"nb\":0,\"openRejects\":" + (eOk ? 1 : 0) + ",\"enumRejects\":" + ((eOpen ? 1 : 0) + (eFill ? 1 : 0)) + ",\"ok\":" + (eOk ? 1 : 0) + ",\"peek_ok\":1}";
         }
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)37, svK);
             cb = cb.UnstablePeriod((FuncUnstId)29, svK);
             cb = cb.UnstablePeriod((FuncUnstId)24, svK);
@@ -48157,6 +49403,11 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -48346,7 +49597,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_STOCHF(JsonElement req) {
@@ -48401,8 +49652,10 @@ public class TaCodegenServe {
             return "{\"retCode\":2,\"legs\":0,\"nb\":0,\"openRejects\":" + (eOk ? 1 : 0) + ",\"enumRejects\":" + ((eOpen ? 1 : 0) + (eFill ? 1 : 0)) + ",\"ok\":" + (eOk ? 1 : 0) + ",\"peek_ok\":1}";
         }
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)37, svK);
             cb = cb.UnstablePeriod((FuncUnstId)29, svK);
             cb = cb.UnstablePeriod((FuncUnstId)24, svK);
@@ -48425,6 +49678,11 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -48614,7 +49872,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_STOCHRSI(JsonElement req) {
@@ -48670,8 +49928,10 @@ public class TaCodegenServe {
             return "{\"retCode\":2,\"legs\":0,\"nb\":0,\"openRejects\":" + (eOk ? 1 : 0) + ",\"enumRejects\":" + ((eOpen ? 1 : 0) + (eFill ? 1 : 0)) + ",\"ok\":" + (eOk ? 1 : 0) + ",\"peek_ok\":1}";
         }
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)21, svK);
             cb = cb.UnstablePeriod((FuncUnstId)37, svK);
             cb = cb.UnstablePeriod((FuncUnstId)29, svK);
@@ -48695,6 +49955,11 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -48876,7 +50141,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_SUB(JsonElement req) {
@@ -48912,8 +50177,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -48929,6 +50196,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -49077,7 +50348,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_SUM(JsonElement req) {
@@ -49114,8 +50385,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -49131,6 +50404,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -49284,7 +50561,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_SUPERTREND(JsonElement req) {
@@ -49323,8 +50600,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)2, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -49341,6 +50620,11 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashI32(svHash, b1, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -49515,7 +50799,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_SWAK_2PHP(JsonElement req) {
@@ -49552,8 +50836,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)34, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -49570,6 +50856,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -49723,7 +51013,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_SWAK_BP(JsonElement req) {
@@ -49761,8 +51051,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)35, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -49779,6 +51071,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -49932,7 +51228,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_SWAK_BUTTER(JsonElement req) {
@@ -49969,8 +51265,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)32, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -49987,6 +51285,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -50140,7 +51442,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_SWAK_GAUSS(JsonElement req) {
@@ -50177,8 +51479,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)31, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -50195,6 +51499,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -50348,7 +51656,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_SWAK_HP(JsonElement req) {
@@ -50385,8 +51693,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)33, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -50403,6 +51713,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -50556,7 +51870,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_T3(JsonElement req) {
@@ -50594,8 +51908,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)23, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -50612,6 +51928,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -50765,7 +52085,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_TAN(JsonElement req) {
@@ -50801,8 +52121,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -50818,6 +52140,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -50964,7 +52290,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_TANH(JsonElement req) {
@@ -51000,8 +52326,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -51017,6 +52345,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -51163,7 +52495,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_TEMA(JsonElement req) {
@@ -51200,8 +52532,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)5, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -51218,6 +52552,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -51371,7 +52709,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_TRANGE(JsonElement req) {
@@ -51407,8 +52745,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -51424,6 +52764,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -51574,7 +52918,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_TRIMA(JsonElement req) {
@@ -51611,8 +52955,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -51628,6 +52974,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -51781,7 +53131,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_TRIX(JsonElement req) {
@@ -51818,8 +53168,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)5, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -51836,6 +53188,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -51989,7 +53345,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_TSF(JsonElement req) {
@@ -52026,8 +53382,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -52043,6 +53401,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -52196,7 +53558,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_TSI(JsonElement req) {
@@ -52234,8 +53596,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)5, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -52252,6 +53616,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -52405,7 +53773,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_TYPPRICE(JsonElement req) {
@@ -52441,8 +53809,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -52458,6 +53828,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -52608,7 +53982,220 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
+    }
+
+    static string Sv_ULCER_ROLL(JsonElement req) {
+        int svShape = GetInt(req, "gen_shape", 0);
+        int svSeed = GetInt(req, "gen_seed", 0);
+        int svN = GetInt(req, "gen_n", 0);
+        if (svN < 2) svN = 2;
+        if (svN > 256) svN = 256;
+        int svK = GetInt(req, "unstablePeriod", 0);
+        int optInTimePeriod = GetInt(req, "optInTimePeriod", 14);
+        double[] fz_o = new double[svN];
+        double[] fz_h = new double[svN];
+        double[] fz_l = new double[svN];
+        double[] fz_c = new double[svN];
+        double[] fz_v = new double[svN];
+        double[] fz_oi = new double[svN];
+        FuzzData.FuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+        double[] b0 = new double[svN];
+        long legs = 0;
+        int roundMask = 0;
+        bool allOk = true;
+        bool peekAll = true;
+        long peekReps = 0;
+        long peekRejects = 0;
+        bool peekRepAll = true;
+        int fillChecked = 0;
+        bool fillOk = true;
+        int beg = 0, nb = 0;
+        string diag = "";
+        int rangeChecked = 0;
+        bool rangeOk = true;
+        long rangeLegs = 0;
+        int rangeSites = 0;
+        long zsign = 0;
+        long updAlloc = 0;
+        int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
+        for (int rd = 0; rd < rounds; rd++) {
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
+            Core c2;
+            try { c2 = cb.Build(); }
+            catch (ArgumentOutOfRangeException) {
+                return "{\"error\":\"unstablePeriod out of range\"}";
+            }
+            RetCode rc;
+            try { rc = c2.UlcerRollImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
+            int lb = c2.UlcerRollLookback(optInTimePeriod);
+            if (rc != RetCode.Success || nb == 0) {
+                bool openRejects;
+                try { _ = c2.UlcerRollOpen(fz_c, optInTimePeriod); openRejects = false; }
+                catch (ArgumentException) { openRejects = true; }
+                return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
+            }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
+            fillChecked = 1;
+            try {
+                double[] f0 = new double[svN];
+                Array.Fill(f0, (double)-1.2345678901234e300);
+                Core.UlcerRollStream _fh = c2.UlcerRollOpenAndFill(fz_c, optInTimePeriod, f0);
+                OutRange _fr = _fh.OutRange;
+                rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+                if (_fr.BegIdx != beg || _fr.Count != nb) rangeOk = false;
+                if (_fr.BegIdx != beg || _fr.Count != nb) fillOk = false;
+                else {
+                    for (int bi = 0; bi < nb; bi++) if (SvXtierNe(f0[bi], b0[bi], ref zsign)) fillOk = false;
+                    for (int bi = nb; bi < svN; bi++) if (f0[bi] != (double)-1.2345678901234e300) fillOk = false;
+                }
+                /* R2: aliasing cross product -- every real output x every input,
+                   then every same-typed output pair. Each must throw. */
+                try { _ = c2.UlcerRollOpenAndFill(fz_c, optInTimePeriod, fz_c); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 0 aliases input inReal */ }
+                double[] ovIn = new double[svN + 1];
+                Array.Copy(fz_c, ovIn, svN);
+                /* R2b: PARTIAL overlap -- only spans can express it, and it is
+                   the only shape that separates Overlaps from identity. */
+                try { _ = c2.UlcerRollOpenAndFill(ovIn.AsSpan(0, svN), optInTimePeriod, ovIn.AsSpan(1, svN)); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 0 partially overlaps an input */ }
+            } catch (ArgumentException) { fillOk = false; }
+            int[] pcs = { lb + 1, lb + 13, svN / 2, svN - 1 };
+            Array.Sort(pcs);
+            int prevP = -1;
+            for (int pi = 0; pi < pcs.Length; pi++) {
+                int p = pcs[pi];
+                if (p < lb + 1 || p > svN - 1 || p == prevP) continue;
+                prevP = p;
+                Core.UlcerRollStream st;
+                try { st = c2.UlcerRollOpen(fz_c[..p], optInTimePeriod); }
+                catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"openRejectP\":" + p; continue; }
+                legs++; roundMask |= 1 << rd;
+                double v0 = st.Value;
+                if (SvXtierNe(v0, b0[p - 1 - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":0,\"where\":\"open\""; }
+                for (int t = p; t < svN; t++) {
+                    bool pkTook = true;
+                    double pk = default;
+                    try { pk = st.Peek(fz_c[t]); } catch (ArgumentException) { pkTook = false; peekRejects++; }
+                    if (t % 7 == 0) {
+                        bool rpTook = pkTook;
+                        try { _ = st.Peek(fz_c[t - 1]); } catch (ArgumentException) { peekRejects++; }
+                        double rp = default;
+                        try { rp = st.Peek(fz_c[t]); } catch (ArgumentException) { rpTook = false; }
+                        if (rpTook) {
+                            peekReps++;
+                            if (SvBne(rp, pk)) peekRepAll = false;
+                        } else { peekRejects++; }
+                    }
+                    double up = st.Update(fz_c[t]);
+                    if (pkTook && (SvBne(pk, up))) peekAll = false;
+                    try { _ = st.Peek(fz_c[t - 1]); } catch (ArgumentException) { peekRejects++; }
+                    double vc = st.Value;
+                    if (SvBne(vc, up)) { allOk = false; if (diag.Length == 0) diag = ",\"valueNeUpdate\":" + t; }
+                    if (SvXtierNe(up, b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"badBar\":" + t + ",\"badOut\":0,\"batchv\":\"" + BitConverter.DoubleToInt64Bits(b0[t - beg]).ToString("x16") + "\",\"streamv\":\"" + BitConverter.DoubleToInt64Bits(up).ToString("x16") + "\""; }
+                }
+                if (allOk) {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+                    if (st.OutRange.BegIdx != beg || st.OutRange.Count != nb) rangeOk = false;
+                    rangeLegs++; rangeSites |= 16;
+                    st.Advance();
+                    if (st.OutRange.BegIdx != beg || st.OutRange.Count != nb + 1) rangeOk = false;
+                }
+            }
+            {
+                int p0 = lb + 1;
+                if (p0 <= svN - 1) {
+                    try {
+                        double[] f0 = new double[svN];
+                        Array.Fill(f0, (double)-1.2345678901234e300);
+                        Core.UlcerRollStream sA = c2.UlcerRollOpenAndFill(fz_c[..p0], optInTimePeriod, f0);
+                        int mid = (p0 + svN) / 2;
+                        for (int t = p0; t < mid; t++) {
+                            double uP = sA.Update(fz_c[t]);
+                            if (SvXtierNe(uP, b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyPreDiverged\":" + t; }
+                        }
+                        Core.UlcerRollStream sB = sA.Clone();
+                        sB.Advance();
+                        sB.Advance();
+                        var fk = new double[svN];
+                        for (int t = mid; t < svN; t++) {
+                            fk[t] = sB.Update(fz_c[t]);
+                            if (SvXtierNe(fk[t], b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyForkDiverged\":" + t; }
+                        }
+                        for (int t = mid; t < svN; t++) {
+                            double uA = sA.Update(fz_c[t]);
+                            if (SvBne(uA, fk[t]) || SvXtierNe(uA, b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        if (allOk) {
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                            if (sA.OutRange.BegIdx != beg || sA.OutRange.Count != nb) { rangeOk = false; if (diag.Length == 0) diag = ",\"copyRangeSrc\":1"; }
+                            if (sB.OutRange.BegIdx != beg || sB.OutRange.Count != nb + 2) { rangeOk = false; if (diag.Length == 0) diag = ",\"copyRange\":1"; }
+                        }
+                    } catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"copyOpenReject\":1"; }
+                }
+            }
+            {
+                int pa = lb + 1;
+                if (pa <= svN - 1) {
+                    try {
+                        Core.UlcerRollStream sQ = c2.UlcerRollOpen(fz_c[..pa], optInTimePeriod);
+                        double sink = 0.0;
+                        long a0 = GC.GetAllocatedBytesForCurrentThread();
+                        for (int t = pa; t < svN; t++) {
+                            double uq = sQ.Update(fz_c[t]);
+                            sink += uq;
+                        }
+                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
+                        svUpdSink += sink;
+                        if (ad > updAlloc) updAlloc = ad;
+                        if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
+                    } catch (ArgumentException) { /* open rejects here -- nothing to measure */ }
+                }
+            }
+            if (lb >= 1 && lb < svN) {
+                try { _ = c2.UlcerRollOpen(fz_c[..lb], optInTimePeriod); allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryAccepted\":1"; }
+                catch (InsufficientHistoryException) { /* expected, typed */ }
+                catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryWrongType\":1"; }
+                {
+                    double[] f0 = new double[svN];
+                    Array.Fill(f0, (double)-1.2345678901234e300);
+                    try { _ = c2.UlcerRollOpenAndFill(fz_c[..lb], optInTimePeriod, f0); allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryFillAccepted\":1"; }
+                    catch (InsufficientHistoryException) { /* expected, typed */ }
+                    catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryFillWrongType\":1"; }
+                }
+            }
+            try {
+                Core.UlcerRollStream sD = c2.UlcerRollOpen(fz_c, int.MinValue);
+                Core.UlcerRollStream sE = c2.UlcerRollOpen(fz_c, 14);
+                double vD = sD.Value;
+                double vE = sE.Value;
+                if (SvBne(vD, vE)) { allOk = false; if (diag.Length == 0) diag = ",\"minValueDefault\":1"; }
+            } catch (ArgumentException) { /* defaults need more history than svN -- skip */ }
+            {
+                int Sidx = lb + (svN - lb) / 3;
+                if (Sidx > lb && Sidx < svN - 1) {
+                    int begS = 0, nbS = 0;
+                    RetCode rcS;
+                    try { rcS = c2.UlcerRollImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
+                    if (rcS == RetCode.Success && nbS > 0) {
+                        try {
+                            Core.UlcerRollStream stA = c2.UlcerRollOpenInternal(fz_c[..svN], Sidx, optInTimePeriod);
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                            if (stA.OutRange.BegIdx != begS || stA.OutRange.Count != nbS) rangeOk = false;
+                        } catch (ArgumentException) { rangeOk = false; if (diag.Length == 0) diag = ",\"anchoredOpenRejected\":1"; }
+                    }
+                }
+            }
+        }
+        string extra = ",\"updAlloc\":" + updAlloc;
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_ULTOSC(JsonElement req) {
@@ -52647,8 +54234,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -52664,6 +54253,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -52821,7 +54414,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_VAR(JsonElement req) {
@@ -52859,8 +54452,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -52876,6 +54471,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -53029,7 +54628,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_VHF(JsonElement req) {
@@ -53066,8 +54665,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -53083,6 +54684,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -53236,7 +54841,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_VIDYA(JsonElement req) {
@@ -53274,8 +54879,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)29, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -53292,6 +54899,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -53445,7 +55056,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_VORTEX(JsonElement req) {
@@ -53483,8 +55094,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -53500,6 +55113,11 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -53689,7 +55307,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_VWAP(JsonElement req) {
@@ -53725,8 +55343,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -53742,6 +55362,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -53894,7 +55518,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_VWMA(JsonElement req) {
@@ -53931,8 +55555,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -53948,6 +55574,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -54103,7 +55733,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_WAD(JsonElement req) {
@@ -54139,8 +55769,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -54156,6 +55788,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -54306,7 +55942,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_WAVETREND(JsonElement req) {
@@ -54346,8 +55982,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)5, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -54364,6 +56002,11 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -54553,7 +56196,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_WCLPRICE(JsonElement req) {
@@ -54589,8 +56232,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -54606,6 +56251,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -54756,7 +56405,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_WILLR(JsonElement req) {
@@ -54793,8 +56442,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -54810,6 +56461,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -54967,7 +56622,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_WMA(JsonElement req) {
@@ -55004,8 +56659,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -55021,6 +56678,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -55174,7 +56835,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_ZIGZAG(JsonElement req) {
@@ -55214,8 +56875,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {
@@ -55231,6 +56894,12 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashI32(svHash, b1, nb);
+            svHash = SvHashI32(svHash, b2, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -55427,7 +57096,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string Sv_ZLEMA(JsonElement req) {
@@ -55464,8 +57133,10 @@ public class TaCodegenServe {
         long zsign = 0;
         long updAlloc = 0;
         int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
-            CoreBuilder cb = Core.Builder();
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
             cb = cb.UnstablePeriod((FuncUnstId)5, svK);
             Core c2;
             try { c2 = cb.Build(); }
@@ -55482,6 +57153,10 @@ public class TaCodegenServe {
                 catch (ArgumentException) { openRejects = true; }
                 return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
             }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
             fillChecked = 1;
             try {
                 double[] f0 = new double[svN];
@@ -55635,7 +57310,7 @@ public class TaCodegenServe {
             }
         }
         string extra = ",\"updAlloc\":" + updAlloc;
-        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + "}";
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
     static string HandleFuzzInHash(JsonElement req) {
@@ -55761,6 +57436,7 @@ public class TaCodegenServe {
         case "TA_CORREL": return Sv_CORREL(req);
         case "TA_COS": return Sv_COS(req);
         case "TA_COSH": return Sv_COSH(req);
+        case "TA_CPR": return Sv_CPR(req);
         case "TA_CRSI": return Sv_CRSI(req);
         case "TA_CTI": return Sv_CTI(req);
         case "TA_CUMSUM": return Sv_CUMSUM(req);
@@ -55893,6 +57569,7 @@ public class TaCodegenServe {
         case "TA_TSF": return Sv_TSF(req);
         case "TA_TSI": return Sv_TSI(req);
         case "TA_TYPPRICE": return Sv_TYPPRICE(req);
+        case "TA_ULCER_ROLL": return Sv_ULCER_ROLL(req);
         case "TA_ULTOSC": return Sv_ULTOSC(req);
         case "TA_VAR": return Sv_VAR(req);
         case "TA_VHF": return Sv_VHF(req);
@@ -67248,6 +68925,129 @@ public class TaCodegenServe {
                     {
                         bool cmp = true;
                         if (cmp && SvXtierNe(rb0[k], fb0[k], ref r.Benign[0])) { cmp = false; r.Out = 0; r.Batch = BitConverter.DoubleToInt64Bits(rb0[k]); r.Stream = BitConverter.DoubleToInt64Bits(fb0[k]); }
+                        if (cmp) r.FillBars++;
+                        if (!cmp) { r.Ok = false; r.Leg = 2; r.Bar = beg + k; break; }
+                    }
+                }
+            }
+            catch (Exception) { r.Ok = false; r.Leg = 2; }
+        }
+
+        if (r.Ok)
+        {
+            rideSeenUsed[slot] = true; rideSeenHash[slot] = hash;
+            rideSeenOpen[slot] = r.OpenBars; rideSeenFill[slot] = r.FillBars;
+        }
+    }
+
+    static void RideCpr(Core core, JsonElement p, int endIdx, double[] inHigh, double[] inLow, double[] inClose, System.Text.StringBuilder sb)
+    {
+        if (!RideGate(p)) return;
+        RideResult r = new RideResult();
+        RideBodyCpr(core, p, endIdx, inHigh, inLow, inClose, r);
+        r.Emit(sb);
+    }
+
+    static void RideBodyCpr(Core core, JsonElement p, int endIdx, double[] inHigh, double[] inLow, double[] inClose, RideResult r)
+    {
+        try { r.Lb = core.CprLookback(); } catch (Exception) { r.Lb = -1; }
+        int lb = r.Lb;
+        int navail = endIdx + 1;
+        if (inHigh.Length < navail) navail = inHigh.Length;
+        if (inLow.Length < navail) navail = inLow.Length;
+        if (inClose.Length < navail) navail = inClose.Length;
+        int m = lb >= 0 ? 2 * lb + 10 : navail;
+        if (m > navail) m = navail;
+        r.M = m;
+        if (m > RIDE_MAX_BARS) { r.Skip = 1; return; }
+        if (m < 1) { r.Skip = 2; return; }
+        if (lb >= 0 && m < lb + 2) { r.Skip = 3; return; }
+        if (!RideFinite(inHigh, m) || !RideFinite(inLow, m) || !RideFinite(inClose, m) || false) { r.Skip = 4; return; }
+
+        ulong hash = 0xcbf29ce484222325UL;
+        hash = RideMixStr(hash, "TA_CPR");
+        hash = RideMix(hash, (ulong) m);
+        hash = RideMix(hash, rideGen);
+        hash = RideMix(hash, (ulong)(long) GetInt(p, "unstablePeriod", 0));
+        hash = RideMixArr(hash, inHigh, m);
+        hash = RideMixArr(hash, inLow, m);
+        hash = RideMixArr(hash, inClose, m);
+        int slot = (int)(hash % (ulong) RIDE_SEEN_N);
+        if (rideSeenUsed[slot] && rideSeenHash[slot] == hash)
+        {
+            r.Dedup = 1; r.OpenBars = rideSeenOpen[slot]; r.FillBars = rideSeenFill[slot]; return;
+        }
+
+        double[] rb0 = new double[m];
+        double[] rb1 = new double[m];
+        double[] rb2 = new double[m];
+        int beg = 0;
+        int nb = 0;
+        string clsB = "";
+        bool rejected = false;
+        try { OutRange _rr = core.Cpr(0, m - 1, inHigh.AsSpan(0, m), inLow.AsSpan(0, m), inClose.AsSpan(0, m), rb0, rb1, rb2); beg = _rr.BegIdx; nb = _rr.Count; }
+        catch (Exception _e) { r.RcBatch = RideCode(_e); clsB = _e.GetType().FullName ?? ""; rejected = true; }
+        if (rejected)
+        {
+            string clsO = "", clsF = "";
+            try { core.CprOpen(inHigh.AsSpan(0, m), inLow.AsSpan(0, m), inClose.AsSpan(0, m)); } catch (Exception _e) { r.RcOpen = RideCode(_e); clsO = _e.GetType().FullName ?? ""; }
+            double[] fb0 = new double[m];
+            double[] fb1 = new double[m];
+            double[] fb2 = new double[m];
+            try { core.CprOpenAndFill(inHigh.AsSpan(0, m), inLow.AsSpan(0, m), inClose.AsSpan(0, m), fb0, fb1, fb2); } catch (Exception _e) { r.RcFill = RideCode(_e); clsF = _e.GetType().FullName ?? ""; }
+            bool cmpO = r.RcOpen == r.RcBatch && clsO == clsB;
+            if (cmpO) r.Rej++;
+            if (!cmpO) { r.Ok = false; r.Leg = r.RcOpen == r.RcBatch ? 4 : 3; }
+            bool cmpF = r.RcFill == r.RcBatch && clsF == clsB;
+            if (cmpF) r.Rej++;
+            if (!cmpF) { r.Ok = false; r.Leg = r.RcFill == r.RcBatch ? 4 : 3; }
+            return;
+        }
+        if (lb < 0) { r.Skip = 7; return; }
+        if (nb == 0) { r.Skip = 5; return; }
+        if (beg != lb) { r.Skip = 6; return; }
+
+        try
+        {
+            bool cmp;
+            var st = core.CprOpen(inHigh.AsSpan(0, lb + 1), inLow.AsSpan(0, lb + 1), inClose.AsSpan(0, lb + 1));
+            var uv = st.Value;
+            cmp = true;
+            if (cmp && SvXtierNe(rb0[lb - beg], uv.RealUpperBand, ref r.Benign[0])) { cmp = false; r.Out = 0; r.Batch = BitConverter.DoubleToInt64Bits(rb0[lb - beg]); r.Stream = BitConverter.DoubleToInt64Bits(uv.RealUpperBand); }
+            if (cmp && SvXtierNe(rb1[lb - beg], uv.RealMiddleBand, ref r.Benign[0])) { cmp = false; r.Out = 1; r.Batch = BitConverter.DoubleToInt64Bits(rb1[lb - beg]); r.Stream = BitConverter.DoubleToInt64Bits(uv.RealMiddleBand); }
+            if (cmp && SvXtierNe(rb2[lb - beg], uv.RealLowerBand, ref r.Benign[0])) { cmp = false; r.Out = 2; r.Batch = BitConverter.DoubleToInt64Bits(rb2[lb - beg]); r.Stream = BitConverter.DoubleToInt64Bits(uv.RealLowerBand); }
+            if (cmp) r.OpenBars++;
+            if (!cmp) { r.Ok = false; r.Leg = 1; r.Bar = lb; }
+            for (int t = lb + 1; r.Ok && t < m; t++)
+            {
+                uv = st.Update(inHigh[t], inLow[t], inClose[t]);
+                cmp = true;
+                if (cmp && SvXtierNe(rb0[t - beg], uv.RealUpperBand, ref r.Benign[0])) { cmp = false; r.Out = 0; r.Batch = BitConverter.DoubleToInt64Bits(rb0[t - beg]); r.Stream = BitConverter.DoubleToInt64Bits(uv.RealUpperBand); }
+                if (cmp && SvXtierNe(rb1[t - beg], uv.RealMiddleBand, ref r.Benign[0])) { cmp = false; r.Out = 1; r.Batch = BitConverter.DoubleToInt64Bits(rb1[t - beg]); r.Stream = BitConverter.DoubleToInt64Bits(uv.RealMiddleBand); }
+                if (cmp && SvXtierNe(rb2[t - beg], uv.RealLowerBand, ref r.Benign[0])) { cmp = false; r.Out = 2; r.Batch = BitConverter.DoubleToInt64Bits(rb2[t - beg]); r.Stream = BitConverter.DoubleToInt64Bits(uv.RealLowerBand); }
+                if (cmp) r.OpenBars++;
+                if (!cmp) { r.Ok = false; r.Leg = 1; r.Bar = t; }
+            }
+        }
+        catch (Exception) { r.Ok = false; r.Leg = 1; }
+
+        if (r.Ok)
+        {
+            double[] fb0 = new double[m];
+            double[] fb1 = new double[m];
+            double[] fb2 = new double[m];
+            try
+            {
+                var st2 = core.CprOpenAndFill(inHigh.AsSpan(0, m), inLow.AsSpan(0, m), inClose.AsSpan(0, m), fb0, fb1, fb2);
+                if (st2.OutRange.BegIdx != beg || st2.OutRange.Count != nb) { r.Ok = false; r.Leg = 2; }
+                if (r.Ok)
+                {
+                    for (int k = 0; k < nb; k++)
+                    {
+                        bool cmp = true;
+                        if (cmp && SvXtierNe(rb0[k], fb0[k], ref r.Benign[0])) { cmp = false; r.Out = 0; r.Batch = BitConverter.DoubleToInt64Bits(rb0[k]); r.Stream = BitConverter.DoubleToInt64Bits(fb0[k]); }
+                        if (cmp && SvXtierNe(rb1[k], fb1[k], ref r.Benign[0])) { cmp = false; r.Out = 1; r.Batch = BitConverter.DoubleToInt64Bits(rb1[k]); r.Stream = BitConverter.DoubleToInt64Bits(fb1[k]); }
+                        if (cmp && SvXtierNe(rb2[k], fb2[k], ref r.Benign[0])) { cmp = false; r.Out = 2; r.Batch = BitConverter.DoubleToInt64Bits(rb2[k]); r.Stream = BitConverter.DoubleToInt64Bits(fb2[k]); }
                         if (cmp) r.FillBars++;
                         if (!cmp) { r.Ok = false; r.Leg = 2; r.Bar = beg + k; break; }
                     }
@@ -81994,6 +83794,114 @@ public class TaCodegenServe {
         }
     }
 
+    static void RideUlcerRoll(Core core, JsonElement p, int endIdx, double[] inReal, int optInTimePeriod, System.Text.StringBuilder sb)
+    {
+        if (!RideGate(p)) return;
+        RideResult r = new RideResult();
+        RideBodyUlcerRoll(core, p, endIdx, inReal, optInTimePeriod, r);
+        r.Emit(sb);
+    }
+
+    static void RideBodyUlcerRoll(Core core, JsonElement p, int endIdx, double[] inReal, int optInTimePeriod, RideResult r)
+    {
+        try { r.Lb = core.UlcerRollLookback(optInTimePeriod); } catch (Exception) { r.Lb = -1; }
+        int lb = r.Lb;
+        int navail = endIdx + 1;
+        if (inReal.Length < navail) navail = inReal.Length;
+        int m = lb >= 0 ? 2 * lb + 10 : navail;
+        if (m > navail) m = navail;
+        r.M = m;
+        if (m > RIDE_MAX_BARS) { r.Skip = 1; return; }
+        if (m < 1) { r.Skip = 2; return; }
+        if (lb >= 0 && m < lb + 2) { r.Skip = 3; return; }
+        if (!RideFinite(inReal, m) || false) { r.Skip = 4; return; }
+
+        ulong hash = 0xcbf29ce484222325UL;
+        hash = RideMixStr(hash, "TA_ULCER_ROLL");
+        hash = RideMix(hash, (ulong) m);
+        hash = RideMix(hash, rideGen);
+        hash = RideMix(hash, (ulong)(long) GetInt(p, "unstablePeriod", 0));
+        hash = RideMix(hash, (ulong)(long) optInTimePeriod);
+        hash = RideMixArr(hash, inReal, m);
+        int slot = (int)(hash % (ulong) RIDE_SEEN_N);
+        if (rideSeenUsed[slot] && rideSeenHash[slot] == hash)
+        {
+            r.Dedup = 1; r.OpenBars = rideSeenOpen[slot]; r.FillBars = rideSeenFill[slot]; return;
+        }
+
+        double[] rb0 = new double[m];
+        int beg = 0;
+        int nb = 0;
+        string clsB = "";
+        bool rejected = false;
+        try { OutRange _rr = core.UlcerRoll(0, m - 1, inReal.AsSpan(0, m), optInTimePeriod, rb0); beg = _rr.BegIdx; nb = _rr.Count; }
+        catch (Exception _e) { r.RcBatch = RideCode(_e); clsB = _e.GetType().FullName ?? ""; rejected = true; }
+        if (rejected)
+        {
+            string clsO = "", clsF = "";
+            try { core.UlcerRollOpen(inReal.AsSpan(0, m), optInTimePeriod); } catch (Exception _e) { r.RcOpen = RideCode(_e); clsO = _e.GetType().FullName ?? ""; }
+            double[] fb0 = new double[m];
+            try { core.UlcerRollOpenAndFill(inReal.AsSpan(0, m), optInTimePeriod, fb0); } catch (Exception _e) { r.RcFill = RideCode(_e); clsF = _e.GetType().FullName ?? ""; }
+            bool cmpO = r.RcOpen == r.RcBatch && clsO == clsB;
+            if (cmpO) r.Rej++;
+            if (!cmpO) { r.Ok = false; r.Leg = r.RcOpen == r.RcBatch ? 4 : 3; }
+            bool cmpF = r.RcFill == r.RcBatch && clsF == clsB;
+            if (cmpF) r.Rej++;
+            if (!cmpF) { r.Ok = false; r.Leg = r.RcFill == r.RcBatch ? 4 : 3; }
+            return;
+        }
+        if (lb < 0) { r.Skip = 7; return; }
+        if (nb == 0) { r.Skip = 5; return; }
+        if (beg != lb) { r.Skip = 6; return; }
+
+        try
+        {
+            bool cmp;
+            var st = core.UlcerRollOpen(inReal.AsSpan(0, lb + 1), optInTimePeriod);
+            var uv = st.Value;
+            cmp = true;
+            if (cmp && SvXtierNe(rb0[lb - beg], uv, ref r.Benign[0])) { cmp = false; r.Out = 0; r.Batch = BitConverter.DoubleToInt64Bits(rb0[lb - beg]); r.Stream = BitConverter.DoubleToInt64Bits(uv); }
+            if (cmp) r.OpenBars++;
+            if (!cmp) { r.Ok = false; r.Leg = 1; r.Bar = lb; }
+            for (int t = lb + 1; r.Ok && t < m; t++)
+            {
+                uv = st.Update(inReal[t]);
+                cmp = true;
+                if (cmp && SvXtierNe(rb0[t - beg], uv, ref r.Benign[0])) { cmp = false; r.Out = 0; r.Batch = BitConverter.DoubleToInt64Bits(rb0[t - beg]); r.Stream = BitConverter.DoubleToInt64Bits(uv); }
+                if (cmp) r.OpenBars++;
+                if (!cmp) { r.Ok = false; r.Leg = 1; r.Bar = t; }
+            }
+        }
+        catch (Exception) { r.Ok = false; r.Leg = 1; }
+
+        if (r.Ok)
+        {
+            double[] fb0 = new double[m];
+            try
+            {
+                var st2 = core.UlcerRollOpenAndFill(inReal.AsSpan(0, m), optInTimePeriod, fb0);
+                if (st2.OutRange.BegIdx != beg || st2.OutRange.Count != nb) { r.Ok = false; r.Leg = 2; }
+                if (r.Ok)
+                {
+                    for (int k = 0; k < nb; k++)
+                    {
+                        bool cmp = true;
+                        if (cmp && SvXtierNe(rb0[k], fb0[k], ref r.Benign[0])) { cmp = false; r.Out = 0; r.Batch = BitConverter.DoubleToInt64Bits(rb0[k]); r.Stream = BitConverter.DoubleToInt64Bits(fb0[k]); }
+                        if (cmp) r.FillBars++;
+                        if (!cmp) { r.Ok = false; r.Leg = 2; r.Bar = beg + k; break; }
+                    }
+                }
+            }
+            catch (Exception) { r.Ok = false; r.Leg = 2; }
+        }
+
+        if (r.Ok)
+        {
+            rideSeenUsed[slot] = true; rideSeenHash[slot] = hash;
+            rideSeenOpen[slot] = r.OpenBars; rideSeenFill[slot] = r.FillBars;
+        }
+    }
+
     static void RideUltosc(Core core, JsonElement p, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInTimePeriod1, int optInTimePeriod2, int optInTimePeriod3, System.Text.StringBuilder sb)
     {
         if (!RideGate(p)) return;
@@ -83930,6 +85838,9 @@ public class TaCodegenServe {
         case "COSH": {
             return core.CoshLookback();
         }
+        case "CPR": {
+            return core.CprLookback();
+        }
         case "CRSI": {
             int optInTimePeriod = GetInt(p, "optInTimePeriod", 0);
             int optInStreakPeriod = GetInt(p, "optInStreakPeriod", 0);
@@ -84535,6 +86446,10 @@ public class TaCodegenServe {
         case "TYPPRICE": {
             return core.TyppriceLookback();
         }
+        case "ULCER_ROLL": {
+            int optInTimePeriod = GetInt(p, "optInTimePeriod", 0);
+            return core.UlcerRollLookback(optInTimePeriod);
+        }
         case "ULTOSC": {
             int optInTimePeriod1 = GetInt(p, "optInTimePeriod1", 0);
             int optInTimePeriod2 = GetInt(p, "optInTimePeriod2", 0);
@@ -84960,6 +86875,9 @@ public class TaCodegenServe {
         }
         case "COSH": {
             return core.CoshDisplayShift(GetInt(p, "outputIdx", 0));
+        }
+        case "CPR": {
+            return core.CprDisplayShift(GetInt(p, "outputIdx", 0));
         }
         case "CRSI": {
             int optInTimePeriod = GetInt(p, "optInTimePeriod", 0);
@@ -85565,6 +87483,10 @@ public class TaCodegenServe {
         }
         case "TYPPRICE": {
             return core.TyppriceDisplayShift(GetInt(p, "outputIdx", 0));
+        }
+        case "ULCER_ROLL": {
+            int optInTimePeriod = GetInt(p, "optInTimePeriod", 0);
+            return core.UlcerRollDisplayShift(optInTimePeriod, GetInt(p, "outputIdx", 0));
         }
         case "ULTOSC": {
             int optInTimePeriod1 = GetInt(p, "optInTimePeriod1", 0);
@@ -103621,6 +105543,191 @@ public class TaCodegenServe {
         sb.Append($",\"timing_ns\":{elapsedNs}");
         sb.Append(_timedFields);
         RideCosh(core, p, endIdx, inReal, sb);
+        sb.Append("}");
+        return sb.ToString();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
+    static TimedResult Timed_CPR(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, double[] outArr0, double[] outArr1, double[] outArr2) {
+        RetCode rc = RetCode.Success;
+        int outBegIdx = 0, outNBElement = 0;
+        ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
+        ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
+        ReadOnlySpan<double> _warm_inClose = mode == 0 ? default : inClose.AsSpan(0, endIdx + 1);
+        long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
+        long _t0 = GetNanoTime();
+        if (mode == 0) {
+            for (int _i = 0; _i < iters; _i++)
+                rc = core.CprImpl(startIdx, endIdx, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0, outArr1, outArr2);
+        } else if (mode == 1) {
+            for (int _i = 0; _i < iters; _i++)
+                core.CprOpen(_warm_inHigh, _warm_inLow, _warm_inClose);
+        } else {
+            for (int _i = 0; _i < iters; _i++) {
+                Core.CprStream _wh = core.CprOpenAndFill(_warm_inHigh, _warm_inLow, _warm_inClose, outArr0, outArr1, outArr2);
+                outBegIdx = _wh.OutRange.BegIdx;
+                outNBElement = _wh.OutRange.Count;
+            }
+        }
+        long _ns = GetNanoTime() - _t0;
+        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+    }
+
+    static string Handle_CPR(JsonElement p, int startIdx, int endIdx) {
+        int use_preloaded = GetInt(p, "use_preloaded", 0);
+        int bench_iters = GetInt(p, "iters", 1);
+        if (bench_iters < 1) bench_iters = 1;
+        int bench_mode = GetInt(p, "bench_mode", 0);
+        double[] inHigh;
+        double[] inLow;
+        double[] inClose;
+        if (use_preloaded != 0 && refN > 0) {
+            inHigh = new double[refN]; Array.Copy(refHigh, inHigh, refN);
+            inLow = new double[refN]; Array.Copy(refLow, inLow, refN);
+            inClose = new double[refN]; Array.Copy(refClose, inClose, refN);
+        } else {
+            inHigh = GetDoubleArray(p, "inHigh");
+            inLow = GetDoubleArray(p, "inLow");
+            inClose = GetDoubleArray(p, "inClose");
+        }
+        ReadOnlySpan<double> _warm_inHigh = bench_mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
+        ReadOnlySpan<double> _warm_inLow = bench_mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
+        ReadOnlySpan<double> _warm_inClose = bench_mode == 0 ? default : inClose.AsSpan(0, endIdx + 1);
+        // The output buffers are sized to the count the call actually PRODUCES --
+        // endIdx - max(startIdx, lookback) + 1 -- plus `out_pad` from the request, and
+        // never below one. Not to the width of the requested range: that is the bound the
+        // managed backends check and the Rust asserts state, and at the range width it was
+        // slack by exactly the lookback, so no call could ever approach it.
+        // The pad is there because a bound is a MINIMUM, never an equality. A caller
+        // re-using a pre-allocated buffer passes a larger one, and that is not an error --
+        // the reported OutRange is what says which part was written. So the harness sends
+        // both: the startIdx axis sends no pad (the bound is reachable) while the
+        // full-range value comparison sends one (slack is legal). Sizing every call one way
+        // would silently drop the other property.
+        // FLOORED AT ONE, deliberately. Zero is what the formula gives for a rejected call
+        // (the lookback is -1, or usize::MAX in Rust, for an out-of-range parameter) and
+        // for a range shorter than the lookback, where the output bound switches off.
+        // An empty output is an absent one, so sizing to zero here would turn the second
+        // into a rejection of the buffer.
+        // The C server keeps its MAX_ARRAY_SIZE statics: C is handed bare pointers, has no
+        // sizes and cannot make the check, so an exact buffer would test nothing there.
+        int _lb = core.CprLookback();
+        int _cs = startIdx > _lb ? startIdx : _lb;
+        int _outLen = ((_lb < 0 || _cs > endIdx) ? 1 : endIdx - _cs + 1) + GetInt(p, "out_pad", 0);
+        double[] outArr0 = new double[_outLen];
+        Array.Fill(outArr0, BitConverter.Int64BitsToDouble(TAIL_F64_BITS));
+        double[] outArr1 = new double[_outLen];
+        Array.Fill(outArr1, BitConverter.Int64BitsToDouble(TAIL_F64_BITS));
+        double[] outArr2 = new double[_outLen];
+        Array.Fill(outArr2, BitConverter.Int64BitsToDouble(TAIL_F64_BITS));
+        int outBegIdx = 0, outNBElement = 0;
+        RetCode rc = RetCode.Success;
+        long _ns = 0;
+        string _timedFields = "";
+        if (GetInt(p, "timed", 0) != 0) {
+            try {
+                var _w = new WarmUp($"CPR/{bench_mode}");
+                TimedResult _r = default;
+                while (_w.Next(_r.Ns)) _r = Timed_CPR(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, outArr0, outArr1, outArr2);
+                int _retimed = 0;
+                do _r = Timed_CPR(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, outArr0, outArr1, outArr2); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
+                rc = _r.Rc;
+                outBegIdx = _r.BegIdx;
+                outNBElement = _r.NbElement;
+                _ns = _r.Ns;
+                _timedFields = _w.Fields(_r);
+            } catch (Exception _e) when (_e is ITALibFailure) {
+                rc = ((ITALibFailure)_e).RetCode;
+                outBegIdx = 0;
+                outNBElement = 0;
+            }
+        } else {
+            long _t0 = 0;
+            for (int _bi = 0; _bi <= bench_iters; _bi++) {
+                if (_bi == 1) _t0 = GetNanoTime();
+                if (bench_mode == 0) {
+                    try {
+                        OutRange _pr = core.Cpr(startIdx, endIdx, inHigh, inLow, inClose, outArr0, outArr1, outArr2);
+                        outBegIdx = _pr.BegIdx;
+                        outNBElement = _pr.Count;
+                        rc = RetCode.Success;
+                    } catch (Exception _e) when (_e is ITALibFailure) {
+                        rc = ((ITALibFailure)_e).RetCode;
+                        outBegIdx = 0;
+                        outNBElement = 0;
+                    }
+                } else if (bench_mode == 1) {
+                    try {
+                        core.CprOpen(_warm_inHigh, _warm_inLow, _warm_inClose);
+                        rc = RetCode.Success;
+                    } catch (Exception _e3) when (_e3 is ITALibFailure) {
+                        rc = ((ITALibFailure)_e3).RetCode;
+                    }
+                } else {
+                    try {
+                        Core.CprStream _wh = core.CprOpenAndFill(_warm_inHigh, _warm_inLow, _warm_inClose, outArr0, outArr1, outArr2);
+                        outBegIdx = _wh.OutRange.BegIdx;
+                        outNBElement = _wh.OutRange.Count;
+                        rc = RetCode.Success;
+                    } catch (Exception _e3) when (_e3 is ITALibFailure) {
+                        rc = ((ITALibFailure)_e3).RetCode;
+                        outBegIdx = 0;
+                        outNBElement = 0;
+                    }
+                }
+            }
+            _ns = GetNanoTime() - _t0;
+        }
+        long elapsedNs = _ns / bench_iters;
+        int usedFloat = 0;
+        if (GetInt(p, "use_float", 0) != 0) {
+            var f_inHigh = new float[inHigh.Length];
+            for (int _fi = 0; _fi < inHigh.Length; _fi++) f_inHigh[_fi] = (float)inHigh[_fi];
+            var f_inLow = new float[inLow.Length];
+            for (int _fi = 0; _fi < inLow.Length; _fi++) f_inLow[_fi] = (float)inLow[_fi];
+            var f_inClose = new float[inClose.Length];
+            for (int _fi = 0; _fi < inClose.Length; _fi++) f_inClose[_fi] = (float)inClose[_fi];
+            try {
+                OutRange _fr = core.Cpr(startIdx, endIdx, f_inHigh, f_inLow, f_inClose, outArr0, outArr1, outArr2);
+                outBegIdx = _fr.BegIdx;
+                outNBElement = _fr.Count;
+                rc = RetCode.Success;
+            } catch (Exception _e) when (_e is ITALibFailure) {
+                rc = ((ITALibFailure)_e).RetCode;
+                outBegIdx = 0;
+                outNBElement = 0;
+            }
+            usedFloat = 1;
+        }
+        string tailField = rc == RetCode.Success ? ",\"out_tail_dirty\":" + (TailDirty(outArr0, outNBElement) + TailDirty(outArr1, outNBElement) + TailDirty(outArr2, outNBElement)) : "";
+        if (GetInt(p, "want_hash", 0) != 0 && GetInt(p, "full_output", 0) == 0) {
+            ulong _h = SvHashInit();
+            if (rc == RetCode.Success && outNBElement > 0) {
+                _h = SvHashF64(_h, outArr0, outNBElement);
+                _h = SvHashF64(_h, outArr1, outNBElement);
+                _h = SvHashF64(_h, outArr2, outNBElement);
+            }
+            _h = SvHashFin(_h);
+            var hb = new System.Text.StringBuilder();
+            hb.Append($"{{\"retCode\":{(int)rc},\"outBegIdx\":{outBegIdx},\"outNBElement\":{outNBElement},\"out_hash\":\"{_h:x16}\"");
+            hb.Append(tailField);
+            RideCpr(core, p, endIdx, inHigh, inLow, inClose, hb);
+            hb.Append("}");
+            return hb.ToString();
+        }
+        var sb = new System.Text.StringBuilder();
+        sb.Append($"{{\"retCode\":{(int)rc},\"outBegIdx\":{outBegIdx},\"outNBElement\":{outNBElement}");
+        sb.Append($",\"out_len\":{_outLen}");
+        sb.Append(tailField);
+        if (GetInt(p, "no_output", 0) == 0) {
+            sb.Append(",\"outReal\":"); sb.Append(FormatArray(outArr0, outNBElement));
+            sb.Append(",\"outReal1\":"); sb.Append(FormatArray(outArr1, outNBElement));
+            sb.Append(",\"outReal2\":"); sb.Append(FormatArray(outArr2, outNBElement));
+        }
+        sb.Append($",\"used_float\":{usedFloat}");
+        sb.Append($",\"timing_ns\":{elapsedNs}");
+        sb.Append(_timedFields);
+        RideCpr(core, p, endIdx, inHigh, inLow, inClose, sb);
         sb.Append("}");
         return sb.ToString();
     }
@@ -126089,6 +128196,170 @@ public class TaCodegenServe {
         sb.Append($",\"timing_ns\":{elapsedNs}");
         sb.Append(_timedFields);
         RideTypprice(core, p, endIdx, inHigh, inLow, inClose, sb);
+        sb.Append("}");
+        return sb.ToString();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
+    static TimedResult Timed_ULCER_ROLL(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
+        RetCode rc = RetCode.Success;
+        int outBegIdx = 0, outNBElement = 0;
+        ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
+        long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
+        long _t0 = GetNanoTime();
+        if (mode == 0) {
+            for (int _i = 0; _i < iters; _i++)
+                rc = core.UlcerRollImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+        } else if (mode == 1) {
+            for (int _i = 0; _i < iters; _i++)
+                core.UlcerRollOpen(_warm_inReal, optInTimePeriod);
+        } else {
+            for (int _i = 0; _i < iters; _i++) {
+                Core.UlcerRollStream _wh = core.UlcerRollOpenAndFill(_warm_inReal, optInTimePeriod, outArr0);
+                outBegIdx = _wh.OutRange.BegIdx;
+                outNBElement = _wh.OutRange.Count;
+            }
+        }
+        long _ns = GetNanoTime() - _t0;
+        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+    }
+
+    static string Handle_ULCER_ROLL(JsonElement p, int startIdx, int endIdx) {
+        int use_preloaded = GetInt(p, "use_preloaded", 0);
+        int bench_iters = GetInt(p, "iters", 1);
+        if (bench_iters < 1) bench_iters = 1;
+        int bench_mode = GetInt(p, "bench_mode", 0);
+        double[] inReal;
+        if (use_preloaded != 0 && refN > 0) {
+            inReal = new double[refN]; Array.Copy(refClose, inReal, refN);
+        } else {
+            inReal = GetDoubleArray(p, "inReal");
+        }
+        ReadOnlySpan<double> _warm_inReal = bench_mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
+        int optInTimePeriod = GetInt(p, "optInTimePeriod", 0);
+        // The output buffers are sized to the count the call actually PRODUCES --
+        // endIdx - max(startIdx, lookback) + 1 -- plus `out_pad` from the request, and
+        // never below one. Not to the width of the requested range: that is the bound the
+        // managed backends check and the Rust asserts state, and at the range width it was
+        // slack by exactly the lookback, so no call could ever approach it.
+        // The pad is there because a bound is a MINIMUM, never an equality. A caller
+        // re-using a pre-allocated buffer passes a larger one, and that is not an error --
+        // the reported OutRange is what says which part was written. So the harness sends
+        // both: the startIdx axis sends no pad (the bound is reachable) while the
+        // full-range value comparison sends one (slack is legal). Sizing every call one way
+        // would silently drop the other property.
+        // FLOORED AT ONE, deliberately. Zero is what the formula gives for a rejected call
+        // (the lookback is -1, or usize::MAX in Rust, for an out-of-range parameter) and
+        // for a range shorter than the lookback, where the output bound switches off.
+        // An empty output is an absent one, so sizing to zero here would turn the second
+        // into a rejection of the buffer.
+        // The C server keeps its MAX_ARRAY_SIZE statics: C is handed bare pointers, has no
+        // sizes and cannot make the check, so an exact buffer would test nothing there.
+        int _lb = core.UlcerRollLookback(optInTimePeriod);
+        int _cs = startIdx > _lb ? startIdx : _lb;
+        int _outLen = ((_lb < 0 || _cs > endIdx) ? 1 : endIdx - _cs + 1) + GetInt(p, "out_pad", 0);
+        double[] outArr0 = new double[_outLen];
+        Array.Fill(outArr0, BitConverter.Int64BitsToDouble(TAIL_F64_BITS));
+        int outBegIdx = 0, outNBElement = 0;
+        RetCode rc = RetCode.Success;
+        long _ns = 0;
+        string _timedFields = "";
+        if (GetInt(p, "timed", 0) != 0) {
+            try {
+                var _w = new WarmUp($"ULCER_ROLL/{bench_mode}/{optInTimePeriod}");
+                TimedResult _r = default;
+                while (_w.Next(_r.Ns)) _r = Timed_ULCER_ROLL(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                int _retimed = 0;
+                do _r = Timed_ULCER_ROLL(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
+                rc = _r.Rc;
+                outBegIdx = _r.BegIdx;
+                outNBElement = _r.NbElement;
+                _ns = _r.Ns;
+                _timedFields = _w.Fields(_r);
+            } catch (Exception _e) when (_e is ITALibFailure) {
+                rc = ((ITALibFailure)_e).RetCode;
+                outBegIdx = 0;
+                outNBElement = 0;
+            }
+        } else {
+            long _t0 = 0;
+            for (int _bi = 0; _bi <= bench_iters; _bi++) {
+                if (_bi == 1) _t0 = GetNanoTime();
+                if (bench_mode == 0) {
+                    try {
+                        OutRange _pr = core.UlcerRoll(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                        outBegIdx = _pr.BegIdx;
+                        outNBElement = _pr.Count;
+                        rc = RetCode.Success;
+                    } catch (Exception _e) when (_e is ITALibFailure) {
+                        rc = ((ITALibFailure)_e).RetCode;
+                        outBegIdx = 0;
+                        outNBElement = 0;
+                    }
+                } else if (bench_mode == 1) {
+                    try {
+                        core.UlcerRollOpen(_warm_inReal, optInTimePeriod);
+                        rc = RetCode.Success;
+                    } catch (Exception _e3) when (_e3 is ITALibFailure) {
+                        rc = ((ITALibFailure)_e3).RetCode;
+                    }
+                } else {
+                    try {
+                        Core.UlcerRollStream _wh = core.UlcerRollOpenAndFill(_warm_inReal, optInTimePeriod, outArr0);
+                        outBegIdx = _wh.OutRange.BegIdx;
+                        outNBElement = _wh.OutRange.Count;
+                        rc = RetCode.Success;
+                    } catch (Exception _e3) when (_e3 is ITALibFailure) {
+                        rc = ((ITALibFailure)_e3).RetCode;
+                        outBegIdx = 0;
+                        outNBElement = 0;
+                    }
+                }
+            }
+            _ns = GetNanoTime() - _t0;
+        }
+        long elapsedNs = _ns / bench_iters;
+        int usedFloat = 0;
+        if (GetInt(p, "use_float", 0) != 0) {
+            var f_inReal = new float[inReal.Length];
+            for (int _fi = 0; _fi < inReal.Length; _fi++) f_inReal[_fi] = (float)inReal[_fi];
+            try {
+                OutRange _fr = core.UlcerRoll(startIdx, endIdx, f_inReal, optInTimePeriod, outArr0);
+                outBegIdx = _fr.BegIdx;
+                outNBElement = _fr.Count;
+                rc = RetCode.Success;
+            } catch (Exception _e) when (_e is ITALibFailure) {
+                rc = ((ITALibFailure)_e).RetCode;
+                outBegIdx = 0;
+                outNBElement = 0;
+            }
+            usedFloat = 1;
+        }
+        string tailField = rc == RetCode.Success ? ",\"out_tail_dirty\":" + (TailDirty(outArr0, outNBElement)) : "";
+        if (GetInt(p, "want_hash", 0) != 0 && GetInt(p, "full_output", 0) == 0) {
+            ulong _h = SvHashInit();
+            if (rc == RetCode.Success && outNBElement > 0) {
+                _h = SvHashF64(_h, outArr0, outNBElement);
+            }
+            _h = SvHashFin(_h);
+            var hb = new System.Text.StringBuilder();
+            hb.Append($"{{\"retCode\":{(int)rc},\"outBegIdx\":{outBegIdx},\"outNBElement\":{outNBElement},\"out_hash\":\"{_h:x16}\"");
+            hb.Append(tailField);
+            RideUlcerRoll(core, p, endIdx, inReal, optInTimePeriod, hb);
+            hb.Append("}");
+            return hb.ToString();
+        }
+        var sb = new System.Text.StringBuilder();
+        sb.Append($"{{\"retCode\":{(int)rc},\"outBegIdx\":{outBegIdx},\"outNBElement\":{outNBElement}");
+        sb.Append($",\"out_len\":{_outLen}");
+        sb.Append(tailField);
+        if (GetInt(p, "no_output", 0) == 0) {
+            sb.Append(",\"outReal\":"); sb.Append(FormatArray(outArr0, outNBElement));
+        }
+        sb.Append($",\"used_float\":{usedFloat}");
+        sb.Append($",\"timing_ns\":{elapsedNs}");
+        sb.Append(_timedFields);
+        RideUlcerRoll(core, p, endIdx, inReal, optInTimePeriod, sb);
         sb.Append("}");
         return sb.ToString();
     }

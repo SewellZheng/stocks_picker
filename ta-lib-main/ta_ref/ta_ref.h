@@ -40,6 +40,7 @@ typedef struct
    const char   *func;
    const double *open, *high, *low, *close, *volume;
    int           n, startIdx, endIdx, lookback;
+   int           metastock;  /* 1: the release runs in its MetaStock mode */
    int           nbOpt;
    const char *const *optName;
    const double *optValue;
@@ -63,6 +64,8 @@ typedef struct
    const TaRefWaiver *waivers;
    int                nbWaivers;
    int              (*waive)( const TaRefCase *c ); /* index into waivers, or -1 */
+   int                metastock;   /* 1: TA_SetCompatibility(TA_COMPATIBILITY_METASTOCK)
+                                    * selects the release's MetaStock variant */
 } TaRefMember;
 
 extern const TaRefMember ta_ref_member;

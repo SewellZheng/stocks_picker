@@ -54,6 +54,7 @@ public partial class Core
     *  MMDDYY BY     Description
     *  -------------------------------------------------------------------
     *  090426 MF,CC  First version (issue #358).
+    *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
     */
    /// <summary>
    /// Number of leading input bars <c>Cvi</c> consumes before it can produce its
@@ -183,14 +184,19 @@ public partial class Core
       if( emaBeta < 0.5 ) {
          emaBeta = 1.0 - optInK_1;
       }
-      today = startIdx - lookbackTotal;
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         tempReal += inHigh[today] - inLow[today];
-         today += 1;
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
+         prevEMA = inHigh[0] - inLow[0];
+         today = 1;
+      } else {
+         today = startIdx - lookbackTotal;
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            tempReal += inHigh[today] - inLow[today];
+            today += 1;
+         }
+         prevEMA = tempReal / optInTimePeriod;
       }
-      prevEMA = tempReal / optInTimePeriod;
       /* The ring keeps only the newest optInROCPeriod values, so pushing every EMA
        * value from the seed bar on leaves exactly the lagged terms the output
        * loop reads.
@@ -289,14 +295,19 @@ public partial class Core
       if( emaBeta < 0.5 ) {
          emaBeta = 1.0 - optInK_1;
       }
-      today = startIdx - lookbackTotal;
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         tempReal += (double)inHigh[today] - (double)inLow[today];
-         today += 1;
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
+         prevEMA = (double)inHigh[0] - (double)inLow[0];
+         today = 1;
+      } else {
+         today = startIdx - lookbackTotal;
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            tempReal += (double)inHigh[today] - (double)inLow[today];
+            today += 1;
+         }
+         prevEMA = tempReal / optInTimePeriod;
       }
-      prevEMA = tempReal / optInTimePeriod;
       emaRing[emaRing_Idx] = prevEMA;
       emaRing_Idx++;
       if( emaRing_Idx > maxIdx_emaRing ) { emaRing_Idx = 0; }
@@ -348,7 +359,7 @@ public partial class Core
    /// <item><description>The averaging length and the rate-of-change length are independent, as in Achelis's relay of the author ("an exponential moving average of the difference between the daily high and low prices ... then the percent that this moving average has changed over a specified time period") and in the MathWorks <c>chaikvolat</c> signature. Implementations that expose a single length are the special case where both are set to the same value.</description></item>
    /// <item><description>Some vendors default the rate-of-change length to 12 rather than to Achelis's recommendation, which is the same for both lengths.</description></item>
    /// <item><description>A window whose bars are all exactly flat, high equal to low, leaves the lagged average at zero. CVI reports 0 there. Tulip Indicators and pandas-ta-classic leave the division unguarded and emit NaN; trading-signals returns 0, as here.</description></item>
-   /// <item><description>Implementations disagree on how the inner EMA is seeded. TA-Lib uses its own EMA convention, the simple average of the first <c>optInTimePeriod</c> spreads, where Tulip Indicators and trading-signals seed from a single raw spread and converge to these values only after many bars.</description></item>
+   /// <item><description>Implementations disagree on how the inner EMA is seeded. TA-Lib uses its own EMA convention, the simple average of the first <c>optInTimePeriod</c> spreads, where Tulip Indicators and trading-signals seed from a single raw spread and converge to these values only after many bars. Under the <see href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</see> <c>FIRST_BAR_SEED</c>, TA-Lib seeds it with the first spread instead.</description></item>
    /// <item><description>CVI inherits EMA's unstable period rather than owning one: <c>TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)</c> moves CVI's first output too.</description></item>
    /// </list>
    /// <para>
@@ -444,7 +455,7 @@ public partial class Core
    /// <item><description>The averaging length and the rate-of-change length are independent, as in Achelis's relay of the author ("an exponential moving average of the difference between the daily high and low prices ... then the percent that this moving average has changed over a specified time period") and in the MathWorks <c>chaikvolat</c> signature. Implementations that expose a single length are the special case where both are set to the same value.</description></item>
    /// <item><description>Some vendors default the rate-of-change length to 12 rather than to Achelis's recommendation, which is the same for both lengths.</description></item>
    /// <item><description>A window whose bars are all exactly flat, high equal to low, leaves the lagged average at zero. CVI reports 0 there. Tulip Indicators and pandas-ta-classic leave the division unguarded and emit NaN; trading-signals returns 0, as here.</description></item>
-   /// <item><description>Implementations disagree on how the inner EMA is seeded. TA-Lib uses its own EMA convention, the simple average of the first <c>optInTimePeriod</c> spreads, where Tulip Indicators and trading-signals seed from a single raw spread and converge to these values only after many bars.</description></item>
+   /// <item><description>Implementations disagree on how the inner EMA is seeded. TA-Lib uses its own EMA convention, the simple average of the first <c>optInTimePeriod</c> spreads, where Tulip Indicators and trading-signals seed from a single raw spread and converge to these values only after many bars. Under the <see href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</see> <c>FIRST_BAR_SEED</c>, TA-Lib seeds it with the first spread instead.</description></item>
    /// <item><description>CVI inherits EMA's unstable period rather than owning one: <c>TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)</c> moves CVI's first output too.</description></item>
    /// </list>
    /// <para>
@@ -787,14 +798,19 @@ public partial class Core
       if( emaBeta < 0.5 ) {
          emaBeta = 1.0 - optInK_1;
       }
-      today = startIdx - lookbackTotal;
-      i = optInTimePeriod;
-      tempReal = 0.0;
-      while( i-- > 0 ) {
-         tempReal += inHigh[today] - inLow[today];
-         today += 1;
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
+         prevEMA = inHigh[0] - inLow[0];
+         today = 1;
+      } else {
+         today = startIdx - lookbackTotal;
+         i = optInTimePeriod;
+         tempReal = 0.0;
+         while( i-- > 0 ) {
+            tempReal += inHigh[today] - inLow[today];
+            today += 1;
+         }
+         prevEMA = tempReal / optInTimePeriod;
       }
-      prevEMA = tempReal / optInTimePeriod;
       /* The ring keeps only the newest optInROCPeriod values, so pushing every EMA
        * value from the seed bar on leaves exactly the lagged terms the output
        * loop reads.

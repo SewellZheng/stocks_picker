@@ -4085,7 +4085,7 @@ fn composed_extrema_read_bound_rewritten_by_the_tail_is_refused() {
             ("   int bufferIsAllocated;\n", "   int bufferIsAllocated;\n   int k, j;\n"),
             ("   while( today <= endIdx )", "   k = 0;\n   while( today <= endIdx )"),
             ("      trailingIdx++;\n      today++;\n   }", "      j = trailingIdx + k;\n      tmp = inClose[j];\n      trailingIdx++;\n      today++;\n   }"),
-            ("   retCode = ma( 0, outIdx-1,", &format!("{tail}   retCode = ma( 0, outIdx-1,")),
+            ("   retCode = ma( slowKIdx, outIdx-1,", &format!("{tail}   retCode = ma( slowKIdx, outIdx-1,")),
         ] {
             assert_eq!(src.matches(from).count(), 1, "{from}");
             src = src.replace(from, to);
@@ -4101,4 +4101,94 @@ fn composed_extrema_read_bound_rewritten_by_the_tail_is_refused() {
     };
     let err = err.to_string();
     assert!(err.contains("not proved") && err.contains("inClose[j]"), "{err}");
+}
+
+/// The EMA-variation read is legal where EMA has it, before the steady loop, and
+/// refused inside the step: a stream reads its settings once, at Open.
+#[test]
+fn ema_variation_read_is_refused_in_the_step() {
+    use ta_codegen_lib::backends::builtins::EMA_VARIATION;
+    use ta_codegen_lib::ir::{BinOp, Expr, Statement};
+    let f = load("ema");
+    assert!(
+        format!("{:?}", f.body).contains(&format!("FuncCall(\"{EMA_VARIATION}\"")),
+        "EMA no longer reads the setting: the legal half of this test is vacuous"
+    );
+    streaming::validate_streamable(&f, lookup()).expect("EMA, reading the setting at Open, streams");
+
+    let mut g = f.clone();
+    let steady = g
+        .body
+        .iter_mut()
+        .rev()
+        .find_map(|s| match s {
+            Statement::While { body, .. } => Some(body),
+            _ => None,
+        })
+        .expect("EMA ends on its steady loop");
+    steady.insert(
+        0,
+        Statement::Assign {
+            target: Expr::Var("prevMA".into()),
+            value: Expr::BinOp(
+                Box::new(Expr::Var("prevMA".into())),
+                BinOp::Add,
+                Box::new(Expr::FuncCall(EMA_VARIATION.into(), vec![])),
+            ),
+            compound: false,
+        },
+    );
+    assert!(
+        matches!(streaming::analyze(&g), Err(StreamError::UnsupportedCall(ref n)) if n == EMA_VARIATION),
+        "a read in the step was not refused: {:?}",
+        streaming::analyze(&g).err()
+    );
+}
+
+/// `name`'s shipped source with `from` replaced by `to`.
+fn source_variant(name: &str, from: &str, to: &str) -> FuncDef {
+    let src = std::fs::read_to_string(input_dir().join(name).join(format!("{name}.c"))).expect("source");
+    assert!(src.contains(from), "{name}.c no longer contains {from:?}");
+    load_with_source(name, &src.replacen(from, to, 1))
+}
+
+/// An EMA-variation arm moves where a series starts. Walked jointly, the two arms
+/// lose the distances the stream relies on; each setting walked alone keeps them,
+/// and a wrong arm is still refused.
+#[test]
+fn an_ema_variation_arm_is_proved_under_each_setting() {
+    let first_bar = "TA_GetEMAVariation() == TA_EMAVariation_FIRST_BAR_SEED";
+    // SMI's window cursor and start are set in each arm.
+    assert!(streaming::validate_streamable(&load("smi"), lookup()).is_ok());
+    let joined = source_variant("smi", first_bar, "optInTimePeriod > 50");
+    let Err(err) = streaming::validate_streamable(&joined, lookup()) else { panic!("a joined walk proved SMI") };
+    assert!(err.to_string().contains("not proved to stay at or after"), "{err}");
+    let wrong = source_variant("smi", "      trailingIdx = 0;\n", "      trailingIdx = optInTimePeriod;\n");
+    let Err(err) = streaming::validate_streamable(&wrong, lookup()) else { panic!("accepted a window starting after the cursor") };
+    assert!(err.to_string().contains("not proved to stay at or after"), "{err}");
+
+    // KC's typical price starts on bar 0, its average entered at startIdx.
+    assert!(streaming::analyze_composed(&load("kc"), lookup()).is_ok());
+    let refusal = |f: &FuncDef| streaming::analyze_composed(f, lookup()).err().map(|e| e.to_string()).unwrap_or_default();
+    let joined = refusal(&source_variant("kc", first_bar, "optInNbDev > 1000.0"));
+    assert!(joined.contains("depends on data or an unmodelled value"), "{joined}");
+    let wrong = refusal(&source_variant("kc", "      emaLookback = startIdx;\n", ""));
+    assert!(wrong.contains("depends on where the batch started"), "{wrong}");
+}
+
+/// Without callee lookbacks the joined walk cannot prove KC's plan, and the plan
+/// each setting proves alone does not serve the other: the stream is refused.
+#[test]
+fn a_delay_plan_the_ema_variation_moves_is_refused() {
+    struct SignaturesOnly;
+    impl streaming::CalleeLookup for SignaturesOnly {
+        fn callee(&self, name: &str) -> Option<streaming::CalleeSig> {
+            streaming::CalleeLookup::callee(lookup(), name)
+        }
+    }
+    assert!(streaming::validate_streamable(&load("kc"), lookup()).is_ok());
+    let Err(err) = streaming::validate_streamable(&load("kc"), &SignaturesOnly) else {
+        panic!("KC streamed with no callee lookback")
+    };
+    assert!(err.to_string().contains("the EMA variation changes the stream's delay plan"), "{err}");
 }

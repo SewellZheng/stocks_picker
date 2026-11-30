@@ -169,6 +169,7 @@ typedef enum {
 
 /* DEPRECATED: the MetaStock variant was removed in 0.8.1 and the setting now
  * selects nothing. Kept so existing sources still compile and link.
+ * TA_SetEMAVariation selects the EMA family's first-bar seed.
  */
 typedef enum {
     TA_COMPATIBILITY_DEFAULT   = 0,
@@ -251,6 +252,11 @@ typedef enum {
  * Sizes the unstable-period table; grows when an indicator is added.
  */
 #define TA_FUNC_UNST_COUNT 38
+
+typedef enum {
+    TA_EMAVariation_SMA_SEED       =  0,
+    TA_EMAVariation_FIRST_BAR_SEED =  1
+} TA_EMAVariation;
 
 /**** END GENCODE SECTION 1 - DO NOT DELETE THIS LINE ****/
 

@@ -57,6 +57,7 @@ public partial class Core
     *  100626 KL,CC  Initial version (#479).
     *  101026 MF,CC  The EMA betas stay as the divide wrote them above a
     *                period of 2.
+    *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
     */
    /// <summary>
    /// Number of leading input bars <c>Dosc</c> consumes before it can produce
@@ -297,59 +298,108 @@ public partial class Core
       } else {
          rsiValue = 50.0;
       }
-      /* Warm-up. Feeds every RSI value before startIdx through the chain and
-       * leaves rsiValue holding startIdx's own. Nothing is emitted here: the
-       * first bar whose signal window is full is startIdx, by construction of
-       * the lookback.
+      /* The first-bar seed: each EMA starts on its feeder's first value where
+       * the default seeds it. The RSI keeps its own seed and window.
        */
-      while( rsiBar < startIdx ) {
-         if( nRsi >= skipRSI ) {
-            n1 = nRsi - skipRSI;
-            if( n1 < optInFirstPeriod ) {
-               sum1 = sum1 + rsiValue;
-               if( n1 == optInFirstPeriod - 1 ) {
-                  ema1 = sum1 / optInFirstPeriod;
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
+         while( rsiBar < startIdx ) {
+            if( nRsi >= skipRSI ) {
+               n1 = nRsi - skipRSI;
+               if( n1 == 0 ) {
+                  ema1 = rsiValue;
+               } else {
+                  ema1 = Math.FusedMultiplyAdd(beta1, ema1, k1 * rsiValue);
                }
-            } else {
-               ema1 = Math.FusedMultiplyAdd(beta1, ema1, k1 * rsiValue);
+               if( n1 >= lookbackEMA1 ) {
+                  n2 = n1 - lookbackEMA1;
+                  if( n2 == 0 ) {
+                     ema2 = ema1;
+                  } else {
+                     ema2 = Math.FusedMultiplyAdd(beta2, ema2, k2 * ema1);
+                  }
+                  if( n2 >= lookbackEMA2 ) {
+                     dsBuffer[dsBuffer_Idx] = ema2;
+                     sumSignal = sumSignal + ema2;
+                     dsBuffer_Idx++;
+                     if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
+                  }
+               }
             }
-            if( n1 >= lookbackEMA1 ) {
-               n2 = n1 - lookbackEMA1;
-               if( n2 < optInSecondPeriod ) {
-                  sum2 = sum2 + ema1;
-                  if( n2 == optInSecondPeriod - 1 ) {
-                     ema2 = sum2 / optInSecondPeriod;
+            nRsi = nRsi + 1;
+            tempValue1 = inReal[today];
+            today = today + 1;
+            tempValue2 = tempValue1 - prevValue;
+            prevValue = tempValue1;
+            prevLoss *= (double)(optInTimePeriod - 1);
+            prevGain *= (double)(optInTimePeriod - 1);
+            gainDelta = MaxGt(tempValue2, 0.0);
+            prevGain += gainDelta;
+            prevLoss += gainDelta - tempValue2;
+            prevLoss *= invPeriod;
+            prevGain *= invPeriod;
+            tempValue1 = prevGain + prevLoss;
+            if( tempValue1 > 0.0 ) {
+               rsiValue = 100.0 * (prevGain / tempValue1);
+            } else {
+               rsiValue = 50.0;
+            }
+            rsiBar = rsiBar + 1;
+         }
+      } else {
+         /* Warm-up. Feeds every RSI value before startIdx through the chain and
+          * leaves rsiValue holding startIdx's own. Nothing is emitted here: the
+          * first bar whose signal window is full is startIdx, by construction of
+          * the lookback.
+          */
+         while( rsiBar < startIdx ) {
+            if( nRsi >= skipRSI ) {
+               n1 = nRsi - skipRSI;
+               if( n1 < optInFirstPeriod ) {
+                  sum1 = sum1 + rsiValue;
+                  if( n1 == optInFirstPeriod - 1 ) {
+                     ema1 = sum1 / optInFirstPeriod;
                   }
                } else {
-                  ema2 = Math.FusedMultiplyAdd(beta2, ema2, k2 * ema1);
+                  ema1 = Math.FusedMultiplyAdd(beta1, ema1, k1 * rsiValue);
                }
-               if( n2 >= lookbackEMA2 ) {
-                  dsBuffer[dsBuffer_Idx] = ema2;
-                  sumSignal = sumSignal + ema2;
-                  dsBuffer_Idx++;
-                  if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
+               if( n1 >= lookbackEMA1 ) {
+                  n2 = n1 - lookbackEMA1;
+                  if( n2 < optInSecondPeriod ) {
+                     sum2 = sum2 + ema1;
+                     if( n2 == optInSecondPeriod - 1 ) {
+                        ema2 = sum2 / optInSecondPeriod;
+                     }
+                  } else {
+                     ema2 = Math.FusedMultiplyAdd(beta2, ema2, k2 * ema1);
+                  }
+                  if( n2 >= lookbackEMA2 ) {
+                     dsBuffer[dsBuffer_Idx] = ema2;
+                     sumSignal = sumSignal + ema2;
+                     dsBuffer_Idx++;
+                     if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
+                  }
                }
             }
+            nRsi = nRsi + 1;
+            tempValue1 = inReal[today];
+            today = today + 1;
+            tempValue2 = tempValue1 - prevValue;
+            prevValue = tempValue1;
+            prevLoss *= (double)(optInTimePeriod - 1);
+            prevGain *= (double)(optInTimePeriod - 1);
+            gainDelta = MaxGt(tempValue2, 0.0);
+            prevGain += gainDelta;
+            prevLoss += gainDelta - tempValue2;
+            prevLoss *= invPeriod;
+            prevGain *= invPeriod;
+            tempValue1 = prevGain + prevLoss;
+            if( tempValue1 > 0.0 ) {
+               rsiValue = 100.0 * (prevGain / tempValue1);
+            } else {
+               rsiValue = 50.0;
+            }
+            rsiBar = rsiBar + 1;
          }
-         nRsi = nRsi + 1;
-         tempValue1 = inReal[today];
-         today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
-         prevValue = tempValue1;
-         prevLoss *= (double)(optInTimePeriod - 1);
-         prevGain *= (double)(optInTimePeriod - 1);
-         gainDelta = MaxGt(tempValue2, 0.0);
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
-         tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
-            rsiValue = 100.0 * (prevGain / tempValue1);
-         } else {
-            rsiValue = 50.0;
-         }
-         rsiBar = rsiBar + 1;
       }
       /* The first output. Every stage is past its seed here, even at periods
        * 2/2/2/2, so the store below and the one in the stable loop are
@@ -529,54 +579,100 @@ public partial class Core
       } else {
          rsiValue = 50.0;
       }
-      while( rsiBar < startIdx ) {
-         if( nRsi >= skipRSI ) {
-            n1 = nRsi - skipRSI;
-            if( n1 < optInFirstPeriod ) {
-               sum1 = sum1 + rsiValue;
-               if( n1 == optInFirstPeriod - 1 ) {
-                  ema1 = sum1 / optInFirstPeriod;
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
+         while( rsiBar < startIdx ) {
+            if( nRsi >= skipRSI ) {
+               n1 = nRsi - skipRSI;
+               if( n1 == 0 ) {
+                  ema1 = rsiValue;
+               } else {
+                  ema1 = Math.FusedMultiplyAdd(beta1, ema1, k1 * rsiValue);
                }
-            } else {
-               ema1 = Math.FusedMultiplyAdd(beta1, ema1, k1 * rsiValue);
+               if( n1 >= lookbackEMA1 ) {
+                  n2 = n1 - lookbackEMA1;
+                  if( n2 == 0 ) {
+                     ema2 = ema1;
+                  } else {
+                     ema2 = Math.FusedMultiplyAdd(beta2, ema2, k2 * ema1);
+                  }
+                  if( n2 >= lookbackEMA2 ) {
+                     dsBuffer[dsBuffer_Idx] = ema2;
+                     sumSignal = sumSignal + ema2;
+                     dsBuffer_Idx++;
+                     if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
+                  }
+               }
             }
-            if( n1 >= lookbackEMA1 ) {
-               n2 = n1 - lookbackEMA1;
-               if( n2 < optInSecondPeriod ) {
-                  sum2 = sum2 + ema1;
-                  if( n2 == optInSecondPeriod - 1 ) {
-                     ema2 = sum2 / optInSecondPeriod;
+            nRsi = nRsi + 1;
+            tempValue1 = (double)inReal[today];
+            today = today + 1;
+            tempValue2 = tempValue1 - prevValue;
+            prevValue = tempValue1;
+            prevLoss *= (double)(optInTimePeriod - 1);
+            prevGain *= (double)(optInTimePeriod - 1);
+            gainDelta = MaxGt(tempValue2, 0.0);
+            prevGain += gainDelta;
+            prevLoss += gainDelta - tempValue2;
+            prevLoss *= invPeriod;
+            prevGain *= invPeriod;
+            tempValue1 = prevGain + prevLoss;
+            if( tempValue1 > 0.0 ) {
+               rsiValue = 100.0 * (prevGain / tempValue1);
+            } else {
+               rsiValue = 50.0;
+            }
+            rsiBar = rsiBar + 1;
+         }
+      } else {
+         while( rsiBar < startIdx ) {
+            if( nRsi >= skipRSI ) {
+               n1 = nRsi - skipRSI;
+               if( n1 < optInFirstPeriod ) {
+                  sum1 = sum1 + rsiValue;
+                  if( n1 == optInFirstPeriod - 1 ) {
+                     ema1 = sum1 / optInFirstPeriod;
                   }
                } else {
-                  ema2 = Math.FusedMultiplyAdd(beta2, ema2, k2 * ema1);
+                  ema1 = Math.FusedMultiplyAdd(beta1, ema1, k1 * rsiValue);
                }
-               if( n2 >= lookbackEMA2 ) {
-                  dsBuffer[dsBuffer_Idx] = ema2;
-                  sumSignal = sumSignal + ema2;
-                  dsBuffer_Idx++;
-                  if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
+               if( n1 >= lookbackEMA1 ) {
+                  n2 = n1 - lookbackEMA1;
+                  if( n2 < optInSecondPeriod ) {
+                     sum2 = sum2 + ema1;
+                     if( n2 == optInSecondPeriod - 1 ) {
+                        ema2 = sum2 / optInSecondPeriod;
+                     }
+                  } else {
+                     ema2 = Math.FusedMultiplyAdd(beta2, ema2, k2 * ema1);
+                  }
+                  if( n2 >= lookbackEMA2 ) {
+                     dsBuffer[dsBuffer_Idx] = ema2;
+                     sumSignal = sumSignal + ema2;
+                     dsBuffer_Idx++;
+                     if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
+                  }
                }
             }
+            nRsi = nRsi + 1;
+            tempValue1 = (double)inReal[today];
+            today = today + 1;
+            tempValue2 = tempValue1 - prevValue;
+            prevValue = tempValue1;
+            prevLoss *= (double)(optInTimePeriod - 1);
+            prevGain *= (double)(optInTimePeriod - 1);
+            gainDelta = MaxGt(tempValue2, 0.0);
+            prevGain += gainDelta;
+            prevLoss += gainDelta - tempValue2;
+            prevLoss *= invPeriod;
+            prevGain *= invPeriod;
+            tempValue1 = prevGain + prevLoss;
+            if( tempValue1 > 0.0 ) {
+               rsiValue = 100.0 * (prevGain / tempValue1);
+            } else {
+               rsiValue = 50.0;
+            }
+            rsiBar = rsiBar + 1;
          }
-         nRsi = nRsi + 1;
-         tempValue1 = (double)inReal[today];
-         today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
-         prevValue = tempValue1;
-         prevLoss *= (double)(optInTimePeriod - 1);
-         prevGain *= (double)(optInTimePeriod - 1);
-         gainDelta = MaxGt(tempValue2, 0.0);
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
-         tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
-            rsiValue = 100.0 * (prevGain / tempValue1);
-         } else {
-            rsiValue = 50.0;
-         }
-         rsiBar = rsiBar + 1;
       }
       ema1 = Math.FusedMultiplyAdd(beta1, ema1, k1 * rsiValue);
       ema2 = Math.FusedMultiplyAdd(beta2, ema2, k2 * ema1);
@@ -636,7 +732,7 @@ public partial class Core
    /// </para>
    /// <list type="bullet">
    /// <item><description>Every stage is a function TA-Lib already ships, and the output is identical, bit for bit, to <c>TA_RSI</c> followed by two <c>TA_EMA</c> calls, a <c>TA_SMA</c> and a <c>TA_SUB</c>. That chain takes five calls and their intermediate buffers; this computes it in one pass without materialising them.</description></item>
-   /// <item><description>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, and the second seeds on what the first publishes. <c>TA_SetUnstablePeriod</c> on either <c>TA_FUNC_UNST_RSI</c> or <c>TA_FUNC_UNST_EMA</c> discards more of that warm-up, and the EMA setting counts twice because there are two exponential stages. Implementations seeding each stage from a single first sample differ over the transient and agree once it decays.</description></item>
+   /// <item><description>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, and the second seeds on what the first publishes. <c>TA_SetUnstablePeriod</c> on either <c>TA_FUNC_UNST_RSI</c> or <c>TA_FUNC_UNST_EMA</c> discards more of that warm-up, and the EMA setting counts twice because there are two exponential stages. Implementations seeding each stage from a single first sample differ over the transient and agree once it decays. Under the <see href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</see> <c>FIRST_BAR_SEED</c>, each is seeded with the first value it is fed instead.</description></item>
    /// <item><description>The degenerate reading is whatever <c>TA_RSI</c> answers when neither a gain nor a loss has been seen since the seed. Some other implementations answer 100 there and will disagree over that stretch.</description></item>
    /// <item><description>The periods are independent: no ordering between the two smoothing periods is required or checked. Swapping them changes the outputs, most at the start: each average is seeded on its own inputs, and that difference decays to rounding level. A signal period of 1 would make the output identically zero, so the minimum is 2.</description></item>
    /// </list>
@@ -731,7 +827,7 @@ public partial class Core
    /// </para>
    /// <list type="bullet">
    /// <item><description>Every stage is a function TA-Lib already ships, and the output is identical, bit for bit, to <c>TA_RSI</c> followed by two <c>TA_EMA</c> calls, a <c>TA_SMA</c> and a <c>TA_SUB</c>. That chain takes five calls and their intermediate buffers; this computes it in one pass without materialising them.</description></item>
-   /// <item><description>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, and the second seeds on what the first publishes. <c>TA_SetUnstablePeriod</c> on either <c>TA_FUNC_UNST_RSI</c> or <c>TA_FUNC_UNST_EMA</c> discards more of that warm-up, and the EMA setting counts twice because there are two exponential stages. Implementations seeding each stage from a single first sample differ over the transient and agree once it decays.</description></item>
+   /// <item><description>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, and the second seeds on what the first publishes. <c>TA_SetUnstablePeriod</c> on either <c>TA_FUNC_UNST_RSI</c> or <c>TA_FUNC_UNST_EMA</c> discards more of that warm-up, and the EMA setting counts twice because there are two exponential stages. Implementations seeding each stage from a single first sample differ over the transient and agree once it decays. Under the <see href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</see> <c>FIRST_BAR_SEED</c>, each is seeded with the first value it is fed instead.</description></item>
    /// <item><description>The degenerate reading is whatever <c>TA_RSI</c> answers when neither a gain nor a loss has been seen since the seed. Some other implementations answer 100 there and will disagree over that stretch.</description></item>
    /// <item><description>The periods are independent: no ordering between the two smoothing periods is required or checked. Swapping them changes the outputs, most at the start: each average is seeded on its own inputs, and that difference decays to rounding level. A signal period of 1 would make the output identically zero, so the minimum is 2.</description></item>
    /// </list>
@@ -1209,59 +1305,108 @@ public partial class Core
       } else {
          rsiValue = 50.0;
       }
-      /* Warm-up. Feeds every RSI value before startIdx through the chain and
-       * leaves rsiValue holding startIdx's own. Nothing is emitted here: the
-       * first bar whose signal window is full is startIdx, by construction of
-       * the lookback.
+      /* The first-bar seed: each EMA starts on its feeder's first value where
+       * the default seeds it. The RSI keeps its own seed and window.
        */
-      while( rsiBar < startIdx ) {
-         if( nRsi >= skipRSI ) {
-            n1 = nRsi - skipRSI;
-            if( n1 < optInFirstPeriod ) {
-               sum1 = sum1 + rsiValue;
-               if( n1 == optInFirstPeriod - 1 ) {
-                  ema1 = sum1 / optInFirstPeriod;
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
+         while( rsiBar < startIdx ) {
+            if( nRsi >= skipRSI ) {
+               n1 = nRsi - skipRSI;
+               if( n1 == 0 ) {
+                  ema1 = rsiValue;
+               } else {
+                  ema1 = Math.FusedMultiplyAdd(beta1, ema1, k1 * rsiValue);
                }
-            } else {
-               ema1 = Math.FusedMultiplyAdd(beta1, ema1, k1 * rsiValue);
+               if( n1 >= lookbackEMA1 ) {
+                  n2 = n1 - lookbackEMA1;
+                  if( n2 == 0 ) {
+                     ema2 = ema1;
+                  } else {
+                     ema2 = Math.FusedMultiplyAdd(beta2, ema2, k2 * ema1);
+                  }
+                  if( n2 >= lookbackEMA2 ) {
+                     dsBuffer[dsBuffer_Idx] = ema2;
+                     sumSignal = sumSignal + ema2;
+                     dsBuffer_Idx++;
+                     if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
+                  }
+               }
             }
-            if( n1 >= lookbackEMA1 ) {
-               n2 = n1 - lookbackEMA1;
-               if( n2 < optInSecondPeriod ) {
-                  sum2 = sum2 + ema1;
-                  if( n2 == optInSecondPeriod - 1 ) {
-                     ema2 = sum2 / optInSecondPeriod;
+            nRsi = nRsi + 1;
+            tempValue1 = inReal[today];
+            today = today + 1;
+            tempValue2 = tempValue1 - prevValue;
+            prevValue = tempValue1;
+            prevLoss *= (double)(optInTimePeriod - 1);
+            prevGain *= (double)(optInTimePeriod - 1);
+            gainDelta = MaxGt(tempValue2, 0.0);
+            prevGain += gainDelta;
+            prevLoss += gainDelta - tempValue2;
+            prevLoss *= invPeriod;
+            prevGain *= invPeriod;
+            tempValue1 = prevGain + prevLoss;
+            if( tempValue1 > 0.0 ) {
+               rsiValue = 100.0 * (prevGain / tempValue1);
+            } else {
+               rsiValue = 50.0;
+            }
+            rsiBar = rsiBar + 1;
+         }
+      } else {
+         /* Warm-up. Feeds every RSI value before startIdx through the chain and
+          * leaves rsiValue holding startIdx's own. Nothing is emitted here: the
+          * first bar whose signal window is full is startIdx, by construction of
+          * the lookback.
+          */
+         while( rsiBar < startIdx ) {
+            if( nRsi >= skipRSI ) {
+               n1 = nRsi - skipRSI;
+               if( n1 < optInFirstPeriod ) {
+                  sum1 = sum1 + rsiValue;
+                  if( n1 == optInFirstPeriod - 1 ) {
+                     ema1 = sum1 / optInFirstPeriod;
                   }
                } else {
-                  ema2 = Math.FusedMultiplyAdd(beta2, ema2, k2 * ema1);
+                  ema1 = Math.FusedMultiplyAdd(beta1, ema1, k1 * rsiValue);
                }
-               if( n2 >= lookbackEMA2 ) {
-                  dsBuffer[dsBuffer_Idx] = ema2;
-                  sumSignal = sumSignal + ema2;
-                  dsBuffer_Idx++;
-                  if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
+               if( n1 >= lookbackEMA1 ) {
+                  n2 = n1 - lookbackEMA1;
+                  if( n2 < optInSecondPeriod ) {
+                     sum2 = sum2 + ema1;
+                     if( n2 == optInSecondPeriod - 1 ) {
+                        ema2 = sum2 / optInSecondPeriod;
+                     }
+                  } else {
+                     ema2 = Math.FusedMultiplyAdd(beta2, ema2, k2 * ema1);
+                  }
+                  if( n2 >= lookbackEMA2 ) {
+                     dsBuffer[dsBuffer_Idx] = ema2;
+                     sumSignal = sumSignal + ema2;
+                     dsBuffer_Idx++;
+                     if( dsBuffer_Idx > maxIdx_dsBuffer ) { dsBuffer_Idx = 0; }
+                  }
                }
             }
+            nRsi = nRsi + 1;
+            tempValue1 = inReal[today];
+            today = today + 1;
+            tempValue2 = tempValue1 - prevValue;
+            prevValue = tempValue1;
+            prevLoss *= (double)(optInTimePeriod - 1);
+            prevGain *= (double)(optInTimePeriod - 1);
+            gainDelta = MaxGt(tempValue2, 0.0);
+            prevGain += gainDelta;
+            prevLoss += gainDelta - tempValue2;
+            prevLoss *= invPeriod;
+            prevGain *= invPeriod;
+            tempValue1 = prevGain + prevLoss;
+            if( tempValue1 > 0.0 ) {
+               rsiValue = 100.0 * (prevGain / tempValue1);
+            } else {
+               rsiValue = 50.0;
+            }
+            rsiBar = rsiBar + 1;
          }
-         nRsi = nRsi + 1;
-         tempValue1 = inReal[today];
-         today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
-         prevValue = tempValue1;
-         prevLoss *= (double)(optInTimePeriod - 1);
-         prevGain *= (double)(optInTimePeriod - 1);
-         gainDelta = MaxGt(tempValue2, 0.0);
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
-         tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
-            rsiValue = 100.0 * (prevGain / tempValue1);
-         } else {
-            rsiValue = 50.0;
-         }
-         rsiBar = rsiBar + 1;
       }
       /* The first output. Every stage is past its seed here, even at periods
        * 2/2/2/2, so the store below and the one in the stable loop are

@@ -44,8 +44,10 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  083126 MF,CC  First version (issue #273).
+ *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
+import { EMAVariation } from '../enums.ts';
 import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
@@ -172,13 +174,21 @@ export function kcImpl(
   if (startIdx < lookbackTotal) {
     startIdx = lookbackTotal;
   }
-  /* Each leg is entered at its OWN lookback, so each is the shipped function
-   * over this range and nothing here over-warms the shorter one: a caller who
+  /* Each leg is the shipped function over this range, so nothing here
+   * over-warms the shorter one: a caller who
    * wants the band converged sets TA_FUNC_UNST_ATR, exactly as they would when
    * calling TA_ATR directly. The typical price is a derived input, so it is
    * materialized only over the window the moving average reads.
    */
-  tpStartIdx = startIdx - emaLookback;
+  /* The first-bar seed: the typical price starts on bar 0 so the moving
+   * average seeds there, and is entered at startIdx itself.
+   */
+  if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
+    tpStartIdx = 0;
+    emaLookback = startIdx;
+  } else {
+    tpStartIdx = startIdx - emaLookback;
+  }
   tempTP = new Float64Array(endIdx - tpStartIdx + 1);
   tempATR = new Float64Array(endIdx - startIdx + 1);
   const _xr0 = typpricePositional(tpStartIdx, endIdx, inHigh, inLow, inClose, tempTP, core);
@@ -192,8 +202,8 @@ export function kcImpl(
   tempBegIdx.value = _xr1.begIdx;
   tempNbElement.value = _xr1.count;
   retCode = RetCode.SUCCESS;
-  /* tempTP is bar-tpStartIdx relative, so entering the moving average at its
-   * own lookback puts its first output on startIdx, where the ATR's already is.
+  /* tempTP is bar-tpStartIdx relative, where startIdx is emaLookback under
+   * either seed: the moving average's first output lands where the ATR's is.
    */
   const _xr2 = emaPositional(emaLookback, endIdx - tpStartIdx, tempTP, optInTimePeriod, outRealMiddleBand, core);
   outBegIdx.value = _xr2.begIdx;
@@ -833,13 +843,21 @@ function kcOpenImpl(
   if (startIdx < lookbackTotal) {
     startIdx = lookbackTotal;
   }
-  /* Each leg is entered at its OWN lookback, so each is the shipped function
-   * over this range and nothing here over-warms the shorter one: a caller who
+  /* Each leg is the shipped function over this range, so nothing here
+   * over-warms the shorter one: a caller who
    * wants the band converged sets TA_FUNC_UNST_ATR, exactly as they would when
    * calling TA_ATR directly. The typical price is a derived input, so it is
    * materialized only over the window the moving average reads.
    */
-  tpStartIdx = startIdx - emaLookback;
+  /* The first-bar seed: the typical price starts on bar 0 so the moving
+   * average seeds there, and is entered at startIdx itself.
+   */
+  if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
+    tpStartIdx = 0;
+    emaLookback = startIdx;
+  } else {
+    tpStartIdx = startIdx - emaLookback;
+  }
   tempTP = new Float64Array(endIdx - tpStartIdx + 1);
   tempATR = new Float64Array(endIdx - startIdx + 1);
   const sub0 = typpriceOpenAndFillInternal(core, inHigh, inLow, inClose, tpStartIdx, tempBegIdx, tempNbElement, tempTP);
@@ -849,8 +867,8 @@ function kcOpenImpl(
    */
   const sub1 = atrOpenAndFillInternal(core, inHigh, inLow, inClose, startIdx, optInATRPeriod, tempBegIdx, tempNbElement, tempATR);
   lagNb1 = tempNbElement.value;
-  /* tempTP is bar-tpStartIdx relative, so entering the moving average at its
-   * own lookback puts its first output on startIdx, where the ATR's already is.
+  /* tempTP is bar-tpStartIdx relative, where startIdx is emaLookback under
+   * either seed: the moving average's first output lands where the ATR's is.
    */
   const sub2 = emaOpenAndFillInternal(core, tempTP.slice(0, (endIdx - tpStartIdx) + 1), emaLookback, optInTimePeriod, outBegIdx, outNBElement, sc_outRealMiddleBand);
   if (lagNb0 - 1 - (endIdx - tpStartIdx) !== 0) {
