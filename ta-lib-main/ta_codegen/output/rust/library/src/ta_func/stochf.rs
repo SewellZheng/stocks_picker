@@ -68,19 +68,12 @@
  *  090626 MF,CC Fix #390. Divide by the range, scale after: the hoisted
  *               `(highest-lowest)/100.0` underflowed to 0.0 on a denormal
  *               range that the guard still called "not flat".
- *  112426 MF,CC A callee lookback that rejected its MA type is refused (#609).
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::stochf`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -89,7 +82,7 @@ impl Core {
     ///
     /// * `optInFastK_Period` — Lookback window for the highest-high/lowest-low of Fast-K (default
     ///   5, range 1..=100000)
-    /// * `optInFastD_Period` — Smoothing period for the Fast-D line (default 3, range 1..=100000)
+    /// * `optInFastD_Period` — Smoothing period for the Fast-D line (default 3, range 1..=10000)
     /// * `optInFastD_MAType` — Moving-average type used to smooth Fast-D (default 0 = SMA,
     ///   values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
     ///   10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT`
@@ -109,20 +102,17 @@ impl Core {
         }
         if optInFastD_Period == i32::MIN {
             optInFastD_Period = 3;
-        } else if optInFastD_Period < 1 || optInFastD_Period > 100000 {
+        } else if optInFastD_Period < 1 || optInFastD_Period > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInFastD_MAType == MAType::DEFAULT {
             optInFastD_MAType = MAType::SMA;
         }
         let mut retValue: usize = 0_usize;
-        let mut maLookback: usize = 0_usize;
         // Account for the initial data needed for Fast-K.
         retValue = (optInFastK_Period - 1) as usize;
-        // Below 0 a callee lookback rejected its parameters: an MA type whose period
-        // range is narrower than this function's (SSF).
-        maLookback = self.ma_lookback(optInFastD_Period, optInFastD_MAType)?;
-        retValue += maLookback;
+        // Add the smoothing being done for Fast-D
+        retValue += self.ma_lookback(optInFastD_Period, optInFastD_MAType)?;
         return Ok(retValue);
     }
     /// Display shift of one output of [`Core::stochf`]: how many bars ahead (positive) or behind
@@ -135,7 +125,7 @@ impl Core {
     ///
     /// * `optInFastK_Period` — Lookback window for the highest-high/lowest-low of Fast-K (default
     ///   5, range 1..=100000)
-    /// * `optInFastD_Period` — Smoothing period for the Fast-D line (default 3, range 1..=100000)
+    /// * `optInFastD_Period` — Smoothing period for the Fast-D line (default 3, range 1..=10000)
     /// * `optInFastD_MAType` — Moving-average type used to smooth Fast-D (default 0 = SMA,
     ///   values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
     ///   10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT`
@@ -185,7 +175,7 @@ impl Core {
         }
         if optInFastD_Period == i32::MIN {
             optInFastD_Period = 3;
-        } else if optInFastD_Period < 1 || optInFastD_Period > 100000 {
+        } else if optInFastD_Period < 1 || optInFastD_Period > 10000 {
             return RetCode::BadParam;
         }
         if optInFastD_MAType == MAType::DEFAULT {
@@ -370,7 +360,7 @@ impl Core {
         *outBegIdx = _xr0.beg_idx;
         *outNBElement = _xr0.count;
         retCode = RetCode::Success;
-        if (*outNBElement as usize) == 0 {
+        if *outNBElement == 0 {
             // Something wrong happen? No further data?
             *outBegIdx = 0;
             *outNBElement = 0;
@@ -383,7 +373,7 @@ impl Core {
         // memmove, not memcpy: tempBuffer aliases outFastK when the caller buffer is
         // reused as scratch, so source and destination overlap (issue #94).
         {
-            let _n = (((*outNBElement as usize) as usize) * 1) as usize;
+            let _n = (*outNBElement * 1) as usize;
             let _di = 0 as usize;
             let _si = fastDIdx as usize;
             outFastK[_di.._di + _n].copy_from_slice(&tempBuffer[_si.._si + _n]);
@@ -408,7 +398,7 @@ impl Core {
     /// * `inClose` — Close price of each bar.
     /// * `optInFastK_Period` — Lookback window for the highest-high/lowest-low of Fast-K (default
     ///   5, range 1..=100000)
-    /// * `optInFastD_Period` — Smoothing period for the Fast-D line (default 3, range 1..=100000)
+    /// * `optInFastD_Period` — Smoothing period for the Fast-D line (default 3, range 1..=10000)
     /// * `optInFastD_MAType` — Moving-average type used to smooth Fast-D (default 0 = SMA,
     ///   values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
     ///   10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT`
@@ -551,7 +541,6 @@ pub struct StochfStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct StochfStreamState {
     lowest: f64,
     highest: f64,
@@ -569,11 +558,6 @@ struct StochfStreamState {
     cur_outFastD: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn stochf_step_impl(sp: &mut StochfStreamState, inHigh: f64, inLow: f64, inClose: f64, outFastK: &mut f64, outFastD: &mut f64) -> Result<(), RetCode> {
         let mut tmp: f64 = 0.0_f64;
@@ -655,7 +639,7 @@ impl Core {
         }
         if optInFastD_Period == i32::MIN {
             optInFastD_Period = 3;
-        } else if optInFastD_Period < 1 || optInFastD_Period > 100000 {
+        } else if optInFastD_Period < 1 || optInFastD_Period > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInFastD_MAType == MAType::DEFAULT {
@@ -843,7 +827,7 @@ impl Core {
         // Sub-stream 0: ma over `tempBuffer`, warmed from bar 0 up to the
         // sub-call's own startIdx (the seeding point).
         let sub0 = self.ma_open_and_fill_internal(&tempBuffer[..((outIdx - 1) as usize) + 1], fastDIdx as usize, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, &mut sc_outFastD[..])?;
-        if (*outNBElement as usize) == 0 {
+        if *outNBElement == 0 {
             // Something wrong happen? No further data?
             *outBegIdx = 0;
             *outNBElement = 0;
@@ -856,7 +840,7 @@ impl Core {
         // memmove, not memcpy: tempBuffer aliases outFastK when the caller buffer is
         // reused as scratch, so source and destination overlap (issue #94).
         {
-            let _n = (((*outNBElement as usize) as usize) * 1) as usize;
+            let _n = (*outNBElement * 1) as usize;
             let _di = 0 as usize;
             let _si = fastDIdx as usize;
             sc_outFastK[_di.._di + _n].copy_from_slice(&tempBuffer[_si.._si + _n]);
@@ -1041,11 +1025,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl StochfStream {
     /// Commit one closed bar.
     ///
@@ -1116,24 +1095,20 @@ impl StochfStream {
             let mut lowestIdx = sp.lowestIdx;
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
-            let mut pkSlot1: usize = usize::MAX;
             let mut pkVal1: f64 = 0.0_f64;
-            let mut pkSlot2: usize = usize::MAX;
             let mut pkVal2: f64 = 0.0_f64;
             pkSlot0 = (sp.today & sp.xMask) as usize;
             pkVal0 = inHigh;
-            pkSlot1 = (sp.today & sp.xMask) as usize;
             pkVal1 = inLow;
-            pkSlot2 = (sp.today & sp.xMask) as usize;
             pkVal2 = inClose;
             // Set the lowest low
-            tmp = if ((sp.today & sp.xMask) as usize) != pkSlot1 { sp.x_inLow[(sp.today & sp.xMask) as usize] } else { pkVal1 };
+            tmp = if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(sp.today & sp.xMask) as usize] } else { pkVal1 };
             if lowestIdx < sp.trailingIdx {
                 lowestIdx = sp.trailingIdx;
-                lowest = if ((lowestIdx & sp.xMask) as usize) != pkSlot1 { sp.x_inLow[(lowestIdx & sp.xMask) as usize] } else { pkVal1 };
+                lowest = if ((lowestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(lowestIdx & sp.xMask) as usize] } else { pkVal1 };
                 i = lowestIdx;
                 while (({ i += 1; i }) as i32) <= sp.today {
-                    tmp = if ((i & sp.xMask) as usize) != pkSlot1 { sp.x_inLow[(i & sp.xMask) as usize] } else { pkVal1 };
+                    tmp = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(i & sp.xMask) as usize] } else { pkVal1 };
                     if tmp < lowest {
                         lowest = tmp;
                     }
@@ -1166,7 +1141,7 @@ impl StochfStream {
             // It absorbs the machine-flat window an exact test would divide into
             // [0,100] noise (issue #107 / STOCHRSI).
             if !((highest - lowest).abs() <= 1e-14 * (highest.abs() + lowest.abs())) {
-                cur_tempBuffer = ((if ((sp.today & sp.xMask) as usize) != pkSlot2 { sp.x_inClose[(sp.today & sp.xMask) as usize] } else { pkVal2 }) - lowest) / (highest - lowest) * 100.0;
+                cur_tempBuffer = ((if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inClose[(sp.today & sp.xMask) as usize] } else { pkVal2 }) - lowest) / (highest - lowest) * 100.0;
             } else {
                 cur_tempBuffer = 0.0;
             }

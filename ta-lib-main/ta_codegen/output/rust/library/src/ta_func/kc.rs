@@ -58,12 +58,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::kc`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -236,14 +230,14 @@ impl Core {
         *outBegIdx = _xr2.beg_idx;
         *outNBElement = _xr2.count;
         retCode = RetCode::Success;
-        if (*outNBElement as usize) == 0 {
+        if *outNBElement == 0 {
             *outNBElement = 0;
             return retCode;
         }
         *outBegIdx = startIdx;
         i = 0;
-        if i < ((*outNBElement as usize) as usize) {
-            let _wn: usize = ((*outNBElement as usize) as usize) - i;
+        if i < *outNBElement {
+            let _wn: usize = *outNBElement - i;
             let _w0 = &mut outRealLowerBand[i..][.._wn];
             let _w1 = &outRealMiddleBand[i..][.._wn];
             let _w2 = &mut outRealUpperBand[i..][.._wn];
@@ -429,7 +423,6 @@ pub struct KcStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct KcStreamState {
     optInNbDev: f64,
     sub0: TyppriceStream,
@@ -440,11 +433,6 @@ struct KcStreamState {
     cur_outRealLowerBand: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn kc_step_impl(sp: &mut KcStreamState, inHigh: f64, inLow: f64, inClose: f64, outRealUpperBand: &mut f64, outRealMiddleBand: &mut f64, outRealLowerBand: &mut f64) -> Result<(), RetCode> {
         let mut middle: f64 = 0.0_f64;
@@ -574,20 +562,20 @@ impl Core {
         if lagNb0 - 1 - ((endIdx - tpStartIdx) as i64) != 0 {
             return Err(RetCode::InternalError);
         }
-        if (*outNBElement as usize) == 0 {
+        if *outNBElement == 0 {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
         *outBegIdx = startIdx;
-        if ((*outNBElement as usize) as i64) < 1 {
+        if (*outNBElement as i64) < 1 {
             return Err(RetCode::InsufficientHistory);
         }
-        if lagNb1 - ((*outNBElement as usize) as i64) != 0 {
+        if lagNb1 - (*outNBElement as i64) != 0 {
             return Err(RetCode::InternalError);
         }
-        // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+        // for( i = 0; i < (*outNBElement); i += 1 )
         i = 0;
-        while i < ((*outNBElement as usize) as usize) {
+        while i < *outNBElement {
             middle = sc_outRealMiddleBand[i];
             tempReal = tempATR[i] * optInNbDev;
             sc_outRealUpperBand[i] = middle + tempReal;
@@ -760,11 +748,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl KcStream {
     /// Commit one closed bar.
     ///

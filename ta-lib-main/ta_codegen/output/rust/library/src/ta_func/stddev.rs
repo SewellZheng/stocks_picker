@@ -61,12 +61,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::stddev`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -189,8 +183,8 @@ impl Core {
         // Dropping it also leaves a pure map, which the branch had kept sqrt out of.
         if optInNbDev != 1.0 {
             i = 0;
-            if i < ((*outNBElement as usize) as usize) {
-                let _wn: usize = ((*outNBElement as usize) as usize) - i;
+            if i < *outNBElement {
+                let _wn: usize = *outNBElement - i;
                 let _w0 = &mut outReal[i..][.._wn];
                 for _wk in 0.._wn {
                     _w0[_wk] = (_w0[_wk].sqrt() * optInNbDev) as f64;
@@ -198,8 +192,8 @@ impl Core {
             }
         } else {
             i = 0;
-            if i < ((*outNBElement as usize) as usize) {
-                let _wn: usize = ((*outNBElement as usize) as usize) - i;
+            if i < *outNBElement {
+                let _wn: usize = *outNBElement - i;
                 let _w0 = &mut outReal[i..][.._wn];
                 for _wk in 0.._wn {
                     _w0[_wk] = _w0[_wk].sqrt() as f64;
@@ -330,18 +324,12 @@ pub struct StddevStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct StddevStreamState {
     optInNbDev: f64,
     sub0: VarStream,
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn stddev_step_impl(sp: &mut StddevStreamState, inReal: f64, outReal: &mut f64) -> Result<(), RetCode> {
         let mut cur_outReal: f64 = 0.0_f64;
@@ -419,16 +407,16 @@ impl Core {
         // bar, with TA_SUCCESS and nothing to say it had been suppressed (#243).
         // Dropping it also leaves a pure map, which the branch had kept sqrt out of.
         if optInNbDev != 1.0 {
-            // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < ((*outNBElement as usize) as usize) {
+            while i < *outNBElement {
                 sc_outReal[i] = sc_outReal[i].sqrt() * optInNbDev;
                 i += 1;
             }
         } else {
-            // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < ((*outNBElement as usize) as usize) {
+            while i < *outNBElement {
                 sc_outReal[i] = sc_outReal[i].sqrt();
                 i += 1;
             }
@@ -552,11 +540,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl StddevStream {
     /// Commit one closed bar.
     ///

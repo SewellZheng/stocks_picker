@@ -35,6 +35,10 @@
 
 package talib
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) rsiLookback(optInTimePeriod int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 14
@@ -351,7 +355,6 @@ func (sp *RSIStream) Peek(inReal float64) (float64, error) {
 	tempValue1 = inReal
 	tempValue2 = tempValue1 - prevValue
 	gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
-	prevValue = tempValue1
 	prevLoss = float64(prevLoss * float64(sp.optInTimePeriod-1))
 	prevGain = float64(prevGain * float64(sp.optInTimePeriod-1))
 	prevGain += gainDelta

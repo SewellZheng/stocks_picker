@@ -121,7 +121,7 @@ export function rogerssatchellImpl(
   let barsSinceRebuild = 0;
   let termRing!: Float64Array;
   let termRing_Idx = 0;
-  let maxIdx_termRing = (32) - 1;
+  let maxIdx_termRing = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -135,7 +135,7 @@ export function rogerssatchellImpl(
   }
   if (optInAnnualization === Core.REAL_DEFAULT) {
     optInAnnualization = 252.0;
-  } else if (!(optInAnnualization >= 0e0 && optInAnnualization <= Core.REAL_MAX)) {
+  } else if ((optInAnnualization = +optInAnnualization, !(optInAnnualization >= 0e0 && optInAnnualization <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   /* Each bar's term costs four logarithms, so it is computed once and kept
@@ -551,8 +551,6 @@ export class RogerssatchellStream {
   /** @internal */
   maxIdx_termRing: number = 0;
   /** @internal */
-  cbSize_termRing: number = 0;
-  /** @internal */
   cb_termRing: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
@@ -696,7 +694,6 @@ export class RogerssatchellStream {
      */
     barsSinceRebuild -= 1;
     if (windowMagnitude < 1e-6 * peakTotal || barsSinceRebuild <= 0) {
-      barsSinceRebuild = ((32 * sp.optInTimePeriod) | 0);
       windowTotal = 0.0;
       for (j = termRing_Idx; j < sp.optInTimePeriod; j += 1) {
         windowTotal += (j !== pkSlot0) ? sp.cb_termRing[j] : pkVal0;
@@ -742,7 +739,6 @@ export class RogerssatchellStream {
     c.barsSinceRebuild = this.barsSinceRebuild;
     c.termRing_Idx = this.termRing_Idx;
     c.maxIdx_termRing = this.maxIdx_termRing;
-    c.cbSize_termRing = this.cbSize_termRing;
     c.cb_termRing = this.cb_termRing.slice();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -860,7 +856,7 @@ function rogerssatchellOpenImpl(
   let barsSinceRebuild = 0;
   let termRing!: Float64Array;
   let termRing_Idx = 0;
-  let maxIdx_termRing = (32) - 1;
+  let maxIdx_termRing = 0;
   const historyLen = inOpen.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -1029,7 +1025,6 @@ function rogerssatchellOpenImpl(
   sp.barsSinceRebuild = barsSinceRebuild;
   sp.termRing_Idx = termRing_Idx;
   sp.maxIdx_termRing = maxIdx_termRing;
-  sp.cbSize_termRing = capCb_termRing;
   sp.cb_termRing = termRing;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;

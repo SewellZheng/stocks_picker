@@ -177,6 +177,9 @@ fn bar_params(func: &FuncDef) -> (String, String) {
 struct JavaStreamNames;
 
 impl streaming::NameMap for JavaStreamNames {
+    fn hoists_wrapped_slot(&self) -> bool {
+        true
+    }
     fn state(&self, name: &str) -> String {
         format!("sp.{name}")
     }
@@ -225,6 +228,9 @@ impl streaming::NameMap for JavaStreamNames {
 struct JavaTapeNames(streaming::TapeNames);
 
 impl streaming::NameMap for JavaTapeNames {
+    fn hoists_wrapped_slot(&self) -> bool {
+        true
+    }
     fn state(&self, name: &str) -> String {
         streaming::NameMap::state(&JavaStreamNames, name)
     }
@@ -396,7 +402,6 @@ fn state_fields_from(
         }
     }
     for circ in model.circs() {
-        fields.push((format!("cbSize_{}", circ.id), "int".into(), "0".into()));
         for (storage, ty) in streaming::circ_storages(circ) {
             let (t, d) = if matches!(ty, VarType::Integer) {
                 ("int[]", "new int[1]")
@@ -516,20 +521,19 @@ pub fn generate(
 /// because the fill would compute the wrong answer — measured, it does not — but
 /// because the margin between its writes and the capture's seed reads is an
 /// accident nothing asserts (rule rS6). Reference equality is complete: two
-/// arrays are identical or disjoint.
+/// arrays are identical or disjoint, and an `int[]` is never a `double[]`.
 fn alias_condition(func: &FuncDef) -> Option<String> {
-    let inputs = streaming::input_array_names(func);
-    let outs: Vec<&str> = func.outputs.iter().map(|out| out.name.as_str()).collect();
-    let term = |a: &str, b: &str| format!("(Object){a} == (Object){b}");
+    let int_input = |name: &str| func.inputs.iter().any(|i| i.name == name && i.param_type == ParamType::Integer);
+    let inputs: Vec<(String, bool)> =
+        streaming::input_array_names(func).into_iter().map(|n| { let int = int_input(&n); (n, int) }).collect();
+    let outs: Vec<(String, bool)> =
+        func.outputs.iter().map(|o| (o.name.clone(), o.param_type == ParamType::Integer)).collect();
     let mut pairs: Vec<String> = Vec::new();
-    for out in &outs {
-        for input in &inputs {
-            pairs.push(term(out, input));
-        }
-    }
-    for i in 0..outs.len() {
-        for b in &outs[i + 1..] {
-            pairs.push(term(outs[i], b));
+    for (i, (out, out_int)) in outs.iter().enumerate() {
+        for (other, other_int) in inputs.iter().chain(&outs[i + 1..]) {
+            if out_int == other_int {
+                pairs.push(format!("{out} == {other}"));
+            }
         }
     }
     if pairs.is_empty() { None } else { Some(pairs.join(" || ")) }
@@ -1461,41 +1465,42 @@ fn peek_frame_arm_named(
         fields.iter().map(|(n, t, _)| (n.as_str(), t.as_str())).collect();
 
     let mut out = String::new();
+    // A peek commits nothing, so the previous bar's output is never an input
+    // to the transition (issue #343): only what the frame may read before
+    // writing it takes a value here.
+    let outputs: BTreeSet<String> = func.outputs.iter().map(|o| format!("cur_{}", o.name)).collect();
+    let frame_locals: BTreeSet<String> = model.temps.iter().map(|(n, _)| n.clone())
+        .chain(locals.iter().filter(|n| !predeclared.contains(*n)).cloned())
+        .chain(pt.shadows.iter().flat_map(|sh| [sh.slot_var.clone(), sh.val_var.clone()]))
+        .chain(pt.slot_temps.iter().cloned())
+        .collect();
+    let body_ir = super::local_init::drop_dead_stores(&body_ir, &frame_locals, &outputs.union(predeclared).cloned().collect());
+    let mentioned = super::local_init::names_in(&body_ir);
+    let unassigned = super::local_init::read_unassigned(&body_ir, &outputs, &outputs);
+    let value = |name: &str, v: &str| if unassigned.contains(name) { format!(" = {v}") } else { String::new() };
     for (name, ty) in &streaming::temps_used(&model.temps, &body_ir) {
         let (jty, default) = field_type_and_default(ty);
-        let _ = writeln!(out, "{pad}{jty} {name} = {default};");
+        let _ = writeln!(out, "{pad}{jty} {name}{};", value(name, &default));
     }
-    // A peek commits nothing, so the previous bar's output is never an input
-    // to the transition (issue #343) and seeding it is a dead field load.
-    let dead_seeds: BTreeSet<String> = func
-        .outputs
-        .iter()
-        .map(|o| format!("cur_{}", o.name))
-        .filter(|n| locals.contains(n) && streaming::peek_seed_is_dead(&body_ir, n))
-        .collect();
     for name in &locals {
-        if predeclared.contains(name) {
+        if predeclared.contains(name) || !(mentioned.contains(name) || outputs.contains(name)) {
             continue;
         }
         let jty = types.get(name.as_str()).copied()?;
         // A Java array field is a reference: taking it plain would write the
         // handle through it.
-        let init = if dead_seeds.contains(name) {
-            if jty == "int" { "0".to_string() } else { "0.0".to_string() }
-        } else if jty.ends_with("[]") {
-            format!("sp.{name}.clone()")
-        } else {
-            format!("sp.{name}")
-        };
-        let _ = writeln!(out, "{pad}{jty} {name} = {init};");
+        let init = if jty.ends_with("[]") { format!("sp.{name}.clone()") } else { format!("sp.{name}") };
+        let _ = writeln!(out, "{pad}{jty} {name}{};", value(name, &init));
     }
-    for sh in &pt.shadows {
+    for (k, sh) in pt.shadows.iter().enumerate() {
         let (t, z) = if sh.int_elem { ("int", "0") } else { ("double", "0.0") };
-        let _ = writeln!(out, "{pad}int {} = -1;", sh.slot_var);
-        let _ = writeln!(out, "{pad}{t} {} = {z};", sh.val_var);
+        if streaming::declares_slot(&pt.shadows, k) {
+            let _ = writeln!(out, "{pad}int {}{};", sh.slot_var, value(&sh.slot_var, "-1"));
+        }
+        let _ = writeln!(out, "{pad}{t} {}{};", sh.val_var, value(&sh.val_var, z));
     }
     for t in &pt.slot_temps {
-        let _ = writeln!(out, "{pad}int {t} = 0;");
+        let _ = writeln!(out, "{pad}int {t}{};", value(t, "0"));
     }
     for s in step_settings {
         let _ = writeln!(out, "{pad}int {s}_rangeType = sp.cs_{s}_rangeType;");
@@ -1556,9 +1561,18 @@ fn emit_step_body(
     tape: Option<&streaming::TapeNames>,
 ) {
     let pad = " ".repeat(indent);
+    let tape_names = tape.map(|t| JavaTapeNames(t.clone()));
+    let names: &dyn streaming::NameMap = match &tape_names {
+        Some(t) => t,
+        None => &JavaStreamNames,
+    };
+    let transition = streaming::build_transition(model, names)
+        .unwrap_or_else(|e| panic!("streaming transition: {e}"));
+    let unassigned = super::local_init::read_unassigned(&transition, &BTreeSet::new(), &BTreeSet::new());
     for (name, ty) in &streaming::step_temps(model, tape) {
         let (jty, default) = field_type_and_default(ty);
-        let _ = writeln!(o, "{pad}{jty} {name} = {default};");
+        let value = if unassigned.contains(name) { format!(" = {default}") } else { String::new() };
+        let _ = writeln!(o, "{pad}{jty} {name}{value};");
     }
     // Candle settings from the open-time snapshot (never the live objects).
     for s in step_settings {
@@ -1567,13 +1581,6 @@ fn emit_step_body(
         let _ = writeln!(o, "{pad}double {s}_factor = sp.cs_{s}_factor;");
     }
 
-    let tape_names = tape.map(|t| JavaTapeNames(t.clone()));
-    let names: &dyn streaming::NameMap = match &tape_names {
-        Some(t) => t,
-        None => &JavaStreamNames,
-    };
-    let transition = streaming::build_transition(model, names)
-        .unwrap_or_else(|e| panic!("streaming transition: {e}"));
     // The tape step counts the bar after the body, so an exit inside it would
     // leave the count behind.
     assert!(
@@ -2064,6 +2071,10 @@ fn emit_body_decls(o: &mut String, func: &FuncDef, open_body: &[Statement]) {
         address_of_vars.remove(name);
     }
 
+    // Every local may be copied into the handle once the body is done.
+    let declared: std::collections::BTreeSet<String> =
+        open_body.iter().filter_map(|s| if let Statement::VarDecl { name, .. } = s { Some(name.clone()) } else { None }).collect();
+    let unassigned = super::local_init::read_unassigned(open_body, &declared, &std::collections::BTreeSet::new());
     for stmt in open_body {
         if let Statement::CircBuf(CircBuf::Prolog { id, layout, static_size }) = stmt {
             for (arr, t) in super::java::circbuf_arrays(id, layout) {
@@ -2071,10 +2082,15 @@ fn emit_body_decls(o: &mut String, func: &FuncDef, open_body: &[Statement]) {
                 let _ = writeln!(o, "      {elem}[] {arr};");
             }
             let _ = writeln!(o, "      int {id}_Idx = 0;");
-            let _ = writeln!(o, "      int maxIdx_{id} = ({static_size})-1;");
+            if super::common::circbuf_bound_is_static(open_body, id) {
+                let _ = writeln!(o, "      int maxIdx_{id} = ({static_size})-1;");
+            } else {
+                let _ = writeln!(o, "      int maxIdx_{id} = 0;");
+            }
             continue;
         }
         if let Statement::VarDecl { var_type, name, .. } = stmt {
+            let zero = if unassigned.contains(name) { " = 0" } else { "" };
             let java_decl = if matype_vars.contains(name) {
                 format!("MAType {name}")
             } else if address_of_vars.contains(name)
@@ -2085,8 +2101,8 @@ fn emit_body_decls(o: &mut String, func: &FuncDef, open_body: &[Statement]) {
                 format!("double[] {name} = new double[1]")
             } else {
                 match var_type {
-                    VarType::Real => format!("double {name} = 0"),
-                    VarType::Integer | VarType::Index => format!("int {name} = 0"),
+                    VarType::Real => format!("double {name}{zero}"),
+                    VarType::Integer | VarType::Index => format!("int {name}{zero}"),
                     VarType::RealArray(size) => format!("double[] {name} = new double[{size}]"),
                     VarType::IntArray(size) => format!("int[] {name} = new int[{size}]"),
                     _ => format!("{} {name}", java_type_str(var_type)),
@@ -2567,8 +2583,6 @@ fn emit_capture(
         }
     }
     for circ in model.circs() {
-        let id = &circ.id;
-        let _ = writeln!(o, "      sp.cbSize_{id} = capCb_{id};");
         for (storage, _) in streaming::circ_storages(circ) {
             // MOVE the live batch buffer (contents AND rotation phase).
             let _ = writeln!(o, "      sp.cb_{storage} = {storage};");
@@ -2815,8 +2829,21 @@ fn emit_public_open_guards(o: &mut String, func: &FuncDef, verb: &str, with_outp
         // on this frame for the same reason the fill's does: the core makes the
         // test, but answers it as a bare `BadParam` naming nothing, where the
         // same fault at `OpenAndFill` named the leg (issue #271 item 1).
+        o.push_str(&open_lookback_guard(func, &n, verb));
         o.push_str(&history_length_guards(func, &n, verb));
     }
+}
+
+/// A lookback that can refuse in-range parameters is asked before the core
+/// judges the history: a rejected parameter outranks a short history.
+fn open_lookback_guard(func: &FuncDef, n: &str, verb: &str) -> String {
+    if !super::common::lookback_can_reject(func) {
+        return String::new();
+    }
+    format!(
+        "      if( {} < 0 ) {{\n         throw streamFailure(\"{n} {verb}\", RetCode.BAD_PARAM);\n      }}\n",
+        lookback_call(func)
+    )
 }
 
 /// Rule rS5's input half, the same at both openers: the history's own length IS
@@ -4165,6 +4192,9 @@ struct JavaComposedNames {
 }
 
 impl streaming::NameMap for JavaComposedNames {
+    fn hoists_wrapped_slot(&self) -> bool {
+        true
+    }
     fn state(&self, name: &str) -> String {
         format!("sp.{name}")
     }

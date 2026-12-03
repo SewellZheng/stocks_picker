@@ -91,30 +91,30 @@
                         MInteger outNBElement,
                         double outReal[] )
    {
-      int outIdx = 0;
-      int inIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      int q = 0;
-      int rw = 0;
-      int ringWalk = 0;
-      int ringSize = 0;
-      int barsSinceReseed = 0;
-      int roc1Idx = 0;
-      int roc2Idx = 0;
-      double periodSum = 0;
-      double periodSub = 0;
-      double tempReal = 0;
-      double tempReal2 = 0;
-      double trailingValue = 0;
-      double divider = 0;
-      double base1 = 0;
-      double base2 = 0;
-      double roc1 = 0;
-      double roc2 = 0;
+      int outIdx;
+      int inIdx;
+      int lookbackTotal;
+      int i;
+      int q;
+      int rw;
+      int ringWalk;
+      int ringSize;
+      int barsSinceReseed;
+      int roc1Idx;
+      int roc2Idx;
+      double periodSum;
+      double periodSub;
+      double tempReal;
+      double tempReal2;
+      double trailingValue;
+      double divider;
+      double base1;
+      double base2;
+      double roc1;
+      double roc2;
       double[] sRing;
       int sRing_Idx = 0;
-      int maxIdx_sRing = (50)-1;
+      int maxIdx_sRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -301,30 +301,30 @@
                         MInteger outNBElement,
                         double outReal[] )
    {
-      int outIdx = 0;
-      int inIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      int q = 0;
-      int rw = 0;
-      int ringWalk = 0;
-      int ringSize = 0;
-      int barsSinceReseed = 0;
-      int roc1Idx = 0;
-      int roc2Idx = 0;
-      double periodSum = 0;
-      double periodSub = 0;
-      double tempReal = 0;
-      double tempReal2 = 0;
-      double trailingValue = 0;
-      double divider = 0;
-      double base1 = 0;
-      double base2 = 0;
-      double roc1 = 0;
-      double roc2 = 0;
+      int outIdx;
+      int inIdx;
+      int lookbackTotal;
+      int i;
+      int q;
+      int rw;
+      int ringWalk;
+      int ringSize;
+      int barsSinceReseed;
+      int roc1Idx;
+      int roc2Idx;
+      double periodSum;
+      double periodSub;
+      double tempReal;
+      double tempReal2;
+      double trailingValue;
+      double divider;
+      double base1;
+      double base2;
+      double roc1;
+      double roc2;
       double[] sRing;
       int sRing_Idx = 0;
-      int maxIdx_sRing = (50)-1;
+      int maxIdx_sRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -610,7 +610,6 @@
       private int ringPos_roc2Idx;
       private int ringCap_roc2Idx;
       private double[] ring_roc2Idx_inReal;
-      private int cbSize_sRing;
       private double[] cb_sRing;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -671,7 +670,6 @@
          this.ringPos_roc2Idx = other.ringPos_roc2Idx;
          this.ringCap_roc2Idx = other.ringCap_roc2Idx;
          this.ring_roc2Idx_inReal = other.ring_roc2Idx_inReal.clone();
-         this.cbSize_sRing = other.cbSize_sRing;
          this.cb_sRing = other.cb_sRing.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -718,17 +716,17 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("COPPOCK peek", "inReal");
          CoppockStream sp = this;
-         int q = 0;
-         int rw = 0;
-         int ringWalk = 0;
-         double tempReal = 0.0;
-         double tempReal2 = 0.0;
-         double base1 = 0.0;
-         double base2 = 0.0;
-         double roc1 = 0.0;
-         double roc2 = 0.0;
+         int q;
+         int rw;
+         int ringWalk;
+         double tempReal;
+         double tempReal2;
+         double base1;
+         double base2;
+         double roc1;
+         double roc2;
          int barsSinceReseed = sp.barsSinceReseed;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          double periodSub = sp.periodSub;
          double periodSum = sp.periodSum;
          int sRing_Idx = sp.sRing_Idx;
@@ -748,7 +746,6 @@
           */
          barsSinceReseed -= 1;
          if( barsSinceReseed <= 0 ) {
-            barsSinceReseed = 8 * sp.optInWMAPeriod;
             periodSub = (double)0.0;
             periodSum = (double)0.0;
             rw = 1;
@@ -770,11 +767,6 @@
           * current one -- the ring is the aliasing-safe stand-in for TA_WMA's
           * "save the trailing value before the store" rule.
           */
-         trailingValue = sp.cb_sRing[sRing_Idx];
-         sRing_Idx = sRing_Idx + 1;
-         if( sRing_Idx > sp.maxIdx_sRing ) {
-            sRing_Idx = 0;
-         }
          /* Load-bearing, not a rounding nicety: keep it. WMA(1) is the identity
           * and TA_WMA ships an exact copy fast path, but the recurrence here is
           * off by a whole term at w == 1 -- ringSize clamps to 1, so the
@@ -818,19 +810,19 @@
    }
    private void coppockStepImpl( CoppockStream sp, double inReal )
    {
-      int q = 0;
-      int rw = 0;
-      int ringWalk = 0;
-      double tempReal = 0.0;
-      double tempReal2 = 0.0;
-      double base1 = 0.0;
-      double base2 = 0.0;
-      double roc1 = 0.0;
-      double roc2 = 0.0;
-      int ringPosL_roc1Idx = 0;
-      int ringPosL_roc2Idx = 0;
-      int ringCapL_roc1Idx = 0;
-      int ringCapL_roc2Idx = 0;
+      int q;
+      int rw;
+      int ringWalk;
+      double tempReal;
+      double tempReal2;
+      double base1;
+      double base2;
+      double roc1;
+      double roc2;
+      int ringPosL_roc1Idx;
+      int ringPosL_roc2Idx;
+      int ringCapL_roc1Idx;
+      int ringCapL_roc2Idx;
       base1 = sp.ring_roc1Idx_inReal[sp.ringPos_roc1Idx];
       base2 = sp.ring_roc2Idx_inReal[sp.ringPos_roc2Idx];
       roc1 = (base1 != 0.0) ? (inReal / base1 - 1.0) * 100.0 : 0.0;
@@ -902,30 +894,30 @@
    }
    private RetCode coppockOpenImpl( CoppockStream sp, double inReal[], int startIdx, int optInWMAPeriod, int optInROC1Period, int optInROC2Period, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int outIdx = 0;
-      int inIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
+      int outIdx;
+      int inIdx;
+      int lookbackTotal;
+      int i;
       int q = 0;
       int rw = 0;
       int ringWalk = 0;
-      int ringSize = 0;
-      int barsSinceReseed = 0;
-      int roc1Idx = 0;
-      int roc2Idx = 0;
-      double periodSum = 0;
-      double periodSub = 0;
+      int ringSize;
+      int barsSinceReseed;
+      int roc1Idx;
+      int roc2Idx;
+      double periodSum;
+      double periodSub;
       double tempReal = 0;
       double tempReal2 = 0;
-      double trailingValue = 0;
-      double divider = 0;
+      double trailingValue;
+      double divider;
       double base1 = 0;
       double base2 = 0;
       double roc1 = 0;
       double roc2 = 0;
       double[] sRing;
       int sRing_Idx = 0;
-      int maxIdx_sRing = (50)-1;
+      int maxIdx_sRing = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -1140,7 +1132,6 @@
       sp.ringPos_roc2Idx = 0;
       sp.ringCap_roc2Idx = cap_roc2Idx;
       sp.ring_roc2Idx_inReal = capRing_roc2Idx_inReal;
-      sp.cbSize_sRing = capCb_sRing;
       sp.cb_sRing = sRing;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
@@ -1212,7 +1203,7 @@
       requireHistory("COPPOCK openAndFill", inReal.length);
       int guardOutLen = openFillCount("COPPOCK openAndFill", inReal.length, coppockLookback(optInWMAPeriod, optInROC1Period, optInROC2Period));
       requireLength("COPPOCK openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("COPPOCK openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

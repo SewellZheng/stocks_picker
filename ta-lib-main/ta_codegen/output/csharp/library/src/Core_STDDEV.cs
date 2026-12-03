@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -124,8 +122,7 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      RetCode retCode;
+      int i;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -163,7 +160,6 @@ public partial class Core
       OutRange _xr0 = Var(startIdx, endIdx, inReal, optInTimePeriod, 1.0, outReal);
       outBegIdx = _xr0.BegIdx;
       outNBElement = _xr0.Count;
-      retCode = RetCode.Success;
       /* Calculate the square root of each variance, this
        * is the standard deviation.
        *
@@ -180,11 +176,11 @@ public partial class Core
        */
       if( optInNbDev != 1.0 ) {
          i = 0;
-         int _sq1 = SqrtRun(outReal, i, (int)outNBElement, outReal, i, optInNbDev);
+         int _sq1 = SqrtRun(outReal, i, outNBElement, outReal, i, optInNbDev);
          i += _sq1;
       } else {
          i = 0;
-         int _sq2 = SqrtRun(outReal, i, (int)outNBElement, outReal, i);
+         int _sq2 = SqrtRun(outReal, i, outNBElement, outReal, i);
          i += _sq2;
       }
       return RetCode.Success ;
@@ -200,8 +196,7 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      RetCode retCode;
+      int i;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -229,14 +224,13 @@ public partial class Core
       OutRange _xr0 = Var(startIdx, endIdx, inReal, optInTimePeriod, 1.0, outReal);
       outBegIdx = _xr0.BegIdx;
       outNBElement = _xr0.Count;
-      retCode = RetCode.Success;
       if( optInNbDev != 1.0 ) {
          i = 0;
-         int _sq1 = SqrtRun(outReal, i, (int)outNBElement, outReal, i, optInNbDev);
+         int _sq1 = SqrtRun(outReal, i, outNBElement, outReal, i, optInNbDev);
          i += _sq1;
       } else {
          i = 0;
-         int _sq2 = SqrtRun(outReal, i, (int)outNBElement, outReal, i);
+         int _sq2 = SqrtRun(outReal, i, outNBElement, outReal, i);
          i += _sq2;
       }
       return RetCode.Success ;
@@ -572,8 +566,7 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      RetCode retCode;
+      int i;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -616,7 +609,6 @@ public partial class Core
       /* Sub-stream 0: var over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       VarStream sub0 = VarOpenAndFillInternal(inReal, startIdx, optInTimePeriod, 1.0, out outBegIdx, out outNBElement, sc_outReal);
-      retCode = RetCode.Success;
       /* Calculate the square root of each variance, this
        * is the standard deviation.
        *
@@ -632,12 +624,12 @@ public partial class Core
        * Dropping it also leaves a pure map, which the branch had kept sqrt out of.
        */
       if( optInNbDev != 1.0 ) {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             double _ld0 = sc_outReal[i];
             sc_outReal[i] = Math.Sqrt(_ld0) * optInNbDev;
          }
       } else {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             double _ld1 = sc_outReal[i];
             sc_outReal[i] = Math.Sqrt(_ld1);
          }

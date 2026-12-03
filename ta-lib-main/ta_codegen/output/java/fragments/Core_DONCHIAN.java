@@ -67,17 +67,17 @@
                          double outRealMiddleBand[],
                          double outRealLowerBand[] )
    {
-      double lowest = 0;
-      double highest = 0;
-      double tmpLow = 0;
-      double tmpHigh = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int today = 0;
-      int i = 0;
+      double lowest;
+      double highest;
+      double tmpLow;
+      double tmpHigh;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int lowestIdx;
+      int highestIdx;
+      int today;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -196,17 +196,17 @@
                          double outRealMiddleBand[],
                          double outRealLowerBand[] )
    {
-      double lowest = 0;
-      double highest = 0;
-      double tmpLow = 0;
-      double tmpHigh = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int today = 0;
-      int i = 0;
+      double lowest;
+      double highest;
+      double tmpLow;
+      double tmpHigh;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int lowestIdx;
+      int highestIdx;
+      int today;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -573,26 +573,24 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("DONCHIAN peek", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
          DonchianStream sp = this;
-         double tmpLow = 0.0;
-         double tmpHigh = 0.0;
-         double cur_outRealLowerBand = 0.0;
-         double cur_outRealMiddleBand = 0.0;
-         double cur_outRealUpperBand = 0.0;
+         double tmpLow;
+         double tmpHigh;
+         double cur_outRealLowerBand;
+         double cur_outRealMiddleBand;
+         double cur_outRealUpperBand;
          double highest = sp.highest;
          int highestIdx = sp.highestIdx;
-         int i = sp.i;
+         int i;
          double lowest = sp.lowest;
          int lowestIdx = sp.lowestIdx;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         int pkSlot1 = -1;
-         double pkVal1 = 0.0;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inHigh;
-         pkSlot1 = sp.today & sp.xMask;
          pkVal1 = inLow;
          tmpHigh = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inHigh[sp.today & sp.xMask] : pkVal0;
-         tmpLow = ((sp.today & sp.xMask) != pkSlot1) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
+         tmpLow = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
          if( highestIdx < sp.trailingIdx ) {
             highestIdx = sp.trailingIdx;
             highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
@@ -605,22 +603,20 @@
                }
             }
          } else if( tmpHigh >= highest ) {
-            highestIdx = sp.today;
             highest = tmpHigh;
          }
          if( lowestIdx < sp.trailingIdx ) {
             lowestIdx = sp.trailingIdx;
-            lowest = ((lowestIdx & sp.xMask) != pkSlot1) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
+            lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
             i = lowestIdx;
             while( ++i <= sp.today ) {
-               tmpLow = ((i & sp.xMask) != pkSlot1) ? sp.x_inLow[i & sp.xMask] : pkVal1;
+               tmpLow = ((i & sp.xMask) != pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
                if( tmpLow < lowest ) {
                   lowestIdx = i;
                   lowest = tmpLow;
                }
             }
          } else if( tmpLow <= lowest ) {
-            lowestIdx = sp.today;
             lowest = tmpLow;
          }
          cur_outRealUpperBand = highest;
@@ -686,8 +682,8 @@
    }
    private void donchianStepImpl( DonchianStream sp, double inHigh, double inLow )
    {
-      double tmpLow = 0.0;
-      double tmpHigh = 0.0;
+      double tmpLow;
+      double tmpHigh;
       sp.x_inHigh[sp.today & sp.xMask] = inHigh;
       sp.x_inLow[sp.today & sp.xMask] = inLow;
       tmpHigh = sp.x_inHigh[sp.today & sp.xMask];
@@ -730,16 +726,16 @@
    }
    private RetCode donchianOpenImpl( DonchianStream sp, double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[], int outStride )
    {
-      double lowest = 0;
-      double highest = 0;
+      double lowest;
+      double highest;
       double tmpLow = 0;
       double tmpHigh = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int today = 0;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int lowestIdx;
+      int highestIdx;
+      int today;
       int i = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
@@ -956,7 +952,7 @@
       requireLength("DONCHIAN openAndFill", "outRealUpperBand", outRealUpperBand, guardOutLen);
       requireLength("DONCHIAN openAndFill", "outRealMiddleBand", outRealMiddleBand, guardOutLen);
       requireLength("DONCHIAN openAndFill", "outRealLowerBand", outRealLowerBand, guardOutLen);
-      if( (Object)outRealUpperBand == (Object)inHigh || (Object)outRealUpperBand == (Object)inLow || (Object)outRealMiddleBand == (Object)inHigh || (Object)outRealMiddleBand == (Object)inLow || (Object)outRealLowerBand == (Object)inHigh || (Object)outRealLowerBand == (Object)inLow || (Object)outRealUpperBand == (Object)outRealMiddleBand || (Object)outRealUpperBand == (Object)outRealLowerBand || (Object)outRealMiddleBand == (Object)outRealLowerBand ) {
+      if( outRealUpperBand == inHigh || outRealUpperBand == inLow || outRealUpperBand == outRealMiddleBand || outRealUpperBand == outRealLowerBand || outRealMiddleBand == inHigh || outRealMiddleBand == inLow || outRealMiddleBand == outRealLowerBand || outRealLowerBand == inHigh || outRealLowerBand == inLow ) {
          throw streamFailure("DONCHIAN openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

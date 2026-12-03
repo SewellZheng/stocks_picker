@@ -60,7 +60,7 @@
 //!   with `Lang::CSharp` in `registry.rs` or every cross-indicator call targets
 //!   a method that does not exist.
 use std::cell::Cell;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
 
 use crate::candle_settings::{detect_candle_settings, emit_csharp_unpacking};
@@ -332,7 +332,7 @@ pub fn generate(
     registry: &Registry,
     helpers: &HelperRegistry,
 ) -> String {
-    crate::candle_settings::drop_unread_setting_locals(&generate_unpruned(func, enums, registry, helpers))
+    super::csharp_prune::prune(&generate_unpruned(func, enums, registry, helpers))
 }
 
 #[allow(clippy::implicit_hasher)]
@@ -362,11 +362,6 @@ fn generate_unpruned(
         out.push_str(&format!("/* {m} */\n\n"));
     }
 
-    // Generated code carries C's exact statement sequence, so the non-primary
-    // variants legitimately hold locals whose last read was in a folded branch
-    // (the Rust crate allows `unused_assignments` for the same reason). Scoped
-    // to the generated files — the hand-written scaffolding stays fully linted.
-    out.push_str("#pragma warning disable CS0219 // variable assigned but never used\n\n");
     out.push_str("namespace TALib;\n\n");
     out.push_str("public partial class Core\n{\n");
     // File-level comments carried from the input .c (e.g. contributors/history).
@@ -942,6 +937,7 @@ fn gen_func_inner(
     let folded = super::ir_cleanup::drop_deallocation_keeping(&folded, &pooled.keys().cloned().collect());
     let folded = super::ir_cleanup::drop_inert_guards(&folded);
     let body: &[Statement] = &folded;
+    let unassigned = super::local_init::read_unassigned(body, &BTreeSet::new(), &BTreeSet::new());
 
     // Pre-scan for variables used in AddressOf contexts. Integer ones stay
     // plain `int` locals (their call sites render `out name`); Real ones need
@@ -970,8 +966,7 @@ fn gen_func_inner(
     // Declare local variables
     for stmt in body {
         // A CIRCBUF prolog declares heap arrays (+ index/bound) at the function
-        // top. maxIdx is seeded here (static_size-1) so INIT_LOCAL_ONLY (HT)
-        // has a valid bound and definite assignment is satisfied.
+        // top.
         if let Statement::CircBuf(CircBuf::Prolog {
             id,
             layout,
@@ -982,18 +977,23 @@ fn gen_func_inner(
                 out.push_str(&format!("      {}[] {arr};\n", cs_circbuf_elem(&t)));
             }
             out.push_str(&format!("      int {id}_Idx = 0;\n"));
-            out.push_str(&format!("      int maxIdx_{id} = ({static_size})-1;\n"));
+            if super::common::circbuf_bound_is_static(body, id) {
+                out.push_str(&format!("      int maxIdx_{id} = ({static_size})-1;\n"));
+            } else {
+                out.push_str(&format!("      int maxIdx_{id};\n"));
+            }
             continue;
         }
         if let Statement::VarDecl { var_type, name, .. } = stmt {
+            let zero = if unassigned.contains(name) { " = 0" } else { "" };
             let cs_decl = if matype_vars.contains(name) {
                 format!("MAType {name}")
             } else if double_address_of_vars.contains(name) {
                 format!("double[] {name} = new double[1]")
             } else {
                 match var_type {
-                    VarType::Real => format!("double {name} = 0"),
-                    VarType::Integer | VarType::Index => format!("int {name} = 0"),
+                    VarType::Real => format!("double {name}{zero}"),
+                    VarType::Integer | VarType::Index => format!("int {name}{zero}"),
                     VarType::RealArray(size) => {
                         format!("double[] {name} = new double[{size}]")
                     }
@@ -1253,11 +1253,13 @@ pub(crate) fn render_hoisted_blocks(
     let pad = " ".repeat(indent);
     let mut out = String::new();
     for (temp_name, var_type, body) in hoisted {
+        let read = super::local_init::read_unassigned(body, &BTreeSet::from([temp_name.clone()]), &BTreeSet::new());
+        let zero = if read.contains(temp_name) { " = 0" } else { "" };
         let cs_decl = match var_type {
             VarType::RealArray(size) => format!("double[] {temp_name} = new double[{size}]"),
             VarType::IntArray(size) => format!("int[] {temp_name} = new int[{size}]"),
-            VarType::Real => format!("double {temp_name} = 0"),
-            VarType::Integer | VarType::Index => format!("int {temp_name} = 0"),
+            VarType::Real => format!("double {temp_name}{zero}"),
+            VarType::Integer | VarType::Index => format!("int {temp_name}{zero}"),
             _ => format!("{} {temp_name}", cs_type_str(var_type)),
         };
         out.push_str(&format!("{pad}{cs_decl};\n"));
@@ -3340,13 +3342,13 @@ fn render_lookback_code(
         windows: None,
     };
 
-    // Declare local variables (initialized: locals assigned only inside a
-    // switch arm would otherwise trip C# definite assignment).
+    let unassigned = super::local_init::read_unassigned(stmts, &BTreeSet::new(), &BTreeSet::new());
     for stmt in stmts {
         if let Statement::VarDecl { var_type, name, .. } = stmt {
+            let zero = if unassigned.contains(name) { " = 0" } else { "" };
             let cs_decl = match var_type {
-                VarType::Real => format!("double {name} = 0"),
-                VarType::Integer | VarType::Index => format!("int {name} = 0"),
+                VarType::Real => format!("double {name}{zero}"),
+                VarType::Integer | VarType::Index => format!("int {name}{zero}"),
                 VarType::RealArray(size) => format!("double[] {name} = new double[{size}]"),
                 VarType::IntArray(size) => format!("int[] {name} = new int[{size}]"),
                 _ => format!("{} {name}", cs_type_str(var_type)),
@@ -3512,7 +3514,7 @@ mod tests {
 
         // At a cross-call the two out-parameters are not passed at all — that
         // omission is what selects the callee's PUBLIC overload (#236 step 3) —
-        // and the range it returns is bound to the same two locals instead. The
+        // and the range it returns is bound instead. The
         // `out` lowering stays live on the streaming sub-opens, which keep the
         // C-shaped shape because they have no public entry point.
         assert!(
@@ -3520,9 +3522,8 @@ mod tests {
             "cross-call must resolve through the registry's C# naming"
         );
         assert!(
-            output.contains("localBegIdx = ") && output.contains(".BegIdx;")
-                && output.contains("localNbElement = ") && output.contains(".Count;"),
-            "the cross-call must bind the returned OutRange to the caller's locals"
+            output.contains("OutRange _xr0 = Ma("),
+            "the cross-call must bind the returned OutRange"
         );
         assert!(
             !output.contains("out localBegIdx"),

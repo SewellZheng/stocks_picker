@@ -26,7 +26,6 @@
  *  090626 MF,CC Fix #390. Divide by the range, scale after: the hoisted
  *               `(highest-lowest)/100.0` underflowed to 0.0 on a denormal
  *               range that the guard still called "not flat".
- *  112426 MF,CC A callee lookback that rejected its MA type is refused (#609).
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
@@ -41,7 +40,7 @@
     *        of Fast-K (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects
     *        the default).
     * @param optInFastD_Period Smoothing period for the Fast-D line (default 3;
-    *        range 1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        range 1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInFastD_MAType Moving-average type used to smooth Fast-D
     *        (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA,
     *        6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA,
@@ -60,24 +59,17 @@
       }
       if( optInFastD_Period == Integer.MIN_VALUE ) {
          optInFastD_Period = 3;
-      } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+      } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
          return -1;
       }
       if( optInFastD_MAType == MAType.DEFAULT ) {
          optInFastD_MAType = MAType.SMA;
       }
       int retValue;
-      int maLookback;
       /* Account for the initial data needed for Fast-K. */
       retValue = optInFastK_Period - 1;
-      /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-       * range is narrower than this function's (SSF).
-       */
-      maLookback = maLookback(optInFastD_Period, optInFastD_MAType);
-      if( maLookback < 0 ) {
-         return -1 ;
-      }
-      retValue += maLookback;
+      /* Add the smoothing being done for Fast-D */
+      retValue += maLookback(optInFastD_Period, optInFastD_MAType);
       return retValue ;
 
    }
@@ -91,7 +83,7 @@
     *        of Fast-K (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects
     *        the default).
     * @param optInFastD_Period Smoothing period for the Fast-D line (default 3;
-    *        range 1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        range 1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInFastD_MAType Moving-average type used to smooth Fast-D
     *        (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA,
     *        6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA,
@@ -124,21 +116,21 @@
                        double outFastD[] )
    {
       RetCode retCode;
-      double lowest = 0;
-      double highest = 0;
-      double tmp = 0;
+      double lowest;
+      double highest;
+      double tmp;
       double[] tempBuffer;
-      int outIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int lookbackTotal = 0;
-      int lookbackK = 0;
-      int lookbackFastD = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int fastDIdx = 0;
-      int bufferIsAllocated = 0;
+      int outIdx;
+      int lowestIdx;
+      int highestIdx;
+      int lookbackTotal;
+      int lookbackK;
+      int lookbackFastD;
+      int trailingIdx;
+      int today;
+      int i;
+      int fastDIdx;
+      int bufferIsAllocated;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -152,7 +144,7 @@
       }
       if( optInFastD_Period == Integer.MIN_VALUE ) {
          optInFastD_Period = 3;
-      } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+      } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInFastD_MAType == MAType.DEFAULT ) {
@@ -195,9 +187,6 @@
       /* Identify the lookback needed. */
       lookbackK = optInFastK_Period - 1;
       lookbackFastD = maLookback(optInFastD_Period, optInFastD_MAType);
-      if( lookbackFastD < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       lookbackTotal = lookbackK + lookbackFastD;
       /* Move up the start index if there is not
        * enough initial data.
@@ -323,7 +312,7 @@
       outBegIdx.value = _xr0.begIdx();
       outNBElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
-      if( (int)outNBElement.value == 0 ) {
+      if( outNBElement.value == 0 ) {
          /* Something wrong happen? No further data? */
          outBegIdx.value = 0;
          outNBElement.value = 0;
@@ -337,7 +326,7 @@
       /* memmove, not memcpy: tempBuffer aliases outFastK when the caller buffer is
        * reused as scratch, so source and destination overlap (issue #94).
        */
-      System.arraycopy(tempBuffer, fastDIdx, outFastK, 0, (int)outNBElement.value * 1);
+      System.arraycopy(tempBuffer, fastDIdx, outFastK, 0, outNBElement.value * 1);
       /* Note: Keep the outBegIdx relative to the
        *       caller input before returning.
        */
@@ -358,21 +347,21 @@
                        double outFastD[] )
    {
       RetCode retCode;
-      double lowest = 0;
-      double highest = 0;
-      double tmp = 0;
+      double lowest;
+      double highest;
+      double tmp;
       double[] tempBuffer;
-      int outIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int lookbackTotal = 0;
-      int lookbackK = 0;
-      int lookbackFastD = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int fastDIdx = 0;
-      int bufferIsAllocated = 0;
+      int outIdx;
+      int lowestIdx;
+      int highestIdx;
+      int lookbackTotal;
+      int lookbackK;
+      int lookbackFastD;
+      int trailingIdx;
+      int today;
+      int i;
+      int fastDIdx;
+      int bufferIsAllocated;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -386,7 +375,7 @@
       }
       if( optInFastD_Period == Integer.MIN_VALUE ) {
          optInFastD_Period = 3;
-      } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+      } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInFastD_MAType == MAType.DEFAULT ) {
@@ -398,9 +387,6 @@
       i = 0;
       lookbackK = optInFastK_Period - 1;
       lookbackFastD = maLookback(optInFastD_Period, optInFastD_MAType);
-      if( lookbackFastD < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       lookbackTotal = lookbackK + lookbackFastD;
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
@@ -475,12 +461,12 @@
       outBegIdx.value = _xr0.begIdx();
       outNBElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
-      if( (int)outNBElement.value == 0 ) {
+      if( outNBElement.value == 0 ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return retCode ;
       }
-      System.arraycopy(tempBuffer, fastDIdx, outFastK, 0, (int)outNBElement.value * 1);
+      System.arraycopy(tempBuffer, fastDIdx, outFastK, 0, outNBElement.value * 1);
       outBegIdx.value = startIdx;
       return RetCode.SUCCESS ;
    }
@@ -510,7 +496,7 @@
     *        of Fast-K (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects
     *        the default).
     * @param optInFastD_Period Smoothing period for the Fast-D line (default 3;
-    *        range 1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        range 1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInFastD_MAType Moving-average type used to smooth Fast-D
     *        (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA,
     *        6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA,
@@ -596,7 +582,7 @@
     *        of Fast-K (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects
     *        the default).
     * @param optInFastD_Period Smoothing period for the Fast-D line (default 3;
-    *        range 1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        range 1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInFastD_MAType Moving-average type used to smooth Fast-D
     *        (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA,
     *        6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA,
@@ -796,39 +782,34 @@
          double cur_tempBuffer = 0.0;
          double cur_outFastD = 0.0;
          double cur_outFastK = 0.0;
-         double tmp = 0.0;
+         double tmp;
          double highest = sp.highest;
          int highestIdx = sp.highestIdx;
-         int i = sp.i;
+         int i;
          double lowest = sp.lowest;
          int lowestIdx = sp.lowestIdx;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         int pkSlot1 = -1;
-         double pkVal1 = 0.0;
-         int pkSlot2 = -1;
-         double pkVal2 = 0.0;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
+         double pkVal2;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inHigh;
-         pkSlot1 = sp.today & sp.xMask;
          pkVal1 = inLow;
-         pkSlot2 = sp.today & sp.xMask;
          pkVal2 = inClose;
          /* Set the lowest low */
-         tmp = ((sp.today & sp.xMask) != pkSlot1) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
+         tmp = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
          if( lowestIdx < sp.trailingIdx ) {
             lowestIdx = sp.trailingIdx;
-            lowest = ((lowestIdx & sp.xMask) != pkSlot1) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
+            lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
             i = lowestIdx;
             while( ++i <= sp.today ) {
-               tmp = ((i & sp.xMask) != pkSlot1) ? sp.x_inLow[i & sp.xMask] : pkVal1;
+               tmp = ((i & sp.xMask) != pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
                if( tmp < lowest ) {
                   lowestIdx = i;
                   lowest = tmp;
                }
             }
          } else if( tmp <= lowest ) {
-            lowestIdx = sp.today;
             lowest = tmp;
          }
          /* Set the highest high */
@@ -845,7 +826,6 @@
                }
             }
          } else if( tmp >= highest ) {
-            highestIdx = sp.today;
             highest = tmp;
          }
          /* Divide by the range itself and scale after: the guard has to test the
@@ -859,7 +839,7 @@
           * [0,100] noise (issue #107 / STOCHRSI).
           */
          if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
-            cur_tempBuffer = ((((sp.today & sp.xMask) != pkSlot2) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2) - lowest) / (highest - lowest) * 100.0;
+            cur_tempBuffer = ((((sp.today & sp.xMask) != pkSlot0) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2) - lowest) / (highest - lowest) * 100.0;
          } else {
             cur_tempBuffer = 0.0;
          }
@@ -987,21 +967,21 @@
    private RetCode stochfOpenImpl( StochfStream sp, double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastK_Period, int optInFastD_Period, MAType optInFastD_MAType, MInteger outBegIdx, MInteger outNBElement, double outFastK[], double outFastD[], int outStride )
    {
       RetCode retCode;
-      double lowest = 0;
-      double highest = 0;
+      double lowest;
+      double highest;
       double tmp = 0;
       double[] tempBuffer;
-      int outIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int lookbackTotal = 0;
-      int lookbackK = 0;
-      int lookbackFastD = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int fastDIdx = 0;
-      int bufferIsAllocated = 0;
+      int outIdx;
+      int lowestIdx;
+      int highestIdx;
+      int lookbackTotal;
+      int lookbackK;
+      int lookbackFastD;
+      int trailingIdx;
+      int today;
+      int i;
+      int fastDIdx;
+      int bufferIsAllocated;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -1017,7 +997,7 @@
       }
       if( optInFastD_Period == Integer.MIN_VALUE ) {
          optInFastD_Period = 3;
-      } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+      } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInFastD_MAType == MAType.DEFAULT ) {
@@ -1067,9 +1047,6 @@
       /* Identify the lookback needed. */
       lookbackK = optInFastK_Period - 1;
       lookbackFastD = maLookback(optInFastD_Period, optInFastD_MAType);
-      if( lookbackFastD < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       lookbackTotal = lookbackK + lookbackFastD;
       /* Move up the start index if there is not
        * enough initial data.
@@ -1195,7 +1172,7 @@
        * sub-call's own startIdx (the seeding point). */
       MaStream sub0 = maOpenAndFillInternal(java.util.Arrays.copyOfRange(tempBuffer, 0, (outIdx - 1) + 1), fastDIdx, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, sc_outFastD);
       retCode = RetCode.SUCCESS;
-      if( (int)outNBElement.value == 0 ) {
+      if( outNBElement.value == 0 ) {
          /* Something wrong happen? No further data? */
          outBegIdx.value = 0;
          outNBElement.value = 0;
@@ -1209,7 +1186,7 @@
       /* memmove, not memcpy: tempBuffer aliases outFastK when the caller buffer is
        * reused as scratch, so source and destination overlap (issue #94).
        */
-      System.arraycopy(tempBuffer, fastDIdx, sc_outFastK, 0, (int)outNBElement.value * 1);
+      System.arraycopy(tempBuffer, fastDIdx, sc_outFastK, 0, outNBElement.value * 1);
       /* Note: Keep the outBegIdx relative to the
        *       caller input before returning.
        */
@@ -1333,7 +1310,7 @@
       requireHistoryLength("STOCHF openAndFill", "inClose", inClose.length, inHigh.length);
       requireLength("STOCHF openAndFill", "outFastK", outFastK, guardOutLen);
       requireLength("STOCHF openAndFill", "outFastD", outFastD, guardOutLen);
-      if( (Object)outFastK == (Object)inHigh || (Object)outFastK == (Object)inLow || (Object)outFastK == (Object)inClose || (Object)outFastD == (Object)inHigh || (Object)outFastD == (Object)inLow || (Object)outFastD == (Object)inClose || (Object)outFastK == (Object)outFastD ) {
+      if( outFastK == inHigh || outFastK == inLow || outFastK == inClose || outFastK == outFastD || outFastD == inHigh || outFastD == inLow || outFastD == inClose ) {
          throw streamFailure("STOCHF openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

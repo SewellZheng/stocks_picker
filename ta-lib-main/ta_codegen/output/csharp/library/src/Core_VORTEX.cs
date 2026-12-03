@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -123,28 +121,28 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      int nullRun = 0;
-      int live = 0;
-      int seeded = 0;
+      int outIdx;
+      int today;
+      int trailingIdx;
+      int lookbackTotal;
+      int i;
+      int nullRun;
+      int live;
+      int seeded;
       double prevHigh = 0;
       double prevLow = 0;
       double prevClose = 0;
-      double sTR = 0;
-      double sVMM = 0;
-      double sVMP = 0;
-      double curTR = 0;
-      double curVMP = 0;
-      double curVMM = 0;
-      double trueRange = 0;
-      double tempDouble = 0;
-      double tempLT = 0;
-      double tempHT = 0;
-      double tempCY = 0;
+      double sTR;
+      double sVMM;
+      double sVMP;
+      double curTR;
+      double curVMP;
+      double curVMM;
+      double trueRange;
+      double tempDouble;
+      double tempLT;
+      double tempHT;
+      double tempCY;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -354,28 +352,28 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      int nullRun = 0;
-      int live = 0;
-      int seeded = 0;
+      int outIdx;
+      int today;
+      int trailingIdx;
+      int lookbackTotal;
+      int i;
+      int nullRun;
+      int live;
+      int seeded;
       double prevHigh = 0;
       double prevLow = 0;
       double prevClose = 0;
-      double sTR = 0;
-      double sVMM = 0;
-      double sVMP = 0;
-      double curTR = 0;
-      double curVMP = 0;
-      double curVMM = 0;
-      double trueRange = 0;
-      double tempDouble = 0;
-      double tempLT = 0;
-      double tempHT = 0;
-      double tempCY = 0;
+      double sTR;
+      double sVMM;
+      double sVMP;
+      double curTR;
+      double curVMP;
+      double curVMM;
+      double trueRange;
+      double tempDouble;
+      double tempLT;
+      double tempHT;
+      double tempCY;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -861,32 +859,28 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("VORTEX", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
          VortexStream sp = this;
-         int live = 0;
-         double curTR = 0.0;
-         double curVMP = 0.0;
-         double curVMM = 0.0;
-         double trueRange = 0.0;
-         double tempDouble = 0.0;
-         double tempLT = 0.0;
-         double tempHT = 0.0;
-         double tempCY = 0.0;
-         double cur_outMinusVI = 0.0;
-         double cur_outPlusVI = 0.0;
+         int live;
+         double curTR;
+         double curVMP;
+         double curVMM;
+         double trueRange;
+         double tempDouble;
+         double tempLT;
+         double tempHT;
+         double tempCY;
+         double cur_outMinusVI;
+         double cur_outPlusVI;
          int nullRun = sp.nullRun;
          double sTR = sp.sTR;
          double sVMM = sp.sVMM;
          double sVMP = sp.sVMP;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         int pkSlot1 = -1;
-         double pkVal1 = 0.0;
-         int pkSlot2 = -1;
-         double pkVal2 = 0.0;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
+         double pkVal2;
          pkSlot0 = sp.ringPos_trailingIdx;
          pkVal0 = inHigh;
-         pkSlot1 = sp.ringPos_trailingIdx;
          pkVal1 = inLow;
-         pkSlot2 = sp.ringPos_trailingIdx;
          pkVal2 = inClose;
          /* Add on today's terms. */
          tempLT = inLow;
@@ -915,7 +909,6 @@ public partial class Core
           * of its per-bar terms; VORTEX's covers only the denominator's.
           */
          if( nullRun >= sp.optInTimePeriod ) {
-            nullRun = sp.optInTimePeriod;
             sTR = 0.0;
          }
          /* Record the current window sums, then retire the trailing bar's
@@ -924,17 +917,17 @@ public partial class Core
          curTR = sTR;
          curVMP = sVMP;
          curVMM = sVMM;
-         tempLT = ((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx != pkSlot1) ? sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx] : pkVal1;
+         tempLT = ((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx != pkSlot0) ? sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx] : pkVal1;
          tempHT = ((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx != pkSlot0) ? sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx] : pkVal0;
-         tempCY = ((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx != pkSlot2) ? sp.ring_trailingIdx_inClose[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx] : pkVal2;
+         tempCY = ((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx != pkSlot0) ? sp.ring_trailingIdx_inClose[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx] : pkVal2;
          trueRange = tempHT - tempLT;
          tempDouble = Math.Abs(tempCY - tempHT);
          trueRange = MaxGt(tempDouble, trueRange);
          tempDouble = Math.Abs(tempCY - tempLT);
          trueRange = MaxGt(tempDouble, trueRange);
          sTR -= trueRange;
-         sVMP -= Math.Abs((((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx != pkSlot0) ? sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx] : pkVal0) - (((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx != pkSlot1) ? sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx] : pkVal1));
-         sVMM -= Math.Abs((((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx != pkSlot1) ? sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx] : pkVal1) - (((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx != pkSlot0) ? sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx] : pkVal0));
+         sVMP -= Math.Abs((((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx != pkSlot0) ? sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx] : pkVal0) - (((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx != pkSlot0) ? sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx] : pkVal1));
+         sVMM -= Math.Abs((((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx != pkSlot0) ? sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx] : pkVal1) - (((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx != pkSlot0) ? sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx] : pkVal0));
          /* Last operation is to write the outputs. Must be done after the
           * trailing bar has been fully consumed: the caller is allowed to pass
           * an output buffer aliasing any input, and the trailing reads above
@@ -984,18 +977,18 @@ public partial class Core
 
    private void VortexStepImpl( VortexStream sp, double inHigh, double inLow, double inClose )
    {
-      int i = 0;
-      int live = 0;
-      int seeded = 0;
-      double curTR = 0.0;
-      double curVMP = 0.0;
-      double curVMM = 0.0;
-      double trueRange = 0.0;
-      double tempDouble = 0.0;
-      double tempLT = 0.0;
-      double tempHT = 0.0;
-      double tempCY = 0.0;
-      int ringPosL_trailingIdx = 0;
+      int i;
+      int live;
+      int seeded;
+      double curTR;
+      double curVMP;
+      double curVMM;
+      double trueRange;
+      double tempDouble;
+      double tempLT;
+      double tempHT;
+      double tempCY;
+      int ringPosL_trailingIdx;
       sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] = inHigh;
       sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx] = inLow;
       sp.ring_trailingIdx_inClose[sp.ringPos_trailingIdx] = inClose;
@@ -1125,20 +1118,20 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      int nullRun = 0;
+      int outIdx;
+      int today;
+      int trailingIdx;
+      int lookbackTotal;
+      int i;
+      int nullRun;
       int live = 0;
       int seeded = 0;
       double prevHigh = 0;
       double prevLow = 0;
       double prevClose = 0;
-      double sTR = 0;
-      double sVMM = 0;
-      double sVMP = 0;
+      double sTR;
+      double sVMM;
+      double sVMP;
       double curTR = 0;
       double curVMP = 0;
       double curVMM = 0;

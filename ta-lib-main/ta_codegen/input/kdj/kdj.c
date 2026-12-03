@@ -10,7 +10,6 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  090426 MF,CC  First version (issue #365).
- *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
  */
 
 int kdj_lookback(int optInFastK_Period, int optInSlowK_Period, TA_MAType optInSlowK_MAType, int optInSlowD_Period, TA_MAType optInSlowD_MAType)
@@ -39,8 +38,6 @@ TA_RetCode kdj(int startIdx, int endIdx,
 
    lookbackTotal = kdj_lookback( optInFastK_Period, optInSlowK_Period, optInSlowK_MAType,
       optInSlowD_Period, optInSlowD_MAType );
-   if( lookbackTotal < 0 )
-      return TA_BAD_PARAM;
 
    /* Nothing to produce: the range ends before the lookback. Answering here
     * keeps the sub-call out of the phantom-I/O sweep's zero-length range, where
@@ -61,7 +58,7 @@ TA_RetCode kdj(int startIdx, int endIdx,
       optInSlowD_MAType,
       outBegIdx, outNBElement, outK, outD );
 
-   if( (retCode != TA_SUCCESS) || ((int)*outNBElement == 0) )
+   if( (retCode != TA_SUCCESS) || (*outNBElement == 0) )
    {
       *outBegIdx = 0;
       *outNBElement = 0;
@@ -71,7 +68,7 @@ TA_RetCode kdj(int startIdx, int endIdx,
    /* Keep this one Sub expression: spelling it as an Add of a negated term
     * would arm the multiply-add fusion and move the last bits of J.
     */
-   for( i=0; i < (int)*outNBElement; i++ )
+   for( i=0; i < *outNBElement; i++ )
    {
       outJ[i] = 3.0 * outK[i] - 2.0 * outD[i];
    }

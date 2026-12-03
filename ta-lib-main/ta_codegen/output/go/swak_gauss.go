@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) swakGaussLookback(optInTimePeriod int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 20
@@ -287,8 +291,6 @@ func (sp *SWAK_GAUSSStream) Peek(inReal float64) (float64, error) {
 	y1 := sp.y1
 	y2 := sp.y2
 	y = math.FMA(sp.a1, y1, math.FMA(sp.a2, y2, float64(sp.c0*inReal)))
-	y2 = y1
-	y1 = y
 	cur_outReal = y
 	return cur_outReal, nil
 }

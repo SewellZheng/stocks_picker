@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) framaLookback(optInTimePeriod int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 16
@@ -75,7 +79,6 @@ func (c *Core) framaImpl(startIdx, endIdx int32, inHigh, inLow []float64, optInT
 	var local_slot_oldLow [32]float64
 	var slot_Idx int32
 	var maxIdx_slot int32
-	maxIdx_slot = 31
 	var tmpHigh float64
 	var tmpLow float64
 	var preHigh float64
@@ -404,7 +407,6 @@ type FRAMAStream struct {
 	lastSlot        int32
 	slot_Idx        int32
 	maxIdx_slot     int32
-	cbSize_slot     int32
 	cb_slot_sufHigh []float64
 	cb_slot_sufLow  []float64
 	cb_slot_oldHigh []float64
@@ -592,7 +594,6 @@ func (c *Core) framaOpenImpl(sp *FRAMAStream, inHigh, inLow []float64, startIdx,
 	var slot_oldLow []float64
 	var slot_Idx int32
 	var maxIdx_slot int32
-	maxIdx_slot = 31
 	var tmpHigh float64
 	var tmpLow float64
 	var preHigh float64
@@ -790,7 +791,6 @@ func (c *Core) framaOpenImpl(sp *FRAMAStream, inHigh, inLow []float64, startIdx,
 	sp.lastSlot = lastSlot
 	sp.slot_Idx = slot_Idx
 	sp.maxIdx_slot = maxIdx_slot
-	sp.cbSize_slot = capCb_slot
 	sp.cb_slot_sufHigh = slot_sufHigh
 	sp.cb_slot_sufLow = slot_sufLow
 	sp.cb_slot_oldHigh = slot_oldHigh
@@ -834,6 +834,12 @@ func (c *Core) framaOpenInternal(inHigh, inLow []float64, startIdx, optInTimePer
 // of different lengths.
 func (c *Core) FRAMAOpen(inHigh, inLow []float64, optInTimePeriod int) (*FRAMAStream, float64, error) {
 	if !fitsInt32(optInTimePeriod) {
+		return nil, 0, BadParam
+	}
+	if len(inHigh) > IndexMax+1 {
+		return nil, 0, OutOfRangeEndIndex
+	}
+	if c.framaLookback(int32(optInTimePeriod)) < 0 {
 		return nil, 0, BadParam
 	}
 	sp, err := c.framaOpenInternal(inHigh, inLow, 0, int32(optInTimePeriod))

@@ -68,20 +68,20 @@
    {
       double[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       double[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
-      double lowest = 0;
-      double tmp = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int blockStart = 0;
-      int nAvail = 0;
-      int m = 0;
+      int maxIdx_preLowest;
+      double lowest;
+      double tmp;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int m;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -219,20 +219,20 @@
    {
       long[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       long[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
-      long lowest = 0;
-      long tmp = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int blockStart = 0;
-      int nAvail = 0;
-      int m = 0;
+      int maxIdx_preLowest;
+      long lowest;
+      long tmp;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int m;
       nbInitialElementNeeded = optInTimePeriod - 1;
       if( startIdx < nbInitialElementNeeded ) {
          startIdx = nbInitialElementNeeded;
@@ -310,20 +310,20 @@
    {
       double[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       double[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
-      double lowest = 0;
-      double tmp = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int blockStart = 0;
-      int nAvail = 0;
-      int m = 0;
+      int maxIdx_preLowest;
+      double lowest;
+      double tmp;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int m;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -422,20 +422,20 @@
    {
       long[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       long[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
-      long lowest = 0;
-      long tmp = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int blockStart = 0;
-      int nAvail = 0;
-      int m = 0;
+      int maxIdx_preLowest;
+      long lowest;
+      long tmp;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int m;
       nbInitialElementNeeded = optInTimePeriod - 1;
       if( startIdx < nbInitialElementNeeded ) {
          startIdx = nbInitialElementNeeded;
@@ -739,13 +739,13 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MIN peek", "inReal");
          MinStream sp = this;
-         double tmp = 0.0;
-         double cur_outReal = 0.0;
-         int i = sp.i;
+         double tmp;
+         double cur_outReal;
+         int i;
          double lowest = sp.lowest;
          int lowestIdx = sp.lowestIdx;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         int pkSlot0;
+         double pkVal0;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inReal;
          tmp = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0;
@@ -761,7 +761,6 @@
                }
             }
          } else if( tmp <= lowest ) {
-            lowestIdx = sp.today;
             lowest = tmp;
          }
          cur_outReal = lowest;
@@ -796,7 +795,7 @@
    }
    private void minStepImpl( MinStream sp, double inReal )
    {
-      double tmp = 0.0;
+      double tmp;
       sp.x_inReal[sp.today & sp.xMask] = inReal;
       tmp = sp.x_inReal[sp.today & sp.xMask];
       if( sp.lowestIdx < sp.trailingIdx ) {
@@ -820,13 +819,13 @@
    }
    private RetCode minOpenImpl( MinStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double lowest = 0;
+      double lowest;
       double tmp = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int lowestIdx = 0;
-      int today = 0;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int lowestIdx;
+      int today;
       int i = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
@@ -994,7 +993,7 @@
       requireHistory("MIN openAndFill", inReal.length);
       int guardOutLen = openFillCount("MIN openAndFill", inReal.length, minLookback(optInTimePeriod));
       requireLength("MIN openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("MIN openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

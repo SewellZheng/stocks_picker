@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) cmfLookback(optInTimePeriod int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 20
@@ -66,7 +70,6 @@ func (c *Core) cmfImpl(startIdx, endIdx int32, inHigh, inLow, inClose, inVolume 
 	var local_mfv_volume [50]float64
 	var mfv_Idx int32
 	var maxIdx_mfv int32
-	maxIdx_mfv = 49
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -311,7 +314,6 @@ type CMFStream struct {
 	nullRun         int32
 	mfv_Idx         int32
 	maxIdx_mfv      int32
-	cbSize_mfv      int32
 	cb_mfv_flow     []float64
 	cb_mfv_volume   []float64
 	cur_outReal     float64
@@ -421,9 +423,6 @@ func (sp *CMFStream) Peek(inHigh, inLow, inClose, inVolume float64) (float64, er
 	liveVol = b2i(!(math.Abs(inVolume) <= 0.0))
 	nullRun = (nullRun + 1) & (liveVol - 1)
 	if nullRun >= sp.optInTimePeriod {
-		nullRun = sp.optInTimePeriod
-		sumMFV = 0.0
-		sumVol = 0.0
 		cur_outReal = 0.0
 	} else if sumVol > 0.0 {
 		cur_outReal = sumMFV / sumVol
@@ -465,7 +464,6 @@ func (c *Core) cmfOpenImpl(sp *CMFStream, inHigh, inLow, inClose, inVolume []flo
 	var mfv_volume []float64
 	var mfv_Idx int32
 	var maxIdx_mfv int32
-	maxIdx_mfv = 49
 	if len(inHigh) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -583,7 +581,6 @@ func (c *Core) cmfOpenImpl(sp *CMFStream, inHigh, inLow, inClose, inVolume []flo
 	sp.nullRun = nullRun
 	sp.mfv_Idx = mfv_Idx
 	sp.maxIdx_mfv = maxIdx_mfv
-	sp.cbSize_mfv = capCb_mfv
 	sp.cb_mfv_flow = mfv_flow
 	sp.cb_mfv_volume = mfv_volume
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]

@@ -58,12 +58,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::zlema`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -185,6 +179,7 @@ impl Core {
         emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
         optInK_1 = 1.0 - emaBeta;
         if emaBeta < 0.5 {
+            guard_arm!();
             emaBeta = 1.0 - (optInK_1 as f64);
         }
         // KEEP THIS ARITHMETIC EXACTLY AS WRITTEN -- the de-lag in one rounding
@@ -251,25 +246,27 @@ impl Core {
             }
             prevMA = tempReal / (optInTimePeriod as f64);
         }
+        carry!(let prevMA_c = prevMA);
         if today <= startIdx {
             let _wn: usize = startIdx - today + 1;
             let _w0 = &inReal[today..][.._wn];
             let _w1 = &inReal[trailingIdx..][.._wn];
             for _wk in 0.._wn {
-                prevMA = fmadd!(emaBeta, prevMA, (optInK_1 as f64) * (2.0 * _w0[_wk] - _w1[_wk]));
+                prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * (2.0 * _w0[_wk] - _w1[_wk]));
                 today += 1;
                 trailingIdx += 1;
             }
         }
         outReal[0] = prevMA;
         outIdx = 1;
+        carry!(let prevMA_c = prevMA);
         if today <= endIdx {
             let _wn: usize = endIdx - today + 1;
             let _w0 = &inReal[today..][.._wn];
             let _w1 = &inReal[trailingIdx..][.._wn];
             let _w2 = &mut outReal[outIdx..][.._wn];
             for _wk in 0.._wn {
-                prevMA = fmadd!(emaBeta, prevMA, (optInK_1 as f64) * (2.0 * _w0[_wk] - _w1[_wk]));
+                prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * (2.0 * _w0[_wk] - _w1[_wk]));
                 _w2[_wk] = prevMA;
                 outIdx += 1;
             }
@@ -416,7 +413,6 @@ pub struct ZlemaStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct ZlemaStreamState {
     optInTimePeriod: i32,
     emaBeta: f64,
@@ -428,11 +424,6 @@ struct ZlemaStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn zlema_step_impl(sp: &mut ZlemaStreamState, inReal: f64, outReal: &mut f64) {
         let mut ringPosL_trailingIdx: usize = 0_usize;
@@ -543,6 +534,7 @@ impl Core {
         emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
         optInK_1 = 1.0 - emaBeta;
         if emaBeta < 0.5 {
+            guard_arm!();
             emaBeta = 1.0 - (optInK_1 as f64);
         }
         // KEEP THIS ARITHMETIC EXACTLY AS WRITTEN -- the de-lag in one rounding
@@ -587,15 +579,17 @@ impl Core {
             }
             prevMA = tempReal / (optInTimePeriod as f64);
         }
+        carry!(let prevMA_c = prevMA);
         while today <= startIdx {
-            prevMA = fmadd!(emaBeta, prevMA, (optInK_1 as f64) * (2.0 * inReal[today] - inReal[trailingIdx]));
+            prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * (2.0 * inReal[today] - inReal[trailingIdx]));
             today += 1;
             trailingIdx += 1;
         }
         outReal[0] = prevMA;
         outIdx = 1;
+        carry!(let prevMA_c = prevMA);
         while today <= endIdx {
-            prevMA = fmadd!(emaBeta, prevMA, (optInK_1 as f64) * (2.0 * inReal[today] - inReal[trailingIdx]));
+            prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * (2.0 * inReal[today] - inReal[trailingIdx]));
             today += 1;
             trailingIdx += 1;
             outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = prevMA;
@@ -725,11 +719,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl ZlemaStream {
     /// Commit one closed bar.
     ///
@@ -855,11 +844,6 @@ impl ZlemaStream {
     }
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl ZlemaStream {
     pub(crate) fn step_tape(&mut self, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
         let mut outReal: f64 = 0.0_f64;

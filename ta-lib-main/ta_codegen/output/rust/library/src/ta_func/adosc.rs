@@ -59,12 +59,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::adosc`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -266,11 +260,13 @@ impl Core {
         one_minus_fastk = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
         fastk = 1.0 - one_minus_fastk;
         if one_minus_fastk < 0.5 {
+            guard_arm!();
             one_minus_fastk = 1.0 - fastk;
         }
         one_minus_slowk = ((optInSlowPeriod - 1) as f64) / ((optInSlowPeriod + 1) as f64);
         slowk = 1.0 - one_minus_slowk;
         if one_minus_slowk < 0.5 {
+            guard_arm!();
             one_minus_slowk = 1.0 - slowk;
         }
         // Initialize the two EMA
@@ -292,6 +288,8 @@ impl Core {
         fastEMA = ad;
         slowEMA = ad;
         // Initialize the EMA and skip the unstable period.
+        carry!(let fastEMA_c = fastEMA);
+        carry!(let slowEMA_c = slowEMA);
         while today < startIdx {
             high = inHigh[today];
             low = inLow[today];
@@ -303,11 +301,13 @@ impl Core {
                 cold_arm();
             }
             today += 1;
-            fastEMA = fmadd!(one_minus_fastk, fastEMA, fastk * ad);
-            slowEMA = fmadd!(one_minus_slowk, slowEMA, slowk * ad);
+            fastEMA = fmadd!(one_minus_fastk, fastEMA @ fastEMA_c, fastk * ad);
+            slowEMA = fmadd!(one_minus_slowk, slowEMA @ slowEMA_c, slowk * ad);
         }
         // Perform the calculation for the requested range
         outIdx = 0;
+        carry!(let fastEMA_c = fastEMA);
+        carry!(let slowEMA_c = slowEMA);
         while today <= endIdx {
             high = inHigh[today];
             low = inLow[today];
@@ -319,8 +319,8 @@ impl Core {
                 cold_arm();
             }
             today += 1;
-            fastEMA = fmadd!(one_minus_fastk, fastEMA, fastk * ad);
-            slowEMA = fmadd!(one_minus_slowk, slowEMA, slowk * ad);
+            fastEMA = fmadd!(one_minus_fastk, fastEMA @ fastEMA_c, fastk * ad);
+            slowEMA = fmadd!(one_minus_slowk, slowEMA @ slowEMA_c, slowk * ad);
             outReal[outIdx] = fastEMA - slowEMA;
             outIdx += 1;
         }
@@ -482,7 +482,6 @@ pub struct AdoscStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct AdoscStreamState {
     slowEMA: f64,
     slowk: f64,
@@ -494,11 +493,6 @@ struct AdoscStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn adosc_step_impl(sp: &mut AdoscStreamState, inHigh: f64, inLow: f64, inClose: f64, inVolume: f64, outReal: &mut f64) {
         let mut high: f64 = 0.0_f64;
@@ -623,11 +617,13 @@ impl Core {
         one_minus_fastk = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
         fastk = 1.0 - one_minus_fastk;
         if one_minus_fastk < 0.5 {
+            guard_arm!();
             one_minus_fastk = 1.0 - fastk;
         }
         one_minus_slowk = ((optInSlowPeriod - 1) as f64) / ((optInSlowPeriod + 1) as f64);
         slowk = 1.0 - one_minus_slowk;
         if one_minus_slowk < 0.5 {
+            guard_arm!();
             one_minus_slowk = 1.0 - slowk;
         }
         // Initialize the two EMA
@@ -649,6 +645,8 @@ impl Core {
         fastEMA = ad;
         slowEMA = ad;
         // Initialize the EMA and skip the unstable period.
+        carry!(let fastEMA_c = fastEMA);
+        carry!(let slowEMA_c = slowEMA);
         while today < startIdx {
             high = inHigh[today];
             low = inLow[today];
@@ -660,11 +658,13 @@ impl Core {
                 cold_arm();
             }
             today += 1;
-            fastEMA = fmadd!(one_minus_fastk, fastEMA, fastk * ad);
-            slowEMA = fmadd!(one_minus_slowk, slowEMA, slowk * ad);
+            fastEMA = fmadd!(one_minus_fastk, fastEMA @ fastEMA_c, fastk * ad);
+            slowEMA = fmadd!(one_minus_slowk, slowEMA @ slowEMA_c, slowk * ad);
         }
         // Perform the calculation for the requested range
         outIdx = 0;
+        carry!(let fastEMA_c = fastEMA);
+        carry!(let slowEMA_c = slowEMA);
         while today <= endIdx {
             high = inHigh[today];
             low = inLow[today];
@@ -676,8 +676,8 @@ impl Core {
                 cold_arm();
             }
             today += 1;
-            fastEMA = fmadd!(one_minus_fastk, fastEMA, fastk * ad);
-            slowEMA = fmadd!(one_minus_slowk, slowEMA, slowk * ad);
+            fastEMA = fmadd!(one_minus_fastk, fastEMA @ fastEMA_c, fastk * ad);
+            slowEMA = fmadd!(one_minus_slowk, slowEMA @ slowEMA_c, slowk * ad);
             outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = fastEMA - slowEMA;
         }
         *outNBElement = outIdx;
@@ -818,11 +818,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl AdoscStream {
     /// Commit one closed bar.
     ///

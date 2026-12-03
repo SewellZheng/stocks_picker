@@ -102,14 +102,14 @@
                    double outRealLowerBand[] )
    {
       RetCode retCode;
-      int i = 0;
-      int lookbackTotal = 0;
-      int emaLookback = 0;
-      int tpStartIdx = 0;
+      int i;
+      int lookbackTotal;
+      int emaLookback;
+      int tpStartIdx;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
-      double tempReal = 0;
-      double middle = 0;
+      double tempReal;
+      double middle;
       double[] tempTP;
       double[] tempATR;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
@@ -185,12 +185,12 @@
       outBegIdx.value = _xr2.begIdx();
       outNBElement.value = _xr2.count();
       retCode = RetCode.SUCCESS;
-      if( (int)outNBElement.value == 0 ) {
+      if( outNBElement.value == 0 ) {
          outNBElement.value = 0;
          return retCode ;
       }
       outBegIdx.value = startIdx;
-      for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+      for( i = 0; i < outNBElement.value; i += 1 ) {
          middle = outRealMiddleBand[i];
          tempReal = tempATR[i] * optInNbDev;
          outRealUpperBand[i] = middle + tempReal;
@@ -213,14 +213,14 @@
                    double outRealLowerBand[] )
    {
       RetCode retCode;
-      int i = 0;
-      int lookbackTotal = 0;
-      int emaLookback = 0;
-      int tpStartIdx = 0;
+      int i;
+      int lookbackTotal;
+      int emaLookback;
+      int tpStartIdx;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
-      double tempReal = 0;
-      double middle = 0;
+      double tempReal;
+      double middle;
       double[] tempTP;
       double[] tempATR;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
@@ -277,12 +277,12 @@
       outBegIdx.value = _xr2.begIdx();
       outNBElement.value = _xr2.count();
       retCode = RetCode.SUCCESS;
-      if( (int)outNBElement.value == 0 ) {
+      if( outNBElement.value == 0 ) {
          outNBElement.value = 0;
          return retCode ;
       }
       outBegIdx.value = startIdx;
-      for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+      for( i = 0; i < outNBElement.value; i += 1 ) {
          middle = outRealMiddleBand[i];
          tempReal = tempATR[i] * optInNbDev;
          outRealUpperBand[i] = middle + tempReal;
@@ -699,10 +699,10 @@
    private RetCode kcOpenImpl( KcStream sp, double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, int optInATRPeriod, double optInNbDev, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[], int outStride )
    {
       RetCode retCode;
-      int i = 0;
-      int lookbackTotal = 0;
-      int emaLookback = 0;
-      int tpStartIdx = 0;
+      int i;
+      int lookbackTotal;
+      int emaLookback;
+      int tpStartIdx;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
       double tempReal = 0;
@@ -799,18 +799,18 @@
       if( lagNb0 - 1 - (endIdx - tpStartIdx) != 0 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      if( (int)outNBElement.value == 0 ) {
+      if( outNBElement.value == 0 ) {
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
       }
       outBegIdx.value = startIdx;
-      if( (int)outNBElement.value < 1 ) {
+      if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      if( lagNb1 - (int)outNBElement.value != 0 ) {
+      if( lagNb1 - outNBElement.value != 0 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+      for( i = 0; i < outNBElement.value; i += 1 ) {
          middle = sc_outRealMiddleBand[i];
          tempReal = tempATR[i] * optInNbDev;
          sc_outRealUpperBand[i] = middle + tempReal;
@@ -910,7 +910,7 @@
       requireLength("KC openAndFill", "outRealUpperBand", outRealUpperBand, guardOutLen);
       requireLength("KC openAndFill", "outRealMiddleBand", outRealMiddleBand, guardOutLen);
       requireLength("KC openAndFill", "outRealLowerBand", outRealLowerBand, guardOutLen);
-      if( (Object)outRealUpperBand == (Object)inHigh || (Object)outRealUpperBand == (Object)inLow || (Object)outRealUpperBand == (Object)inClose || (Object)outRealMiddleBand == (Object)inHigh || (Object)outRealMiddleBand == (Object)inLow || (Object)outRealMiddleBand == (Object)inClose || (Object)outRealLowerBand == (Object)inHigh || (Object)outRealLowerBand == (Object)inLow || (Object)outRealLowerBand == (Object)inClose || (Object)outRealUpperBand == (Object)outRealMiddleBand || (Object)outRealUpperBand == (Object)outRealLowerBand || (Object)outRealMiddleBand == (Object)outRealLowerBand ) {
+      if( outRealUpperBand == inHigh || outRealUpperBand == inLow || outRealUpperBand == inClose || outRealUpperBand == outRealMiddleBand || outRealUpperBand == outRealLowerBand || outRealMiddleBand == inHigh || outRealMiddleBand == inLow || outRealMiddleBand == inClose || outRealMiddleBand == outRealLowerBand || outRealLowerBand == inHigh || outRealLowerBand == inLow || outRealLowerBand == inClose ) {
          throw streamFailure("KC openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

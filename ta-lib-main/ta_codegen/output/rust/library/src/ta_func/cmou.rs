@@ -62,12 +62,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::cmou`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -269,7 +263,7 @@ impl Core {
             live = if diff.abs() <= 0.0 { 0 } else { 1 };
             nullRun = nullRun + 1 & live.wrapping_sub(1);
             if nullRun >= (optInTimePeriod as usize) {
-                cold_arm();
+                unlikely_arm();
                 nullRun = optInTimePeriod as usize;
                 upSum = 0.0;
                 downSum = 0.0;
@@ -423,7 +417,6 @@ pub struct CmouStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct CmouStreamState {
     optInTimePeriod: i32,
     nullRun: usize,
@@ -437,11 +430,6 @@ struct CmouStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn cmou_step_impl(sp: &mut CmouStreamState, inReal: f64, outReal: &mut f64) {
         let mut live: usize = 0_usize;
@@ -464,7 +452,7 @@ impl Core {
         live = if diff.abs() <= 0.0 { 0 } else { 1 };
         sp.nullRun = sp.nullRun + 1 & live.wrapping_sub(1);
         if sp.nullRun >= (sp.optInTimePeriod as usize) {
-            cold_arm();
+            unlikely_arm();
             sp.nullRun = sp.optInTimePeriod as usize;
             sp.upSum = 0.0;
             sp.downSum = 0.0;
@@ -630,7 +618,7 @@ impl Core {
             live = if diff.abs() <= 0.0 { 0 } else { 1 };
             nullRun = nullRun + 1 & live.wrapping_sub(1);
             if nullRun >= (optInTimePeriod as usize) {
-                cold_arm();
+                unlikely_arm();
                 nullRun = optInTimePeriod as usize;
                 upSum = 0.0;
                 downSum = 0.0;
@@ -780,11 +768,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl CmouStream {
     /// Commit one closed bar.
     ///

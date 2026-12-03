@@ -1036,20 +1036,9 @@ impl StreamModel<'_> {
 // IR walking helpers
 // ---------------------------------------------------------------------------
 
-/// What a linear scan of a statement list concluded about one scalar local.
-#[derive(PartialEq, Eq, Clone, Copy)]
-enum FirstUse {
-    NotMentioned,
-    WriteFirst,
-    ReadOrUnknown,
-}
-
 /// Whether the peek transition never reads `var` at all — a wholly dead local
 /// (issue #353), where the declaration and every store to it go together.
-/// Distinct from [`peek_seed_is_dead`] below: that proves only the SEED value
-/// unread and keeps a local the frame still writes and reads; this one holds
-/// only when the frame answers through something else entirely, so the local
-/// has no reason to exist. A compound store's self-read does not rescue it:
+/// A compound store's self-read does not rescue it:
 /// [`names_read`] counts only the RHS of the canonical `v op= e` shape, and a
 /// self-feeding chain nothing else reads is dead with the rest. Any mention
 /// shape the walker cannot model lands in the read set and keeps the local.
@@ -1059,73 +1048,6 @@ pub fn peek_local_is_never_read(body: &[Statement], var: &str) -> bool {
     let mut read = BTreeSet::new();
     names_read(body, &mut read);
     !read.contains(var)
-}
-
-/// Whether seeding `var` from the handle at the top of a peek frame is dead:
-/// every path that mentions it WRITES it before any read (issue #343). The
-/// analysis is deliberately conservative — a mention inside a loop or switch,
-/// a compound assignment, or an `if` whose arms disagree all answer `false`,
-/// which keeps the seed. `false` never mis-renders; it only leaves the one
-/// field load this exists to drop.
-pub fn peek_seed_is_dead(body: &[Statement], var: &str) -> bool {
-    // Any reference form counts, `*p` and `arr[i]` included: a mention this
-    // pass cannot model has to keep the seed, never drop it.
-    fn reads(e: &Expr, var: &str) -> bool {
-        let mut names = BTreeSet::new();
-        expr_var_names(e, &mut names);
-        names.contains(var)
-    }
-    fn mentions(st: &Statement, var: &str) -> bool {
-        let mut names = BTreeSet::new();
-        stmt_var_names(st, &mut names);
-        names.contains(var)
-    }
-    fn scan(list: &[Statement], var: &str) -> FirstUse {
-        for st in list {
-            match st {
-                Statement::Assign { target: Expr::Var(t), value, compound } if t == var => {
-                    if *compound || reads(value, var) {
-                        return FirstUse::ReadOrUnknown;
-                    }
-                    return FirstUse::WriteFirst;
-                }
-                Statement::If { condition, then_body, else_body, .. } => {
-                    if reads(condition, var) {
-                        return FirstUse::ReadOrUnknown;
-                    }
-                    let t = scan(then_body, var);
-                    let e = scan(else_body, var);
-                    // An arm that ends in `return` never rejoins the code
-                    // below the `if`; writing there settles that path for
-                    // good. This is the period-1 identity branch's exact
-                    // shape: `if( p == 1 ) { cur_x = in; return cur_x; }`.
-                    let t_exits = matches!(then_body.last(), Some(Statement::Return { .. }));
-                    let e_exits = matches!(else_body.last(), Some(Statement::Return { .. }));
-                    match (t, e) {
-                        (FirstUse::NotMentioned, FirstUse::NotMentioned) => {}
-                        (FirstUse::WriteFirst, FirstUse::WriteFirst) => {
-                            return FirstUse::WriteFirst;
-                        }
-                        (FirstUse::WriteFirst, FirstUse::NotMentioned) if t_exits => {}
-                        (FirstUse::NotMentioned, FirstUse::WriteFirst) if e_exits => {}
-                        // One arm writes without exiting and the other does not
-                        // touch it: the untouched path leaves the seed live
-                        // downstream.
-                        _ => return FirstUse::ReadOrUnknown,
-                    }
-                }
-                // A loop may run zero times and a switch arm is data-picked;
-                // any mention inside is treated as a read.
-                other => {
-                    if mentions(other, var) {
-                        return FirstUse::ReadOrUnknown;
-                    }
-                }
-            }
-        }
-        FirstUse::NotMentioned
-    }
-    scan(body, var) == FirstUse::WriteFirst
 }
 
 /// Visit every expression held by a statement tree (conditions, initializers,
@@ -7936,6 +7858,12 @@ fn collect_decl_order(stmts: &[Statement], out: &mut Vec<String>) {
 
 /// How a rewritten variable is addressed by the target language.
 pub trait NameMap {
+    /// Whether a peek select holds a wrapped ring index in a temporary rather
+    /// than naming it twice: an ahead-of-time compiler merges the two copies
+    /// itself, and the hoist only moved its layout; a JIT keeps both.
+    fn hoists_wrapped_slot(&self) -> bool {
+        false
+    }
     /// A state-struct field (carried scalar, param, or lag slot).
     fn state(&self, name: &str) -> String;
     /// The scalar `update` parameter carrying `array`'s current bar.
@@ -9553,6 +9481,13 @@ pub struct PeekShadow {
     pub int_elem: bool,
 }
 
+/// Whether shadow `k` declares its slot local: two shadows may share one, and
+/// the first that names it declares it.
+#[must_use]
+pub fn declares_slot(shadows: &[PeekShadow], k: usize) -> bool {
+    !shadows[..k].iter().any(|sh| sh.slot_var == shadows[k].slot_var)
+}
+
 /// A transition rewritten to commit nothing, with the locals it needs.
 #[derive(Debug, Clone, Default)]
 pub struct PeekTransition {
@@ -9651,7 +9586,8 @@ fn widest_peek(
     // shadow-rewrite a read in the KEPT prefix, moving arithmetic this pass has
     // no business moving.
     let wide = transition_buffers_with_state_arrays(model, names);
-    let elected = if peek_with(transition, &wide, &model.temps, slot_cast.clone(), unshadowed).is_ok() {
+    let hoist = names.hoists_wrapped_slot();
+    let elected = if peek_with(transition, &wide, &model.temps, slot_cast.clone(), unshadowed, hoist).is_ok() {
         wide
     } else {
         transition_buffers(model, names)
@@ -9662,6 +9598,7 @@ fn widest_peek(
         &model.temps,
         slot_cast,
         unshadowed,
+        hoist,
     )
 }
 
@@ -10297,7 +10234,7 @@ pub fn peek_transition(
     temps: &[(String, VarType)],
     slot_cast: Option<VarType>,
 ) -> Result<PeekTransition, String> {
-    peek_with(transition, buffers, temps, slot_cast, &[])
+    peek_with(transition, buffers, temps, slot_cast, &[], false)
 }
 
 /// [`peek_transition`] where a load equal to `unshadowed[i].0` skips the
@@ -10308,6 +10245,7 @@ fn peek_with(
     temps: &[(String, VarType)],
     slot_cast: Option<VarType>,
     unshadowed: &[(Expr, Expr)],
+    hoist_wrapped: bool,
 ) -> Result<PeekTransition, String> {
     // A peek carries nothing to the next bar, which is all `UNLIKELY` is for. Kept,
     // it can cost a call per peek: clang's hot/cold splitting marks the hinted
@@ -10341,8 +10279,11 @@ fn peek_with(
         shadowed: &shadowed,
         unshadowed,
         slot_cast,
+        hoist_wrapped,
         armed: BTreeMap::new(),
         pending: Vec::new(),
+        idx_temps: Vec::new(),
+        slot_owners: Vec::new(),
         cond_depth: 0,
         slot_exprs: Vec::new(),
         ranges: Vec::new(),
@@ -10370,34 +10311,37 @@ fn prune_dead_shadows(out: &mut PeekTransition) {
             });
         });
     }
-    // One use is the shadow's own store target, so one use is no use.
-    let dead: BTreeSet<String> = out
-        .shadows
+    // One use is the shadow's own store target, so one use is no use. Judged
+    // by the value: a slot local may be shared with a live shadow.
+    let (live, dead): (Vec<PeekShadow>, Vec<PeekShadow>) = std::mem::take(&mut out.shadows)
+        .into_iter()
+        .partition(|sh| uses.get(&sh.val_var).copied().unwrap_or(0) > 1);
+    out.shadows = live;
+    let live_slots: BTreeSet<&String> = out.shadows.iter().map(|sh| &sh.slot_var).collect();
+    let dead: BTreeSet<String> = dead
         .iter()
-        .filter(|sh| uses.get(&sh.slot_var).copied().unwrap_or(0) <= 1)
-        .flat_map(|sh| [sh.slot_var.clone(), sh.val_var.clone()])
-        .collect();
-    if dead.is_empty() {
-        return;
-    }
-    out.shadows
-        .retain(|sh| !dead.contains(&sh.slot_var));
-    out.body = drop_assignments_to(&out.body, &dead);
-    // Renumber so the surviving locals read `pkSlot0`, `pkSlot1`, ... rather
-    // than carrying the gaps the pruning left.
-    let rename: BTreeMap<String, String> = out
-        .shadows
-        .iter()
-        .enumerate()
-        .flat_map(|(k, sh)| {
-            [
-                (sh.slot_var.clone(), format!("pkSlot{k}")),
-                (sh.val_var.clone(), format!("pkVal{k}")),
-            ]
+        .flat_map(|sh| {
+            let slot = (!live_slots.contains(&sh.slot_var)).then(|| sh.slot_var.clone());
+            std::iter::once(sh.val_var.clone()).chain(slot)
         })
         .collect();
+    if !dead.is_empty() {
+        out.body = drop_assignments_to(&out.body, &dead);
+    }
+    // Renumber so the surviving locals read `pkSlot0`, `pkSlot1`, ... rather
+    // than carrying the gaps pruning or a shared slot left.
+    let mut rename: BTreeMap<String, String> = BTreeMap::new();
+    let mut slots = 0;
     for (k, sh) in out.shadows.iter_mut().enumerate() {
-        sh.slot_var = format!("pkSlot{k}");
+        let slot = rename
+            .entry(sh.slot_var.clone())
+            .or_insert_with(|| {
+                slots += 1;
+                format!("pkSlot{}", slots - 1)
+            })
+            .clone();
+        rename.insert(sh.val_var.clone(), format!("pkVal{k}"));
+        sh.slot_var = slot;
         sh.val_var = format!("pkVal{k}");
     }
     out.body = rewrite_stmts(
@@ -10500,6 +10444,17 @@ fn validate_peekable(
     Ok(())
 }
 
+/// No load, dereference or call: the value depends only on the names it reads.
+fn reads_no_memory(e: &Expr) -> bool {
+    let mut found = false;
+    walk_expr(e, &mut |x| {
+        if matches!(x, Expr::ArrayAccess(..) | Expr::PointerDeref(_) | Expr::FuncCall(..)) {
+            found = true;
+        }
+    });
+    !found
+}
+
 /// Scalars and integer arithmetic only: a value that stays the same while none
 /// of the names in it is reassigned.
 fn is_scalar_arith(e: &Expr) -> bool {
@@ -10508,6 +10463,19 @@ fn is_scalar_arith(e: &Expr) -> bool {
         Expr::BinOp(l, BinOp::Add | BinOp::Sub | BinOp::Mul, r) => is_scalar_arith(l) && is_scalar_arith(r),
         Expr::Cast(_, i) => is_scalar_arith(i),
         _ => false,
+    }
+}
+
+/// Forget every remembered expression that reads a name in `written`.
+fn forget_reading<T>(known: &mut [Option<(Expr, T)>], written: &BTreeSet<String>) {
+    for k in known {
+        if k.as_ref().is_some_and(|(e, _)| {
+            let mut names = BTreeSet::new();
+            expr_var_names(e, &mut names);
+            !names.is_disjoint(written)
+        }) {
+            *k = None;
+        }
     }
 }
 
@@ -10556,10 +10524,23 @@ struct PeekRewrite<'a> {
     /// `(load, slot)`: that exact load never reads the shadow stored at `slot`.
     unshadowed: &'a [(Expr, Expr)],
     slot_cast: Option<VarType>,
+    hoist_wrapped: bool,
     /// Buffer -> indices into `out.shadows` whose store may have run.
     armed: BTreeMap<String, Vec<usize>>,
     /// Slot loads hoisted out of the statement being rewritten.
     pending: Vec<Statement>,
+    /// Hoisted pure indices of the statement list being rewritten, whose temp
+    /// still holds them; `None` once a name the index reads may have been
+    /// written since. A nested body starts empty: its entry runs after header
+    /// writes and its loop runs again, so only siblings may share a temp.
+    idx_temps: Vec<Option<(Expr, String)>>,
+    /// Slot expressions stored to by the plain statements of the list being
+    /// rewritten since its last control statement, with the shadow whose
+    /// `slot_var` holds them. A later store to the same slot there shares that
+    /// local. Sound because no load of the later store's ring can run after
+    /// the earlier store and before the later one has run too: then the one
+    /// seed stands for both. Scoped and forgotten like `idx_temps`.
+    slot_owners: Vec<Option<(Expr, usize)>>,
     /// How many conditional operands deep the expression walk is. A hoist
     /// evaluates its index where the statement begins, so it is sound only at
     /// depth 0 — inside a ternary arm it would run an index the original
@@ -10576,12 +10557,23 @@ struct PeekRewrite<'a> {
 impl PeekRewrite<'_> {
     fn stmts(&mut self, list: &[Statement]) -> Vec<Statement> {
         let mut out = Vec::with_capacity(list.len());
+        let enclosing = std::mem::take(&mut self.idx_temps);
+        let enclosing_slots = std::mem::take(&mut self.slot_owners);
         for s in list {
             let outer = std::mem::take(&mut self.pending);
+            let known = self.idx_temps.len();
             let rewritten = self.stmt(s);
             let hoisted = std::mem::replace(&mut self.pending, outer);
+            let written = names_written(std::slice::from_ref(s));
+            self.forget_idx_temps(&written);
+            if matches!(s, Statement::Assign { .. } | Statement::VarDecl { .. } | Statement::Expr(_)) {
+                forget_reading(&mut self.slot_owners, &written);
+            } else {
+                self.slot_owners.clear();
+            }
             if matches!(&rewritten, Statement::Block { body } if body.is_empty()) {
                 debug_assert!(hoisted.is_empty(), "a dropped store hoists nothing");
+                self.idx_temps.truncate(known);
                 continue;
             }
             if hoisted.is_empty() {
@@ -10592,7 +10584,13 @@ impl PeekRewrite<'_> {
                 out.push(Statement::Block { body });
             }
         }
+        self.idx_temps = enclosing;
+        self.slot_owners = enclosing_slots;
         out
+    }
+
+    fn forget_idx_temps(&mut self, written: &BTreeSet<String>) {
+        forget_reading(&mut self.idx_temps, written);
     }
 
     /// Rewrite arms from the same entry state and union what they arm, so one
@@ -10627,39 +10625,7 @@ impl PeekRewrite<'_> {
                 if self.bufs.contains_key(buf) =>
             {
                 debug_assert!(!*compound, "validated away");
-                let masked = matches!(&**idx, Expr::BinOp(l, BinOp::BitwiseAnd, r)
-                    if is_scalar_arith(l) && is_scalar_arith(r));
-                let slot_expr = (is_scalar_arith(idx) || masked).then(|| (**idx).clone());
-                let idx = self.expr(idx);
-                let value = self.expr(value);
-                if !self.shadowed.contains(buf) {
-                    // Nothing loads this buffer: the store is the whole of what
-                    // the bar was kept for, and peek keeps nothing.
-                    return Statement::Block { body: Vec::new() };
-                }
-                let k = self.out.shadows.len();
-                let sh = PeekShadow {
-                    buf: buf.clone(),
-                    slot_var: format!("pkSlot{k}"),
-                    val_var: format!("pkVal{k}"),
-                    int_elem: self.bufs[buf],
-                };
-                let stmts = vec![
-                    Statement::Assign {
-                        target: Expr::Var(sh.slot_var.clone()),
-                        value: self.as_slot(idx),
-                        compound: false,
-                    },
-                    Statement::Assign {
-                        target: Expr::Var(sh.val_var.clone()),
-                        value,
-                        compound: false,
-                    },
-                ];
-                self.out.shadows.push(sh);
-                self.slot_exprs.push(slot_expr);
-                self.armed.entry(buf.clone()).or_default().push(k);
-                Statement::Block { body: stmts }
+                self.store(buf, idx, value)
             }
             Statement::Assign { target, value, compound } => {
                 if let Expr::Var(v) = target {
@@ -10723,6 +10689,47 @@ impl PeekRewrite<'_> {
             Statement::Block { body } => self.block(body),
             other => other.clone(),
         }
+    }
+
+    /// A ring store becomes a shadow: the slot it targets and the value it
+    /// would write, for the loads after it to select.
+    fn store(&mut self, buf: &str, idx: &Expr, value: &Expr) -> Statement {
+        let masked = matches!(idx, Expr::BinOp(l, BinOp::BitwiseAnd, r)
+            if is_scalar_arith(l) && is_scalar_arith(r));
+        let slot_expr = (is_scalar_arith(idx) || masked).then(|| idx.clone());
+        let idx = self.expr(idx);
+        let value = self.expr(value);
+        if !self.shadowed.contains(buf) {
+            // Nothing loads this buffer: the store is the whole of what
+            // the bar was kept for, and peek keeps nothing.
+            return Statement::Block { body: Vec::new() };
+        }
+        let k = self.out.shadows.len();
+        let owner = slot_expr
+            .as_ref()
+            .and_then(|e| self.slot_owners.iter().flatten().find(|(o, _)| o == e).map(|&(_, j)| j));
+        let sh = PeekShadow {
+            buf: buf.to_string(),
+            slot_var: owner.map_or_else(|| format!("pkSlot{k}"), |j| self.out.shadows[j].slot_var.clone()),
+            val_var: format!("pkVal{k}"),
+            int_elem: self.bufs[buf],
+        };
+        let mut stmts = Vec::with_capacity(2);
+        if owner.is_none() {
+            stmts.push(Statement::Assign {
+                target: Expr::Var(sh.slot_var.clone()),
+                value: self.as_slot(idx),
+                compound: false,
+            });
+            if let Some(e) = &slot_expr {
+                self.slot_owners.push(Some((e.clone(), k)));
+            }
+        }
+        stmts.push(Statement::Assign { target: Expr::Var(sh.val_var.clone()), value, compound: false });
+        self.out.shadows.push(sh);
+        self.slot_exprs.push(slot_expr);
+        self.armed.entry(buf.to_string()).or_default().push(k);
+        Statement::Block { body: stmts }
     }
 
     fn block(&mut self, body: &[Statement]) -> Statement {
@@ -10830,24 +10837,39 @@ impl PeekRewrite<'_> {
                 if armed.is_empty() {
                     return Expr::ArrayAccess(name.clone(), Box::new(idx));
                 }
-                let idx = if has_side_effect(&idx) {
-                    // The select names the index twice, so a load that moves a
-                    // counter has to move it once, before the comparison.
+                // The select names the index twice, so a load that moves a
+                // counter has to move it once, before the comparison; a wrapped
+                // ring index is hoisted too where the hoist runs exactly when
+                // the load would.
+                let wrapped = self.hoist_wrapped && matches!(idx, Expr::Ternary(..));
+                let hoisted = has_side_effect(&idx) || (wrapped && self.cond_depth == 0);
+                let idx = if hoisted {
                     assert_eq!(
                         self.cond_depth, 0,
                         "peek: a load of `{name}` moves a counter from inside a \
                          conditional operand, where hoisting it would run an index \
                          the original skipped"
                     );
-                    let t = format!("pkIdx{}", self.out.slot_temps.len());
-                    self.out.slot_temps.push(t.clone());
                     let slot = self.as_slot(idx);
-                    self.pending.push(Statement::Assign {
-                        target: Expr::Var(t.clone()),
-                        value: slot,
-                        compound: false,
-                    });
-                    Expr::Var(t)
+                    // Two loads at one wrapped index (one per ring) share a temp:
+                    // computing it twice costs V8 the hoist's whole gain.
+                    let pure = !has_side_effect(&slot) && reads_no_memory(&slot);
+                    let known = self.idx_temps.iter().flatten().find(|(e, _)| *e == slot);
+                    if let (true, Some((_, t))) = (pure, known) {
+                        Expr::Var(t.clone())
+                    } else {
+                        let t = format!("pkIdx{}", self.out.slot_temps.len());
+                        self.out.slot_temps.push(t.clone());
+                        if pure {
+                            self.idx_temps.push(Some((slot.clone(), t.clone())));
+                        }
+                        self.pending.push(Statement::Assign {
+                            target: Expr::Var(t.clone()),
+                            value: slot,
+                            compound: false,
+                        });
+                        Expr::Var(t)
+                    }
                 } else {
                     idx
                 };
@@ -10856,7 +10878,7 @@ impl PeekRewrite<'_> {
                     let sh = &self.out.shadows[k];
                     out = Expr::Ternary(
                         Box::new(Expr::BinOp(
-                            Box::new(self.as_slot(idx.clone())),
+                            Box::new(if hoisted { idx.clone() } else { self.as_slot(idx.clone()) }),
                             BinOp::NotEq,
                             Box::new(Expr::Var(sh.slot_var.clone())),
                         )),
@@ -10956,6 +10978,126 @@ mod tests {
 
     fn pk(stmts: &[Statement]) -> PeekTransition {
         peek_transition(stmts, &[("buf".to_string(), false)], &[], None).expect("peekable")
+    }
+
+    fn pk2(stmts: &[Statement]) -> PeekTransition {
+        let bufs = [("hi".to_string(), false), ("lo".to_string(), false)];
+        peek_transition(stmts, &bufs, &[], None).expect("peekable")
+    }
+
+    fn load(dst: &str, buf: &str) -> Statement {
+        Statement::Assign {
+            target: Expr::Var(dst.into()),
+            value: Expr::ArrayAccess(buf.into(), Box::new(Expr::Var("i".into()))),
+            compound: false,
+        }
+    }
+
+    fn pos() -> Expr {
+        Expr::Var("pos".into())
+    }
+
+    fn slot_stores(out: &PeekTransition) -> usize {
+        let mut n = 0;
+        for_each_stmt(&out.body, &mut |s| {
+            if matches!(s, Statement::Assign { target: Expr::Var(v), .. } if v.starts_with("pkSlot")) {
+                n += 1;
+            }
+        });
+        n
+    }
+
+    /// Two rings pushed at one position by neighbouring statements: every path
+    /// runs both stores or neither, so one slot local stands for both.
+    #[test]
+    fn rings_stored_side_by_side_at_one_slot_share_its_local() {
+        let out = pk2(&[
+            buf_store("hi", pos(), Expr::Var("h".into())),
+            buf_store("lo", pos(), Expr::Var("l".into())),
+            load("a", "hi"),
+            load("b", "lo"),
+        ]);
+        let slots: Vec<&str> = out.shadows.iter().map(|sh| sh.slot_var.as_str()).collect();
+        assert_eq!(slots, ["pkSlot0", "pkSlot0"]);
+        assert_eq!(slot_stores(&out), 1, "{:?}", out.body);
+        assert!(declares_slot(&out.shadows, 0) && !declares_slot(&out.shadows, 1));
+    }
+
+    /// A store only one path runs must keep its own slot: shared, the other
+    /// path would match the first ring's slot and read a value never stored.
+    #[test]
+    fn a_ring_stored_on_some_paths_keeps_its_own_slot() {
+        let cond = Statement::If {
+            condition: Expr::Var("c".into()),
+            then_body: vec![buf_store("lo", pos(), Expr::Var("l".into()))],
+            else_body: Vec::new(),
+            cond_comments: Vec::new(),
+        };
+        for between in [Vec::new(), vec![Statement::If {
+            condition: Expr::Var("c".into()),
+            then_body: vec![Statement::Return { value: None }],
+            else_body: Vec::new(),
+            cond_comments: Vec::new(),
+        }]] {
+            let second = if between.is_empty() { cond.clone() } else { buf_store("lo", pos(), Expr::Var("l".into())) };
+            let mut body = vec![buf_store("hi", pos(), Expr::Var("h".into()))];
+            body.extend(between);
+            body.extend([second, load("a", "hi"), load("b", "lo")]);
+            let out = pk2(&body);
+            let slots: Vec<&str> = out.shadows.iter().map(|sh| sh.slot_var.as_str()).collect();
+            assert_eq!(slots, ["pkSlot0", "pkSlot1"], "{:?}", out.body);
+        }
+    }
+
+    /// The slot expression is only the same slot while nothing it reads moves.
+    #[test]
+    fn a_ring_stored_after_its_position_moved_keeps_its_own_slot() {
+        for moves in [
+            Statement::Assign { target: pos(), value: Expr::IntLiteral(0), compound: false },
+            Statement::Expr(Expr::PostIncrement(Box::new(pos()))),
+        ] {
+            let out = pk2(&[
+                buf_store("hi", pos(), Expr::Var("h".into())),
+                moves,
+                buf_store("lo", pos(), Expr::Var("l".into())),
+                load("a", "hi"),
+                load("b", "lo"),
+            ]);
+            let slots: Vec<&str> = out.shadows.iter().map(|sh| sh.slot_var.as_str()).collect();
+            assert_eq!(slots, ["pkSlot0", "pkSlot1"]);
+        }
+    }
+
+    /// The first ring's shadow may be dead while the second, sharing its slot
+    /// local, is live: the slot store stays and takes the first number.
+    #[test]
+    fn a_shared_slot_outlives_the_dead_shadow_that_declared_it() {
+        let j = || Expr::Var("j".into());
+        // Every `hi` load sits below the slot, so none selects its shadow.
+        let below_slot = Statement::ForC {
+            init: Box::new(Statement::Assign { target: j(), value: Expr::IntLiteral(0), compound: false }),
+            condition: Expr::BinOp(Box::new(j()), BinOp::Less, Box::new(pos())),
+            update: Box::new(Statement::Assign {
+                target: j(),
+                value: Expr::BinOp(Box::new(j()), BinOp::Add, Box::new(Expr::IntLiteral(1))),
+                compound: false,
+            }),
+            body: vec![Statement::Assign {
+                target: Expr::Var("a".into()),
+                value: Expr::ArrayAccess("hi".into(), Box::new(j())),
+                compound: true,
+            }],
+        };
+        let out = pk2(&[
+            buf_store("hi", pos(), Expr::Var("h".into())),
+            buf_store("lo", pos(), Expr::Var("l".into())),
+            below_slot,
+            load("b", "lo"),
+        ]);
+        assert_eq!(out.shadows.len(), 1, "{:?}", out.shadows);
+        assert_eq!((out.shadows[0].slot_var.as_str(), out.shadows[0].val_var.as_str()), ("pkSlot0", "pkVal0"));
+        assert_eq!(slot_stores(&out), 1, "{:?}", out.body);
+        assert!(declares_slot(&out.shadows, 0));
     }
 
     /// The tail ring push: kept for the NEXT bar, and peek has none.
@@ -12799,7 +12941,7 @@ mod tests {
     }
 
 
-    // ---- peek_seed_is_dead -------------------------------------------------
+    // ---- a peek frame's output seed ----------------------------------------
 
     fn out_local() -> &'static str {
         "cur_outReal"
@@ -12809,7 +12951,8 @@ mod tests {
     // lint is right that nothing consumes it, and wrong that it matters here.
     #[allow(clippy::needless_pass_by_value)]
     fn dead(body: Vec<Statement>) -> bool {
-        peek_seed_is_dead(&body, out_local())
+        let out = BTreeSet::from([out_local().to_owned()]);
+        !crate::backends::local_init::read_unassigned(&body, &out, &out).contains(out_local())
     }
 
     fn ret_it() -> Statement {

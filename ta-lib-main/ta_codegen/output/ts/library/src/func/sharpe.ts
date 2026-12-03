@@ -141,12 +141,12 @@ export function sharpeImpl(
   }
   if (optInRiskFreeRate === Core.REAL_DEFAULT) {
     optInRiskFreeRate = 0.0;
-  } else if (!(optInRiskFreeRate >= Core.REAL_MIN && optInRiskFreeRate <= Core.REAL_MAX)) {
+  } else if ((optInRiskFreeRate = +optInRiskFreeRate, !(optInRiskFreeRate >= Core.REAL_MIN && optInRiskFreeRate <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if (optInAnnualization === Core.REAL_DEFAULT) {
     optInAnnualization = 252.0;
-  } else if (!(optInAnnualization >= 0e0 && optInAnnualization <= Core.REAL_MAX)) {
+  } else if ((optInAnnualization = +optInAnnualization, !(optInAnnualization >= 0e0 && optInAnnualization <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if (startIdx < optInTimePeriod) {
@@ -683,14 +683,14 @@ export class SharpeStream {
     let ratio = 0;
     let barsSinceReseed = sp.barsSinceReseed;
     let cur_outReal = 0;
-    let j = sp.j;
+    let j = 0;
     let peakTotal2 = sp.peakTotal2;
     let periodTotal1 = sp.periodTotal1;
     let periodTotal2 = sp.periodTotal2;
     let prevPrice = sp.prevPrice;
     let shift = sp.shift;
     let trailingIdx = sp.trailingIdx;
-    let windowStart = sp.windowStart;
+    let windowStart = 0;
     let pkSlot0 = -1;
     let pkVal0 = 0;
     pkSlot0 = sp.i & sp.xMask;
@@ -700,7 +700,6 @@ export class SharpeStream {
     if (prevPrice !== 0.0) {
       ret = (price - prevPrice) / prevPrice;
     }
-    prevPrice = price;
     dev = ret - shift;
     periodTotal1 += dev;
     periodTotal2 += dev * dev;
@@ -731,7 +730,6 @@ export class SharpeStream {
      */
     barsSinceReseed -= 1;
     if (moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0) {
-      barsSinceReseed = ((32 * sp.optInTimePeriod) | 0);
       windowStart = sp.i - sp.optInTimePeriod + 1;
       windowPrevPrice = (((windowStart - 1) & sp.xMask) !== pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0;
       dev = 0.0;
@@ -785,7 +783,6 @@ export class SharpeStream {
         meanDev = periodTotal1 * sp.invPeriod;
         moment2 = periodTotal2 - meanDev * periodTotal1;
       }
-      peakTotal2 = periodTotal2;
       /* Re-remove the trailing return under the new shift so the carried
        * state matches the path without a rebuild.
        */

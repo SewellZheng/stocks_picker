@@ -106,7 +106,7 @@ export function ceImpl(
 ): RetCode {
   let hhBuf!: Float64Array;
   let hhBuf_Idx = 0;
-  let maxIdx_hhBuf = (30) - 1;
+  let maxIdx_hhBuf = 0;
   let llBuf!: Float64Array;
   let i = 0;
   let ip = 0;
@@ -145,7 +145,7 @@ export function ceImpl(
   }
   if (optInMultiplier === Core.REAL_DEFAULT) {
     optInMultiplier = 3.0;
-  } else if (!(optInMultiplier >= 0e0 && optInMultiplier <= Core.REAL_MAX)) {
+  } else if ((optInMultiplier = +optInMultiplier, !(optInMultiplier >= 0e0 && optInMultiplier <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if ((outRealLong.buffer === outRealShort.buffer && outRealLong.byteOffset === outRealShort.byteOffset)) {
@@ -677,11 +677,7 @@ export class CeStream {
   /** @internal */
   lag1_inClose: number = 0;
   /** @internal */
-  cbSize_hhBuf: number = 0;
-  /** @internal */
   cb_hhBuf: Float64Array = new Float64Array(1);
-  /** @internal */
-  cbSize_llBuf: number = 0;
   /** @internal */
   cb_llBuf: Float64Array = new Float64Array(1);
   /** @internal */
@@ -829,8 +825,6 @@ export class CeStream {
       highest = tempHT;
       lowest = tempLT;
     }
-    hhPre = highest;
-    llPre = lowest;
     if (hhBuf_Idx < sp.lastP) {
       tempReal = sp.cb_hhBuf[hhBuf_Idx + 1];
       if (tempReal > highest) {
@@ -840,10 +834,6 @@ export class CeStream {
       if (tempReal < lowest) {
         lowest = tempReal;
       }
-    }
-    hhBuf_Idx = hhBuf_Idx + 1;
-    if (hhBuf_Idx > sp.maxIdx_hhBuf) {
-      hhBuf_Idx = 0;
     }
     band = sp.optInMultiplier * prevATR;
     cur_outRealLong = highest - band;
@@ -898,9 +888,7 @@ export class CeStream {
     c.llBuf_Idx = this.llBuf_Idx;
     c.maxIdx_llBuf = this.maxIdx_llBuf;
     c.lag1_inClose = this.lag1_inClose;
-    c.cbSize_hhBuf = this.cbSize_hhBuf;
     c.cb_hhBuf = this.cb_hhBuf.slice();
-    c.cbSize_llBuf = this.cbSize_llBuf;
     c.cb_llBuf = this.cb_llBuf.slice();
     c.cur_outRealLong = this.cur_outRealLong;
     c.cur_outRealShort = this.cur_outRealShort;
@@ -1038,10 +1026,10 @@ function ceOpenImpl(
   const core = sp.core;
   let hhBuf!: Float64Array;
   let hhBuf_Idx = 0;
-  let maxIdx_hhBuf = (30) - 1;
+  let maxIdx_hhBuf = 0;
   let llBuf!: Float64Array;
   let llBuf_Idx = 0;
-  let maxIdx_llBuf = (30) - 1;
+  let maxIdx_llBuf = 0;
   let i = 0;
   let ip = 0;
   let today = 0;
@@ -1313,9 +1301,7 @@ function ceOpenImpl(
   sp.llBuf_Idx = llBuf_Idx;
   sp.maxIdx_llBuf = maxIdx_llBuf;
   sp.lag1_inClose = inClose[historyLen - 1];
-  sp.cbSize_hhBuf = capCb_hhBuf;
   sp.cb_hhBuf = hhBuf;
-  sp.cbSize_llBuf = capCb_llBuf;
   sp.cb_llBuf = llBuf;
   sp.cur_outRealLong = outRealLong[(outNBElement.value - 1) * outStride];
   sp.cur_outRealShort = outRealShort[(outNBElement.value - 1) * outStride];

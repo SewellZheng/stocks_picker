@@ -64,7 +64,6 @@ func (c *Core) emvImpl(startIdx, endIdx int32, inHigh, inLow, inVolume []float64
 	var local_rawBuffer [50]float64
 	var rawBuffer_Idx int32
 	var maxIdx_rawBuffer int32
-	maxIdx_rawBuffer = 49
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -282,7 +281,6 @@ type EMVStream struct {
 	prevMid            float64
 	rawBuffer_Idx      int32
 	maxIdx_rawBuffer   int32
-	cbSize_rawBuffer   int32
 	cb_rawBuffer       []float64
 	cur_outReal        float64
 	outRangeBegIdx     int
@@ -361,7 +359,7 @@ func (sp *EMVStream) Peek(inHigh, inLow, inVolume float64) (float64, error) {
 	periodTotal := sp.periodTotal
 	prevMid := sp.prevMid
 	rawBuffer_Idx := sp.rawBuffer_Idx
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	mid = (inHigh + inLow) / 2.0
 	range_ = inHigh - inLow
@@ -372,7 +370,6 @@ func (sp *EMVStream) Peek(inHigh, inLow, inVolume float64) (float64, error) {
 			raw = (mid - prevMid) / boxRatio
 		}
 	}
-	prevMid = mid
 	pkSlot0 = rawBuffer_Idx
 	pkVal0 = raw
 	periodTotal += raw
@@ -419,7 +416,6 @@ func (c *Core) emvOpenImpl(sp *EMVStream, inHigh, inLow, inVolume []float64, sta
 	var rawBuffer []float64
 	var rawBuffer_Idx int32
 	var maxIdx_rawBuffer int32
-	maxIdx_rawBuffer = 49
 	if len(inHigh) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -517,7 +513,6 @@ func (c *Core) emvOpenImpl(sp *EMVStream, inHigh, inLow, inVolume []float64, sta
 	sp.prevMid = prevMid
 	sp.rawBuffer_Idx = rawBuffer_Idx
 	sp.maxIdx_rawBuffer = maxIdx_rawBuffer
-	sp.cbSize_rawBuffer = capCb_rawBuffer
 	sp.cb_rawBuffer = rawBuffer
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success

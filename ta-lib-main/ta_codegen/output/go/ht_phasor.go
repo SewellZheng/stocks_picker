@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) htPhasorLookback() int32 {
 	return 32 + c.unstableCount(FuncUnstIdHT_PHASOR, 80+50*4, 80+50*8)
 }
@@ -681,9 +685,7 @@ func (sp *HT_PHASORStream) Peek(inReal float64) (float64, float64, error) {
 	var detrender float64
 	var Q1 float64
 	var todayValue float64
-	I1ForEvenPrev2 := sp.I1ForEvenPrev2
 	I1ForEvenPrev3 := sp.I1ForEvenPrev3
-	I1ForOddPrev2 := sp.I1ForOddPrev2
 	I1ForOddPrev3 := sp.I1ForOddPrev3
 	var cur_outInPhase float64
 	var cur_outQuadrature float64
@@ -704,7 +706,6 @@ func (sp *HT_PHASORStream) Peek(inReal float64) (float64, float64, error) {
 	periodWMASub += todayValue
 	periodWMASub -= trailingWMAValue
 	periodWMASum += float64(todayValue * 4.0)
-	trailingWMAValue = sp.ring_trailingWMAIdx_inReal[sp.ringPos_trailingWMAIdx]
 	smoothedValue = float64(periodWMASum * 0.1)
 	periodWMASum -= periodWMASub
 	if sp.streamParity == 0 {
@@ -714,7 +715,6 @@ func (sp *HT_PHASORStream) Peek(inReal float64) (float64, float64, error) {
 		detrender -= prev_detrender_Even
 		prev_detrender_Even = float64(sp.b * prev_detrender_input_Even)
 		detrender += prev_detrender_Even
-		prev_detrender_input_Even = smoothedValue
 		detrender = float64(detrender * adjustedPrevPeriod)
 		hilbertTempReal = float64(sp.a * detrender)
 		Q1 = -sp.Q1_Even[hilbertIdx]
@@ -722,18 +722,9 @@ func (sp *HT_PHASORStream) Peek(inReal float64) (float64, float64, error) {
 		Q1 -= prev_Q1_Even
 		prev_Q1_Even = float64(sp.b * prev_Q1_input_Even)
 		Q1 += prev_Q1_Even
-		prev_Q1_input_Even = detrender
 		Q1 = float64(Q1 * adjustedPrevPeriod)
 		cur_outQuadrature = Q1
 		cur_outInPhase = I1ForEvenPrev3
-		hilbertTempReal = float64(sp.a * I1ForEvenPrev3)
-		hilbertTempReal = float64(sp.a * Q1)
-		hilbertIdx++
-		if hilbertIdx == 3 {
-			hilbertIdx = 0
-		}
-		I1ForOddPrev3 = I1ForOddPrev2
-		I1ForOddPrev2 = detrender
 	} else {
 		hilbertTempReal = float64(sp.a * smoothedValue)
 		detrender = -sp.detrender_Odd[hilbertIdx]
@@ -741,7 +732,6 @@ func (sp *HT_PHASORStream) Peek(inReal float64) (float64, float64, error) {
 		detrender -= prev_detrender_Odd
 		prev_detrender_Odd = float64(sp.b * prev_detrender_input_Odd)
 		detrender += prev_detrender_Odd
-		prev_detrender_input_Odd = smoothedValue
 		detrender = float64(detrender * adjustedPrevPeriod)
 		hilbertTempReal = float64(sp.a * detrender)
 		Q1 = -sp.Q1_Odd[hilbertIdx]
@@ -749,14 +739,9 @@ func (sp *HT_PHASORStream) Peek(inReal float64) (float64, float64, error) {
 		Q1 -= prev_Q1_Odd
 		prev_Q1_Odd = float64(sp.b * prev_Q1_input_Odd)
 		Q1 += prev_Q1_Odd
-		prev_Q1_input_Odd = detrender
 		Q1 = float64(Q1 * adjustedPrevPeriod)
 		cur_outQuadrature = Q1
 		cur_outInPhase = I1ForOddPrev3
-		hilbertTempReal = float64(sp.a * I1ForOddPrev3)
-		hilbertTempReal = float64(sp.a * Q1)
-		I1ForEvenPrev3 = I1ForEvenPrev2
-		I1ForEvenPrev2 = detrender
 	}
 	return cur_outInPhase, cur_outQuadrature, nil
 }

@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) zlemaLookback(optInTimePeriod int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 30
@@ -591,7 +595,7 @@ func zlemaStepTape(sp *ZLEMAStream, tape []float64, tapeBase, tapeMask int32, in
 func zlemaPeekTape(sp *ZLEMAStream, tape []float64, tapeBase, tapeMask int32, inReal float64) (float64, error) {
 	var cur_outReal float64
 	prevMA := sp.prevMA
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	pkSlot0 = tapeBase & tapeMask
 	pkVal0 = inReal

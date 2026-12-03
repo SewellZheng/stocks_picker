@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -109,21 +107,21 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double value = 0;
-      double highest = 0;
-      double tmp = 0;
-      double drawdown = 0;
-      double square = 0;
-      double sumSq = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      int highestAge = 0;
-      int i = 0;
-      int j = 0;
+      double value;
+      double highest;
+      double tmp;
+      double drawdown;
+      double square;
+      double sumSq;
+      int outIdx;
+      int lookbackTotal;
+      int today;
+      int highestAge;
+      int i;
+      int j;
       double[] sqDrawdown;
       int sqDrawdown_Idx = 0;
-      int maxIdx_sqDrawdown = (30)-1;
+      int maxIdx_sqDrawdown;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -217,21 +215,21 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double value = 0;
-      double highest = 0;
-      double tmp = 0;
-      double drawdown = 0;
-      double square = 0;
-      double sumSq = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      int highestAge = 0;
-      int i = 0;
-      int j = 0;
+      double value;
+      double highest;
+      double tmp;
+      double drawdown;
+      double square;
+      double sumSq;
+      int outIdx;
+      int lookbackTotal;
+      int today;
+      int highestAge;
+      int i;
+      int j;
       double[] sqDrawdown;
       int sqDrawdown_Idx = 0;
-      int maxIdx_sqDrawdown = (30)-1;
+      int maxIdx_sqDrawdown;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -509,7 +507,6 @@ public partial class Core
       internal int winPos_i;
       internal int winCap_i;
       internal double[] win_i_inReal = [];
-      internal int cbSize_sqDrawdown;
       internal double[] cb_sqDrawdown = [];
       internal double cur_outReal;
       internal int outRangeBegIdx;
@@ -562,7 +559,6 @@ public partial class Core
          this.winCap_i = other.winCap_i;
          this.win_i_inReal = new double[other.win_i_inReal.Length];
          Array.Copy( other.win_i_inReal, this.win_i_inReal, other.win_i_inReal.Length );
-         this.cbSize_sqDrawdown = other.cbSize_sqDrawdown;
          this.cb_sqDrawdown = new double[other.cb_sqDrawdown.Length];
          Array.Copy( other.cb_sqDrawdown, this.cb_sqDrawdown, other.cb_sqDrawdown.Length );
          this.cur_outReal = other.cur_outReal;
@@ -614,18 +610,19 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("ULCER_ROLL", "peek", nameof(inReal));
          UlcerRollStream sp = this;
-         double value = 0.0;
-         double tmp = 0.0;
-         double drawdown = 0.0;
-         double square = 0.0;
-         double sumSq = 0.0;
-         int i = 0;
-         int j = 0;
-         double cur_outReal = 0.0;
+         double value;
+         double tmp;
+         double drawdown;
+         double square;
+         double sumSq;
+         int i;
+         int j;
+         double cur_outReal;
          double highest = sp.highest;
          int highestAge = sp.highestAge;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         int pkSlot0;
+         double pkVal0;
+         int pkIdx0;
          pkSlot0 = sp.winPos_i;
          pkVal0 = inReal;
          value = inReal;
@@ -633,7 +630,8 @@ public partial class Core
             highest = value;
             highestAge = 0;
             for( i = 0; i < sp.optInTimePeriod; i += 1 ) {
-               tmp = (((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) != pkSlot0) ? sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal0;
+               pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+               tmp = (pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
                if( tmp > highest ) {
                   highest = tmp;
                   highestAge = i;
@@ -641,7 +639,6 @@ public partial class Core
             }
          } else if( value >= highest ) {
             highest = value;
-            highestAge = 0;
          } else {
             highestAge += 1;
          }
@@ -687,13 +684,13 @@ public partial class Core
 
    private void UlcerRollStepImpl( UlcerRollStream sp, double inReal )
    {
-      double value = 0.0;
-      double tmp = 0.0;
-      double drawdown = 0.0;
-      double square = 0.0;
-      double sumSq = 0.0;
-      int i = 0;
-      int j = 0;
+      double value;
+      double tmp;
+      double drawdown;
+      double square;
+      double sumSq;
+      int i;
+      int j;
       sp.win_i_inReal[sp.winPos_i] = inReal;
       value = inReal;
       if( sp.highestAge >= sp.optInTimePeriod - 1 ) {
@@ -748,20 +745,20 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       double value = 0;
-      double highest = 0;
+      double highest;
       double tmp = 0;
       double drawdown = 0;
       double square = 0;
       double sumSq = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      int highestAge = 0;
+      int outIdx;
+      int lookbackTotal;
+      int today;
+      int highestAge;
       int i = 0;
       int j = 0;
       double[] sqDrawdown = [];
       int sqDrawdown_Idx = 0;
-      int maxIdx_sqDrawdown = (30)-1;
+      int maxIdx_sqDrawdown = 0;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -863,7 +860,6 @@ public partial class Core
       sp.winPos_i = 0;
       sp.winCap_i = cap_i;
       sp.win_i_inReal = capWin_i_inReal;
-      sp.cbSize_sqDrawdown = capCb_sqDrawdown;
       sp.cb_sqDrawdown = sqDrawdown;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
       return RetCode.Success;

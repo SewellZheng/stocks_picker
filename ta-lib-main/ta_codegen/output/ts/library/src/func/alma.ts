@@ -142,12 +142,12 @@ export function almaImpl(
   }
   if (optInSigma === Core.REAL_DEFAULT) {
     optInSigma = 6.0;
-  } else if (!(optInSigma >= 1e-2 && optInSigma <= Core.REAL_MAX)) {
+  } else if ((optInSigma = +optInSigma, !(optInSigma >= 1e-2 && optInSigma <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if (optInOffset === Core.REAL_DEFAULT) {
     optInOffset = 0.85;
-  } else if (!(optInOffset >= 0e0 && optInOffset <= 1e0)) {
+  } else if ((optInOffset = +optInOffset, !(optInOffset >= 0e0 && optInOffset <= 1e0))) {
     return RetCode.BAD_PARAM;
   }
   /* Filled once and read as a plain array. */
@@ -512,8 +512,6 @@ export class AlmaStream {
   /** @internal */
   win_j_inReal: Float64Array = new Float64Array(1);
   /** @internal */
-  cbSize_weights: number = 0;
-  /** @internal */
   cb_weights: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
@@ -595,6 +593,7 @@ export class AlmaStream {
     let cur_outReal = 0;
     let pkSlot0 = -1;
     let pkVal0 = 0;
+    let pkIdx0 = 0;
     if (sp.optInTimePeriod === 1) {
       cur_outReal = inReal;
       return cur_outReal;
@@ -604,7 +603,8 @@ export class AlmaStream {
     sum = 0.0;
     w = 0;
     for (j = sp.lookbackTotal; j >= 0; j -= 1) {
-      sum += sp.cb_weights[w] * ((((sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j) !== pkSlot0) ? sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j] : pkVal0);
+      pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
+      sum += sp.cb_weights[w] * ((pkIdx0 !== pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0);
       w += 1;
     }
     cur_outReal = sum;
@@ -633,7 +633,6 @@ export class AlmaStream {
     c.winPos_j = this.winPos_j;
     c.winCap_j = this.winCap_j;
     c.win_j_inReal = this.win_j_inReal.slice();
-    c.cbSize_weights = this.cbSize_weights;
     c.cb_weights = this.cb_weights.slice();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -690,7 +689,7 @@ function almaOpenImpl(
   let m = 0;
   let weights!: Float64Array;
   let weights_Idx = 0;
-  let maxIdx_weights = (30) - 1;
+  let maxIdx_weights = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -733,7 +732,6 @@ function almaOpenImpl(
     sp.winPos_j = 0;
     sp.winCap_j = 1;
     sp.win_j_inReal = new Float64Array(1);
-    sp.cbSize_weights = 0;
     sp.cb_weights = new Float64Array(1);
     outBegIdx.value = fillLb;
     outNBElement.value = historyLen - fillLb;
@@ -815,7 +813,6 @@ function almaOpenImpl(
   sp.winPos_j = 0;
   sp.winCap_j = cap_j;
   sp.win_j_inReal = capWin_j_inReal;
-  sp.cbSize_weights = capCb_weights;
   sp.cb_weights = weights;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;

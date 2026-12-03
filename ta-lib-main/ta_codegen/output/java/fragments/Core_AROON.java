@@ -67,16 +67,16 @@
                       double outAroonDown[],
                       double outAroonUp[] )
    {
-      double lowest = 0;
-      double highest = 0;
-      double tmp = 0;
-      double factor = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int today = 0;
-      int i = 0;
+      double lowest;
+      double highest;
+      double tmp;
+      double factor;
+      int outIdx;
+      int trailingIdx;
+      int lowestIdx;
+      int highestIdx;
+      int today;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -182,16 +182,16 @@
                       double outAroonDown[],
                       double outAroonUp[] )
    {
-      double lowest = 0;
-      double highest = 0;
-      double tmp = 0;
-      double factor = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int today = 0;
-      int i = 0;
+      double lowest;
+      double highest;
+      double tmp;
+      double factor;
+      int outIdx;
+      int trailingIdx;
+      int lowestIdx;
+      int highestIdx;
+      int today;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -542,30 +542,28 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("AROON peek", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
          AroonStream sp = this;
-         double tmp = 0.0;
-         double cur_outAroonDown = 0.0;
-         double cur_outAroonUp = 0.0;
+         double tmp;
+         double cur_outAroonDown;
+         double cur_outAroonUp;
          double highest = sp.highest;
          int highestIdx = sp.highestIdx;
-         int i = sp.i;
+         int i;
          double lowest = sp.lowest;
          int lowestIdx = sp.lowestIdx;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         int pkSlot1 = -1;
-         double pkVal1 = 0.0;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inHigh;
-         pkSlot1 = sp.today & sp.xMask;
          pkVal1 = inLow;
          /* Keep track of the lowestIdx */
-         tmp = ((sp.today & sp.xMask) != pkSlot1) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
+         tmp = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
          if( lowestIdx < sp.trailingIdx ) {
             lowestIdx = sp.trailingIdx;
-            lowest = ((lowestIdx & sp.xMask) != pkSlot1) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
+            lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
             i = lowestIdx;
             while( ++i <= sp.today ) {
-               tmp = ((i & sp.xMask) != pkSlot1) ? sp.x_inLow[i & sp.xMask] : pkVal1;
+               tmp = ((i & sp.xMask) != pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
                if( tmp <= lowest ) {
                   lowestIdx = i;
                   lowest = tmp;
@@ -573,7 +571,6 @@
             }
          } else if( tmp <= lowest ) {
             lowestIdx = sp.today;
-            lowest = tmp;
          }
          /* Keep track of the highestIdx */
          tmp = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inHigh[sp.today & sp.xMask] : pkVal0;
@@ -590,7 +587,6 @@
             }
          } else if( tmp >= highest ) {
             highestIdx = sp.today;
-            highest = tmp;
          }
          /* Note: Do not forget that input and output buffer can be the same,
           *       so writing to the output is the last thing being done here.
@@ -653,7 +649,7 @@
    }
    private void aroonStepImpl( AroonStream sp, double inHigh, double inLow )
    {
-      double tmp = 0.0;
+      double tmp;
       sp.x_inHigh[sp.today & sp.xMask] = inHigh;
       sp.x_inLow[sp.today & sp.xMask] = inLow;
       /* Keep track of the lowestIdx */
@@ -700,15 +696,15 @@
    }
    private RetCode aroonOpenImpl( AroonStream sp, double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outAroonDown[], double outAroonUp[], int outStride )
    {
-      double lowest = 0;
-      double highest = 0;
+      double lowest;
+      double highest;
       double tmp = 0;
-      double factor = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int today = 0;
+      double factor;
+      int outIdx;
+      int trailingIdx;
+      int lowestIdx;
+      int highestIdx;
+      int today;
       int i = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
@@ -911,7 +907,7 @@
       requireHistoryLength("AROON openAndFill", "inLow", inLow.length, inHigh.length);
       requireLength("AROON openAndFill", "outAroonDown", outAroonDown, guardOutLen);
       requireLength("AROON openAndFill", "outAroonUp", outAroonUp, guardOutLen);
-      if( (Object)outAroonDown == (Object)inHigh || (Object)outAroonDown == (Object)inLow || (Object)outAroonUp == (Object)inHigh || (Object)outAroonUp == (Object)inLow || (Object)outAroonDown == (Object)outAroonUp ) {
+      if( outAroonDown == inHigh || outAroonDown == inLow || outAroonDown == outAroonUp || outAroonUp == inHigh || outAroonUp == inLow ) {
          throw streamFailure("AROON openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

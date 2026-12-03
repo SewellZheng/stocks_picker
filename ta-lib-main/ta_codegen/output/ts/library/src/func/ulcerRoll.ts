@@ -101,7 +101,7 @@ export function ulcerRollImpl(
   let j = 0;
   let sqDrawdown!: Float64Array;
   let sqDrawdown_Idx = 0;
-  let maxIdx_sqDrawdown = (30) - 1;
+  let maxIdx_sqDrawdown = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -431,8 +431,6 @@ export class UlcerRollStream {
   /** @internal */
   win_i_inReal: Float64Array = new Float64Array(1);
   /** @internal */
-  cbSize_sqDrawdown: number = 0;
-  /** @internal */
   cb_sqDrawdown: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
@@ -520,6 +518,7 @@ export class UlcerRollStream {
     let highestAge = sp.highestAge;
     let pkSlot0 = -1;
     let pkVal0 = 0;
+    let pkIdx0 = 0;
     pkSlot0 = sp.winPos_i;
     pkVal0 = inReal;
     value = inReal;
@@ -527,7 +526,8 @@ export class UlcerRollStream {
       highest = value;
       highestAge = 0;
       for (i = 0; i < sp.optInTimePeriod; i += 1) {
-        tmp = (((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) !== pkSlot0) ? sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal0;
+        pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+        tmp = (pkIdx0 !== pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
         if (tmp > highest) {
           highest = tmp;
           highestAge = i;
@@ -535,7 +535,6 @@ export class UlcerRollStream {
       }
     } else if (value >= highest) {
       highest = value;
-      highestAge = 0;
     } else {
       highestAge += 1;
     }
@@ -583,7 +582,6 @@ export class UlcerRollStream {
     c.winPos_i = this.winPos_i;
     c.winCap_i = this.winCap_i;
     c.win_i_inReal = this.win_i_inReal.slice();
-    c.cbSize_sqDrawdown = this.cbSize_sqDrawdown;
     c.cb_sqDrawdown = this.cb_sqDrawdown.slice();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -673,7 +671,7 @@ function ulcerRollOpenImpl(
   let j = 0;
   let sqDrawdown!: Float64Array;
   let sqDrawdown_Idx = 0;
-  let maxIdx_sqDrawdown = (30) - 1;
+  let maxIdx_sqDrawdown = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -777,7 +775,6 @@ function ulcerRollOpenImpl(
   sp.winPos_i = 0;
   sp.winCap_i = cap_i;
   sp.win_i_inReal = capWin_i_inReal;
-  sp.cbSize_sqDrawdown = capCb_sqDrawdown;
   sp.cb_sqDrawdown = sqDrawdown;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;

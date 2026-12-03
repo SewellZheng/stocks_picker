@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) ulcerRollLookback(optInTimePeriod int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 14
@@ -63,7 +67,6 @@ func (c *Core) ulcerRollImpl(startIdx, endIdx int32, inReal []float64, optInTime
 	var local_sqDrawdown [30]float64
 	var sqDrawdown_Idx int32
 	var maxIdx_sqDrawdown int32
-	maxIdx_sqDrawdown = 29
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -265,7 +268,6 @@ type ULCER_ROLLStream struct {
 	winPos_i          int32
 	winCap_i          int32
 	win_i_inReal      []float64
-	cbSize_sqDrawdown int32
 	cb_sqDrawdown     []float64
 	cur_outReal       float64
 	outRangeBegIdx    int
@@ -401,7 +403,7 @@ func (sp *ULCER_ROLLStream) Peek(inReal float64) (float64, error) {
 	var cur_outReal float64
 	highest := sp.highest
 	highestAge := sp.highestAge
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	pkSlot0 = sp.winPos_i
 	pkVal0 = inReal
@@ -440,7 +442,6 @@ func (sp *ULCER_ROLLStream) Peek(inReal float64) (float64, error) {
 		}
 	} else if value >= highest {
 		highest = value
-		highestAge = 0
 	} else {
 		highestAge += 1
 	}
@@ -496,7 +497,6 @@ func (c *Core) ulcerRollOpenImpl(sp *ULCER_ROLLStream, inReal []float64, startId
 	var sqDrawdown []float64
 	var sqDrawdown_Idx int32
 	var maxIdx_sqDrawdown int32
-	maxIdx_sqDrawdown = 29
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -593,7 +593,6 @@ func (c *Core) ulcerRollOpenImpl(sp *ULCER_ROLLStream, inReal []float64, startId
 	sp.winPos_i = 0
 	sp.winCap_i = cap_i
 	sp.win_i_inReal = capWin_i_inReal
-	sp.cbSize_sqDrawdown = capCb_sqDrawdown
 	sp.cb_sqDrawdown = sqDrawdown
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success

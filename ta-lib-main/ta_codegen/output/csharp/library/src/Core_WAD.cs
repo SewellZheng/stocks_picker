@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -103,12 +101,12 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double sum = 0;
-      double prevClose = 0;
-      double close = 0;
-      double trueExtreme = 0;
-      int i = 0;
-      int outIdx = 0;
+      double sum;
+      double prevClose;
+      double close;
+      double trueExtreme;
+      int i;
+      int outIdx;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -189,12 +187,12 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double sum = 0;
-      double prevClose = 0;
-      double close = 0;
-      double trueExtreme = 0;
-      int i = 0;
-      int outIdx = 0;
+      double sum;
+      double prevClose;
+      double close;
+      double trueExtreme;
+      int i;
+      int outIdx;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -536,9 +534,9 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("WAD", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
          WadStream sp = this;
-         double close = 0.0;
-         double trueExtreme = 0.0;
-         double cur_outReal = 0.0;
+         double close;
+         double trueExtreme;
+         double cur_outReal;
          double sum = sp.sum;
          close = inClose;
          if( close > sp.prevClose ) {
@@ -573,8 +571,8 @@ public partial class Core
 
    private void WadStepImpl( WadStream sp, double inHigh, double inLow, double inClose )
    {
-      double close = 0.0;
-      double trueExtreme = 0.0;
+      double close;
+      double trueExtreme;
       close = inClose;
       if( close > sp.prevClose ) {
          trueExtreme = inLow;
@@ -593,12 +591,12 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double sum = 0;
-      double prevClose = 0;
+      double sum;
+      double prevClose;
       double close = 0;
       double trueExtreme = 0;
-      int i = 0;
-      int outIdx = 0;
+      int i;
+      int outIdx;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

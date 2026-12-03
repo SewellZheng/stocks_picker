@@ -64,12 +64,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::stc`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -281,11 +275,13 @@ impl Core {
         fastBeta = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
         fastK = 1.0 - fastBeta;
         if fastBeta < 0.5 {
+            guard_arm!();
             fastBeta = 1.0 - fastK;
         }
         slowBeta = ((optInSlowPeriod - 1) as f64) / ((optInSlowPeriod + 1) as f64);
         slowK = 1.0 - slowBeta;
         if slowBeta < 0.5 {
+            guard_arm!();
             slowBeta = 1.0 - slowK;
         }
         // Rolling extrema, van Herk / Gil-Werman: the window ending in slot j is
@@ -368,15 +364,18 @@ impl Core {
                 prevFast += inReal[{ let _v = fastToday; fastToday += 1; _v }];
             }
             prevFast = prevFast / (optInFastPeriod as f64);
+            carry!(let prevSlow_c = prevSlow);
             while today < fastToday {
                 tempReal = inReal[{ let _v = today; today += 1; _v }];
-                prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+                prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             }
         }
+        carry!(let prevFast_c = prevFast);
+        carry!(let prevSlow_c = prevSlow);
         while today <= lineStart {
             tempReal = inReal[{ let _v = today; today += 1; _v }];
-            prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-            prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+            prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+            prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
         }
         // A zero range holds the previous fraction (0.0 before any), and the test
         // is exact: in a sustained trend PF saturates at 100 and the second
@@ -397,10 +396,12 @@ impl Core {
         nLine = 1;
         // Warm-up, through startIdx inclusive. Each stage starts once its
         // window is full, and each smoother is seeded on its first input.
+        carry!(let prevFast_c = prevFast);
+        carry!(let prevSlow_c = prevSlow);
         while today <= startIdx {
             tempReal = inReal[today];
-            prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-            prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+            prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+            prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             lineValue = prevFast - prevSlow;
             nLine = nLine + 1;
             lineRing[lineRing_Idx] = lineValue;
@@ -512,10 +513,12 @@ impl Core {
         }
         outReal[0] = pff;
         outIdx = 1;
+        carry!(let prevFast_c = prevFast);
+        carry!(let prevSlow_c = prevSlow);
         while today <= endIdx {
             tempReal = inReal[today];
-            prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-            prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+            prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+            prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             lineValue = prevFast - prevSlow;
             lineRing[lineRing_Idx] = lineValue;
             if lineRing_Idx == 0 {
@@ -749,7 +752,6 @@ pub struct StcStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct StcStreamState {
     scalars: StcStreamScalars,
     cb_lineRing: Vec<f64>,
@@ -761,7 +763,6 @@ struct StcStreamState {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct StcStreamScalars {
     prevFast: f64,
     prevSlow: f64,
@@ -785,11 +786,6 @@ struct StcStreamScalars {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn stc_step_impl(sp: &mut StcStreamScalars, cb_lineRing: &mut [f64], cb_lineSufHi: &mut [f64], cb_lineSufLo: &mut [f64], cb_pfRing: &mut [f64], cb_pfSufHi: &mut [f64], cb_pfSufLo: &mut [f64], inReal: f64, outReal: &mut f64) {
         let mut tempReal: f64 = 0.0_f64;
@@ -1005,11 +1001,13 @@ impl Core {
         fastBeta = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
         fastK = 1.0 - fastBeta;
         if fastBeta < 0.5 {
+            guard_arm!();
             fastBeta = 1.0 - fastK;
         }
         slowBeta = ((optInSlowPeriod - 1) as f64) / ((optInSlowPeriod + 1) as f64);
         slowK = 1.0 - slowBeta;
         if slowBeta < 0.5 {
+            guard_arm!();
             slowBeta = 1.0 - slowK;
         }
         // Rolling extrema, van Herk / Gil-Werman: the window ending in slot j is
@@ -1068,15 +1066,18 @@ impl Core {
                 prevFast += inReal[{ let _v = fastToday; fastToday += 1; _v }];
             }
             prevFast = prevFast / (optInFastPeriod as f64);
+            carry!(let prevSlow_c = prevSlow);
             while today < fastToday {
                 tempReal = inReal[{ let _v = today; today += 1; _v }];
-                prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+                prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             }
         }
+        carry!(let prevFast_c = prevFast);
+        carry!(let prevSlow_c = prevSlow);
         while today <= lineStart {
             tempReal = inReal[{ let _v = today; today += 1; _v }];
-            prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-            prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+            prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+            prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
         }
         // A zero range holds the previous fraction (0.0 before any), and the test
         // is exact: in a sustained trend PF saturates at 100 and the second
@@ -1097,10 +1098,12 @@ impl Core {
         nLine = 1;
         // Warm-up, through startIdx inclusive. Each stage starts once its
         // window is full, and each smoother is seeded on its first input.
+        carry!(let prevFast_c = prevFast);
+        carry!(let prevSlow_c = prevSlow);
         while today <= startIdx {
             tempReal = inReal[today];
-            prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-            prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+            prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+            prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             lineValue = prevFast - prevSlow;
             nLine = nLine + 1;
             lineRing[lineRing_Idx] = lineValue;
@@ -1200,10 +1203,12 @@ impl Core {
         }
         outReal[0] = pff;
         outIdx = 1;
+        carry!(let prevFast_c = prevFast);
+        carry!(let prevSlow_c = prevSlow);
         while today <= endIdx {
             tempReal = inReal[today];
-            prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-            prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+            prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+            prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             lineValue = prevFast - prevSlow;
             lineRing[lineRing_Idx] = lineValue;
             if lineRing_Idx == 0 {
@@ -1449,11 +1454,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl StcStream {
     /// Commit one closed bar.
     ///

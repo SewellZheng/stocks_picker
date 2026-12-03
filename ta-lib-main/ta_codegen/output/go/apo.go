@@ -37,15 +37,19 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) apoLookback(optInFastPeriod, optInSlowPeriod, optInMAType int32) int32 {
 	if optInFastPeriod == IntegerDefault {
 		optInFastPeriod = 12
-	} else if optInFastPeriod < 2 || optInFastPeriod > 100000 {
+	} else if optInFastPeriod < 2 || optInFastPeriod > 10000 {
 		return -1
 	}
 	if optInSlowPeriod == IntegerDefault {
 		optInSlowPeriod = 26
-	} else if optInSlowPeriod < 2 || optInSlowPeriod > 100000 {
+	} else if optInSlowPeriod < 2 || optInSlowPeriod > 10000 {
 		return -1
 	}
 	if optInMAType == IntegerDefault || optInMAType == int32(MATypeDEFAULT) {
@@ -70,12 +74,12 @@ func (c *Core) apoImpl(startIdx, endIdx int32, inReal []float64, optInFastPeriod
 	}
 	if optInFastPeriod == IntegerDefault {
 		optInFastPeriod = 12
-	} else if optInFastPeriod < 2 || optInFastPeriod > 100000 {
+	} else if optInFastPeriod < 2 || optInFastPeriod > 10000 {
 		return BadParam
 	}
 	if optInSlowPeriod == IntegerDefault {
 		optInSlowPeriod = 26
-	} else if optInSlowPeriod < 2 || optInSlowPeriod > 100000 {
+	} else if optInSlowPeriod < 2 || optInSlowPeriod > 10000 {
 		return BadParam
 	}
 	if optInMAType == IntegerDefault || optInMAType == int32(MATypeDEFAULT) {
@@ -346,9 +350,9 @@ func (c *Core) APODisplayShift(optInFastPeriod, optInSlowPeriod int, optInMAType
 //
 // Parameters:
 //   - optInFastPeriod: Period of the fast moving average. Default 12; range 2
-//     to 100000; IntegerDefault selects the default.
+//     to 10000; IntegerDefault selects the default.
 //   - optInSlowPeriod: Period of the slow moving average. Default 26; range 2
-//     to 100000; IntegerDefault selects the default.
+//     to 10000; IntegerDefault selects the default.
 //   - optInMAType: Moving-average type used for both MAs. Default MATypeEMA;
 //     MATypeDEFAULT selects the default.
 //
@@ -512,12 +516,12 @@ func (c *Core) apoOpenImpl(sp *APOStream, inReal []float64, startIdx, optInFastP
 	endIdx := historyLen - 1
 	if optInFastPeriod == IntegerDefault {
 		optInFastPeriod = 12
-	} else if optInFastPeriod < 2 || optInFastPeriod > 100000 {
+	} else if optInFastPeriod < 2 || optInFastPeriod > 10000 {
 		return BadParam
 	}
 	if optInSlowPeriod == IntegerDefault {
 		optInSlowPeriod = 26
-	} else if optInSlowPeriod < 2 || optInSlowPeriod > 100000 {
+	} else if optInSlowPeriod < 2 || optInSlowPeriod > 10000 {
 		return BadParam
 	}
 	if optInMAType == IntegerDefault || optInMAType == int32(MATypeDEFAULT) {

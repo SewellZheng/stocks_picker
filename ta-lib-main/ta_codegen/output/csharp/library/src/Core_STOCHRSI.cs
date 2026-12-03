@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -58,7 +56,6 @@ public partial class Core
     *  101103 PP   Initial creation of code.
     *  112603 MF   Add independent control to the RSI period.
     *  020605 AA   Fix #1117656. NULL pointer assignement.
-    *  112426 MF,CC A callee lookback that rejected its MA type is refused (#609).
     */
    /// <summary>
    /// Number of leading input bars <c>Stochrsi</c> consumes before it can
@@ -73,7 +70,7 @@ public partial class Core
    /// default).</param>
    /// <param name="optInFastK_Period">Lookback window for the RSI min/max stochastic (default 5; range
    /// 1..100000; <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInFastD_Period">Smoothing period for %D (default 3; range 1..100000; <c>int.MinValue</c>
+   /// <param name="optInFastD_Period">Smoothing period for %D (default 3; range 1..10000; <c>int.MinValue</c>
    /// selects the default).</param>
    /// <param name="optInFastD_MAType">MA type used to smooth %D (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA,
    /// 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
@@ -95,7 +92,7 @@ public partial class Core
       }
       if( optInFastD_Period == int.MinValue ) {
          optInFastD_Period = 3;
-      } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+      } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
          return -1;
       }
       if( (int)optInFastD_MAType == int.MinValue || optInFastD_MAType == MAType.DEFAULT ) {
@@ -103,16 +100,8 @@ public partial class Core
       } else if( (int)optInFastD_MAType < MATypes.Min || (int)optInFastD_MAType > MATypes.Max ) {
          return -1;
       }
-      int retValue = 0;
-      int stochfLookback = 0;
-      /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-       * range is narrower than this function's (SSF).
-       */
-      stochfLookback = StochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType);
-      if( stochfLookback < 0 ) {
-         return -1 ;
-      }
-      retValue = RsiLookback(optInTimePeriod) + stochfLookback;
+      int retValue;
+      retValue = RsiLookback(optInTimePeriod) + StochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType);
       return retValue ;
 
    }
@@ -127,7 +116,7 @@ public partial class Core
    /// default).</param>
    /// <param name="optInFastK_Period">Lookback window for the RSI min/max stochastic (default 5; range
    /// 1..100000; <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInFastD_Period">Smoothing period for %D (default 3; range 1..100000; <c>int.MinValue</c>
+   /// <param name="optInFastD_Period">Smoothing period for %D (default 3; range 1..10000; <c>int.MinValue</c>
    /// selects the default).</param>
    /// <param name="optInFastD_MAType">MA type used to smooth %D (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA,
    /// 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
@@ -163,11 +152,9 @@ public partial class Core
       outNBElement = 0;
       Span<double> tempRSIBuffer;
       RetCode retCode;
-      int lookbackTotal = 0;
-      int lookbackSTOCHF = 0;
-      int tempArraySize = 0;
-      int outBegIdx1 = 0;
-      int outBegIdx2 = 0;
+      int lookbackTotal;
+      int lookbackSTOCHF;
+      int tempArraySize;
       int outNbElement1 = 0;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
@@ -187,7 +174,7 @@ public partial class Core
       }
       if( optInFastD_Period == int.MinValue ) {
          optInFastD_Period = 3;
-      } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+      } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInFastD_MAType == int.MinValue || optInFastD_MAType == MAType.DEFAULT ) {
@@ -226,13 +213,10 @@ public partial class Core
        * the unsmoothed stoch RSI. If you do not care about the smoothing of
        * the StochRSI, just leave optInFastD_Period to 1 and ignore outFastD.
        */
-      /* Adjust startIdx to account for the lookback period. */
-      lookbackSTOCHF = StochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType);
-      if( lookbackSTOCHF < 0 ) {
-         return RetCode.BadParam ;
-      }
       outBegIdx = 0;
       outNBElement = 0;
+      /* Adjust startIdx to account for the lookback period. */
+      lookbackSTOCHF = StochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType);
       lookbackTotal = RsiLookback(optInTimePeriod) + lookbackSTOCHF;
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
@@ -248,7 +232,6 @@ public partial class Core
       _rent_tempRSIBuffer = System.Buffers.ArrayPool<double>.Shared.Rent((int)(tempArraySize * 1));
       tempRSIBuffer = _rent_tempRSIBuffer.AsSpan(0, (int)(tempArraySize * 1));
       OutRange _xr0 = Rsi(startIdx - lookbackSTOCHF, endIdx, inReal, optInTimePeriod, tempRSIBuffer);
-      outBegIdx1 = _xr0.BegIdx;
       outNbElement1 = _xr0.Count;
       retCode = RetCode.Success;
       if( outNbElement1 == 0 ) {
@@ -258,11 +241,10 @@ public partial class Core
          return retCode ;
       }
       OutRange _xr1 = Stochf(0, tempArraySize - 1, tempRSIBuffer, tempRSIBuffer, tempRSIBuffer, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outFastK, outFastD);
-      outBegIdx2 = _xr1.BegIdx;
       outNBElement = _xr1.Count;
       retCode = RetCode.Success;
       ReturnScratch(ref _rent_tempRSIBuffer);
-      if( (int)outNBElement == 0 ) {
+      if( outNBElement == 0 ) {
          outBegIdx = 0;
          outNBElement = 0;
          return retCode ;
@@ -285,11 +267,9 @@ public partial class Core
       outNBElement = 0;
       Span<double> tempRSIBuffer;
       RetCode retCode;
-      int lookbackTotal = 0;
-      int lookbackSTOCHF = 0;
-      int tempArraySize = 0;
-      int outBegIdx1 = 0;
-      int outBegIdx2 = 0;
+      int lookbackTotal;
+      int lookbackSTOCHF;
+      int tempArraySize;
       int outNbElement1 = 0;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
@@ -309,7 +289,7 @@ public partial class Core
       }
       if( optInFastD_Period == int.MinValue ) {
          optInFastD_Period = 3;
-      } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+      } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInFastD_MAType == int.MinValue || optInFastD_MAType == MAType.DEFAULT ) {
@@ -324,12 +304,9 @@ public partial class Core
          return RetCode.BadParam ;
       }
       double[]? _rent_tempRSIBuffer = null;
-      lookbackSTOCHF = StochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType);
-      if( lookbackSTOCHF < 0 ) {
-         return RetCode.BadParam ;
-      }
       outBegIdx = 0;
       outNBElement = 0;
+      lookbackSTOCHF = StochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType);
       lookbackTotal = RsiLookback(optInTimePeriod) + lookbackSTOCHF;
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
@@ -344,7 +321,6 @@ public partial class Core
       _rent_tempRSIBuffer = System.Buffers.ArrayPool<double>.Shared.Rent((int)(tempArraySize * 1));
       tempRSIBuffer = _rent_tempRSIBuffer.AsSpan(0, (int)(tempArraySize * 1));
       OutRange _xr0 = Rsi(startIdx - lookbackSTOCHF, endIdx, inReal, optInTimePeriod, tempRSIBuffer);
-      outBegIdx1 = _xr0.BegIdx;
       outNbElement1 = _xr0.Count;
       retCode = RetCode.Success;
       if( outNbElement1 == 0 ) {
@@ -354,11 +330,10 @@ public partial class Core
          return retCode ;
       }
       OutRange _xr1 = Stochf(0, tempArraySize - 1, tempRSIBuffer, tempRSIBuffer, tempRSIBuffer, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outFastK, outFastD);
-      outBegIdx2 = _xr1.BegIdx;
       outNBElement = _xr1.Count;
       retCode = RetCode.Success;
       ReturnScratch(ref _rent_tempRSIBuffer);
-      if( (int)outNBElement == 0 ) {
+      if( outNBElement == 0 ) {
          outBegIdx = 0;
          outNBElement = 0;
          return retCode ;
@@ -400,7 +375,7 @@ public partial class Core
    /// default).</param>
    /// <param name="optInFastK_Period">Lookback window for the RSI min/max stochastic (default 5; range
    /// 1..100000; <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInFastD_Period">Smoothing period for %D (default 3; range 1..100000; <c>int.MinValue</c>
+   /// <param name="optInFastD_Period">Smoothing period for %D (default 3; range 1..10000; <c>int.MinValue</c>
    /// selects the default).</param>
    /// <param name="optInFastD_MAType">MA type used to smooth %D (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA,
    /// 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
@@ -504,7 +479,7 @@ public partial class Core
    /// default).</param>
    /// <param name="optInFastK_Period">Lookback window for the RSI min/max stochastic (default 5; range
    /// 1..100000; <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInFastD_Period">Smoothing period for %D (default 3; range 1..100000; <c>int.MinValue</c>
+   /// <param name="optInFastD_Period">Smoothing period for %D (default 3; range 1..10000; <c>int.MinValue</c>
    /// selects the default).</param>
    /// <param name="optInFastD_MAType">MA type used to smooth %D (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA,
    /// 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
@@ -759,10 +734,9 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       Span<double> tempRSIBuffer;
-      RetCode retCode;
-      int lookbackTotal = 0;
-      int lookbackSTOCHF = 0;
-      int tempArraySize = 0;
+      int lookbackTotal;
+      int lookbackSTOCHF;
+      int tempArraySize;
       int outBegIdx1 = 0;
       int outBegIdx2 = 0;
       int outNbElement1 = 0;
@@ -783,7 +757,7 @@ public partial class Core
       }
       if( optInFastD_Period == int.MinValue ) {
          optInFastD_Period = 3;
-      } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+      } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInFastD_MAType == int.MinValue || optInFastD_MAType == MAType.DEFAULT ) {
@@ -825,13 +799,10 @@ public partial class Core
        * the unsmoothed stoch RSI. If you do not care about the smoothing of
        * the StochRSI, just leave optInFastD_Period to 1 and ignore outFastD.
        */
-      /* Adjust startIdx to account for the lookback period. */
-      lookbackSTOCHF = StochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType);
-      if( lookbackSTOCHF < 0 ) {
-         return RetCode.BadParam ;
-      }
       outBegIdx = 0;
       outNBElement = 0;
+      /* Adjust startIdx to account for the lookback period. */
+      lookbackSTOCHF = StochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType);
       lookbackTotal = RsiLookback(optInTimePeriod) + lookbackSTOCHF;
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
@@ -848,7 +819,6 @@ public partial class Core
       /* Sub-stream 0: rsi over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       RsiStream sub0 = RsiOpenAndFillInternal(inReal, startIdx - lookbackSTOCHF, optInTimePeriod, out outBegIdx1, out outNbElement1, tempRSIBuffer);
-      retCode = RetCode.Success;
       if( outNbElement1 == 0 ) {
          outBegIdx = 0;
          outNBElement = 0;
@@ -860,8 +830,7 @@ public partial class Core
       double[] subSrc1_0 = new double[subLen1];
       tempRSIBuffer.Slice(0, subLen1).CopyTo(subSrc1_0);
       StochfStream sub1 = StochfOpenAndFillInternal(subSrc1_0, subSrc1_0, subSrc1_0, 0, optInFastK_Period, optInFastD_Period, optInFastD_MAType, out outBegIdx2, out outNBElement, sc_outFastK, sc_outFastD);
-      retCode = RetCode.Success;
-      if( (int)outNBElement == 0 ) {
+      if( outNBElement == 0 ) {
          outBegIdx = 0;
          outNBElement = 0;
          return RetCode.InsufficientHistory ;

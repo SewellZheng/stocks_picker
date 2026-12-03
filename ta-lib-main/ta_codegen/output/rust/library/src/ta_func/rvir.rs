@@ -56,12 +56,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::rvir`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -203,11 +197,14 @@ impl Core {
         // other. Scaling by one half is exact, so the spelling of the average is
         // not a variant: 0.5*(a+b) is one rounding of a+b, as are (a+b)/2 and
         // 0.5*a + 0.5*b.
-        // for( i = 0; i < (*outNBElement); i += 1 )
         i = 0;
-        while i < *outNBElement {
-            outReal[i] = (0.5 * (tempHigh[i] + outReal[i])) as f64;
-            i += 1;
+        if i < *outNBElement {
+            let _wn: usize = *outNBElement - i;
+            let _w0 = &mut outReal[i..][.._wn];
+            let _w1 = &tempHigh[i..][.._wn];
+            for _wk in 0.._wn {
+                _w0[_wk] = (0.5 * (_w1[_wk] + _w0[_wk])) as f64;
+            }
         }
         return RetCode::Success;
     }
@@ -353,18 +350,12 @@ pub struct RvirStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct RvirStreamState {
     sub0: RviStream,
     sub1: RviStream,
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn rvir_step_impl(sp: &mut RvirStreamState, inHigh: f64, inLow: f64, outReal: &mut f64) -> Result<(), RetCode> {
         let mut cur_tempHigh: f64 = 0.0_f64;
@@ -594,11 +585,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl RvirStream {
     /// Commit one closed bar.
     ///

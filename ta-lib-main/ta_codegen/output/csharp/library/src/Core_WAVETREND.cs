@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -140,35 +138,35 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double k1 = 0;
-      double beta1 = 0;
-      double k2 = 0;
-      double beta2 = 0;
-      double ap = 0;
-      double esa = 0;
-      double dev = 0;
-      double d = 0;
-      double ci = 0;
-      double wt1 = 0;
-      double prevAp = 0;
-      double prevEsa = 0;
-      double num = 0;
-      double scaledDev = 0;
-      double sumEsa = 0;
-      double sumD = 0;
-      double sumCi = 0;
-      double sumSignal = 0;
-      int lookbackTotal = 0;
-      int lookbackChannel = 0;
-      int lookbackAverage = 0;
-      int today = 0;
-      int outIdx = 0;
-      int nAp = 0;
-      int nDev = 0;
-      int nCi = 0;
+      double k1;
+      double beta1;
+      double k2;
+      double beta2;
+      double ap;
+      double esa;
+      double dev;
+      double d;
+      double ci;
+      double wt1;
+      double prevAp;
+      double prevEsa;
+      double num;
+      double scaledDev;
+      double sumEsa;
+      double sumD;
+      double sumCi;
+      double sumSignal;
+      int lookbackTotal;
+      int lookbackChannel;
+      int lookbackAverage;
+      int today;
+      int outIdx;
+      int nAp;
+      int nDev;
+      int nCi;
       double[] wtBuffer;
       int wtBuffer_Idx = 0;
-      int maxIdx_wtBuffer = (32)-1;
+      int maxIdx_wtBuffer;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -460,35 +458,35 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double k1 = 0;
-      double beta1 = 0;
-      double k2 = 0;
-      double beta2 = 0;
-      double ap = 0;
-      double esa = 0;
-      double dev = 0;
-      double d = 0;
-      double ci = 0;
-      double wt1 = 0;
-      double prevAp = 0;
-      double prevEsa = 0;
-      double num = 0;
-      double scaledDev = 0;
-      double sumEsa = 0;
-      double sumD = 0;
-      double sumCi = 0;
-      double sumSignal = 0;
-      int lookbackTotal = 0;
-      int lookbackChannel = 0;
-      int lookbackAverage = 0;
-      int today = 0;
-      int outIdx = 0;
-      int nAp = 0;
-      int nDev = 0;
-      int nCi = 0;
+      double k1;
+      double beta1;
+      double k2;
+      double beta2;
+      double ap;
+      double esa;
+      double dev;
+      double d;
+      double ci;
+      double wt1;
+      double prevAp;
+      double prevEsa;
+      double num;
+      double scaledDev;
+      double sumEsa;
+      double sumD;
+      double sumCi;
+      double sumSignal;
+      int lookbackTotal;
+      int lookbackChannel;
+      int lookbackAverage;
+      int today;
+      int outIdx;
+      int nAp;
+      int nDev;
+      int nCi;
       double[] wtBuffer;
       int wtBuffer_Idx = 0;
-      int maxIdx_wtBuffer = (32)-1;
+      int maxIdx_wtBuffer;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -959,7 +957,6 @@ public partial class Core
       internal double sumSignal;
       internal int wtBuffer_Idx;
       internal int maxIdx_wtBuffer;
-      internal int cbSize_wtBuffer;
       internal double[] cb_wtBuffer = [];
       internal double cur_outWT1;
       internal double cur_outWT2;
@@ -1019,7 +1016,6 @@ public partial class Core
          this.sumSignal = other.sumSignal;
          this.wtBuffer_Idx = other.wtBuffer_Idx;
          this.maxIdx_wtBuffer = other.maxIdx_wtBuffer;
-         this.cbSize_wtBuffer = other.cbSize_wtBuffer;
          this.cb_wtBuffer = new double[other.cb_wtBuffer.Length];
          Array.Copy( other.cb_wtBuffer, this.cb_wtBuffer, other.cb_wtBuffer.Length );
          this.cur_outWT1 = other.cur_outWT1;
@@ -1076,13 +1072,13 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("WAVETREND", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
          WavetrendStream sp = this;
-         double ap = 0.0;
-         double dev = 0.0;
-         double ci = 0.0;
-         double num = 0.0;
-         double scaledDev = 0.0;
-         double cur_outWT1 = 0.0;
-         double cur_outWT2 = 0.0;
+         double ap;
+         double dev;
+         double ci;
+         double num;
+         double scaledDev;
+         double cur_outWT1;
+         double cur_outWT2;
          double d = sp.d;
          double esa = sp.esa;
          double sumSignal = sp.sumSignal;
@@ -1127,11 +1123,11 @@ public partial class Core
 
    private void WavetrendStepImpl( WavetrendStream sp, double inHigh, double inLow, double inClose )
    {
-      double ap = 0.0;
-      double dev = 0.0;
-      double ci = 0.0;
-      double num = 0.0;
-      double scaledDev = 0.0;
+      double ap;
+      double dev;
+      double ci;
+      double num;
+      double scaledDev;
       ap = (inHigh + inLow + inClose) / 3.0;
       sp.esa = Math.FusedMultiplyAdd(sp.beta1, sp.esa, sp.k1 * ap);
       num = ap - sp.esa;
@@ -1164,35 +1160,35 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double k1 = 0;
-      double beta1 = 0;
-      double k2 = 0;
-      double beta2 = 0;
+      double k1;
+      double beta1;
+      double k2;
+      double beta2;
       double ap = 0;
-      double esa = 0;
+      double esa;
       double dev = 0;
-      double d = 0;
-      double ci = 0;
-      double wt1 = 0;
-      double prevAp = 0;
-      double prevEsa = 0;
+      double d;
+      double ci;
+      double wt1;
+      double prevAp;
+      double prevEsa;
       double num = 0;
       double scaledDev = 0;
-      double sumEsa = 0;
-      double sumD = 0;
-      double sumCi = 0;
-      double sumSignal = 0;
-      int lookbackTotal = 0;
-      int lookbackChannel = 0;
-      int lookbackAverage = 0;
-      int today = 0;
-      int outIdx = 0;
-      int nAp = 0;
+      double sumEsa;
+      double sumD;
+      double sumCi;
+      double sumSignal;
+      int lookbackTotal;
+      int lookbackChannel;
+      int lookbackAverage;
+      int today;
+      int outIdx;
+      int nAp;
       int nDev = 0;
       int nCi = 0;
       double[] wtBuffer = [];
       int wtBuffer_Idx = 0;
-      int maxIdx_wtBuffer = (32)-1;
+      int maxIdx_wtBuffer = 0;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -1488,7 +1484,6 @@ public partial class Core
       sp.sumSignal = sumSignal;
       sp.wtBuffer_Idx = wtBuffer_Idx;
       sp.maxIdx_wtBuffer = maxIdx_wtBuffer;
-      sp.cbSize_wtBuffer = capCb_wtBuffer;
       sp.cb_wtBuffer = wtBuffer;
       sp.cur_outWT1 = outWT1[(outNBElement - 1) * outStride];
       sp.cur_outWT2 = outWT2[(outNBElement - 1) * outStride];

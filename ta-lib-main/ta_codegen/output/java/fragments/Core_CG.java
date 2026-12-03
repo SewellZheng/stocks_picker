@@ -64,57 +64,57 @@
                    MInteger outNBElement,
                    double outReal[] )
    {
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int trailingIdx = 0;
-      int j = 0;
-      int k = 0;
-      int limbs = 0;
-      int fits = 0;
-      int maxAt = 0;
-      int failAt = 0;
-      int stickyBars = 0;
-      int fit2Mid = 0;
-      int fit2Lo = 0;
-      int fit3Mid = 0;
-      double num = 0;
-      double den = 0;
-      double value = 0;
-      double periodDouble = 0;
-      double flatValue = 0;
-      double weightTotal = 0;
-      double width2 = 0;
-      double width3 = 0;
-      double ylim2 = 0;
-      double ylim3 = 0;
-      double head2 = 0;
-      double head3 = 0;
-      double scale = 0;
-      double width = 0;
-      double invWidth = 0;
-      double widthSq = 0;
-      double invWidthSq = 0;
-      double ylim = 0;
-      double maxAbs = 0;
-      double half = 0;
-      double scale2Mid = 0;
-      double scale2Lo = 0;
-      double scale3Mid = 0;
-      double scale3Lo = 0;
-      double x = 0;
-      double y = 0;
-      double a = 0;
-      double b = 0;
-      double c = 0;
-      double q = 0;
-      double t = 0;
-      double denA = 0;
-      double denB = 0;
-      double denC = 0;
-      double numA = 0;
-      double numB = 0;
-      double numC = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int trailingIdx;
+      int j;
+      int k;
+      int limbs;
+      int fits;
+      int maxAt;
+      int failAt;
+      int stickyBars;
+      int fit2Mid;
+      int fit2Lo;
+      int fit3Mid;
+      double num;
+      double den;
+      double value;
+      double periodDouble;
+      double flatValue;
+      double weightTotal;
+      double width2;
+      double width3;
+      double ylim2;
+      double ylim3;
+      double head2;
+      double head3;
+      double scale;
+      double width;
+      double invWidth;
+      double widthSq;
+      double invWidthSq;
+      double ylim;
+      double maxAbs;
+      double half;
+      double scale2Mid;
+      double scale2Lo;
+      double scale3Mid;
+      double scale3Lo;
+      double x;
+      double y;
+      double a;
+      double b;
+      double c;
+      double q;
+      double t;
+      double denA;
+      double denB;
+      double denC;
+      double numA;
+      double numB;
+      double numC;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -495,57 +495,57 @@
                    MInteger outNBElement,
                    double outReal[] )
    {
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int trailingIdx = 0;
-      int j = 0;
-      int k = 0;
-      int limbs = 0;
-      int fits = 0;
-      int maxAt = 0;
-      int failAt = 0;
-      int stickyBars = 0;
-      int fit2Mid = 0;
-      int fit2Lo = 0;
-      int fit3Mid = 0;
-      double num = 0;
-      double den = 0;
-      double value = 0;
-      double periodDouble = 0;
-      double flatValue = 0;
-      double weightTotal = 0;
-      double width2 = 0;
-      double width3 = 0;
-      double ylim2 = 0;
-      double ylim3 = 0;
-      double head2 = 0;
-      double head3 = 0;
-      double scale = 0;
-      double width = 0;
-      double invWidth = 0;
-      double widthSq = 0;
-      double invWidthSq = 0;
-      double ylim = 0;
-      double maxAbs = 0;
-      double half = 0;
-      double scale2Mid = 0;
-      double scale2Lo = 0;
-      double scale3Mid = 0;
-      double scale3Lo = 0;
-      double x = 0;
-      double y = 0;
-      double a = 0;
-      double b = 0;
-      double c = 0;
-      double q = 0;
-      double t = 0;
-      double denA = 0;
-      double denB = 0;
-      double denC = 0;
-      double numA = 0;
-      double numB = 0;
-      double numC = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int trailingIdx;
+      int j;
+      int k;
+      int limbs;
+      int fits;
+      int maxAt;
+      int failAt;
+      int stickyBars;
+      int fit2Mid;
+      int fit2Lo;
+      int fit3Mid;
+      double num;
+      double den;
+      double value;
+      double periodDouble;
+      double flatValue;
+      double weightTotal;
+      double width2;
+      double width3;
+      double ylim2;
+      double ylim3;
+      double head2;
+      double head3;
+      double scale;
+      double width;
+      double invWidth;
+      double widthSq;
+      double invWidthSq;
+      double ylim;
+      double maxAbs;
+      double half;
+      double scale2Mid;
+      double scale2Lo;
+      double scale3Mid;
+      double scale3Lo;
+      double x;
+      double y;
+      double a;
+      double b;
+      double c;
+      double q;
+      double t;
+      double denA;
+      double denB;
+      double denC;
+      double numA;
+      double numB;
+      double numC;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -1178,28 +1178,28 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("CG peek", "inReal");
          CgStream sp = this;
-         int j = 0;
-         int k = 0;
-         int fits = 0;
-         int maxAt = 0;
-         int failAt = 0;
-         int fit2Mid = 0;
-         int fit2Lo = 0;
-         int fit3Mid = 0;
-         double value = 0.0;
-         double maxAbs = 0.0;
-         double scale2Mid = 0.0;
-         double scale2Lo = 0.0;
-         double scale3Mid = 0.0;
-         double scale3Lo = 0.0;
-         double x = 0.0;
-         double y = 0.0;
-         double a = 0.0;
-         double b = 0.0;
-         double c = 0.0;
-         double q = 0.0;
-         double t = 0.0;
-         double cur_outReal = 0.0;
+         int j;
+         int k;
+         int fits;
+         int maxAt;
+         int failAt;
+         int fit2Mid;
+         int fit2Lo;
+         int fit3Mid;
+         double value;
+         double maxAbs;
+         double scale2Mid;
+         double scale2Lo;
+         double scale3Mid;
+         double scale3Lo;
+         double x;
+         double y;
+         double a;
+         double b;
+         double c;
+         double q;
+         double t;
+         double cur_outReal;
          double den = sp.den;
          double denA = sp.denA;
          double denB = sp.denB;
@@ -1217,8 +1217,13 @@
          double width = sp.width;
          double widthSq = sp.widthSq;
          double ylim = sp.ylim;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         int pkSlot0;
+         double pkVal0;
+         int pkIdx0;
+         int pkIdx1;
+         int pkIdx2;
+         int pkIdx3;
+         int pkIdx4;
          pkSlot0 = sp.winPos_j;
          pkVal0 = inReal;
          /* Between bars the sums hold the window less its oldest value. */
@@ -1269,7 +1274,8 @@
             num = 0.0;
             den = 0.0;
             for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
-               den += (((sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j) != pkSlot0) ? sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j] : pkVal0;
+               pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
+               den += (pkIdx0 != pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0;
                num += den;
             }
          } else if( fits == 0 ) {
@@ -1280,7 +1286,8 @@
             maxAt = 0;
             k = 0;
             for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
-               x = Math.abs((((sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j) != pkSlot0) ? sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j] : pkVal0);
+               pkIdx1 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
+               x = Math.abs((pkIdx1 != pkSlot0) ? sp.win_j_inReal[pkIdx1] : pkVal0);
                if( x >= maxAbs ) {
                   maxAbs = x;
                   maxAt = k;
@@ -1336,7 +1343,8 @@
             den = 0.0;
             k = 0;
             for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
-               x = (((sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j) != pkSlot0) ? sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j] : pkVal0;
+               pkIdx2 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
+               x = (pkIdx2 != pkSlot0) ? sp.win_j_inReal[pkIdx2] : pkVal0;
                den += x;
                num += den;
                y = Math.abs(x * scale2Mid);
@@ -1359,16 +1367,10 @@
             }
             limbs = 0;
             if( failAt >= 0 ) {
-               if( failAt < maxAt ) {
-                  stickyBars = failAt;
-               } else {
-                  stickyBars = maxAt;
-               }
             } else {
                if( fit2Mid == 1 || fit2Lo == 1 ) {
                   limbs = 2;
                   width = sp.width2;
-                  ylim = sp.ylim2;
                   if( fit2Mid == 1 ) {
                      scale = scale2Mid;
                   } else {
@@ -1377,7 +1379,6 @@
                } else {
                   limbs = 3;
                   width = sp.width3;
-                  ylim = sp.ylim3;
                   if( fit3Mid == 1 ) {
                      scale = scale3Mid;
                   } else {
@@ -1395,7 +1396,8 @@
                numC = 0.0;
                if( limbs == 2 ) {
                   for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
-                     y = ((((sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j) != pkSlot0) ? sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j] : pkVal0) * scale;
+                     pkIdx3 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
+                     y = ((pkIdx3 != pkSlot0) ? sp.win_j_inReal[pkIdx3] : pkVal0) * scale;
                      t = y * invWidth;
                      a = t + 6.755399441055744e15 - 6.755399441055744e15;
                      t = a * width;
@@ -1407,7 +1409,8 @@
                   }
                } else {
                   for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
-                     y = ((((sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j) != pkSlot0) ? sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j] : pkVal0) * scale;
+                     pkIdx4 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
+                     y = ((pkIdx4 != pkSlot0) ? sp.win_j_inReal[pkIdx4] : pkVal0) * scale;
                      t = y * invWidthSq;
                      a = t + 6.755399441055744e15 - 6.755399441055744e15;
                      t = a * widthSq;
@@ -1534,29 +1537,29 @@
    }
    private void cgStepImpl( CgStream sp, double inReal )
    {
-      int j = 0;
-      int k = 0;
-      int fits = 0;
-      int maxAt = 0;
-      int failAt = 0;
-      int fit2Mid = 0;
-      int fit2Lo = 0;
-      int fit3Mid = 0;
-      double value = 0.0;
-      double maxAbs = 0.0;
-      double scale2Mid = 0.0;
-      double scale2Lo = 0.0;
-      double scale3Mid = 0.0;
-      double scale3Lo = 0.0;
-      double x = 0.0;
-      double y = 0.0;
-      double a = 0.0;
-      double b = 0.0;
-      double c = 0.0;
-      double q = 0.0;
-      double t = 0.0;
-      int ringPosL_trailingIdx = 0;
-      int ringCapL_trailingIdx = 0;
+      int j;
+      int k;
+      int fits;
+      int maxAt;
+      int failAt;
+      int fit2Mid;
+      int fit2Lo;
+      int fit3Mid;
+      double value;
+      double maxAbs;
+      double scale2Mid;
+      double scale2Lo;
+      double scale3Mid;
+      double scale3Lo;
+      double x;
+      double y;
+      double a;
+      double b;
+      double c;
+      double q;
+      double t;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
       sp.win_j_inReal[sp.winPos_j] = inReal;
       /* Between bars the sums hold the window less its oldest value. */
       fits = 0;
@@ -1853,40 +1856,40 @@
    }
    private RetCode cgOpenImpl( CgStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int trailingIdx = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int trailingIdx;
       int j = 0;
       int k = 0;
-      int limbs = 0;
+      int limbs;
       int fits = 0;
       int maxAt = 0;
       int failAt = 0;
-      int stickyBars = 0;
+      int stickyBars;
       int fit2Mid = 0;
       int fit2Lo = 0;
       int fit3Mid = 0;
-      double num = 0;
-      double den = 0;
+      double num;
+      double den;
       double value = 0;
-      double periodDouble = 0;
-      double flatValue = 0;
-      double weightTotal = 0;
-      double width2 = 0;
-      double width3 = 0;
-      double ylim2 = 0;
-      double ylim3 = 0;
-      double head2 = 0;
-      double head3 = 0;
-      double scale = 0;
-      double width = 0;
-      double invWidth = 0;
-      double widthSq = 0;
-      double invWidthSq = 0;
-      double ylim = 0;
+      double periodDouble;
+      double flatValue;
+      double weightTotal;
+      double width2;
+      double width3;
+      double ylim2;
+      double ylim3;
+      double head2;
+      double head3;
+      double scale;
+      double width;
+      double invWidth;
+      double widthSq;
+      double invWidthSq;
+      double ylim;
       double maxAbs = 0;
-      double half = 0;
+      double half;
       double scale2Mid = 0;
       double scale2Lo = 0;
       double scale3Mid = 0;
@@ -1898,12 +1901,12 @@
       double c = 0;
       double q = 0;
       double t = 0;
-      double denA = 0;
-      double denB = 0;
-      double denC = 0;
-      double numA = 0;
-      double numB = 0;
-      double numC = 0;
+      double denA;
+      double denB;
+      double denC;
+      double numA;
+      double numB;
+      double numC;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -2395,7 +2398,7 @@
       requireHistory("CG openAndFill", inReal.length);
       int guardOutLen = openFillCount("CG openAndFill", inReal.length, cgLookback(optInTimePeriod));
       requireLength("CG openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("CG openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

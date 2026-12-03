@@ -57,12 +57,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::ce`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -311,6 +305,7 @@ impl Core {
         // from the lookback rather than naming the setting keeps the two from
         // disagreeing.
         i = lookbackTotal - (optInTimePeriod as usize);
+        carry!(let prevATR_c = prevATR);
         if i != 0 {
             let _wn: usize = i;
             let _w0 = &inClose[today - 1..][.._wn];
@@ -326,7 +321,7 @@ impl Core {
                 greatest = c_max(val2, greatest);
                 val3 = (tempCY - tempLT).abs();
                 greatest = c_max(val3, greatest);
-                prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+                prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
                 today += 1;
             }
         }
@@ -363,6 +358,7 @@ impl Core {
         outRealLong[0] = highest - band;
         outRealShort[0] = lowest + band;
         outIdx = 1;
+        carry!(let prevATR_c = prevATR);
         while today <= endIdx {
             tempLT = inLow[today];
             tempHT = inHigh[today];
@@ -373,7 +369,7 @@ impl Core {
             greatest = c_max(val2, greatest);
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
-            prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
             // Keep this shape: the prefix extreme selected in a local, the
             // block-start override after it, one store. A store made only when the
             // bar sets a new extreme, or the override ahead of the select, compiles
@@ -598,7 +594,6 @@ pub struct CeStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct CeStreamState {
     scalars: CeStreamScalars,
     cb_hhBuf: Vec<f64>,
@@ -606,7 +601,6 @@ struct CeStreamState {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct CeStreamScalars {
     optInMultiplier: f64,
     lastP: usize,
@@ -622,11 +616,6 @@ struct CeStreamScalars {
     cur_outRealShort: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn ce_step_impl(sp: &mut CeStreamScalars, cb_hhBuf: &mut [f64], cb_llBuf: &mut [f64], inHigh: f64, inLow: f64, inClose: f64, outRealLong: &mut f64, outRealShort: &mut f64) {
         let mut ip: usize = 0_usize;
@@ -840,6 +829,7 @@ impl Core {
         // from the lookback rather than naming the setting keeps the two from
         // disagreeing.
         i = lookbackTotal - (optInTimePeriod as usize);
+        carry!(let prevATR_c = prevATR);
         while i != 0 {
             tempLT = inLow[today];
             tempHT = inHigh[today];
@@ -850,7 +840,7 @@ impl Core {
             greatest = c_max(val2, greatest);
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
-            prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
             today += 1;
             i -= 1;
         }
@@ -880,6 +870,7 @@ impl Core {
         outRealLong[0] = highest - band;
         outRealShort[0] = lowest + band;
         outIdx = 1;
+        carry!(let prevATR_c = prevATR);
         while today <= endIdx {
             tempLT = inLow[today];
             tempHT = inHigh[today];
@@ -890,7 +881,7 @@ impl Core {
             greatest = c_max(val2, greatest);
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
-            prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
             // Keep this shape: the prefix extreme selected in a local, the
             // block-start override after it, one store. A store made only when the
             // bar sets a new extreme, or the override ahead of the select, compiles
@@ -1097,11 +1088,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl CeStream {
     /// Commit one closed bar.
     ///

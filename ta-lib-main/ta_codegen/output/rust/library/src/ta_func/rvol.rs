@@ -60,12 +60,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::rvol`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -201,7 +195,7 @@ impl Core {
             liveIn = if todayVolume.abs() <= 0.0 { 0 } else { 1 };
             nullRun = nullRun + 1 & liveIn.wrapping_sub(1);
             if nullRun >= (optInTimePeriod as usize) {
-                cold_arm();
+                unlikely_arm();
                 periodTotal = 0.0;
             }
         }
@@ -339,7 +333,6 @@ pub struct RvolStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct RvolStreamState {
     optInTimePeriod: i32,
     periodTotal: f64,
@@ -350,11 +343,6 @@ struct RvolStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn rvol_step_impl(sp: &mut RvolStreamState, inVolume: f64, outReal: &mut f64) {
         let mut baseline: f64 = 0.0_f64;
@@ -378,7 +366,7 @@ impl Core {
         liveIn = if todayVolume.abs() <= 0.0 { 0 } else { 1 };
         sp.nullRun = sp.nullRun + 1 & liveIn.wrapping_sub(1);
         if sp.nullRun >= (sp.optInTimePeriod as usize) {
-            cold_arm();
+            unlikely_arm();
             sp.periodTotal = 0.0;
         }
         sp.cur_outReal = *outReal;
@@ -471,7 +459,7 @@ impl Core {
             liveIn = if todayVolume.abs() <= 0.0 { 0 } else { 1 };
             nullRun = nullRun + 1 & liveIn.wrapping_sub(1);
             if nullRun >= (optInTimePeriod as usize) {
-                cold_arm();
+                unlikely_arm();
                 periodTotal = 0.0;
             }
         }
@@ -600,11 +588,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl RvolStream {
     /// Commit one closed bar.
     ///

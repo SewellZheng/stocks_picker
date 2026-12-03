@@ -79,25 +79,25 @@
                            MInteger outNBElement,
                            double outReal[] )
    {
-      double newValue = 0;
-      double oldValue = 0;
-      double result = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int j = 0;
-      int pos = 0;
-      int nbSorted = 0;
-      int rank = 0;
-      int lo = 0;
-      int hi = 0;
-      int mid = 0;
+      double newValue;
+      double oldValue;
+      double result;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int j;
+      int pos;
+      int nbSorted;
+      int rank;
+      int lo;
+      int hi;
+      int mid;
       double[] ring;
       int ring_Idx = 0;
-      int maxIdx_ring = (100)-1;
+      int maxIdx_ring;
       double[] sorted;
       int sorted_Idx = 0;
-      int maxIdx_sorted = (100)-1;
+      int maxIdx_sorted;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -278,25 +278,25 @@
                            MInteger outNBElement,
                            double outReal[] )
    {
-      double newValue = 0;
-      double oldValue = 0;
-      double result = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int j = 0;
-      int pos = 0;
-      int nbSorted = 0;
-      int rank = 0;
-      int lo = 0;
-      int hi = 0;
-      int mid = 0;
+      double newValue;
+      double oldValue;
+      double result;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int j;
+      int pos;
+      int nbSorted;
+      int rank;
+      int lo;
+      int hi;
+      int mid;
       double[] ring;
       int ring_Idx = 0;
-      int maxIdx_ring = (100)-1;
+      int maxIdx_ring;
       double[] sorted;
       int sorted_Idx = 0;
-      int maxIdx_sorted = (100)-1;
+      int maxIdx_sorted;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -607,9 +607,7 @@
       private int maxIdx_ring;
       private int sorted_Idx;
       private int maxIdx_sorted;
-      private int cbSize_ring;
       private double[] cb_ring;
-      private int cbSize_sorted;
       private double[] cb_sorted;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -661,9 +659,7 @@
          this.maxIdx_ring = other.maxIdx_ring;
          this.sorted_Idx = other.sorted_Idx;
          this.maxIdx_sorted = other.maxIdx_sorted;
-         this.cbSize_ring = other.cbSize_ring;
          this.cb_ring = other.cb_ring.clone();
-         this.cbSize_sorted = other.cbSize_sorted;
          this.cb_sorted = other.cb_sorted.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -710,9 +706,9 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("PERCENTILE peek", "inReal");
          PercentileStream sp = this;
-         double newValue = 0.0;
-         double result = 0.0;
-         double cur_outReal = 0.0;
+         double newValue;
+         double result;
+         double cur_outReal;
          newValue = inReal;
          /* The full window is the retained values with newValue inserted after
           * its equals, so its rank-th value is newValue clamped to
@@ -759,14 +755,14 @@
    }
    private void percentileStepImpl( PercentileStream sp, double inReal )
    {
-      double newValue = 0.0;
-      double oldValue = 0.0;
-      double result = 0.0;
-      int j = 0;
-      int pos = 0;
-      int lo = 0;
-      int hi = 0;
-      int mid = 0;
+      double newValue;
+      double oldValue;
+      double result;
+      int j;
+      int pos;
+      int lo;
+      int hi;
+      int mid;
       newValue = inReal;
       /* The full window is the retained values with newValue inserted after
        * its equals, so its rank-th value is newValue clamped to
@@ -864,22 +860,22 @@
       double newValue = 0;
       double oldValue = 0;
       double result = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
+      int lookbackTotal;
+      int outIdx;
+      int i;
       int j = 0;
       int pos = 0;
-      int nbSorted = 0;
-      int rank = 0;
+      int nbSorted;
+      int rank;
       int lo = 0;
       int hi = 0;
       int mid = 0;
       double[] ring;
       int ring_Idx = 0;
-      int maxIdx_ring = (100)-1;
+      int maxIdx_ring = 0;
       double[] sorted;
       int sorted_Idx = 0;
-      int maxIdx_sorted = (100)-1;
+      int maxIdx_sorted = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -1070,9 +1066,7 @@
       sp.maxIdx_ring = maxIdx_ring;
       sp.sorted_Idx = sorted_Idx;
       sp.maxIdx_sorted = maxIdx_sorted;
-      sp.cbSize_ring = capCb_ring;
       sp.cb_ring = ring;
-      sp.cbSize_sorted = capCb_sorted;
       sp.cb_sorted = sorted;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
@@ -1144,7 +1138,7 @@
       requireHistory("PERCENTILE openAndFill", inReal.length);
       int guardOutLen = openFillCount("PERCENTILE openAndFill", inReal.length, percentileLookback(optInTimePeriod, optInPercentile));
       requireLength("PERCENTILE openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("PERCENTILE openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

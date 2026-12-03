@@ -108,7 +108,7 @@ fn test_java_sma_ring_stream_section() {
     assert!(!s.contains("\"TA_SMA open:"), "no C-namespaced prefix survives");
     // OpenAndFill: aliasing guard (Java is the one managed backend where
     // out == in compiles) and the batch output tail.
-    assert!(s.contains("(Object)outReal == (Object)inReal"));
+    assert!(s.contains("if( outReal == inReal ) {"));
     assert!(s.contains("public SmaStream smaOpenAndFill( double inReal[], int optInTimePeriod, double outReal[] )"));
     // The range rides on the handle instead of a pair of out-params, and it is
     // the whole produced range, not one call's fill (#241): seeded by EVERY
@@ -835,11 +835,11 @@ fn java_public_fill_keeps_the_aliasing_guards() {
     let end = s[at..].find("\n   }\n").map_or(s.len() - at, |e| e + 4);
     let body = &s[at..at + end];
     assert!(
-        body.contains("(Object)outRealUpperBand == (Object)inHigh"),
+        body.contains("outRealUpperBand == inHigh"),
         "output-vs-input guard survives on the public fill:\n{body}"
     );
     assert!(
-        body.contains("(Object)outRealUpperBand == (Object)outRealMiddleBand"),
+        body.contains("outRealUpperBand == outRealMiddleBand"),
         "output-vs-output guard survives on the public fill:\n{body}"
     );
     assert!(
@@ -854,7 +854,7 @@ fn java_public_fill_keeps_the_aliasing_guards() {
     ] {
         let sat = s.find(w).unwrap_or_else(|| panic!("missing {w}"));
         let sbody = &s[sat..sat + 900.min(s.len() - sat)];
-        assert!(!sbody.contains("(Object)"), "{why}, so {w} must not carry the guard:\n{sbody}");
+        assert!(!sbody.contains("outRealUpperBand == inHigh"), "{why}, so {w} must not carry the guard:\n{sbody}");
     }
 }
 
@@ -1127,6 +1127,9 @@ fn no_java_peek_copies_the_handle() {
             // A comment carries these operators too, so the write sweep reads
             // code lines only — as the allocation checks below already do.
             let code = l.starts_with("//") || l.starts_with("/*") || l.starts_with("*");
+            if let Some(n) = bare_decl(l).filter(|_| !code) {
+                locals.insert(n);
+            }
             let targets = if code { Vec::new() } else { write_targets(l) };
             for (t, declared) in targets {
                 if declared {
@@ -1299,4 +1302,14 @@ fn java_identity_fast_path_short_circuits_at_stride_zero() {
         s.contains("outReal[fillIdx] = inReal[fillLb + fillIdx];"),
         "fill arm indexes plainly"
     );
+}
+
+/// The name a bare `<type> <name>;` declaration introduces, a local with no
+/// value of its own.
+fn bare_decl(l: &str) -> Option<&str> {
+    let body = l.strip_suffix(';')?;
+    let mut words = body.split_whitespace();
+    let (ty, name) = (words.next()?, words.next()?);
+    let word = |w: &str| !w.is_empty() && w.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '[' || c == ']');
+    (words.next().is_none() && word(ty) && word(name) && !["return", "throw", "goto", "case", "else"].contains(&ty)).then_some(name)
 }

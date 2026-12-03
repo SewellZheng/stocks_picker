@@ -20,7 +20,7 @@
     * output.
     *
     * @param optInTimePeriod Periods of the moving average (default 20; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInPercentUp Percent of the moving average added to form the
     *        upper band (default 10; {@link Core#REAL_DEFAULT} selects the default).
     * @param optInPercentDn Percent of the moving average subtracted to form the
@@ -38,7 +38,7 @@
       }
       if( optInTimePeriod == Integer.MIN_VALUE ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
          return -1;
       }
       if( optInPercentUp == REAL_DEFAULT ) {
@@ -64,7 +64,7 @@
     * 0.
     *
     * @param optInTimePeriod Periods of the moving average (default 20; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInPercentUp Percent of the moving average added to form the
     *        upper band (default 10; {@link Core#REAL_DEFAULT} selects the default).
     * @param optInPercentDn Percent of the moving average subtracted to form the
@@ -101,10 +101,10 @@
                       double outRealLowerBand[] )
    {
       RetCode retCode;
-      int i = 0;
-      double upFactor = 0;
-      double dnFactor = 0;
-      double middle = 0;
+      int i;
+      double upFactor;
+      double dnFactor;
+      double middle;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -113,7 +113,7 @@
       }
       if( optInTimePeriod == Integer.MIN_VALUE ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInPercentUp == REAL_DEFAULT ) {
@@ -143,7 +143,7 @@
       retCode = RetCode.SUCCESS;
       upFactor = 1.0 + optInPercentUp / 100.0;
       dnFactor = 1.0 - optInPercentDn / 100.0;
-      for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+      for( i = 0; i < outNBElement.value; i += 1 ) {
          middle = outRealMiddleBand[i];
          outRealUpperBand[i] = middle * upFactor;
          outRealLowerBand[i] = middle * dnFactor;
@@ -164,10 +164,10 @@
                       double outRealLowerBand[] )
    {
       RetCode retCode;
-      int i = 0;
-      double upFactor = 0;
-      double dnFactor = 0;
-      double middle = 0;
+      int i;
+      double upFactor;
+      double dnFactor;
+      double middle;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -176,7 +176,7 @@
       }
       if( optInTimePeriod == Integer.MIN_VALUE ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInPercentUp == REAL_DEFAULT ) {
@@ -206,7 +206,7 @@
       retCode = RetCode.SUCCESS;
       upFactor = 1.0 + optInPercentUp / 100.0;
       dnFactor = 1.0 - optInPercentDn / 100.0;
-      for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+      for( i = 0; i < outNBElement.value; i += 1 ) {
          middle = outRealMiddleBand[i];
          outRealUpperBand[i] = middle * upFactor;
          outRealLowerBand[i] = middle * dnFactor;
@@ -238,7 +238,7 @@
     * @param endIdx Last bar of the requested range (inclusive).
     * @param inReal Input data series.
     * @param optInTimePeriod Periods of the moving average (default 20; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInPercentUp Percent of the moving average added to form the
     *        upper band (default 10; {@link Core#REAL_DEFAULT} selects the default).
     * @param optInPercentDn Percent of the moving average subtracted to form the
@@ -332,7 +332,7 @@
     * @param endIdx Last bar of the requested range (inclusive).
     * @param inReal Input data series.
     * @param optInTimePeriod Periods of the moving average (default 20; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInPercentUp Percent of the moving average added to form the
     *        upper band (default 10; {@link Core#REAL_DEFAULT} selects the default).
     * @param optInPercentDn Percent of the moving average subtracted to form the
@@ -616,9 +616,9 @@
    private RetCode maenvOpenImpl( MaenvStream sp, double inReal[], int startIdx, int optInTimePeriod, double optInPercentUp, double optInPercentDn, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[], int outStride )
    {
       RetCode retCode;
-      int i = 0;
-      double upFactor = 0;
-      double dnFactor = 0;
+      int i;
+      double upFactor;
+      double dnFactor;
       double middle = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
@@ -627,7 +627,7 @@
       }
       if( optInTimePeriod == Integer.MIN_VALUE ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInPercentUp == REAL_DEFAULT ) {
@@ -665,7 +665,7 @@
       retCode = RetCode.SUCCESS;
       upFactor = 1.0 + optInPercentUp / 100.0;
       dnFactor = 1.0 - optInPercentDn / 100.0;
-      for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+      for( i = 0; i < outNBElement.value; i += 1 ) {
          middle = sc_outRealMiddleBand[i];
          sc_outRealUpperBand[i] = middle * upFactor;
          sc_outRealLowerBand[i] = middle * dnFactor;
@@ -760,7 +760,7 @@
       requireLength("MAENV openAndFill", "outRealUpperBand", outRealUpperBand, guardOutLen);
       requireLength("MAENV openAndFill", "outRealMiddleBand", outRealMiddleBand, guardOutLen);
       requireLength("MAENV openAndFill", "outRealLowerBand", outRealLowerBand, guardOutLen);
-      if( (Object)outRealUpperBand == (Object)inReal || (Object)outRealMiddleBand == (Object)inReal || (Object)outRealLowerBand == (Object)inReal || (Object)outRealUpperBand == (Object)outRealMiddleBand || (Object)outRealUpperBand == (Object)outRealLowerBand || (Object)outRealMiddleBand == (Object)outRealLowerBand ) {
+      if( outRealUpperBand == inReal || outRealUpperBand == outRealMiddleBand || outRealUpperBand == outRealLowerBand || outRealMiddleBand == inReal || outRealMiddleBand == outRealLowerBand || outRealLowerBand == inReal ) {
          throw streamFailure("MAENV openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

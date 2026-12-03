@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) tsiLookback(optInFirstPeriod, optInSecondPeriod int32) int32 {
 	if optInFirstPeriod == IntegerDefault {
 		optInFirstPeriod = 25
@@ -416,7 +420,6 @@ func (sp *TSIStream) Peek(inReal float64) (float64, error) {
 	emaSecondNum := sp.emaSecondNum
 	prevClose := sp.prevClose
 	mom = inReal - prevClose
-	prevClose = inReal
 	absMom = math.Abs(mom)
 	emaFirstNum = math.FMA(sp.betaFirst, emaFirstNum, float64(sp.kFirst*mom))
 	emaFirstDen = math.FMA(sp.betaFirst, emaFirstDen, float64(sp.kFirst*absMom))

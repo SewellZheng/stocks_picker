@@ -58,7 +58,6 @@
  *  090626 MF,CC Fix #390. Divide by the range, scale after: the hoisted
  *               `(highest-lowest)/100.0` underflowed to 0.0 on a denormal
  *               range that the guard still called "not flat".
- *  112426 MF,CC A callee lookback that rejected its MA type is refused (#609).
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
@@ -94,7 +93,7 @@ export function stochLookbackPositional(optInFastK_Period: number, optInSlowK_Pe
   }
   if (optInSlowK_Period === Core.INTEGER_DEFAULT) {
     optInSlowK_Period = 3;
-  } else if (optInSlowK_Period < 1 || optInSlowK_Period > 100000) {
+  } else if (optInSlowK_Period < 1 || optInSlowK_Period > 10000) {
     return -1;
   }
   if (optInSlowK_MAType === Core.INTEGER_DEFAULT || optInSlowK_MAType === MAType.DEFAULT) {
@@ -104,7 +103,7 @@ export function stochLookbackPositional(optInFastK_Period: number, optInSlowK_Pe
   }
   if (optInSlowD_Period === Core.INTEGER_DEFAULT) {
     optInSlowD_Period = 3;
-  } else if (optInSlowD_Period < 1 || optInSlowD_Period > 100000) {
+  } else if (optInSlowD_Period < 1 || optInSlowD_Period > 10000) {
     return -1;
   }
   if (optInSlowD_MAType === Core.INTEGER_DEFAULT || optInSlowD_MAType === MAType.DEFAULT) {
@@ -113,22 +112,12 @@ export function stochLookbackPositional(optInFastK_Period: number, optInSlowK_Pe
     return -1;
   }
   let retValue = 0;
-  let maLookback = 0;
   /* Account for the initial data needed for Fast-K. */
   retValue = optInFastK_Period - 1;
-  /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-   * range is narrower than this function's (SSF).
-   */
-  maLookback = maLookbackPositional(optInSlowK_Period, (optInSlowK_MAType as MAType), core);
-  if (maLookback < 0) {
-    return -1;
-  }
-  retValue += maLookback;
-  maLookback = maLookbackPositional(optInSlowD_Period, (optInSlowD_MAType as MAType), core);
-  if (maLookback < 0) {
-    return -1;
-  }
-  retValue += maLookback;
+  /* Add the smoothing being done for %K slow */
+  retValue += maLookbackPositional(optInSlowK_Period, (optInSlowK_MAType as MAType), core);
+  /* Add the smoothing being done for %D slow. */
+  retValue += maLookbackPositional(optInSlowD_Period, (optInSlowD_MAType as MAType), core);
   return retValue;
 }
 
@@ -190,7 +179,7 @@ export function stochImpl(
   }
   if (optInSlowK_Period === Core.INTEGER_DEFAULT) {
     optInSlowK_Period = 3;
-  } else if (optInSlowK_Period < 1 || optInSlowK_Period > 100000) {
+  } else if (optInSlowK_Period < 1 || optInSlowK_Period > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInSlowK_MAType === Core.INTEGER_DEFAULT || optInSlowK_MAType === MAType.DEFAULT) {
@@ -200,7 +189,7 @@ export function stochImpl(
   }
   if (optInSlowD_Period === Core.INTEGER_DEFAULT) {
     optInSlowD_Period = 3;
-  } else if (optInSlowD_Period < 1 || optInSlowD_Period > 100000) {
+  } else if (optInSlowD_Period < 1 || optInSlowD_Period > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInSlowD_MAType === Core.INTEGER_DEFAULT || optInSlowD_MAType === MAType.DEFAULT) {
@@ -245,13 +234,7 @@ export function stochImpl(
   /* Identify the lookback needed. */
   lookbackK = optInFastK_Period - 1;
   lookbackKSlow = maLookbackPositional(optInSlowK_Period, (optInSlowK_MAType as MAType), core);
-  if (lookbackKSlow < 0) {
-    return RetCode.BAD_PARAM;
-  }
   lookbackDSlow = maLookbackPositional(optInSlowD_Period, (optInSlowD_MAType as MAType), core);
-  if (lookbackDSlow < 0) {
-    return RetCode.BAD_PARAM;
-  }
   lookbackTotal = lookbackK + lookbackDSlow + lookbackKSlow;
   /* Move up the start index if there is not
    * enough initial data.
@@ -406,7 +389,7 @@ export function stochImpl(
   return RetCode.SUCCESS;
 }
 
-const PARAM_RANGES = [['fastKPeriod', Core.INTEGER_DEFAULT, 1, 100000, 'in 1..100000'], ['slowKPeriod', Core.INTEGER_DEFAULT, 1, 100000, 'in 1..100000'], ['slowKMaType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType'], ['slowDPeriod', Core.INTEGER_DEFAULT, 1, 100000, 'in 1..100000'], ['slowDMaType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType']] as const;
+const PARAM_RANGES = [['fastKPeriod', Core.INTEGER_DEFAULT, 1, 100000, 'in 1..100000'], ['slowKPeriod', Core.INTEGER_DEFAULT, 1, 10000, 'in 1..10000'], ['slowKMaType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType'], ['slowDPeriod', Core.INTEGER_DEFAULT, 1, 10000, 'in 1..10000'], ['slowDMaType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType']] as const;
 
 /** @internal */
 export function stochPositional(
@@ -490,7 +473,7 @@ export interface StochOptions {
    */
   fastKPeriod?: number | undefined;
   /**
-   * Smoothing period turning FastK into SlowK (default 3; range 1 to 100000;
+   * Smoothing period turning FastK into SlowK (default 3; range 1 to 10000;
    * `Core.INTEGER_DEFAULT` selects the default).
    */
   slowKPeriod?: number | undefined;
@@ -502,7 +485,7 @@ export interface StochOptions {
    */
   slowKMaType?: MAType | typeof Core.INTEGER_DEFAULT | undefined;
   /**
-   * Smoothing period for the SlowD signal line (default 3; range 1 to 100000;
+   * Smoothing period for the SlowD signal line (default 3; range 1 to 10000;
    * `Core.INTEGER_DEFAULT` selects the default).
    */
   slowDPeriod?: number | undefined;
@@ -848,36 +831,31 @@ export class StochStream {
     let tmp = 0;
     let highest = sp.highest;
     let highestIdx = sp.highestIdx;
-    let i = sp.i;
+    let i = 0;
     let lowest = sp.lowest;
     let lowestIdx = sp.lowestIdx;
     let pkSlot0 = -1;
     let pkVal0 = 0;
-    let pkSlot1 = -1;
     let pkVal1 = 0;
-    let pkSlot2 = -1;
     let pkVal2 = 0;
     pkSlot0 = sp.today & sp.xMask;
     pkVal0 = inHigh;
-    pkSlot1 = sp.today & sp.xMask;
     pkVal1 = inLow;
-    pkSlot2 = sp.today & sp.xMask;
     pkVal2 = inClose;
     /* Set the lowest low */
-    tmp = ((sp.today & sp.xMask) !== pkSlot1) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
+    tmp = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
     if (lowestIdx < sp.trailingIdx) {
       lowestIdx = sp.trailingIdx;
-      lowest = ((lowestIdx & sp.xMask) !== pkSlot1) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
+      lowest = ((lowestIdx & sp.xMask) !== pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
       i = lowestIdx;
       while (++i <= sp.today) {
-        tmp = ((i & sp.xMask) !== pkSlot1) ? sp.x_inLow[i & sp.xMask] : pkVal1;
+        tmp = ((i & sp.xMask) !== pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
         if (tmp < lowest) {
           lowestIdx = i;
           lowest = tmp;
         }
       }
     } else if (tmp <= lowest) {
-      lowestIdx = sp.today;
       lowest = tmp;
     }
     /* Set the highest high */
@@ -894,7 +872,6 @@ export class StochStream {
         }
       }
     } else if (tmp >= highest) {
-      highestIdx = sp.today;
       highest = tmp;
     }
     /* Divide by the range itself and scale after: the guard has to test the
@@ -908,7 +885,7 @@ export class StochStream {
      * [0,100] noise (issue #107 / STOCHRSI).
      */
     if (!(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest)))) {
-      cur_tempBuffer = ((((sp.today & sp.xMask) !== pkSlot2) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2) - lowest) / (highest - lowest) * 100.0;
+      cur_tempBuffer = ((((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2) - lowest) / (highest - lowest) * 100.0;
     } else {
       cur_tempBuffer = 0.0;
     }
@@ -1103,7 +1080,7 @@ function stochOpenImpl(
   }
   if (optInSlowK_Period === Core.INTEGER_DEFAULT) {
     optInSlowK_Period = 3;
-  } else if (optInSlowK_Period < 1 || optInSlowK_Period > 100000) {
+  } else if (optInSlowK_Period < 1 || optInSlowK_Period > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInSlowK_MAType === Core.INTEGER_DEFAULT || optInSlowK_MAType === MAType.DEFAULT) {
@@ -1113,7 +1090,7 @@ function stochOpenImpl(
   }
   if (optInSlowD_Period === Core.INTEGER_DEFAULT) {
     optInSlowD_Period = 3;
-  } else if (optInSlowD_Period < 1 || optInSlowD_Period > 100000) {
+  } else if (optInSlowD_Period < 1 || optInSlowD_Period > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInSlowD_MAType === Core.INTEGER_DEFAULT || optInSlowD_MAType === MAType.DEFAULT) {
@@ -1165,13 +1142,7 @@ function stochOpenImpl(
   /* Identify the lookback needed. */
   lookbackK = optInFastK_Period - 1;
   lookbackKSlow = maLookbackPositional(optInSlowK_Period, (optInSlowK_MAType as MAType), core);
-  if (lookbackKSlow < 0) {
-    return RetCode.BAD_PARAM;
-  }
   lookbackDSlow = maLookbackPositional(optInSlowD_Period, (optInSlowD_MAType as MAType), core);
-  if (lookbackDSlow < 0) {
-    return RetCode.BAD_PARAM;
-  }
   lookbackTotal = lookbackK + lookbackDSlow + lookbackKSlow;
   /* Move up the start index if there is not
    * enough initial data.

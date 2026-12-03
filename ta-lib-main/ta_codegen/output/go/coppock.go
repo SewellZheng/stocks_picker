@@ -35,6 +35,10 @@
 
 package talib
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) coppockLookback(optInWMAPeriod, optInROC1Period, optInROC2Period int32) int32 {
 	if optInWMAPeriod == IntegerDefault {
 		optInWMAPeriod = 10
@@ -83,7 +87,6 @@ func (c *Core) coppockImpl(startIdx, endIdx int32, inReal []float64, optInWMAPer
 	var local_sRing [50]float64
 	var sRing_Idx int32
 	var maxIdx_sRing int32
-	maxIdx_sRing = 49
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -375,7 +378,6 @@ type COPPOCKStream struct {
 	ringPos_roc2Idx     int32
 	ringCap_roc2Idx     int32
 	ring_roc2Idx_inReal []float64
-	cbSize_sRing        int32
 	cb_sRing            []float64
 	cur_outReal         float64
 	outRangeBegIdx      int
@@ -546,7 +548,6 @@ func (sp *COPPOCKStream) Peek(inReal float64) (float64, error) {
 	periodSum += float64(tempReal * float64(sp.optInWMAPeriod))
 	barsSinceReseed -= 1
 	if barsSinceReseed <= 0 {
-		barsSinceReseed = 8 * sp.optInWMAPeriod
 		periodSum = 0.0
 		rw = 1
 		ringWalk = sRing_Idx
@@ -562,10 +563,6 @@ func (sp *COPPOCKStream) Peek(inReal float64) (float64, error) {
 			}
 		}
 		periodSum += float64(tempReal * float64(sp.optInWMAPeriod))
-	}
-	sRing_Idx = sRing_Idx + 1
-	if sRing_Idx > sp.maxIdx_sRing {
-		sRing_Idx = 0
 	}
 	if sp.optInWMAPeriod == 1 {
 		cur_outReal = tempReal
@@ -615,7 +612,6 @@ func (c *Core) coppockOpenImpl(sp *COPPOCKStream, inReal []float64, startIdx, op
 	var sRing []float64
 	var sRing_Idx int32
 	var maxIdx_sRing int32
-	maxIdx_sRing = 49
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -794,7 +790,6 @@ func (c *Core) coppockOpenImpl(sp *COPPOCKStream, inReal []float64, startIdx, op
 	sp.ringPos_roc2Idx = 0
 	sp.ringCap_roc2Idx = cap_roc2Idx
 	sp.ring_roc2Idx_inReal = capRing_roc2Idx_inReal
-	sp.cbSize_sRing = capCb_sRing
 	sp.cb_sRing = sRing
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success

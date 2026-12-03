@@ -37,15 +37,19 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) pvoLookback(optInFastPeriod, optInSlowPeriod, optInMAType int32) int32 {
 	if optInFastPeriod == IntegerDefault {
 		optInFastPeriod = 12
-	} else if optInFastPeriod < 2 || optInFastPeriod > 100000 {
+	} else if optInFastPeriod < 2 || optInFastPeriod > 10000 {
 		return -1
 	}
 	if optInSlowPeriod == IntegerDefault {
 		optInSlowPeriod = 26
-	} else if optInSlowPeriod < 2 || optInSlowPeriod > 100000 {
+	} else if optInSlowPeriod < 2 || optInSlowPeriod > 10000 {
 		return -1
 	}
 	if optInMAType == IntegerDefault || optInMAType == int32(MATypeDEFAULT) {
@@ -74,12 +78,12 @@ func (c *Core) pvoImpl(startIdx, endIdx int32, inVolume []float64, optInFastPeri
 	}
 	if optInFastPeriod == IntegerDefault {
 		optInFastPeriod = 12
-	} else if optInFastPeriod < 2 || optInFastPeriod > 100000 {
+	} else if optInFastPeriod < 2 || optInFastPeriod > 10000 {
 		return BadParam
 	}
 	if optInSlowPeriod == IntegerDefault {
 		optInSlowPeriod = 26
-	} else if optInSlowPeriod < 2 || optInSlowPeriod > 100000 {
+	} else if optInSlowPeriod < 2 || optInSlowPeriod > 10000 {
 		return BadParam
 	}
 	if optInMAType == IntegerDefault || optInMAType == int32(MATypeDEFAULT) {
@@ -435,9 +439,9 @@ func (c *Core) PVODisplayShift(optInFastPeriod, optInSlowPeriod int, optInMAType
 //   - inVolume: Volume of each bar.
 //
 // Parameters:
-//   - optInFastPeriod: Period of the fast MA. Default 12; range 2 to 100000;
+//   - optInFastPeriod: Period of the fast MA. Default 12; range 2 to 10000;
 //     IntegerDefault selects the default.
-//   - optInSlowPeriod: Period of the slow MA. Default 26; range 2 to 100000;
+//   - optInSlowPeriod: Period of the slow MA. Default 26; range 2 to 10000;
 //     IntegerDefault selects the default.
 //   - optInMAType: Moving average type used for both MAs. Default MATypeEMA;
 //     MATypeDEFAULT selects the default.
@@ -666,12 +670,12 @@ func (c *Core) pvoOpenImpl(sp *PVOStream, inVolume []float64, startIdx, optInFas
 	endIdx := historyLen - 1
 	if optInFastPeriod == IntegerDefault {
 		optInFastPeriod = 12
-	} else if optInFastPeriod < 2 || optInFastPeriod > 100000 {
+	} else if optInFastPeriod < 2 || optInFastPeriod > 10000 {
 		return BadParam
 	}
 	if optInSlowPeriod == IntegerDefault {
 		optInSlowPeriod = 26
-	} else if optInSlowPeriod < 2 || optInSlowPeriod > 100000 {
+	} else if optInSlowPeriod < 2 || optInSlowPeriod > 10000 {
 		return BadParam
 	}
 	if optInMAType == IntegerDefault || optInMAType == int32(MATypeDEFAULT) {

@@ -84,25 +84,25 @@
                        double outFisher[],
                        double outTrigger[] )
    {
-      double price = 0;
-      double highest = 0;
-      double lowest = 0;
-      double ratio = 0;
-      double smoothed = 0;
-      double fish = 0;
-      double prevFish = 0;
-      double tempReal = 0;
-      double tempHigh = 0;
-      double tempLow = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int unstablePeriod = 0;
-      int nbInitialElementNeeded = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int highestIdx = 0;
-      int lowestIdx = 0;
-      int i = 0;
+      double price;
+      double highest;
+      double lowest;
+      double ratio;
+      double smoothed;
+      double fish;
+      double prevFish;
+      double tempReal;
+      double tempHigh;
+      double tempLow;
+      int outIdx;
+      int lookbackTotal;
+      int unstablePeriod;
+      int nbInitialElementNeeded;
+      int today;
+      int trailingIdx;
+      int highestIdx;
+      int lowestIdx;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -253,25 +253,25 @@
                        double outFisher[],
                        double outTrigger[] )
    {
-      double price = 0;
-      double highest = 0;
-      double lowest = 0;
-      double ratio = 0;
-      double smoothed = 0;
-      double fish = 0;
-      double prevFish = 0;
-      double tempReal = 0;
-      double tempHigh = 0;
-      double tempLow = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int unstablePeriod = 0;
-      int nbInitialElementNeeded = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int highestIdx = 0;
-      int lowestIdx = 0;
-      int i = 0;
+      double price;
+      double highest;
+      double lowest;
+      double ratio;
+      double smoothed;
+      double fish;
+      double prevFish;
+      double tempReal;
+      double tempHigh;
+      double tempLow;
+      int outIdx;
+      int lookbackTotal;
+      int unstablePeriod;
+      int nbInitialElementNeeded;
+      int today;
+      int trailingIdx;
+      int highestIdx;
+      int lowestIdx;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -666,27 +666,25 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("FISHER peek", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
          FisherStream sp = this;
-         double price = 0.0;
-         double ratio = 0.0;
-         double fish = 0.0;
-         double tempReal = 0.0;
-         double tempHigh = 0.0;
-         double tempLow = 0.0;
-         double cur_outFisher = 0.0;
-         double cur_outTrigger = 0.0;
+         double price;
+         double ratio;
+         double fish;
+         double tempReal;
+         double tempHigh;
+         double tempLow;
+         double cur_outFisher;
+         double cur_outTrigger;
          double highest = sp.highest;
          int highestIdx = sp.highestIdx;
-         int i = sp.i;
+         int i;
          double lowest = sp.lowest;
          int lowestIdx = sp.lowestIdx;
          double smoothed = sp.smoothed;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         int pkSlot1 = -1;
-         double pkVal1 = 0.0;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inHigh;
-         pkSlot1 = sp.today & sp.xMask;
          pkVal1 = inLow;
          /* The channel, over the midpoints rather than over the highs and the
           * lows separately: this indicator reads one series, which happens to be
@@ -694,16 +692,16 @@
           * with the midpoint recomputed on the rare rescan rather than held in a
           * buffer the caller would have to own.
           */
-         price = ((((sp.today & sp.xMask) != pkSlot0) ? sp.x_inHigh[sp.today & sp.xMask] : pkVal0) + (((sp.today & sp.xMask) != pkSlot1) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1)) / 2.0;
+         price = ((((sp.today & sp.xMask) != pkSlot0) ? sp.x_inHigh[sp.today & sp.xMask] : pkVal0) + (((sp.today & sp.xMask) != pkSlot0) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1)) / 2.0;
          if( highestIdx < sp.trailingIdx ) {
             highestIdx = sp.trailingIdx;
             tempHigh = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
-            tempLow = ((highestIdx & sp.xMask) != pkSlot1) ? sp.x_inLow[highestIdx & sp.xMask] : pkVal1;
+            tempLow = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[highestIdx & sp.xMask] : pkVal1;
             highest = (tempHigh + tempLow) / 2.0;
             i = highestIdx;
             while( ++i <= sp.today ) {
                tempHigh = ((i & sp.xMask) != pkSlot0) ? sp.x_inHigh[i & sp.xMask] : pkVal0;
-               tempLow = ((i & sp.xMask) != pkSlot1) ? sp.x_inLow[i & sp.xMask] : pkVal1;
+               tempLow = ((i & sp.xMask) != pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
                tempReal = (tempHigh + tempLow) / 2.0;
                if( tempReal > highest ) {
                   highestIdx = i;
@@ -711,18 +709,17 @@
                }
             }
          } else if( price >= highest ) {
-            highestIdx = sp.today;
             highest = price;
          }
          if( lowestIdx < sp.trailingIdx ) {
             lowestIdx = sp.trailingIdx;
             tempHigh = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[lowestIdx & sp.xMask] : pkVal0;
-            tempLow = ((lowestIdx & sp.xMask) != pkSlot1) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
+            tempLow = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
             lowest = (tempHigh + tempLow) / 2.0;
             i = lowestIdx;
             while( ++i <= sp.today ) {
                tempHigh = ((i & sp.xMask) != pkSlot0) ? sp.x_inHigh[i & sp.xMask] : pkVal0;
-               tempLow = ((i & sp.xMask) != pkSlot1) ? sp.x_inLow[i & sp.xMask] : pkVal1;
+               tempLow = ((i & sp.xMask) != pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
                tempReal = (tempHigh + tempLow) / 2.0;
                if( tempReal < lowest ) {
                   lowestIdx = i;
@@ -730,7 +727,6 @@
                }
             }
          } else if( price <= lowest ) {
-            lowestIdx = sp.today;
             lowest = price;
          }
          /* A flat window answers the neutral position rather than dividing by
@@ -823,12 +819,12 @@
    }
    private void fisherStepImpl( FisherStream sp, double inHigh, double inLow )
    {
-      double price = 0.0;
-      double ratio = 0.0;
-      double fish = 0.0;
-      double tempReal = 0.0;
-      double tempHigh = 0.0;
-      double tempLow = 0.0;
+      double price;
+      double ratio;
+      double fish;
+      double tempReal;
+      double tempHigh;
+      double tempLow;
       sp.x_inHigh[sp.today & sp.xMask] = inHigh;
       sp.x_inLow[sp.today & sp.xMask] = inLow;
       /* The channel, over the midpoints rather than over the highs and the
@@ -917,23 +913,23 @@
    private RetCode fisherOpenImpl( FisherStream sp, double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outFisher[], double outTrigger[], int outStride )
    {
       double price = 0;
-      double highest = 0;
-      double lowest = 0;
+      double highest;
+      double lowest;
       double ratio = 0;
-      double smoothed = 0;
+      double smoothed;
       double fish = 0;
-      double prevFish = 0;
+      double prevFish;
       double tempReal = 0;
       double tempHigh = 0;
       double tempLow = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int unstablePeriod = 0;
-      int nbInitialElementNeeded = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int highestIdx = 0;
-      int lowestIdx = 0;
+      int outIdx;
+      int lookbackTotal;
+      int unstablePeriod;
+      int nbInitialElementNeeded;
+      int today;
+      int trailingIdx;
+      int highestIdx;
+      int lowestIdx;
       int i = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
@@ -1182,7 +1178,7 @@
       requireHistoryLength("FISHER openAndFill", "inLow", inLow.length, inHigh.length);
       requireLength("FISHER openAndFill", "outFisher", outFisher, guardOutLen);
       requireLength("FISHER openAndFill", "outTrigger", outTrigger, guardOutLen);
-      if( (Object)outFisher == (Object)inHigh || (Object)outFisher == (Object)inLow || (Object)outTrigger == (Object)inHigh || (Object)outTrigger == (Object)inLow || (Object)outFisher == (Object)outTrigger ) {
+      if( outFisher == inHigh || outFisher == inLow || outFisher == outTrigger || outTrigger == inHigh || outTrigger == inLow ) {
          throw streamFailure("FISHER openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

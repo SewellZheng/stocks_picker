@@ -421,16 +421,14 @@ func (sp *DONCHIANStream) Peek(inHigh, inLow float64) (float64, float64, float64
 	var cur_outRealUpperBand float64
 	highest := sp.highest
 	highestIdx := sp.highestIdx
-	i := sp.i
+	var i int32
 	lowest := sp.lowest
 	lowestIdx := sp.lowestIdx
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
-	pkSlot1 := int32(-1)
 	var pkVal1 float64
 	pkSlot0 = sp.today & sp.xMask
 	pkVal0 = inHigh
-	pkSlot1 = sp.today & sp.xMask
 	pkVal1 = inLow
 	var _T0 float64
 	if sp.today&sp.xMask != pkSlot0 {
@@ -440,7 +438,7 @@ func (sp *DONCHIANStream) Peek(inHigh, inLow float64) (float64, float64, float64
 	}
 	tmpHigh = _T0
 	var _T1 float64
-	if sp.today&sp.xMask != pkSlot1 {
+	if sp.today&sp.xMask != pkSlot0 {
 		_T1 = sp.x_inLow[sp.today&sp.xMask]
 	} else {
 		_T1 = pkVal1
@@ -479,13 +477,12 @@ func (sp *DONCHIANStream) Peek(inHigh, inLow float64) (float64, float64, float64
 			goto scan0
 		}
 	} else if tmpHigh >= highest {
-		highestIdx = sp.today
 		highest = tmpHigh
 	}
 	if lowestIdx < sp.trailingIdx {
 		lowestIdx = sp.trailingIdx
 		var _T4 float64
-		if lowestIdx&sp.xMask != pkSlot1 {
+		if lowestIdx&sp.xMask != pkSlot0 {
 			_T4 = sp.x_inLow[lowestIdx&sp.xMask]
 		} else {
 			_T4 = pkVal1
@@ -499,7 +496,7 @@ func (sp *DONCHIANStream) Peek(inHigh, inLow float64) (float64, float64, float64
 	scan1:
 		if i <= today {
 			var _T5 float64
-			if i&xMask != pkSlot1 {
+			if i&xMask != pkSlot0 {
 				_T5 = x_inLow[i&xMask]
 			} else {
 				_T5 = pkVal1
@@ -515,7 +512,6 @@ func (sp *DONCHIANStream) Peek(inHigh, inLow float64) (float64, float64, float64
 			goto scan1
 		}
 	} else if tmpLow <= lowest {
-		lowestIdx = sp.today
 		lowest = tmpLow
 	}
 	cur_outRealUpperBand = highest

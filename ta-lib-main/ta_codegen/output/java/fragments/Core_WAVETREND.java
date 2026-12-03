@@ -98,35 +98,35 @@
                           double outWT1[],
                           double outWT2[] )
    {
-      double k1 = 0;
-      double beta1 = 0;
-      double k2 = 0;
-      double beta2 = 0;
-      double ap = 0;
-      double esa = 0;
-      double dev = 0;
-      double d = 0;
-      double ci = 0;
-      double wt1 = 0;
-      double prevAp = 0;
-      double prevEsa = 0;
-      double num = 0;
-      double scaledDev = 0;
-      double sumEsa = 0;
-      double sumD = 0;
-      double sumCi = 0;
-      double sumSignal = 0;
-      int lookbackTotal = 0;
-      int lookbackChannel = 0;
-      int lookbackAverage = 0;
-      int today = 0;
-      int outIdx = 0;
-      int nAp = 0;
-      int nDev = 0;
-      int nCi = 0;
+      double k1;
+      double beta1;
+      double k2;
+      double beta2;
+      double ap;
+      double esa;
+      double dev;
+      double d;
+      double ci;
+      double wt1;
+      double prevAp;
+      double prevEsa;
+      double num;
+      double scaledDev;
+      double sumEsa;
+      double sumD;
+      double sumCi;
+      double sumSignal;
+      int lookbackTotal;
+      int lookbackChannel;
+      int lookbackAverage;
+      int today;
+      int outIdx;
+      int nAp;
+      int nDev;
+      int nCi;
       double[] wtBuffer;
       int wtBuffer_Idx = 0;
-      int maxIdx_wtBuffer = (32)-1;
+      int maxIdx_wtBuffer;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -413,35 +413,35 @@
                           double outWT1[],
                           double outWT2[] )
    {
-      double k1 = 0;
-      double beta1 = 0;
-      double k2 = 0;
-      double beta2 = 0;
-      double ap = 0;
-      double esa = 0;
-      double dev = 0;
-      double d = 0;
-      double ci = 0;
-      double wt1 = 0;
-      double prevAp = 0;
-      double prevEsa = 0;
-      double num = 0;
-      double scaledDev = 0;
-      double sumEsa = 0;
-      double sumD = 0;
-      double sumCi = 0;
-      double sumSignal = 0;
-      int lookbackTotal = 0;
-      int lookbackChannel = 0;
-      int lookbackAverage = 0;
-      int today = 0;
-      int outIdx = 0;
-      int nAp = 0;
-      int nDev = 0;
-      int nCi = 0;
+      double k1;
+      double beta1;
+      double k2;
+      double beta2;
+      double ap;
+      double esa;
+      double dev;
+      double d;
+      double ci;
+      double wt1;
+      double prevAp;
+      double prevEsa;
+      double num;
+      double scaledDev;
+      double sumEsa;
+      double sumD;
+      double sumCi;
+      double sumSignal;
+      int lookbackTotal;
+      int lookbackChannel;
+      int lookbackAverage;
+      int today;
+      int outIdx;
+      int nAp;
+      int nDev;
+      int nCi;
       double[] wtBuffer;
       int wtBuffer_Idx = 0;
-      int maxIdx_wtBuffer = (32)-1;
+      int maxIdx_wtBuffer;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -858,7 +858,6 @@
       private double sumSignal;
       private int wtBuffer_Idx;
       private int maxIdx_wtBuffer;
-      private int cbSize_wtBuffer;
       private double[] cb_wtBuffer;
       private double cur_outWT1;
       private double cur_outWT2;
@@ -918,7 +917,6 @@
          this.sumSignal = other.sumSignal;
          this.wtBuffer_Idx = other.wtBuffer_Idx;
          this.maxIdx_wtBuffer = other.maxIdx_wtBuffer;
-         this.cbSize_wtBuffer = other.cbSize_wtBuffer;
          this.cb_wtBuffer = other.cb_wtBuffer.clone();
          this.cur_outWT1 = other.cur_outWT1;
          this.cur_outWT2 = other.cur_outWT2;
@@ -969,13 +967,13 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("WAVETREND peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          WavetrendStream sp = this;
-         double ap = 0.0;
-         double dev = 0.0;
-         double ci = 0.0;
-         double num = 0.0;
-         double scaledDev = 0.0;
-         double cur_outWT1 = 0.0;
-         double cur_outWT2 = 0.0;
+         double ap;
+         double dev;
+         double ci;
+         double num;
+         double scaledDev;
+         double cur_outWT1;
+         double cur_outWT2;
          double d = sp.d;
          double esa = sp.esa;
          double sumSignal = sp.sumSignal;
@@ -1054,11 +1052,11 @@
    }
    private void wavetrendStepImpl( WavetrendStream sp, double inHigh, double inLow, double inClose )
    {
-      double ap = 0.0;
-      double dev = 0.0;
-      double ci = 0.0;
-      double num = 0.0;
-      double scaledDev = 0.0;
+      double ap;
+      double dev;
+      double ci;
+      double num;
+      double scaledDev;
       ap = (inHigh + inLow + inClose) / 3.0;
       sp.esa = Math.fma(sp.beta1, sp.esa, sp.k1 * ap);
       num = ap - sp.esa;
@@ -1088,35 +1086,35 @@
    }
    private RetCode wavetrendOpenImpl( WavetrendStream sp, double inHigh[], double inLow[], double inClose[], int startIdx, int optInChannelPeriod, int optInAveragePeriod, int optInSignalPeriod, MInteger outBegIdx, MInteger outNBElement, double outWT1[], double outWT2[], int outStride )
    {
-      double k1 = 0;
-      double beta1 = 0;
-      double k2 = 0;
-      double beta2 = 0;
+      double k1;
+      double beta1;
+      double k2;
+      double beta2;
       double ap = 0;
-      double esa = 0;
+      double esa;
       double dev = 0;
-      double d = 0;
-      double ci = 0;
-      double wt1 = 0;
-      double prevAp = 0;
-      double prevEsa = 0;
+      double d;
+      double ci;
+      double wt1;
+      double prevAp;
+      double prevEsa;
       double num = 0;
       double scaledDev = 0;
-      double sumEsa = 0;
-      double sumD = 0;
-      double sumCi = 0;
-      double sumSignal = 0;
-      int lookbackTotal = 0;
-      int lookbackChannel = 0;
-      int lookbackAverage = 0;
-      int today = 0;
-      int outIdx = 0;
-      int nAp = 0;
+      double sumEsa;
+      double sumD;
+      double sumCi;
+      double sumSignal;
+      int lookbackTotal;
+      int lookbackChannel;
+      int lookbackAverage;
+      int today;
+      int outIdx;
+      int nAp;
       int nDev = 0;
       int nCi = 0;
       double[] wtBuffer;
       int wtBuffer_Idx = 0;
-      int maxIdx_wtBuffer = (32)-1;
+      int maxIdx_wtBuffer = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -1412,7 +1410,6 @@
       sp.sumSignal = sumSignal;
       sp.wtBuffer_Idx = wtBuffer_Idx;
       sp.maxIdx_wtBuffer = maxIdx_wtBuffer;
-      sp.cbSize_wtBuffer = capCb_wtBuffer;
       sp.cb_wtBuffer = wtBuffer;
       sp.cur_outWT1 = outWT1[(outNBElement.value - 1) * outStride];
       sp.cur_outWT2 = outWT2[(outNBElement.value - 1) * outStride];
@@ -1495,7 +1492,7 @@
       requireHistoryLength("WAVETREND openAndFill", "inClose", inClose.length, inHigh.length);
       requireLength("WAVETREND openAndFill", "outWT1", outWT1, guardOutLen);
       requireLength("WAVETREND openAndFill", "outWT2", outWT2, guardOutLen);
-      if( (Object)outWT1 == (Object)inHigh || (Object)outWT1 == (Object)inLow || (Object)outWT1 == (Object)inClose || (Object)outWT2 == (Object)inHigh || (Object)outWT2 == (Object)inLow || (Object)outWT2 == (Object)inClose || (Object)outWT1 == (Object)outWT2 ) {
+      if( outWT1 == inHigh || outWT1 == inLow || outWT1 == inClose || outWT1 == outWT2 || outWT2 == inHigh || outWT2 == inLow || outWT2 == inClose ) {
          throw streamFailure("WAVETREND openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

@@ -91,26 +91,26 @@
                      MInteger outNBElement,
                      double outReal[] )
    {
-      double sum = 0;
-      double s = 0;
-      double twoSSq = 0;
-      double d = 0;
-      double norm = 0;
-      double wj = 0;
-      double s0 = 0;
-      double s1 = 0;
-      double s2 = 0;
-      double s3 = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int j = 0;
-      int w = 0;
-      int m = 0;
-      int b = 0;
+      double sum;
+      double s;
+      double twoSSq;
+      double d;
+      double norm;
+      double wj;
+      double s0;
+      double s1;
+      double s2;
+      double s3;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int j;
+      int w;
+      int m;
+      int b;
       double[] weights;
       int weights_Idx = 0;
-      int maxIdx_weights = (30)-1;
+      int maxIdx_weights;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -147,7 +147,7 @@
          outBegIdx.value = startIdx;
          outNBElement.value = endIdx - startIdx + 1;
          i = startIdx;
-         for( outIdx = 0; outIdx < (int)outNBElement.value; outIdx += 1 ) {
+         for( outIdx = 0; outIdx < outNBElement.value; outIdx += 1 ) {
             outReal[outIdx] = inReal[i++];
          }
          return RetCode.SUCCESS ;
@@ -226,26 +226,26 @@
                      MInteger outNBElement,
                      double outReal[] )
    {
-      double sum = 0;
-      double s = 0;
-      double twoSSq = 0;
-      double d = 0;
-      double norm = 0;
-      double wj = 0;
-      double s0 = 0;
-      double s1 = 0;
-      double s2 = 0;
-      double s3 = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int j = 0;
-      int w = 0;
-      int m = 0;
-      int b = 0;
+      double sum;
+      double s;
+      double twoSSq;
+      double d;
+      double norm;
+      double wj;
+      double s0;
+      double s1;
+      double s2;
+      double s3;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int j;
+      int w;
+      int m;
+      int b;
       double[] weights;
       int weights_Idx = 0;
-      int maxIdx_weights = (30)-1;
+      int maxIdx_weights;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -280,7 +280,7 @@
          outBegIdx.value = startIdx;
          outNBElement.value = endIdx - startIdx + 1;
          i = startIdx;
-         for( outIdx = 0; outIdx < (int)outNBElement.value; outIdx += 1 ) {
+         for( outIdx = 0; outIdx < outNBElement.value; outIdx += 1 ) {
             outReal[outIdx] = (double)inReal[i++];
          }
          return RetCode.SUCCESS ;
@@ -527,7 +527,6 @@
       private int winPos_j;
       private int winCap_j;
       private double[] win_j_inReal;
-      private int cbSize_weights;
       private double[] cb_weights;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -580,7 +579,6 @@
          this.winPos_j = other.winPos_j;
          this.winCap_j = other.winCap_j;
          this.win_j_inReal = other.win_j_inReal.clone();
-         this.cbSize_weights = other.cbSize_weights;
          this.cb_weights = other.cb_weights.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -627,12 +625,13 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("ALMA peek", "inReal");
          AlmaStream sp = this;
-         double sum = 0.0;
-         int j = 0;
-         int w = 0;
-         double cur_outReal = 0.0;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         double sum;
+         int j;
+         int w;
+         double cur_outReal;
+         int pkSlot0;
+         double pkVal0;
+         int pkIdx0;
          if( sp.optInTimePeriod == 1 ) {
             cur_outReal = inReal;
             return cur_outReal ;
@@ -642,7 +641,8 @@
          sum = 0.0;
          w = 0;
          for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
-            sum += sp.cb_weights[w] * ((((sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j) != pkSlot0) ? sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j] : pkVal0);
+            pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
+            sum += sp.cb_weights[w] * ((pkIdx0 != pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0);
             w += 1;
          }
          cur_outReal = sum;
@@ -677,9 +677,9 @@
    }
    private void almaStepImpl( AlmaStream sp, double inReal )
    {
-      double sum = 0.0;
-      int j = 0;
-      int w = 0;
+      double sum;
+      int j;
+      int w;
       if( sp.optInTimePeriod == 1 ) {
          sp.cur_outReal = inReal;
          return ;
@@ -700,19 +700,19 @@
    private RetCode almaOpenImpl( AlmaStream sp, double inReal[], int startIdx, int optInTimePeriod, double optInSigma, double optInOffset, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
       double sum = 0;
-      double s = 0;
-      double twoSSq = 0;
+      double s;
+      double twoSSq;
       double d = 0;
-      double norm = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int j = 0;
+      double norm;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int j;
       int w = 0;
-      int m = 0;
+      int m;
       double[] weights;
       int weights_Idx = 0;
-      int maxIdx_weights = (30)-1;
+      int maxIdx_weights = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -753,7 +753,6 @@
          sp.winPos_j = 0;
          sp.winCap_j = 1;
          sp.win_j_inReal = new double[1];
-         sp.cbSize_weights = 0;
          sp.cb_weights = new double[1];
          outBegIdx.value = fillLb;
          outNBElement.value = historyLen - fillLb;
@@ -835,7 +834,6 @@
       sp.winPos_j = 0;
       sp.winCap_j = cap_j;
       sp.win_j_inReal = capWin_j_inReal;
-      sp.cbSize_weights = capCb_weights;
       sp.cb_weights = weights;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
@@ -907,7 +905,7 @@
       requireHistory("ALMA openAndFill", inReal.length);
       int guardOutLen = openFillCount("ALMA openAndFill", inReal.length, almaLookback(optInTimePeriod, optInSigma, optInOffset));
       requireLength("ALMA openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("ALMA openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();
@@ -916,9 +914,9 @@
    }
    private double almaStepTape( AlmaStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )
    {
-      double sum = 0.0;
-      int j = 0;
-      int w = 0;
+      double sum;
+      int j;
+      int w;
       sum = 0.0;
       w = 0;
       for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
@@ -931,12 +929,12 @@
    }
    private double almaPeekTape( AlmaStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )
    {
-      double sum = 0.0;
-      int j = 0;
-      int w = 0;
-      double cur_outReal = 0.0;
-      int pkSlot0 = -1;
-      double pkVal0 = 0.0;
+      double sum;
+      int j;
+      int w;
+      double cur_outReal;
+      int pkSlot0;
+      double pkVal0;
       pkSlot0 = tapeBase & tapeMask;
       pkVal0 = inReal;
       sum = 0.0;

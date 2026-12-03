@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -55,7 +53,6 @@ public partial class Core
     *  -------------------------------------------------------------------
     *  100126 MF,CC  First version (#491).
     *  101126 MF,CC  Each lookback is asked once per call (#522).
-    *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
     *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
     */
    /// <summary>
@@ -75,15 +72,15 @@ public partial class Core
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInROC4Period">Rate-of-change period of leg 4 (weight 4) (default 30; range 1..100000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA1Period">Period of the MA smoothing leg 1 (default 10; range 1..100000;
+   /// <param name="optInMA1Period">Period of the MA smoothing leg 1 (default 10; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA2Period">Period of the MA smoothing leg 2 (default 10; range 1..100000;
+   /// <param name="optInMA2Period">Period of the MA smoothing leg 2 (default 10; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA3Period">Period of the MA smoothing leg 3 (default 10; range 1..100000;
+   /// <param name="optInMA3Period">Period of the MA smoothing leg 3 (default 10; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA4Period">Period of the MA smoothing leg 4 (default 15; range 1..100000;
+   /// <param name="optInMA4Period">Period of the MA smoothing leg 4 (default 15; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInSignalPeriod">Period of the signal-line MA (default 9; range 1..100000;
+   /// <param name="optInSignalPeriod">Period of the signal-line MA (default 9; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInROCMAType">MA type smoothing the four legs (default 0 = SMA; values: 0=SMA, 1=EMA,
    /// 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
@@ -120,27 +117,27 @@ public partial class Core
       }
       if( optInMA1Period == int.MinValue ) {
          optInMA1Period = 10;
-      } else if( optInMA1Period < 1 || optInMA1Period > 100000 ) {
+      } else if( optInMA1Period < 1 || optInMA1Period > 10000 ) {
          return -1;
       }
       if( optInMA2Period == int.MinValue ) {
          optInMA2Period = 10;
-      } else if( optInMA2Period < 1 || optInMA2Period > 100000 ) {
+      } else if( optInMA2Period < 1 || optInMA2Period > 10000 ) {
          return -1;
       }
       if( optInMA3Period == int.MinValue ) {
          optInMA3Period = 10;
-      } else if( optInMA3Period < 1 || optInMA3Period > 100000 ) {
+      } else if( optInMA3Period < 1 || optInMA3Period > 10000 ) {
          return -1;
       }
       if( optInMA4Period == int.MinValue ) {
          optInMA4Period = 15;
-      } else if( optInMA4Period < 1 || optInMA4Period > 100000 ) {
+      } else if( optInMA4Period < 1 || optInMA4Period > 10000 ) {
          return -1;
       }
       if( optInSignalPeriod == int.MinValue ) {
          optInSignalPeriod = 9;
-      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
          return -1;
       }
       if( (int)optInROCMAType == int.MinValue || optInROCMAType == MAType.DEFAULT ) {
@@ -153,46 +150,22 @@ public partial class Core
       } else if( (int)optInSignalMAType < MATypes.Min || (int)optInSignalMAType > MATypes.Max ) {
          return -1;
       }
-      int legMax = 0;
-      int leg = 0;
-      int maLookback = 0;
-      /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-       * range is narrower than this function's (SSF).
-       */
-      maLookback = MaLookback(optInMA1Period, optInROCMAType);
-      if( maLookback < 0 ) {
-         return -1 ;
-      }
-      legMax = optInROC1Period + maLookback;
-      maLookback = MaLookback(optInMA2Period, optInROCMAType);
-      if( maLookback < 0 ) {
-         return -1 ;
-      }
-      leg = optInROC2Period + maLookback;
+      int legMax;
+      int leg;
+      legMax = optInROC1Period + MaLookback(optInMA1Period, optInROCMAType);
+      leg = optInROC2Period + MaLookback(optInMA2Period, optInROCMAType);
       if( leg > legMax ) {
          legMax = leg;
       }
-      maLookback = MaLookback(optInMA3Period, optInROCMAType);
-      if( maLookback < 0 ) {
-         return -1 ;
-      }
-      leg = optInROC3Period + maLookback;
+      leg = optInROC3Period + MaLookback(optInMA3Period, optInROCMAType);
       if( leg > legMax ) {
          legMax = leg;
       }
-      maLookback = MaLookback(optInMA4Period, optInROCMAType);
-      if( maLookback < 0 ) {
-         return -1 ;
-      }
-      leg = optInROC4Period + maLookback;
+      leg = optInROC4Period + MaLookback(optInMA4Period, optInROCMAType);
       if( leg > legMax ) {
          legMax = leg;
       }
-      maLookback = MaLookback(optInSignalPeriod, optInSignalMAType);
-      if( maLookback < 0 ) {
-         return -1 ;
-      }
-      return legMax + maLookback ;
+      return legMax + MaLookback(optInSignalPeriod, optInSignalMAType) ;
 
    }
    /// <summary>
@@ -210,15 +183,15 @@ public partial class Core
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInROC4Period">Rate-of-change period of leg 4 (weight 4) (default 30; range 1..100000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA1Period">Period of the MA smoothing leg 1 (default 10; range 1..100000;
+   /// <param name="optInMA1Period">Period of the MA smoothing leg 1 (default 10; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA2Period">Period of the MA smoothing leg 2 (default 10; range 1..100000;
+   /// <param name="optInMA2Period">Period of the MA smoothing leg 2 (default 10; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA3Period">Period of the MA smoothing leg 3 (default 10; range 1..100000;
+   /// <param name="optInMA3Period">Period of the MA smoothing leg 3 (default 10; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA4Period">Period of the MA smoothing leg 4 (default 15; range 1..100000;
+   /// <param name="optInMA4Period">Period of the MA smoothing leg 4 (default 15; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInSignalPeriod">Period of the signal-line MA (default 9; range 1..100000;
+   /// <param name="optInSignalPeriod">Period of the signal-line MA (default 9; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInROCMAType">MA type smoothing the four legs (default 0 = SMA; values: 0=SMA, 1=EMA,
    /// 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
@@ -266,26 +239,23 @@ public partial class Core
       outNBElement = 0;
       Span<double> kstBuffer;
       Span<double> tempBuffer;
-      RetCode retCode;
-      int lookbackTotal = 0;
-      int lookbackSignal = 0;
-      int lookbackMA = 0;
-      int sigStart = 0;
-      int rocStart1 = 0;
-      int rocStart2 = 0;
-      int rocStart3 = 0;
-      int rocStart4 = 0;
-      int lookbackMA1 = 0;
-      int lookbackMA2 = 0;
-      int lookbackMA3 = 0;
-      int lookbackMA4 = 0;
-      int tempInteger = 0;
-      int tempBegIdx = 0;
+      int lookbackTotal;
+      int lookbackSignal;
+      int lookbackMA;
+      int sigStart;
+      int rocStart1;
+      int rocStart2;
+      int rocStart3;
+      int rocStart4;
+      int lookbackMA1;
+      int lookbackMA2;
+      int lookbackMA3;
+      int lookbackMA4;
+      int tempInteger;
       int rocNb = 0;
       int kstNb = 0;
-      int legNb = 0;
       int sigNb = 0;
-      int i = 0;
+      int i;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -314,27 +284,27 @@ public partial class Core
       }
       if( optInMA1Period == int.MinValue ) {
          optInMA1Period = 10;
-      } else if( optInMA1Period < 1 || optInMA1Period > 100000 ) {
+      } else if( optInMA1Period < 1 || optInMA1Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInMA2Period == int.MinValue ) {
          optInMA2Period = 10;
-      } else if( optInMA2Period < 1 || optInMA2Period > 100000 ) {
+      } else if( optInMA2Period < 1 || optInMA2Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInMA3Period == int.MinValue ) {
          optInMA3Period = 10;
-      } else if( optInMA3Period < 1 || optInMA3Period > 100000 ) {
+      } else if( optInMA3Period < 1 || optInMA3Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInMA4Period == int.MinValue ) {
          optInMA4Period = 15;
-      } else if( optInMA4Period < 1 || optInMA4Period > 100000 ) {
+      } else if( optInMA4Period < 1 || optInMA4Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInSignalPeriod == int.MinValue ) {
          optInSignalPeriod = 9;
-      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInROCMAType == int.MinValue || optInROCMAType == MAType.DEFAULT ) {
@@ -359,29 +329,14 @@ public partial class Core
        * starts on the first bar the signal consumes, and the line accumulates
        * its legs left to right. Changing either breaks the equality.
        */
-      /* lookbackTotal must stay kstext_lookback() of the same parameters. */
-      lookbackSignal = MaLookback(optInSignalPeriod, optInSignalMAType);
-      if( lookbackSignal < 0 ) {
-         return RetCode.BadParam ;
-      }
-      lookbackMA1 = MaLookback(optInMA1Period, optInROCMAType);
-      if( lookbackMA1 < 0 ) {
-         return RetCode.BadParam ;
-      }
-      lookbackMA2 = MaLookback(optInMA2Period, optInROCMAType);
-      if( lookbackMA2 < 0 ) {
-         return RetCode.BadParam ;
-      }
-      lookbackMA3 = MaLookback(optInMA3Period, optInROCMAType);
-      if( lookbackMA3 < 0 ) {
-         return RetCode.BadParam ;
-      }
-      lookbackMA4 = MaLookback(optInMA4Period, optInROCMAType);
-      if( lookbackMA4 < 0 ) {
-         return RetCode.BadParam ;
-      }
       outBegIdx = 0;
       outNBElement = 0;
+      /* lookbackTotal must stay kstext_lookback() of the same parameters. */
+      lookbackSignal = MaLookback(optInSignalPeriod, optInSignalMAType);
+      lookbackMA1 = MaLookback(optInMA1Period, optInROCMAType);
+      lookbackMA2 = MaLookback(optInMA2Period, optInROCMAType);
+      lookbackMA3 = MaLookback(optInMA3Period, optInROCMAType);
+      lookbackMA4 = MaLookback(optInMA4Period, optInROCMAType);
       lookbackTotal = optInROC1Period + lookbackMA1;
       tempInteger = optInROC2Period + lookbackMA2;
       if( tempInteger > lookbackTotal ) {
@@ -437,21 +392,12 @@ public partial class Core
       _rent_tempBuffer = System.Buffers.ArrayPool<double>.Shared.Rent((int)(tempInteger * 1));
       tempBuffer = _rent_tempBuffer.AsSpan(0, (int)(tempInteger * 1));
       OutRange _xr0 = Roc(rocStart1, endIdx, inReal, optInROC1Period, kstBuffer);
-      tempBegIdx = _xr0.BegIdx;
       rocNb = _xr0.Count;
-      retCode = RetCode.Success;
       OutRange _xr1 = Ma(sigStart - rocStart1, rocNb - 1, kstBuffer, optInMA1Period, optInROCMAType, kstBuffer);
-      tempBegIdx = _xr1.BegIdx;
       kstNb = _xr1.Count;
-      retCode = RetCode.Success;
       OutRange _xr2 = Roc(rocStart2, endIdx, inReal, optInROC2Period, tempBuffer);
-      tempBegIdx = _xr2.BegIdx;
       rocNb = _xr2.Count;
-      retCode = RetCode.Success;
       OutRange _xr3 = Ma(sigStart - rocStart2, rocNb - 1, tempBuffer, optInMA2Period, optInROCMAType, tempBuffer);
-      tempBegIdx = _xr3.BegIdx;
-      legNb = _xr3.Count;
-      retCode = RetCode.Success;
       i = 0;
       if( i < kstNb ) {
          int _wn = kstNb - i;
@@ -470,13 +416,8 @@ public partial class Core
          i += _wn;
       }
       OutRange _xr4 = Roc(rocStart3, endIdx, inReal, optInROC3Period, tempBuffer);
-      tempBegIdx = _xr4.BegIdx;
       rocNb = _xr4.Count;
-      retCode = RetCode.Success;
       OutRange _xr5 = Ma(sigStart - rocStart3, rocNb - 1, tempBuffer, optInMA3Period, optInROCMAType, tempBuffer);
-      tempBegIdx = _xr5.BegIdx;
-      legNb = _xr5.Count;
-      retCode = RetCode.Success;
       i = 0;
       if( i < kstNb ) {
          int _wn = kstNb - i;
@@ -495,13 +436,8 @@ public partial class Core
          i += _wn;
       }
       OutRange _xr6 = Roc(rocStart4, endIdx, inReal, optInROC4Period, tempBuffer);
-      tempBegIdx = _xr6.BegIdx;
       rocNb = _xr6.Count;
-      retCode = RetCode.Success;
       OutRange _xr7 = Ma(sigStart - rocStart4, rocNb - 1, tempBuffer, optInMA4Period, optInROCMAType, tempBuffer);
-      tempBegIdx = _xr7.BegIdx;
-      legNb = _xr7.Count;
-      retCode = RetCode.Success;
       i = 0;
       if( i < kstNb ) {
          int _wn = kstNb - i;
@@ -522,9 +458,7 @@ public partial class Core
       /* Every read of inReal is done: an output may alias it. */
       kstBuffer.Slice(lookbackSignal, (endIdx - startIdx + 1) * 1).CopyTo(outKST.Slice(0));
       OutRange _xr8 = Ma(0, kstNb - 1, kstBuffer, optInSignalPeriod, optInSignalMAType, outKSTSignal);
-      tempBegIdx = _xr8.BegIdx;
       sigNb = _xr8.Count;
-      retCode = RetCode.Success;
       ReturnScratch(ref _rent_kstBuffer);
       ReturnScratch(ref _rent_tempBuffer);
       outBegIdx = startIdx;
@@ -554,26 +488,23 @@ public partial class Core
       outNBElement = 0;
       Span<double> kstBuffer;
       Span<double> tempBuffer;
-      RetCode retCode;
-      int lookbackTotal = 0;
-      int lookbackSignal = 0;
-      int lookbackMA = 0;
-      int sigStart = 0;
-      int rocStart1 = 0;
-      int rocStart2 = 0;
-      int rocStart3 = 0;
-      int rocStart4 = 0;
-      int lookbackMA1 = 0;
-      int lookbackMA2 = 0;
-      int lookbackMA3 = 0;
-      int lookbackMA4 = 0;
-      int tempInteger = 0;
-      int tempBegIdx = 0;
+      int lookbackTotal;
+      int lookbackSignal;
+      int lookbackMA;
+      int sigStart;
+      int rocStart1;
+      int rocStart2;
+      int rocStart3;
+      int rocStart4;
+      int lookbackMA1;
+      int lookbackMA2;
+      int lookbackMA3;
+      int lookbackMA4;
+      int tempInteger;
       int rocNb = 0;
       int kstNb = 0;
-      int legNb = 0;
       int sigNb = 0;
-      int i = 0;
+      int i;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -602,27 +533,27 @@ public partial class Core
       }
       if( optInMA1Period == int.MinValue ) {
          optInMA1Period = 10;
-      } else if( optInMA1Period < 1 || optInMA1Period > 100000 ) {
+      } else if( optInMA1Period < 1 || optInMA1Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInMA2Period == int.MinValue ) {
          optInMA2Period = 10;
-      } else if( optInMA2Period < 1 || optInMA2Period > 100000 ) {
+      } else if( optInMA2Period < 1 || optInMA2Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInMA3Period == int.MinValue ) {
          optInMA3Period = 10;
-      } else if( optInMA3Period < 1 || optInMA3Period > 100000 ) {
+      } else if( optInMA3Period < 1 || optInMA3Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInMA4Period == int.MinValue ) {
          optInMA4Period = 15;
-      } else if( optInMA4Period < 1 || optInMA4Period > 100000 ) {
+      } else if( optInMA4Period < 1 || optInMA4Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInSignalPeriod == int.MinValue ) {
          optInSignalPeriod = 9;
-      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInROCMAType == int.MinValue || optInROCMAType == MAType.DEFAULT ) {
@@ -643,28 +574,13 @@ public partial class Core
       }
       double[]? _rent_kstBuffer = null;
       double[]? _rent_tempBuffer = null;
-      lookbackSignal = MaLookback(optInSignalPeriod, optInSignalMAType);
-      if( lookbackSignal < 0 ) {
-         return RetCode.BadParam ;
-      }
-      lookbackMA1 = MaLookback(optInMA1Period, optInROCMAType);
-      if( lookbackMA1 < 0 ) {
-         return RetCode.BadParam ;
-      }
-      lookbackMA2 = MaLookback(optInMA2Period, optInROCMAType);
-      if( lookbackMA2 < 0 ) {
-         return RetCode.BadParam ;
-      }
-      lookbackMA3 = MaLookback(optInMA3Period, optInROCMAType);
-      if( lookbackMA3 < 0 ) {
-         return RetCode.BadParam ;
-      }
-      lookbackMA4 = MaLookback(optInMA4Period, optInROCMAType);
-      if( lookbackMA4 < 0 ) {
-         return RetCode.BadParam ;
-      }
       outBegIdx = 0;
       outNBElement = 0;
+      lookbackSignal = MaLookback(optInSignalPeriod, optInSignalMAType);
+      lookbackMA1 = MaLookback(optInMA1Period, optInROCMAType);
+      lookbackMA2 = MaLookback(optInMA2Period, optInROCMAType);
+      lookbackMA3 = MaLookback(optInMA3Period, optInROCMAType);
+      lookbackMA4 = MaLookback(optInMA4Period, optInROCMAType);
       lookbackTotal = optInROC1Period + lookbackMA1;
       tempInteger = optInROC2Period + lookbackMA2;
       if( tempInteger > lookbackTotal ) {
@@ -714,21 +630,12 @@ public partial class Core
       _rent_tempBuffer = System.Buffers.ArrayPool<double>.Shared.Rent((int)(tempInteger * 1));
       tempBuffer = _rent_tempBuffer.AsSpan(0, (int)(tempInteger * 1));
       OutRange _xr0 = Roc(rocStart1, endIdx, inReal, optInROC1Period, kstBuffer);
-      tempBegIdx = _xr0.BegIdx;
       rocNb = _xr0.Count;
-      retCode = RetCode.Success;
       OutRange _xr1 = Ma(sigStart - rocStart1, rocNb - 1, kstBuffer, optInMA1Period, optInROCMAType, kstBuffer);
-      tempBegIdx = _xr1.BegIdx;
       kstNb = _xr1.Count;
-      retCode = RetCode.Success;
       OutRange _xr2 = Roc(rocStart2, endIdx, inReal, optInROC2Period, tempBuffer);
-      tempBegIdx = _xr2.BegIdx;
       rocNb = _xr2.Count;
-      retCode = RetCode.Success;
       OutRange _xr3 = Ma(sigStart - rocStart2, rocNb - 1, tempBuffer, optInMA2Period, optInROCMAType, tempBuffer);
-      tempBegIdx = _xr3.BegIdx;
-      legNb = _xr3.Count;
-      retCode = RetCode.Success;
       i = 0;
       if( i < kstNb ) {
          int _wn = kstNb - i;
@@ -747,13 +654,8 @@ public partial class Core
          i += _wn;
       }
       OutRange _xr4 = Roc(rocStart3, endIdx, inReal, optInROC3Period, tempBuffer);
-      tempBegIdx = _xr4.BegIdx;
       rocNb = _xr4.Count;
-      retCode = RetCode.Success;
       OutRange _xr5 = Ma(sigStart - rocStart3, rocNb - 1, tempBuffer, optInMA3Period, optInROCMAType, tempBuffer);
-      tempBegIdx = _xr5.BegIdx;
-      legNb = _xr5.Count;
-      retCode = RetCode.Success;
       i = 0;
       if( i < kstNb ) {
          int _wn = kstNb - i;
@@ -772,13 +674,8 @@ public partial class Core
          i += _wn;
       }
       OutRange _xr6 = Roc(rocStart4, endIdx, inReal, optInROC4Period, tempBuffer);
-      tempBegIdx = _xr6.BegIdx;
       rocNb = _xr6.Count;
-      retCode = RetCode.Success;
       OutRange _xr7 = Ma(sigStart - rocStart4, rocNb - 1, tempBuffer, optInMA4Period, optInROCMAType, tempBuffer);
-      tempBegIdx = _xr7.BegIdx;
-      legNb = _xr7.Count;
-      retCode = RetCode.Success;
       i = 0;
       if( i < kstNb ) {
          int _wn = kstNb - i;
@@ -798,9 +695,7 @@ public partial class Core
       }
       kstBuffer.Slice(lookbackSignal, (endIdx - startIdx + 1) * 1).CopyTo(outKST.Slice(0));
       OutRange _xr8 = Ma(0, kstNb - 1, kstBuffer, optInSignalPeriod, optInSignalMAType, outKSTSignal);
-      tempBegIdx = _xr8.BegIdx;
       sigNb = _xr8.Count;
-      retCode = RetCode.Success;
       ReturnScratch(ref _rent_kstBuffer);
       ReturnScratch(ref _rent_tempBuffer);
       outBegIdx = startIdx;
@@ -855,15 +750,15 @@ public partial class Core
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInROC4Period">Rate-of-change period of leg 4 (weight 4) (default 30; range 1..100000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA1Period">Period of the MA smoothing leg 1 (default 10; range 1..100000;
+   /// <param name="optInMA1Period">Period of the MA smoothing leg 1 (default 10; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA2Period">Period of the MA smoothing leg 2 (default 10; range 1..100000;
+   /// <param name="optInMA2Period">Period of the MA smoothing leg 2 (default 10; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA3Period">Period of the MA smoothing leg 3 (default 10; range 1..100000;
+   /// <param name="optInMA3Period">Period of the MA smoothing leg 3 (default 10; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA4Period">Period of the MA smoothing leg 4 (default 15; range 1..100000;
+   /// <param name="optInMA4Period">Period of the MA smoothing leg 4 (default 15; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInSignalPeriod">Period of the signal-line MA (default 9; range 1..100000;
+   /// <param name="optInSignalPeriod">Period of the signal-line MA (default 9; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInROCMAType">MA type smoothing the four legs (default 0 = SMA; values: 0=SMA, 1=EMA,
    /// 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
@@ -993,15 +888,15 @@ public partial class Core
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInROC4Period">Rate-of-change period of leg 4 (weight 4) (default 30; range 1..100000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA1Period">Period of the MA smoothing leg 1 (default 10; range 1..100000;
+   /// <param name="optInMA1Period">Period of the MA smoothing leg 1 (default 10; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA2Period">Period of the MA smoothing leg 2 (default 10; range 1..100000;
+   /// <param name="optInMA2Period">Period of the MA smoothing leg 2 (default 10; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA3Period">Period of the MA smoothing leg 3 (default 10; range 1..100000;
+   /// <param name="optInMA3Period">Period of the MA smoothing leg 3 (default 10; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA4Period">Period of the MA smoothing leg 4 (default 15; range 1..100000;
+   /// <param name="optInMA4Period">Period of the MA smoothing leg 4 (default 15; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInSignalPeriod">Period of the signal-line MA (default 9; range 1..100000;
+   /// <param name="optInSignalPeriod">Period of the signal-line MA (default 9; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInROCMAType">MA type smoothing the four legs (default 0 = SMA; values: 0=SMA, 1=EMA,
    /// 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
@@ -1318,26 +1213,25 @@ public partial class Core
       outNBElement = 0;
       Span<double> kstBuffer;
       Span<double> tempBuffer;
-      RetCode retCode;
-      int lookbackTotal = 0;
-      int lookbackSignal = 0;
-      int lookbackMA = 0;
-      int sigStart = 0;
-      int rocStart1 = 0;
-      int rocStart2 = 0;
-      int rocStart3 = 0;
-      int rocStart4 = 0;
-      int lookbackMA1 = 0;
-      int lookbackMA2 = 0;
-      int lookbackMA3 = 0;
-      int lookbackMA4 = 0;
-      int tempInteger = 0;
+      int lookbackTotal;
+      int lookbackSignal;
+      int lookbackMA;
+      int sigStart;
+      int rocStart1;
+      int rocStart2;
+      int rocStart3;
+      int rocStart4;
+      int lookbackMA1;
+      int lookbackMA2;
+      int lookbackMA3;
+      int lookbackMA4;
+      int tempInteger;
       int tempBegIdx = 0;
       int rocNb = 0;
       int kstNb = 0;
       int legNb = 0;
       int sigNb = 0;
-      int i = 0;
+      int i;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -1365,27 +1259,27 @@ public partial class Core
       }
       if( optInMA1Period == int.MinValue ) {
          optInMA1Period = 10;
-      } else if( optInMA1Period < 1 || optInMA1Period > 100000 ) {
+      } else if( optInMA1Period < 1 || optInMA1Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInMA2Period == int.MinValue ) {
          optInMA2Period = 10;
-      } else if( optInMA2Period < 1 || optInMA2Period > 100000 ) {
+      } else if( optInMA2Period < 1 || optInMA2Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInMA3Period == int.MinValue ) {
          optInMA3Period = 10;
-      } else if( optInMA3Period < 1 || optInMA3Period > 100000 ) {
+      } else if( optInMA3Period < 1 || optInMA3Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInMA4Period == int.MinValue ) {
          optInMA4Period = 15;
-      } else if( optInMA4Period < 1 || optInMA4Period > 100000 ) {
+      } else if( optInMA4Period < 1 || optInMA4Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInSignalPeriod == int.MinValue ) {
          optInSignalPeriod = 9;
-      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInROCMAType == int.MinValue || optInROCMAType == MAType.DEFAULT ) {
@@ -1417,29 +1311,14 @@ public partial class Core
        * starts on the first bar the signal consumes, and the line accumulates
        * its legs left to right. Changing either breaks the equality.
        */
-      /* lookbackTotal must stay kstext_lookback() of the same parameters. */
-      lookbackSignal = MaLookback(optInSignalPeriod, optInSignalMAType);
-      if( lookbackSignal < 0 ) {
-         return RetCode.BadParam ;
-      }
-      lookbackMA1 = MaLookback(optInMA1Period, optInROCMAType);
-      if( lookbackMA1 < 0 ) {
-         return RetCode.BadParam ;
-      }
-      lookbackMA2 = MaLookback(optInMA2Period, optInROCMAType);
-      if( lookbackMA2 < 0 ) {
-         return RetCode.BadParam ;
-      }
-      lookbackMA3 = MaLookback(optInMA3Period, optInROCMAType);
-      if( lookbackMA3 < 0 ) {
-         return RetCode.BadParam ;
-      }
-      lookbackMA4 = MaLookback(optInMA4Period, optInROCMAType);
-      if( lookbackMA4 < 0 ) {
-         return RetCode.BadParam ;
-      }
       outBegIdx = 0;
       outNBElement = 0;
+      /* lookbackTotal must stay kstext_lookback() of the same parameters. */
+      lookbackSignal = MaLookback(optInSignalPeriod, optInSignalMAType);
+      lookbackMA1 = MaLookback(optInMA1Period, optInROCMAType);
+      lookbackMA2 = MaLookback(optInMA2Period, optInROCMAType);
+      lookbackMA3 = MaLookback(optInMA3Period, optInROCMAType);
+      lookbackMA4 = MaLookback(optInMA4Period, optInROCMAType);
       lookbackTotal = optInROC1Period + lookbackMA1;
       tempInteger = optInROC2Period + lookbackMA2;
       if( tempInteger > lookbackTotal ) {
@@ -1495,7 +1374,6 @@ public partial class Core
       /* Sub-stream 0: roc over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       RocStream sub0 = RocOpenAndFillInternal(inReal, rocStart1, optInROC1Period, out tempBegIdx, out rocNb, kstBuffer);
-      retCode = RetCode.Success;
       /* Sub-stream 1: ma over `kstBuffer`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       int subLen1 = (rocNb - 1) + 1;
@@ -1505,11 +1383,9 @@ public partial class Core
       OutRange _xr0 = Ma(sigStart - rocStart1, rocNb - 1, kstBuffer, optInMA1Period, optInROCMAType, kstBuffer);
       tempBegIdx = _xr0.BegIdx;
       kstNb = _xr0.Count;
-      retCode = RetCode.Success;
       /* Sub-stream 2: roc over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       RocStream sub2 = RocOpenAndFillInternal(inReal, rocStart2, optInROC2Period, out tempBegIdx, out rocNb, tempBuffer);
-      retCode = RetCode.Success;
       /* Sub-stream 3: ma over `tempBuffer`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       int subLen3 = (rocNb - 1) + 1;
@@ -1519,7 +1395,6 @@ public partial class Core
       OutRange _xr1 = Ma(sigStart - rocStart2, rocNb - 1, tempBuffer, optInMA2Period, optInROCMAType, tempBuffer);
       tempBegIdx = _xr1.BegIdx;
       legNb = _xr1.Count;
-      retCode = RetCode.Success;
       lagNb0 = legNb;
       if( kstNb < 1 ) {
          return RetCode.InsufficientHistory;
@@ -1533,7 +1408,6 @@ public partial class Core
       /* Sub-stream 4: roc over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       RocStream sub4 = RocOpenAndFillInternal(inReal, rocStart3, optInROC3Period, out tempBegIdx, out rocNb, tempBuffer);
-      retCode = RetCode.Success;
       /* Sub-stream 5: ma over `tempBuffer`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       int subLen5 = (rocNb - 1) + 1;
@@ -1543,7 +1417,6 @@ public partial class Core
       OutRange _xr2 = Ma(sigStart - rocStart3, rocNb - 1, tempBuffer, optInMA3Period, optInROCMAType, tempBuffer);
       tempBegIdx = _xr2.BegIdx;
       legNb = _xr2.Count;
-      retCode = RetCode.Success;
       lagNb1 = legNb;
       if( kstNb < 1 ) {
          return RetCode.InsufficientHistory;
@@ -1557,7 +1430,6 @@ public partial class Core
       /* Sub-stream 6: roc over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       RocStream sub6 = RocOpenAndFillInternal(inReal, rocStart4, optInROC4Period, out tempBegIdx, out rocNb, tempBuffer);
-      retCode = RetCode.Success;
       /* Sub-stream 7: ma over `tempBuffer`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       int subLen7 = (rocNb - 1) + 1;
@@ -1567,7 +1439,6 @@ public partial class Core
       OutRange _xr3 = Ma(sigStart - rocStart4, rocNb - 1, tempBuffer, optInMA4Period, optInROCMAType, tempBuffer);
       tempBegIdx = _xr3.BegIdx;
       legNb = _xr3.Count;
-      retCode = RetCode.Success;
       lagNb2 = legNb;
       lagNb3 = kstNb;
       if( kstNb < 1 ) {
@@ -1594,7 +1465,6 @@ public partial class Core
       double[] subSrc8_0 = new double[subLen8];
       kstBuffer.Slice(0, subLen8).CopyTo(subSrc8_0);
       MaStream sub8 = MaOpenAndFillInternal(subSrc8_0, 0, optInSignalPeriod, optInSignalMAType, out tempBegIdx, out sigNb, sc_outKSTSignal);
-      retCode = RetCode.Success;
       outBegIdx = startIdx;
       outNBElement = sigNb;
       /* Capture the live producer state + sub handles. */

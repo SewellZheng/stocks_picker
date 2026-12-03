@@ -61,17 +61,12 @@
  *               the fixed TA_IS_ZERO band, which zeroed the index for any
  *               instrument quoted small enough to fall under it.
  *  091326 MF,CC #411 Wilder steps without a divide or a branch.
+ *  120126 MF,CC Drop an outIdx store the next one overwrites unread.
  */
 
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::dx`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -287,8 +282,6 @@ impl Core {
         let inHigh = &inHigh[..=endIdx];
         let inLow = &inLow[..=endIdx];
         let inClose = &inClose[..=endIdx];
-        // Indicate where the next output should be put
-        // in the outReal.
         // Process the initial DM and TR
         today = startIdx;
         *outBegIdx = today;
@@ -610,7 +603,6 @@ pub struct DxStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct DxStreamState {
     prevHigh: f64,
     prevLow: f64,
@@ -623,11 +615,6 @@ struct DxStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn dx_step_impl(sp: &mut DxStreamState, inHigh: f64, inLow: f64, inClose: f64, outReal: &mut f64) {
         let mut tempReal: f64 = 0.0_f64;
@@ -841,8 +828,6 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        // Indicate where the next output should be put
-        // in the outReal.
         // Process the initial DM and TR
         today = startIdx;
         *outBegIdx = today;
@@ -1136,11 +1121,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl DxStream {
     /// Commit one closed bar.
     ///

@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -95,8 +93,8 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int i = 0;
+      int outIdx;
+      int i;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -131,8 +129,8 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int i = 0;
+      int outIdx;
+      int i;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -421,8 +419,7 @@ public partial class Core
       public double Peek( double inReal )
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("ACOS", "peek", nameof(inReal));
-         AcosStream sp = this;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          cur_outReal = Math.Acos(inReal);
          return cur_outReal;
       }
@@ -453,8 +450,8 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int i = 0;
+      int outIdx;
+      int i;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

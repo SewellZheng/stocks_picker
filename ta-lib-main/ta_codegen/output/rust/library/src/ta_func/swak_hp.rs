@@ -60,12 +60,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::swak_hp`]: the number of leading input values consumed before
     /// the first output value can be produced.
@@ -220,7 +214,7 @@ impl Core {
         // The high-pass row: a (1, -1) numerator, so its DC gain is 0 and the line
         // is centred on zero rather than on price.
         c0 = 1.0 - a1p / 2.0;
-        a1 = 1.0 - a1p;
+        a1 = reload!(1.0 - a1p);
         today = startIdx - lookbackTotal;
         // Start in the steady state of a constant input equal to the first bar: a
         // DC-gain-0 row answers 0 for a constant, so the output slot starts there
@@ -394,7 +388,6 @@ pub struct SwakHpStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct SwakHpStreamState {
     c0: f64,
     a1: f64,
@@ -403,11 +396,6 @@ struct SwakHpStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn swak_hp_step_impl(sp: &mut SwakHpStreamState, inReal: f64, outReal: &mut f64) {
         let mut x0: f64 = 0.0_f64;
@@ -507,7 +495,7 @@ impl Core {
         // The high-pass row: a (1, -1) numerator, so its DC gain is 0 and the line
         // is centred on zero rather than on price.
         c0 = 1.0 - a1p / 2.0;
-        a1 = 1.0 - a1p;
+        a1 = reload!(1.0 - a1p);
         today = startIdx - lookbackTotal;
         // Start in the steady state of a constant input equal to the first bar: a
         // DC-gain-0 row answers 0 for a constant, so the output slot starts there
@@ -654,11 +642,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl SwakHpStream {
     /// Commit one closed bar.
     ///

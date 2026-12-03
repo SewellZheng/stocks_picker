@@ -93,16 +93,16 @@
                         int outSwingHigh[],
                         int outSwingLow[] )
    {
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      double pivotHigh = 0;
-      double pivotLow = 0;
-      double otherHigh = 0;
-      double otherLow = 0;
-      double tempHigh = 0;
-      double tempLow = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int i;
+      double pivotHigh;
+      double pivotLow;
+      double otherHigh;
+      double otherLow;
+      double tempHigh;
+      double tempLow;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -188,16 +188,16 @@
                         int outSwingHigh[],
                         int outSwingLow[] )
    {
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      double pivotHigh = 0;
-      double pivotLow = 0;
-      double otherHigh = 0;
-      double otherLow = 0;
-      double tempHigh = 0;
-      double tempLow = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int i;
+      double pivotHigh;
+      double pivotLow;
+      double otherHigh;
+      double otherLow;
+      double tempHigh;
+      double tempLow;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -573,30 +573,30 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("FRACTAL peek", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
          FractalStream sp = this;
-         int i = 0;
-         double pivotHigh = 0.0;
-         double pivotLow = 0.0;
-         double otherHigh = 0.0;
-         double otherLow = 0.0;
-         double tempHigh = 0.0;
-         double tempLow = 0.0;
-         int cur_outSwingHigh = 0;
-         int cur_outSwingLow = 0;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         int pkSlot1 = -1;
-         double pkVal1 = 0.0;
+         int i;
+         double pivotHigh;
+         double pivotLow;
+         double otherHigh;
+         double otherLow;
+         double tempHigh;
+         double tempLow;
+         int cur_outSwingHigh;
+         int cur_outSwingLow;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
+         int pkIdx0;
          pkSlot0 = sp.winPos_i;
          pkVal0 = inHigh;
-         pkSlot1 = sp.winPos_i;
          pkVal1 = inLow;
          pivotHigh = 0.0;
          pivotLow = 0.0;
          otherHigh = 0.0;
          otherLow = 0.0;
          for( i = sp.optInLeftBars + sp.optInRightBars; i >= 0; i -= 1 ) {
-            tempHigh = (((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) != pkSlot0) ? sp.win_i_inHigh[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal0;
-            tempLow = (((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) != pkSlot1) ? sp.win_i_inLow[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal1;
+            pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+            tempHigh = (pkIdx0 != pkSlot0) ? sp.win_i_inHigh[pkIdx0] : pkVal0;
+            tempLow = (pkIdx0 != pkSlot0) ? sp.win_i_inLow[pkIdx0] : pkVal1;
             if( i == sp.optInRightBars ) {
                pivotHigh = tempHigh;
                pivotLow = tempLow;
@@ -681,13 +681,13 @@
    }
    private void fractalStepImpl( FractalStream sp, double inHigh, double inLow )
    {
-      int i = 0;
-      double pivotHigh = 0.0;
-      double pivotLow = 0.0;
-      double otherHigh = 0.0;
-      double otherLow = 0.0;
-      double tempHigh = 0.0;
-      double tempLow = 0.0;
+      int i;
+      double pivotHigh;
+      double pivotLow;
+      double otherHigh;
+      double otherLow;
+      double tempHigh;
+      double tempLow;
       sp.win_i_inHigh[sp.winPos_i] = inHigh;
       sp.win_i_inLow[sp.winPos_i] = inLow;
       pivotHigh = 0.0;
@@ -732,9 +732,9 @@
    }
    private RetCode fractalOpenImpl( FractalStream sp, double inHigh[], double inLow[], int startIdx, int optInLeftBars, int optInRightBars, MInteger outBegIdx, MInteger outNBElement, int outSwingHigh[], int outSwingLow[], int outStride )
    {
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
       int i = 0;
       double pivotHigh = 0;
       double pivotLow = 0;
@@ -910,7 +910,7 @@
       requireHistoryLength("FRACTAL openAndFill", "inLow", inLow.length, inHigh.length);
       requireLength("FRACTAL openAndFill", "outSwingHigh", outSwingHigh, guardOutLen);
       requireLength("FRACTAL openAndFill", "outSwingLow", outSwingLow, guardOutLen);
-      if( (Object)outSwingHigh == (Object)inHigh || (Object)outSwingHigh == (Object)inLow || (Object)outSwingLow == (Object)inHigh || (Object)outSwingLow == (Object)inLow || (Object)outSwingHigh == (Object)outSwingLow ) {
+      if( outSwingHigh == outSwingLow ) {
          throw streamFailure("FRACTAL openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

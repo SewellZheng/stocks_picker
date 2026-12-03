@@ -199,17 +199,17 @@
                       double outLower[] )
    {
       RetCode retCode;
-      int i = 0;
-      int nbElement = 0;
-      int maxBack = 0;
-      int lookbackTotal = 0;
-      int mpStartIdx = 0;
-      int localStart = 0;
-      int localEnd = 0;
-      int backJaw = 0;
-      int backTeethUpper = 0;
-      int backTeethLower = 0;
-      int backLips = 0;
+      int i;
+      int nbElement;
+      int maxBack;
+      int lookbackTotal;
+      int mpStartIdx;
+      int localStart;
+      int localEnd;
+      int backJaw;
+      int backTeethUpper;
+      int backTeethLower;
+      int backLips;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
       double[] tempMP;
@@ -350,17 +350,17 @@
                       double outLower[] )
    {
       RetCode retCode;
-      int i = 0;
-      int nbElement = 0;
-      int maxBack = 0;
-      int lookbackTotal = 0;
-      int mpStartIdx = 0;
-      int localStart = 0;
-      int localEnd = 0;
-      int backJaw = 0;
-      int backTeethUpper = 0;
-      int backTeethLower = 0;
-      int backLips = 0;
+      int i;
+      int nbElement;
+      int maxBack;
+      int lookbackTotal;
+      int mpStartIdx;
+      int localStart;
+      int localEnd;
+      int backJaw;
+      int backTeethUpper;
+      int backTeethLower;
+      int backLips;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
       double[] tempMP;
@@ -990,17 +990,17 @@
    private RetCode gatorOpenImpl( GatorStream sp, double inHigh[], double inLow[], int startIdx, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, MInteger outBegIdx, MInteger outNBElement, double outUpper[], double outLower[], int outStride )
    {
       RetCode retCode;
-      int i = 0;
-      int nbElement = 0;
-      int maxBack = 0;
-      int lookbackTotal = 0;
-      int mpStartIdx = 0;
-      int localStart = 0;
-      int localEnd = 0;
-      int backJaw = 0;
-      int backTeethUpper = 0;
-      int backTeethLower = 0;
-      int backLips = 0;
+      int i;
+      int nbElement;
+      int maxBack;
+      int lookbackTotal;
+      int mpStartIdx;
+      int localStart;
+      int localEnd;
+      int backJaw;
+      int backTeethUpper;
+      int backTeethLower;
+      int backLips;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
       double[] tempMP;
@@ -1298,7 +1298,7 @@
       requireHistoryLength("GATOR openAndFill", "inLow", inLow.length, inHigh.length);
       requireLength("GATOR openAndFill", "outUpper", outUpper, guardOutLen);
       requireLength("GATOR openAndFill", "outLower", outLower, guardOutLen);
-      if( (Object)outUpper == (Object)inHigh || (Object)outUpper == (Object)inLow || (Object)outLower == (Object)inHigh || (Object)outLower == (Object)inLow || (Object)outUpper == (Object)outLower ) {
+      if( outUpper == inHigh || outUpper == inLow || outUpper == outLower || outLower == inHigh || outLower == inLow ) {
          throw streamFailure("GATOR openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) percentileLookback(optInTimePeriod int32, optInPercentile float64) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 100
@@ -141,7 +145,6 @@ func (c *Core) percentileImpl(startIdx, endIdx int32, inReal []float64, optInTim
 	var local_ring [100]float64
 	var ring_Idx int32
 	var maxIdx_ring int32
-	maxIdx_ring = 99
 	var sorted []float64
 	var local_sorted [100]float64
 	if startIdx < 0 || startIdx > IndexMax {
@@ -1235,9 +1238,7 @@ type PERCENTILEStream struct {
 	maxIdx_ring     int32
 	sorted_Idx      int32
 	maxIdx_sorted   int32
-	cbSize_ring     int32
 	cb_ring         []float64
-	cbSize_sorted   int32
 	cb_sorted       []float64
 	cur_outReal     float64
 	outRangeBegIdx  int
@@ -2185,11 +2186,9 @@ func (c *Core) percentileOpenImpl(sp *PERCENTILEStream, inReal []float64, startI
 	var ring []float64
 	var ring_Idx int32
 	var maxIdx_ring int32
-	maxIdx_ring = 99
 	var sorted []float64
 	var sorted_Idx int32
 	var maxIdx_sorted int32
-	maxIdx_sorted = 99
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -3157,9 +3156,7 @@ func (c *Core) percentileOpenImpl(sp *PERCENTILEStream, inReal []float64, startI
 	sp.maxIdx_ring = maxIdx_ring
 	sp.sorted_Idx = sorted_Idx
 	sp.maxIdx_sorted = maxIdx_sorted
-	sp.cbSize_ring = capCb_ring
 	sp.cb_ring = ring
-	sp.cbSize_sorted = capCb_sorted
 	sp.cb_sorted = sorted
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success

@@ -63,12 +63,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::vortex`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -271,7 +265,7 @@ impl Core {
             // ULTOSC can reseed all its totals because its predicate covers both
             // of its per-bar terms; VORTEX's covers only the denominator's.
             if nullRun >= (optInTimePeriod as usize) {
-                cold_arm();
+                unlikely_arm();
                 nullRun = optInTimePeriod as usize;
                 sTR = 0.0;
             }
@@ -331,7 +325,7 @@ impl Core {
             // may emit that select as a branch that mispredicts whenever they swap
             // order.
             if sVMP < 0.0 || sVMM < 0.0 {
-                cold_arm();
+                unlikely_arm();
                 sTR = 0.0;
                 sVMP = 0.0;
                 sVMM = 0.0;
@@ -518,7 +512,6 @@ pub struct VortexStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct VortexStreamState {
     optInTimePeriod: i32,
     nullRun: usize,
@@ -541,11 +534,6 @@ struct VortexStreamState {
     cur_outMinusVI: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn vortex_step_impl(sp: &mut VortexStreamState, inHigh: f64, inLow: f64, inClose: f64, outPlusVI: &mut f64, outMinusVI: &mut f64) {
         let mut i: usize = 0_usize;
@@ -589,7 +577,7 @@ impl Core {
         // ULTOSC can reseed all its totals because its predicate covers both
         // of its per-bar terms; VORTEX's covers only the denominator's.
         if sp.nullRun >= (sp.optInTimePeriod as usize) {
-            cold_arm();
+            unlikely_arm();
             sp.nullRun = sp.optInTimePeriod as usize;
             sp.sTR = 0.0;
         }
@@ -648,7 +636,7 @@ impl Core {
         // may emit that select as a branch that mispredicts whenever they swap
         // order.
         if sp.sVMP < 0.0 || sp.sVMM < 0.0 {
-            cold_arm();
+            unlikely_arm();
             sp.sTR = 0.0;
             sp.sVMP = 0.0;
             sp.sVMM = 0.0;
@@ -821,7 +809,7 @@ impl Core {
             // ULTOSC can reseed all its totals because its predicate covers both
             // of its per-bar terms; VORTEX's covers only the denominator's.
             if nullRun >= (optInTimePeriod as usize) {
-                cold_arm();
+                unlikely_arm();
                 nullRun = optInTimePeriod as usize;
                 sTR = 0.0;
             }
@@ -881,7 +869,7 @@ impl Core {
             // may emit that select as a branch that mispredicts whenever they swap
             // order.
             if sVMP < 0.0 || sVMM < 0.0 {
-                cold_arm();
+                unlikely_arm();
                 sTR = 0.0;
                 sVMP = 0.0;
                 sVMM = 0.0;
@@ -1094,11 +1082,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl VortexStream {
     /// Commit one closed bar.
     ///
@@ -1172,15 +1155,11 @@ impl VortexStream {
             let mut sVMP = sp.sVMP;
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
-            let mut pkSlot1: usize = usize::MAX;
             let mut pkVal1: f64 = 0.0_f64;
-            let mut pkSlot2: usize = usize::MAX;
             let mut pkVal2: f64 = 0.0_f64;
             pkSlot0 = sp.ringPos_trailingIdx as usize;
             pkVal0 = inHigh;
-            pkSlot1 = sp.ringPos_trailingIdx as usize;
             pkVal1 = inLow;
-            pkSlot2 = sp.ringPos_trailingIdx as usize;
             pkVal2 = inClose;
             // Add on today's terms.
             tempLT = inLow;
@@ -1215,9 +1194,9 @@ impl VortexStream {
             curTR = sTR;
             curVMP = sVMP;
             curVMM = sVMM;
-            tempLT = if (((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) as usize) != pkSlot1 { sp.ring_trailingIdx_inLow[((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) as usize] } else { pkVal1 };
+            tempLT = if (((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) as usize) != pkSlot0 { sp.ring_trailingIdx_inLow[((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) as usize] } else { pkVal1 };
             tempHT = if (((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) as usize) != pkSlot0 { sp.ring_trailingIdx_inHigh[((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) as usize] } else { pkVal0 };
-            tempCY = if (((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) as usize) != pkSlot2 { sp.ring_trailingIdx_inClose[((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) as usize] } else { pkVal2 };
+            tempCY = if (((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) as usize) != pkSlot0 { sp.ring_trailingIdx_inClose[((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) as usize] } else { pkVal2 };
             trueRange = tempHT - tempLT;
             tempDouble = (tempCY - tempHT).abs();
             trueRange = c_max(tempDouble, trueRange);

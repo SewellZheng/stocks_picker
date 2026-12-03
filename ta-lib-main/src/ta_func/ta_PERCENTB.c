@@ -54,14 +54,13 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092526 MF,CC  First version (issue #449).
- *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
  */
 
 TA_LIB_API int TA_PERCENTB_Lookback( int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, TA_MAType optInMAType )
 {
    if( (int)optInTimePeriod == TA_INTEGER_DEFAULT )
       optInTimePeriod = 20;
-   else if( (int)optInTimePeriod < 2 || (int)optInTimePeriod > 100000 )
+   else if( (int)optInTimePeriod < 2 || (int)optInTimePeriod > 10000 )
       return -1;
    if( optInNbDevUp == TA_REAL_DEFAULT )
       optInNbDevUp = 2;
@@ -123,7 +122,7 @@ TA_LIB_API TA_RetCode TA_PERCENTB( int    startIdx,
 
    if( (int)optInTimePeriod == TA_INTEGER_DEFAULT )
       optInTimePeriod = 20;
-   else if( (int)optInTimePeriod < 2 || (int)optInTimePeriod > 100000 )
+   else if( (int)optInTimePeriod < 2 || (int)optInTimePeriod > 10000 )
       return TA_BAD_PARAM;
    if( optInNbDevUp == TA_REAL_DEFAULT )
       optInNbDevUp = 2;
@@ -383,7 +382,7 @@ TA_LIB_API TA_RetCode TA_PERCENTB( int    startIdx,
    offsetX = xNbElement - *outNBElement;
    if( optInNbDevUp == optInNbDevDn )
    {
-      for( i = 0; i < (int)*outNBElement; i += 1 )
+      for( i = 0; i < *outNBElement; i += 1 )
       {
          middle = tempMA[i + offsetMA];
          tempReal = sqrt(outReal[i]) * optInNbDevUp;
@@ -398,7 +397,7 @@ TA_LIB_API TA_RetCode TA_PERCENTB( int    startIdx,
       }
    } else 
    {
-      for( i = 0; i < (int)*outNBElement; i += 1 )
+      for( i = 0; i < *outNBElement; i += 1 )
       {
          middle = tempMA[i + offsetMA];
          deviation = sqrt(outReal[i]);
@@ -453,7 +452,7 @@ TA_RetCode TA_S_PERCENTB( int    startIdx,
 
    if( (int)optInTimePeriod == TA_INTEGER_DEFAULT )
       optInTimePeriod = 20;
-   else if( (int)optInTimePeriod < 2 || (int)optInTimePeriod > 100000 )
+   else if( (int)optInTimePeriod < 2 || (int)optInTimePeriod > 10000 )
       return TA_BAD_PARAM;
    if( optInNbDevUp == TA_REAL_DEFAULT )
       optInNbDevUp = 2;
@@ -693,7 +692,7 @@ TA_RetCode TA_S_PERCENTB( int    startIdx,
    offsetX = xNbElement - *outNBElement;
    if( optInNbDevUp == optInNbDevDn )
    {
-      for( i = 0; i < (int)*outNBElement; i += 1 )
+      for( i = 0; i < *outNBElement; i += 1 )
       {
          middle = tempMA[i + offsetMA];
          tempReal = sqrt(outReal[i]) * optInNbDevUp;
@@ -708,7 +707,7 @@ TA_RetCode TA_S_PERCENTB( int    startIdx,
       }
    } else 
    {
-      for( i = 0; i < (int)*outNBElement; i += 1 )
+      for( i = 0; i < *outNBElement; i += 1 )
       {
          middle = tempMA[i + offsetMA];
          deviation = sqrt(outReal[i]);
@@ -817,7 +816,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_PERCENTB_OpenImpl( struct TA_PERCENTB_St
    if( !inReal || !outReal ) return TA_BAD_PARAM;
    if( (int)optInTimePeriod == TA_INTEGER_DEFAULT )
       optInTimePeriod = 20;
-   else if( (int)optInTimePeriod < 2 || (int)optInTimePeriod > 100000 )
+   else if( (int)optInTimePeriod < 2 || (int)optInTimePeriod > 10000 )
       return TA_BAD_PARAM;
    if( optInNbDevUp == TA_REAL_DEFAULT )
       optInNbDevUp = 2;
@@ -871,11 +870,6 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_PERCENTB_OpenImpl( struct TA_PERCENTB_St
       double *tempMA;
       double *tempX;
       lookbackTotal = TA_PERCENTB_Lookback(optInTimePeriod,optInNbDevUp,optInNbDevDn,optInMAType);
-      if( lookbackTotal < 0 )
-      {
-         TA_MA_Close( sub0 ); TA_VAR_Close( sub1 ); if( !outStride ) TA_Free( sc_outReal );
-         return TA_BAD_PARAM;
-      }
       firstIdx = startIdx;
       if( firstIdx < lookbackTotal )
       {
@@ -956,14 +950,14 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_PERCENTB_OpenImpl( struct TA_PERCENTB_St
       offset = maNbElement - dummyNBElement;
       if( optInNbDevUp == optInNbDevDn )
       {
-         if( TA_UNLIKELY((int)dummyNBElement < 1) )
+         if( TA_UNLIKELY(dummyNBElement < 1) )
          {
             free(tempX);
             free(tempMA);
             *outBegIdx = 0; *outNBElement = 0; TA_MA_Close( sub0 ); TA_VAR_Close( sub1 ); if( !outStride ) TA_Free( sc_outReal );
             return TA_INSUFFICIENT_HISTORY;
          }
-         if( TA_UNLIKELY(lagNb0 - (int)dummyNBElement != 0) )
+         if( TA_UNLIKELY(lagNb0 - dummyNBElement != 0) )
          {
             free(tempX);
             free(tempMA);
@@ -973,14 +967,14 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_PERCENTB_OpenImpl( struct TA_PERCENTB_St
       }
       else
       {
-         if( TA_UNLIKELY((int)dummyNBElement < 1) )
+         if( TA_UNLIKELY(dummyNBElement < 1) )
          {
             free(tempX);
             free(tempMA);
             *outBegIdx = 0; *outNBElement = 0; TA_MA_Close( sub0 ); TA_VAR_Close( sub1 ); if( !outStride ) TA_Free( sc_outReal );
             return TA_INSUFFICIENT_HISTORY;
          }
-         if( TA_UNLIKELY(lagNb0 - (int)dummyNBElement != 0) )
+         if( TA_UNLIKELY(lagNb0 - dummyNBElement != 0) )
          {
             free(tempX);
             free(tempMA);
@@ -990,7 +984,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_PERCENTB_OpenImpl( struct TA_PERCENTB_St
       }
       if( optInNbDevUp == optInNbDevDn )
       {
-         for( i = 0; i < (int)dummyNBElement; i += 1 )
+         for( i = 0; i < dummyNBElement; i += 1 )
          {
             middle = tempMA[i + offset];
             tempReal = sqrt(sc_outReal[i]) * optInNbDevUp;
@@ -1005,7 +999,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_PERCENTB_OpenImpl( struct TA_PERCENTB_St
          }
       } else 
       {
-         for( i = 0; i < (int)dummyNBElement; i += 1 )
+         for( i = 0; i < dummyNBElement; i += 1 )
          {
             middle = tempMA[i + offset];
             deviation = sqrt(sc_outReal[i]);

@@ -65,12 +65,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::hma`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -413,7 +407,7 @@ impl Core {
                 periodSumFull += tempReal * (optInTimePeriod as f64);
                 barsSinceReseedFull -= 1;
                 if barsSinceReseedFull <= 0 {
-                    cold_arm();
+                    unlikely_arm();
                     barsSinceReseedFull = (8 * optInTimePeriod) as usize;
                     periodSubFull = 0.0;
                     periodSumFull = 0.0;
@@ -434,7 +428,7 @@ impl Core {
                 periodSumHalf += tempReal * (halfPeriod as f64);
                 barsSinceReseedHalf -= 1;
                 if barsSinceReseedHalf <= 0 {
-                    cold_arm();
+                    unlikely_arm();
                     barsSinceReseedHalf = 8 * halfPeriod;
                     subHalf = 0.0;
                     periodSumHalf = 0.0;
@@ -459,7 +453,7 @@ impl Core {
                 // priming order above.
                 barsSinceReseedSqrt -= 1;
                 if barsSinceReseedSqrt <= 0 {
-                    cold_arm();
+                    unlikely_arm();
                     barsSinceReseedSqrt = 8 * sqrtPeriod;
                     periodSubSqrt = 0.0;
                     periodSumSqrt = 0.0;
@@ -625,7 +619,6 @@ pub struct HmaStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct HmaStreamState {
     optInTimePeriod: i32,
     dividerFull: f64,
@@ -664,11 +657,6 @@ struct HmaStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn hma_step_impl(sp: &mut HmaStreamState, inReal: f64, outReal: &mut f64) {
         if sp.optInTimePeriod == 1 {
@@ -747,7 +735,7 @@ impl Core {
             sp.periodSumFull += tempReal * (sp.optInTimePeriod as f64);
             sp.barsSinceReseedFull -= 1;
             if sp.barsSinceReseedFull <= 0 {
-                cold_arm();
+                unlikely_arm();
                 sp.barsSinceReseedFull = (8 * sp.optInTimePeriod) as usize;
                 sp.periodSubFull = 0.0;
                 sp.periodSumFull = 0.0;
@@ -771,7 +759,7 @@ impl Core {
             sp.periodSumHalf += tempReal * (sp.halfPeriod as f64);
             sp.barsSinceReseedHalf -= 1;
             if sp.barsSinceReseedHalf <= 0 {
-                cold_arm();
+                unlikely_arm();
                 sp.barsSinceReseedHalf = 8 * sp.halfPeriod;
                 sp.subHalf = 0.0;
                 sp.periodSumHalf = 0.0;
@@ -800,7 +788,7 @@ impl Core {
             // priming order above.
             sp.barsSinceReseedSqrt -= 1;
             if sp.barsSinceReseedSqrt <= 0 {
-                cold_arm();
+                unlikely_arm();
                 sp.barsSinceReseedSqrt = 8 * sp.sqrtPeriod;
                 sp.periodSubSqrt = 0.0;
                 sp.periodSumSqrt = 0.0;
@@ -908,7 +896,7 @@ impl Core {
             sp.periodSumFull += tempReal * (sp.optInTimePeriod as f64);
             sp.barsSinceReseedFull -= 1;
             if sp.barsSinceReseedFull <= 0 {
-                cold_arm();
+                unlikely_arm();
                 sp.barsSinceReseedFull = (8 * sp.optInTimePeriod) as usize;
                 sp.periodSubFull = 0.0;
                 sp.periodSumFull = 0.0;
@@ -932,7 +920,7 @@ impl Core {
             sp.periodSumHalf += tempReal * (sp.halfPeriod as f64);
             sp.barsSinceReseedHalf -= 1;
             if sp.barsSinceReseedHalf <= 0 {
-                cold_arm();
+                unlikely_arm();
                 sp.barsSinceReseedHalf = 8 * sp.halfPeriod;
                 sp.subHalf = 0.0;
                 sp.periodSumHalf = 0.0;
@@ -961,7 +949,7 @@ impl Core {
             // priming order above.
             sp.barsSinceReseedSqrt -= 1;
             if sp.barsSinceReseedSqrt <= 0 {
-                cold_arm();
+                unlikely_arm();
                 sp.barsSinceReseedSqrt = 8 * sp.sqrtPeriod;
                 sp.periodSubSqrt = 0.0;
                 sp.periodSumSqrt = 0.0;
@@ -1461,7 +1449,7 @@ impl Core {
                 periodSumFull += tempReal * (optInTimePeriod as f64);
                 barsSinceReseedFull -= 1;
                 if barsSinceReseedFull <= 0 {
-                    cold_arm();
+                    unlikely_arm();
                     barsSinceReseedFull = (8 * optInTimePeriod) as usize;
                     periodSubFull = 0.0;
                     periodSumFull = 0.0;
@@ -1482,7 +1470,7 @@ impl Core {
                 periodSumHalf += tempReal * (halfPeriod as f64);
                 barsSinceReseedHalf -= 1;
                 if barsSinceReseedHalf <= 0 {
-                    cold_arm();
+                    unlikely_arm();
                     barsSinceReseedHalf = 8 * halfPeriod;
                     subHalf = 0.0;
                     periodSumHalf = 0.0;
@@ -1507,7 +1495,7 @@ impl Core {
                 // priming order above.
                 barsSinceReseedSqrt -= 1;
                 if barsSinceReseedSqrt <= 0 {
-                    cold_arm();
+                    unlikely_arm();
                     barsSinceReseedSqrt = 8 * sqrtPeriod;
                     periodSubSqrt = 0.0;
                     periodSumSqrt = 0.0;
@@ -1714,11 +1702,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl HmaStream {
     /// Commit one closed bar.
     ///
@@ -1954,11 +1937,6 @@ impl HmaStream {
     }
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl HmaStream {
     pub(crate) fn step_tape(&mut self, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
         let mut outReal: f64 = 0.0_f64;

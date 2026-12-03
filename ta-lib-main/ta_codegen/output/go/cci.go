@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) cciLookback(optInTimePeriod int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 14
@@ -66,7 +70,6 @@ func (c *Core) cciImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 	var local_circBuffer [30]float64
 	var circBuffer_Idx int32
 	var maxIdx_circBuffer int32
-	maxIdx_circBuffer = 29
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -141,7 +144,7 @@ func (c *Core) cciImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 		circBuffer[circBuffer_Idx] = lastValue
 		tempReal = math.Abs(periodTotal)
 		periodPeak = selF(tempReal > periodPeak, tempReal, periodPeak)
-		if circBuffer_Idx == optInTimePeriod-1 || periodPeak > float64(1.5*tempReal) || sumDirty != 0 && flatRun >= optInTimePeriod-1 {
+		if circBuffer_Idx == optInTimePeriod-1 || !(periodPeak <= float64(1.5*tempReal)) || sumDirty != 0 && flatRun >= optInTimePeriod-1 {
 			tempReal = 0.0
 			for j = 0; j < circBuffer_Idx; j += 1 {
 				tempReal += circBuffer[j]
@@ -308,7 +311,6 @@ type CCIStream struct {
 	flatRun           int32
 	circBuffer_Idx    int32
 	maxIdx_circBuffer int32
-	cbSize_circBuffer int32
 	cb_circBuffer     []float64
 	cur_outReal       float64
 	outRangeBegIdx    int
@@ -369,7 +371,7 @@ func (sp *CCIStream) Update(inHigh, inLow, inClose float64) (float64, error) {
 	sp.cb_circBuffer[sp.circBuffer_Idx] = lastValue
 	tempReal = math.Abs(sp.periodTotal)
 	sp.periodPeak = selF(tempReal > sp.periodPeak, tempReal, sp.periodPeak)
-	if sp.circBuffer_Idx == sp.optInTimePeriod-1 || sp.periodPeak > float64(1.5*tempReal) || sp.sumDirty != 0 && sp.flatRun >= sp.optInTimePeriod-1 {
+	if sp.circBuffer_Idx == sp.optInTimePeriod-1 || !(sp.periodPeak <= float64(1.5*tempReal)) || sp.sumDirty != 0 && sp.flatRun >= sp.optInTimePeriod-1 {
 		tempReal = 0.0
 		cb_circBuffer = sp.cb_circBuffer
 		circBuffer_Idx = sp.circBuffer_Idx
@@ -446,14 +448,13 @@ func (sp *CCIStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 	} else {
 		flatRun = 0
 	}
-	prevValue = lastValue
 	if sp.circBuffer_Idx != sp.optInTimePeriod-1 && lastValue != sp.cb_circBuffer[sp.circBuffer_Idx] {
 		periodTotal += lastValue - sp.cb_circBuffer[sp.circBuffer_Idx]
 		sumDirty = 1
 	}
 	tempReal = math.Abs(periodTotal)
 	periodPeak = selF(tempReal > periodPeak, tempReal, periodPeak)
-	if sp.circBuffer_Idx == sp.optInTimePeriod-1 || periodPeak > float64(1.5*tempReal) || sumDirty != 0 && flatRun >= sp.optInTimePeriod-1 {
+	if sp.circBuffer_Idx == sp.optInTimePeriod-1 || !(periodPeak <= float64(1.5*tempReal)) || sumDirty != 0 && flatRun >= sp.optInTimePeriod-1 {
 		tempReal = 0.0
 		cb_circBuffer = sp.cb_circBuffer
 		circBuffer_Idx = sp.circBuffer_Idx
@@ -469,7 +470,6 @@ func (sp *CCIStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 		}
 		periodTotal = tempReal
 		periodPeak = math.Abs(tempReal)
-		sumDirty = 0
 	}
 	theAverage = periodTotal / float64(sp.optInTimePeriod)
 	tempReal2 = 0.0
@@ -528,7 +528,6 @@ func (c *Core) cciOpenImpl(sp *CCIStream, inHigh, inLow, inClose []float64, star
 	var circBuffer []float64
 	var circBuffer_Idx int32
 	var maxIdx_circBuffer int32
-	maxIdx_circBuffer = 29
 	if len(inHigh) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -601,7 +600,7 @@ func (c *Core) cciOpenImpl(sp *CCIStream, inHigh, inLow, inClose []float64, star
 		circBuffer[circBuffer_Idx] = lastValue
 		tempReal = math.Abs(periodTotal)
 		periodPeak = selF(tempReal > periodPeak, tempReal, periodPeak)
-		if circBuffer_Idx == optInTimePeriod-1 || periodPeak > float64(1.5*tempReal) || sumDirty != 0 && flatRun >= optInTimePeriod-1 {
+		if circBuffer_Idx == optInTimePeriod-1 || !(periodPeak <= float64(1.5*tempReal)) || sumDirty != 0 && flatRun >= optInTimePeriod-1 {
 			tempReal = 0.0
 			for j = 0; j < circBuffer_Idx; j += 1 {
 				tempReal += circBuffer[j]
@@ -656,7 +655,6 @@ func (c *Core) cciOpenImpl(sp *CCIStream, inHigh, inLow, inClose []float64, star
 	sp.flatRun = flatRun
 	sp.circBuffer_Idx = circBuffer_Idx
 	sp.maxIdx_circBuffer = maxIdx_circBuffer
-	sp.cbSize_circBuffer = capCb_circBuffer
 	sp.cb_circBuffer = circBuffer
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success

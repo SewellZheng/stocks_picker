@@ -74,18 +74,11 @@
  *                by var.c's scale-relative reseed floor; the square root is
  *                unconditional. Bands no longer collapse on a fine tick.
  *  092226 MF,CC  #434 the SMA path's variance step follows var.c.
- *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
  */
 
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::bbands`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -93,7 +86,7 @@ impl Core {
     /// # Arguments
     ///
     /// * `optInTimePeriod` — Periods for the MA and standard deviation (default 20, range
-    ///   2..=100000)
+    ///   2..=10000)
     /// * `optInNbDevUp` — Standard-deviation multiplier for the upper band (default 2)
     /// * `optInNbDevDn` — Standard-deviation multiplier for the lower band (default 2)
     /// * `optInMAType` — Moving-average type for the middle band (default 0 = SMA, values: 0=SMA,
@@ -111,7 +104,7 @@ impl Core {
     pub fn bbands_lookback(&self, mut optInTimePeriod: i32, optInNbDevUp: f64, optInNbDevDn: f64, mut optInMAType: MAType) -> Result<usize, RetCode> {
         if optInTimePeriod == i32::MIN {
             optInTimePeriod = 20;
-        } else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+        } else if optInTimePeriod < 2 || optInTimePeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInNbDevUp != Self::REAL_DEFAULT && !((optInNbDevUp >= Self::REAL_MIN) && (optInNbDevUp <= Self::REAL_MAX)) {
@@ -136,8 +129,6 @@ impl Core {
         // under-reported those cases (outBegIdx > lookback) and broke streaming, whose
         // Open is tied to lookback+1. The middle band still begins at the MA's earlier
         // begIdx internally and is realigned to this later bar in bbands() below.
-        // Below 0 a callee lookback rejected its parameters: an MA type whose period
-        // range is narrower than this function's (SSF).
         maLookback = self.ma_lookback(optInTimePeriod, optInMAType)?;
         stddevLookback = self.stddev_lookback(optInTimePeriod, 1.0)?;
         return Ok((if maLookback > stddevLookback { maLookback } else { stddevLookback }) as usize);
@@ -151,7 +142,7 @@ impl Core {
     /// # Arguments
     ///
     /// * `optInTimePeriod` — Periods for the MA and standard deviation (default 20, range
-    ///   2..=100000)
+    ///   2..=10000)
     /// * `optInNbDevUp` — Standard-deviation multiplier for the upper band (default 2)
     /// * `optInNbDevDn` — Standard-deviation multiplier for the lower band (default 2)
     /// * `optInMAType` — Moving-average type for the middle band (default 0 = SMA, values: 0=SMA,
@@ -239,7 +230,7 @@ impl Core {
         }
         if optInTimePeriod == i32::MIN {
             optInTimePeriod = 20;
-        } else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+        } else if optInTimePeriod < 2 || optInTimePeriod > 10000 {
             return RetCode::BadParam;
         }
         if optInNbDevUp == Self::REAL_DEFAULT {
@@ -443,8 +434,8 @@ impl Core {
             // Now do a tight loop to calculate the upper/lower band at the same time.
             if optInNbDevUp == optInNbDevDn {
                 i = 0;
-                if i < ((*outNBElement as usize) as usize) {
-                    let _wn: usize = ((*outNBElement as usize) as usize) - i;
+                if i < *outNBElement {
+                    let _wn: usize = *outNBElement - i;
                     let _w0 = &mut outRealLowerBand[i..][.._wn];
                     let _w1 = &outRealMiddleBand[i..][.._wn];
                     let _w2 = &mut outRealUpperBand[i..][.._wn];
@@ -457,8 +448,8 @@ impl Core {
                 }
             } else {
                 i = 0;
-                if i < ((*outNBElement as usize) as usize) {
-                    let _wn: usize = ((*outNBElement as usize) as usize) - i;
+                if i < *outNBElement {
+                    let _wn: usize = *outNBElement - i;
                     let _w0 = &mut outRealLowerBand[i..][.._wn];
                     let _w1 = &outRealMiddleBand[i..][.._wn];
                     let _w2 = &mut outRealUpperBand[i..][.._wn];
@@ -502,14 +493,14 @@ impl Core {
         *outBegIdx = _xr0.beg_idx;
         *outNBElement = _xr0.count;
         retCode = RetCode::Success;
-        if (*outNBElement as usize) == 0 {
+        if *outNBElement == 0 {
             *outNBElement = 0;
             return retCode;
         }
         // Remember where the moving average begins, to realign it below.
-        maBegIdx = (*outBegIdx as usize) as usize;
+        maBegIdx = *outBegIdx;
         // Calculate the Standard Deviation into tempBuffer2.
-        let _xr1 = match self.stddev((*outBegIdx as usize) as usize, endIdx, inReal, optInTimePeriod, 1.0, &mut tempBuffer2[..]) { Ok(_r) => _r, Err(_e) => return _e };
+        let _xr1 = match self.stddev(*outBegIdx, endIdx, inReal, optInTimePeriod, 1.0, &mut tempBuffer2[..]) { Ok(_r) => _r, Err(_e) => return _e };
         *outBegIdx = _xr1.beg_idx;
         *outNBElement = _xr1.count;
         // When the standard deviation (lookback optInTimePeriod-1) clamps to a later
@@ -520,8 +511,8 @@ impl Core {
         // the same bar. The guarded subtraction keeps shiftIdx non-negative even when
         // the standard deviation produced no output (an empty range leaves *outBegIdx
         // at 0), which the unconditional copy below then handles as a zero-length move.
-        if ((*outBegIdx as usize) as usize) > maBegIdx {
-            shiftIdx = ((*outBegIdx as usize) as usize) - maBegIdx;
+        if *outBegIdx > maBegIdx {
+            shiftIdx = *outBegIdx - maBegIdx;
         } else {
             shiftIdx = 0;
         }
@@ -534,8 +525,8 @@ impl Core {
         // Now do a tight loop to calculate the upper/lower band at the same time.
         if optInNbDevUp == optInNbDevDn {
             i = 0;
-            if i < ((*outNBElement as usize) as usize) {
-                let _wn: usize = ((*outNBElement as usize) as usize) - i;
+            if i < *outNBElement {
+                let _wn: usize = *outNBElement - i;
                 let _w0 = &mut outRealLowerBand[i..][.._wn];
                 let _w1 = &outRealMiddleBand[i..][.._wn];
                 let _w2 = &mut outRealUpperBand[i..][.._wn];
@@ -549,8 +540,8 @@ impl Core {
             }
         } else {
             i = 0;
-            if i < ((*outNBElement as usize) as usize) {
-                let _wn: usize = ((*outNBElement as usize) as usize) - i;
+            if i < *outNBElement {
+                let _wn: usize = *outNBElement - i;
                 let _w0 = &mut outRealLowerBand[i..][.._wn];
                 let _w1 = &outRealMiddleBand[i..][.._wn];
                 let _w2 = &mut outRealUpperBand[i..][.._wn];
@@ -575,7 +566,7 @@ impl Core {
     /// * `endIdx` — End index of the requested calculation range (inclusive).
     /// * `inReal` — Input data series.
     /// * `optInTimePeriod` — Periods for the MA and standard deviation (default 20, range
-    ///   2..=100000)
+    ///   2..=10000)
     /// * `optInNbDevUp` — Standard-deviation multiplier for the upper band (default 2)
     /// * `optInNbDevDn` — Standard-deviation multiplier for the lower band (default 2)
     /// * `optInMAType` — Moving-average type for the middle band (default 0 = SMA, values: 0=SMA,
@@ -716,7 +707,6 @@ pub struct BbandsStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct BbandsStreamState {
     optInNbDevUp: f64,
     optInNbDevDn: f64,
@@ -727,11 +717,6 @@ struct BbandsStreamState {
     cur_outRealLowerBand: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn bbands_step_impl(sp: &mut BbandsStreamState, inReal: f64, outRealUpperBand: &mut f64, outRealMiddleBand: &mut f64, outRealLowerBand: &mut f64) -> Result<(), RetCode> {
         let mut tempReal: f64 = 0.0_f64;
@@ -789,7 +774,7 @@ impl Core {
         }
         if optInTimePeriod == i32::MIN {
             optInTimePeriod = 20;
-        } else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+        } else if optInTimePeriod < 2 || optInTimePeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInNbDevUp == Self::REAL_DEFAULT {
@@ -861,17 +846,17 @@ impl Core {
         // Sub-stream 0: ma over `inReal`, warmed from bar 0 up to the
         // sub-call's own startIdx (the seeding point).
         let sub0 = self.ma_open_and_fill_internal(&inReal[..(endIdx as usize) + 1], startIdx as usize, optInTimePeriod, optInMAType, outBegIdx, outNBElement, &mut tempBuffer1[..])?;
-        if (*outNBElement as usize) == 0 {
+        if *outNBElement == 0 {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
         lagNb0 = *outNBElement as i64;
         // Remember where the moving average begins, to realign it below.
-        maBegIdx = (*outBegIdx as usize) as usize;
+        maBegIdx = *outBegIdx;
         // Calculate the Standard Deviation into tempBuffer2.
         // Sub-stream 1: stddev over `inReal`, warmed from bar 0 up to the
         // sub-call's own startIdx (the seeding point).
-        let sub1 = self.stddev_open_and_fill_internal(&inReal[..(endIdx as usize) + 1], (*outBegIdx as usize) as usize, optInTimePeriod, 1.0, outBegIdx, outNBElement, &mut tempBuffer2[..])?;
+        let sub1 = self.stddev_open_and_fill_internal(&inReal[..(endIdx as usize) + 1], *outBegIdx as usize, optInTimePeriod, 1.0, outBegIdx, outNBElement, &mut tempBuffer2[..])?;
         // When the standard deviation (lookback optInTimePeriod-1) clamps to a later
         // begIdx than the moving average did - as with TA_MAType_MAMA (constant
         // lookback 32) and optInTimePeriod >= 34 - the MA in tempBuffer1 still starts
@@ -880,8 +865,8 @@ impl Core {
         // the same bar. The guarded subtraction keeps shiftIdx non-negative even when
         // the standard deviation produced no output (an empty range leaves *outBegIdx
         // at 0), which the unconditional copy below then handles as a zero-length move.
-        if ((*outBegIdx as usize) as usize) > maBegIdx {
-            shiftIdx = ((*outBegIdx as usize) as usize) - maBegIdx;
+        if *outBegIdx > maBegIdx {
+            shiftIdx = *outBegIdx - maBegIdx;
         } else {
             shiftIdx = 0;
         }
@@ -899,9 +884,9 @@ impl Core {
         };
         // Now do a tight loop to calculate the upper/lower band at the same time.
         if optInNbDevUp == optInNbDevDn {
-            // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < ((*outNBElement as usize) as usize) {
+            while i < *outNBElement {
                 tempReal = tempBuffer2[i] * optInNbDevUp;
                 tempReal2 = sc_outRealMiddleBand[i];
                 sc_outRealUpperBand[i] = tempReal2 + tempReal;
@@ -909,9 +894,9 @@ impl Core {
                 i += 1;
             }
         } else {
-            // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < ((*outNBElement as usize) as usize) {
+            while i < *outNBElement {
                 tempReal2 = sc_outRealMiddleBand[i];
                 sc_outRealUpperBand[i] = fmadd!(tempBuffer2[i], optInNbDevUp, tempReal2);
                 sc_outRealLowerBand[i] = tempReal2 - tempBuffer2[i] * optInNbDevDn;
@@ -1069,11 +1054,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl BbandsStream {
     /// Commit one closed bar.
     ///

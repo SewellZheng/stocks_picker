@@ -73,12 +73,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::ultosc`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -389,7 +383,7 @@ impl Core {
             // and the retire, which would only add and remove zeros: held prices
             // take this path on most bars.
             if nullRun >= (optInTimePeriod3 as usize) {
-                cold_arm();
+                unlikely_arm();
                 nullRun = optInTimePeriod3 as usize;
                 a1Total = 0.0;
                 b1Total = 0.0;
@@ -406,7 +400,7 @@ impl Core {
                 b2Total += trueRange;
                 b3Total += trueRange;
                 if nullRun >= (optInTimePeriod1 as usize) {
-                    cold_arm();
+                    unlikely_arm();
                     a1Total = 0.0;
                     b1Total = 0.0;
                     if nullRun >= (optInTimePeriod2 as usize) {
@@ -476,7 +470,7 @@ impl Core {
             lowest = if a1Total < a2Total { a1Total } else { a2Total };
             lowest = if a3Total < lowest { a3Total } else { lowest };
             if lowest < 0.0 {
-                cold_arm();
+                unlikely_arm();
                 if negSlot == term_Idx || term_closeMinusTrueLow[negSlot] >= 0.0 {
                     a1Total = 0.0;
                     b1Total = 0.0;
@@ -667,7 +661,6 @@ pub struct UltoscStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct UltoscStreamState {
     optInTimePeriod1: i32,
     optInTimePeriod2: i32,
@@ -690,11 +683,6 @@ struct UltoscStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn ultosc_step_impl(sp: &mut UltoscStreamState, inHigh: f64, inLow: f64, inClose: f64, outReal: &mut f64) {
         let mut trueLow: f64 = 0.0_f64;
@@ -732,7 +720,7 @@ impl Core {
         // and the retire, which would only add and remove zeros: held prices
         // take this path on most bars.
         if sp.nullRun >= (sp.optInTimePeriod3 as usize) {
-            cold_arm();
+            unlikely_arm();
             sp.nullRun = sp.optInTimePeriod3 as usize;
             sp.a1Total = 0.0;
             sp.b1Total = 0.0;
@@ -749,7 +737,7 @@ impl Core {
             sp.b2Total += trueRange;
             sp.b3Total += trueRange;
             if sp.nullRun >= (sp.optInTimePeriod1 as usize) {
-                cold_arm();
+                unlikely_arm();
                 sp.a1Total = 0.0;
                 sp.b1Total = 0.0;
                 if sp.nullRun >= (sp.optInTimePeriod2 as usize) {
@@ -819,7 +807,7 @@ impl Core {
         lowest = if sp.a1Total < sp.a2Total { sp.a1Total } else { sp.a2Total };
         lowest = if sp.a3Total < lowest { sp.a3Total } else { lowest };
         if lowest < 0.0 {
-            cold_arm();
+            unlikely_arm();
             if sp.negSlot == sp.term_Idx || sp.cb_term_closeMinusTrueLow[sp.negSlot] >= 0.0 {
                 sp.a1Total = 0.0;
                 sp.b1Total = 0.0;
@@ -1080,7 +1068,7 @@ impl Core {
             // and the retire, which would only add and remove zeros: held prices
             // take this path on most bars.
             if nullRun >= (optInTimePeriod3 as usize) {
-                cold_arm();
+                unlikely_arm();
                 nullRun = optInTimePeriod3 as usize;
                 a1Total = 0.0;
                 b1Total = 0.0;
@@ -1097,7 +1085,7 @@ impl Core {
                 b2Total += trueRange;
                 b3Total += trueRange;
                 if nullRun >= (optInTimePeriod1 as usize) {
-                    cold_arm();
+                    unlikely_arm();
                     a1Total = 0.0;
                     b1Total = 0.0;
                     if nullRun >= (optInTimePeriod2 as usize) {
@@ -1167,7 +1155,7 @@ impl Core {
             lowest = if a1Total < a2Total { a1Total } else { a2Total };
             lowest = if a3Total < lowest { a3Total } else { lowest };
             if lowest < 0.0 {
-                cold_arm();
+                unlikely_arm();
                 if negSlot == term_Idx || term_closeMinusTrueLow[negSlot] >= 0.0 {
                     a1Total = 0.0;
                     b1Total = 0.0;
@@ -1352,11 +1340,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl UltoscStream {
     /// Commit one closed bar.
     ///

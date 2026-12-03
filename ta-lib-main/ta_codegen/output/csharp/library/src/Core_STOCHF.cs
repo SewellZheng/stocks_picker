@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -70,7 +68,6 @@ public partial class Core
     *  090626 MF,CC Fix #390. Divide by the range, scale after: the hoisted
     *               `(highest-lowest)/100.0` underflowed to 0.0 on a denormal
     *               range that the guard still called "not flat".
-    *  112426 MF,CC A callee lookback that rejected its MA type is refused (#609).
     *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
     */
    /// <summary>
@@ -84,7 +81,7 @@ public partial class Core
    /// </remarks>
    /// <param name="optInFastK_Period">Lookback window for the highest-high/lowest-low of Fast-K (default 5;
    /// range 1..100000; <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInFastD_Period">Smoothing period for the Fast-D line (default 3; range 1..100000;
+   /// <param name="optInFastD_Period">Smoothing period for the Fast-D line (default 3; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInFastD_MAType">Moving-average type used to smooth Fast-D (default 0 = SMA; values: 0=SMA,
    /// 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
@@ -101,7 +98,7 @@ public partial class Core
       }
       if( optInFastD_Period == int.MinValue ) {
          optInFastD_Period = 3;
-      } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+      } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
          return -1;
       }
       if( (int)optInFastD_MAType == int.MinValue || optInFastD_MAType == MAType.DEFAULT ) {
@@ -109,18 +106,11 @@ public partial class Core
       } else if( (int)optInFastD_MAType < MATypes.Min || (int)optInFastD_MAType > MATypes.Max ) {
          return -1;
       }
-      int retValue = 0;
-      int maLookback = 0;
+      int retValue;
       /* Account for the initial data needed for Fast-K. */
       retValue = optInFastK_Period - 1;
-      /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-       * range is narrower than this function's (SSF).
-       */
-      maLookback = MaLookback(optInFastD_Period, optInFastD_MAType);
-      if( maLookback < 0 ) {
-         return -1 ;
-      }
-      retValue += maLookback;
+      /* Add the smoothing being done for Fast-D */
+      retValue += MaLookback(optInFastD_Period, optInFastD_MAType);
       return retValue ;
 
    }
@@ -133,7 +123,7 @@ public partial class Core
    /// </remarks>
    /// <param name="optInFastK_Period">Lookback window for the highest-high/lowest-low of Fast-K (default 5;
    /// range 1..100000; <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInFastD_Period">Smoothing period for the Fast-D line (default 3; range 1..100000;
+   /// <param name="optInFastD_Period">Smoothing period for the Fast-D line (default 3; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInFastD_MAType">Moving-average type used to smooth Fast-D (default 0 = SMA; values: 0=SMA,
    /// 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
@@ -169,21 +159,21 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       RetCode retCode;
-      double lowest = 0;
-      double highest = 0;
-      double tmp = 0;
+      double lowest;
+      double highest;
+      double tmp;
       Span<double> tempBuffer;
-      int outIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int lookbackTotal = 0;
-      int lookbackK = 0;
-      int lookbackFastD = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int fastDIdx = 0;
-      int bufferIsAllocated = 0;
+      int outIdx;
+      int lowestIdx;
+      int highestIdx;
+      int lookbackTotal;
+      int lookbackK;
+      int lookbackFastD;
+      int trailingIdx;
+      int today;
+      int i;
+      int fastDIdx;
+      int bufferIsAllocated;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -197,7 +187,7 @@ public partial class Core
       }
       if( optInFastD_Period == int.MinValue ) {
          optInFastD_Period = 3;
-      } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+      } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInFastD_MAType == int.MinValue || optInFastD_MAType == MAType.DEFAULT ) {
@@ -246,9 +236,6 @@ public partial class Core
       /* Identify the lookback needed. */
       lookbackK = optInFastK_Period - 1;
       lookbackFastD = MaLookback(optInFastD_Period, optInFastD_MAType);
-      if( lookbackFastD < 0 ) {
-         return RetCode.BadParam ;
-      }
       lookbackTotal = lookbackK + lookbackFastD;
       /* Move up the start index if there is not
        * enough initial data.
@@ -377,7 +364,7 @@ public partial class Core
       outBegIdx = _xr2.BegIdx;
       outNBElement = _xr2.Count;
       retCode = RetCode.Success;
-      if( (int)outNBElement == 0 ) {
+      if( outNBElement == 0 ) {
          if( (bufferIsAllocated) != 0 ) {
             ReturnScratch(ref _rent_tempBuffer);
          }
@@ -394,7 +381,7 @@ public partial class Core
       /* memmove, not memcpy: tempBuffer aliases outFastK when the caller buffer is
        * reused as scratch, so source and destination overlap (issue #94).
        */
-      tempBuffer.Slice(fastDIdx, (int)outNBElement * 1).CopyTo(outFastK.Slice(0));
+      tempBuffer.Slice(fastDIdx, outNBElement * 1).CopyTo(outFastK.Slice(0));
       if( (bufferIsAllocated) != 0 ) {
          ReturnScratch(ref _rent_tempBuffer);
       }
@@ -420,21 +407,21 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       RetCode retCode;
-      double lowest = 0;
-      double highest = 0;
-      double tmp = 0;
+      double lowest;
+      double highest;
+      double tmp;
       Span<double> tempBuffer;
-      int outIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int lookbackTotal = 0;
-      int lookbackK = 0;
-      int lookbackFastD = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int fastDIdx = 0;
-      int bufferIsAllocated = 0;
+      int outIdx;
+      int lowestIdx;
+      int highestIdx;
+      int lookbackTotal;
+      int lookbackK;
+      int lookbackFastD;
+      int trailingIdx;
+      int today;
+      int i;
+      int fastDIdx;
+      int bufferIsAllocated;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -448,7 +435,7 @@ public partial class Core
       }
       if( optInFastD_Period == int.MinValue ) {
          optInFastD_Period = 3;
-      } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+      } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInFastD_MAType == int.MinValue || optInFastD_MAType == MAType.DEFAULT ) {
@@ -466,9 +453,6 @@ public partial class Core
       i = 0;
       lookbackK = optInFastK_Period - 1;
       lookbackFastD = MaLookback(optInFastD_Period, optInFastD_MAType);
-      if( lookbackFastD < 0 ) {
-         return RetCode.BadParam ;
-      }
       lookbackTotal = lookbackK + lookbackFastD;
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
@@ -542,7 +526,7 @@ public partial class Core
       outBegIdx = _xr2.BegIdx;
       outNBElement = _xr2.Count;
       retCode = RetCode.Success;
-      if( (int)outNBElement == 0 ) {
+      if( outNBElement == 0 ) {
          if( (bufferIsAllocated) != 0 ) {
             ReturnScratch(ref _rent_tempBuffer);
          }
@@ -550,7 +534,7 @@ public partial class Core
          outNBElement = 0;
          return retCode ;
       }
-      tempBuffer.Slice(fastDIdx, (int)outNBElement * 1).CopyTo(outFastK.Slice(0));
+      tempBuffer.Slice(fastDIdx, outNBElement * 1).CopyTo(outFastK.Slice(0));
       if( (bufferIsAllocated) != 0 ) {
          ReturnScratch(ref _rent_tempBuffer);
       }
@@ -591,7 +575,7 @@ public partial class Core
    /// <param name="inClose">Close price of each bar.</param>
    /// <param name="optInFastK_Period">Lookback window for the highest-high/lowest-low of Fast-K (default 5;
    /// range 1..100000; <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInFastD_Period">Smoothing period for the Fast-D line (default 3; range 1..100000;
+   /// <param name="optInFastD_Period">Smoothing period for the Fast-D line (default 3; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInFastD_MAType">Moving-average type used to smooth Fast-D (default 0 = SMA; values: 0=SMA,
    /// 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
@@ -696,7 +680,7 @@ public partial class Core
    /// <param name="inClose">Close price of each bar.</param>
    /// <param name="optInFastK_Period">Lookback window for the highest-high/lowest-low of Fast-K (default 5;
    /// range 1..100000; <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInFastD_Period">Smoothing period for the Fast-D line (default 3; range 1..100000;
+   /// <param name="optInFastD_Period">Smoothing period for the Fast-D line (default 3; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInFastD_MAType">Moving-average type used to smooth Fast-D (default 0 = SMA; values: 0=SMA,
    /// 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
@@ -930,39 +914,34 @@ public partial class Core
          double cur_tempBuffer = 0.0;
          double cur_outFastD = 0.0;
          double cur_outFastK = 0.0;
-         double tmp = 0.0;
+         double tmp;
          double highest = sp.highest;
          int highestIdx = sp.highestIdx;
-         int i = sp.i;
+         int i;
          double lowest = sp.lowest;
          int lowestIdx = sp.lowestIdx;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         int pkSlot1 = -1;
-         double pkVal1 = 0.0;
-         int pkSlot2 = -1;
-         double pkVal2 = 0.0;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
+         double pkVal2;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inHigh;
-         pkSlot1 = sp.today & sp.xMask;
          pkVal1 = inLow;
-         pkSlot2 = sp.today & sp.xMask;
          pkVal2 = inClose;
          /* Set the lowest low */
-         tmp = ((sp.today & sp.xMask) != pkSlot1) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
+         tmp = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
          if( lowestIdx < sp.trailingIdx ) {
             lowestIdx = sp.trailingIdx;
-            lowest = ((lowestIdx & sp.xMask) != pkSlot1) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
+            lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
             i = lowestIdx;
             while( ++i <= sp.today ) {
-               tmp = ((i & sp.xMask) != pkSlot1) ? sp.x_inLow[i & sp.xMask] : pkVal1;
+               tmp = ((i & sp.xMask) != pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
                if( tmp < lowest ) {
                   lowestIdx = i;
                   lowest = tmp;
                }
             }
          } else if( tmp <= lowest ) {
-            lowestIdx = sp.today;
             lowest = tmp;
          }
          /* Set the highest high */
@@ -979,7 +958,6 @@ public partial class Core
                }
             }
          } else if( tmp >= highest ) {
-            highestIdx = sp.today;
             highest = tmp;
          }
          /* Divide by the range itself and scale after: the guard has to test the
@@ -993,7 +971,7 @@ public partial class Core
           * [0,100] noise (issue #107 / STOCHRSI).
           */
          if( !(Math.Abs(highest - lowest) <= 0.00000000000001 * (Math.Abs(highest) + Math.Abs(lowest))) ) {
-            cur_tempBuffer = ((((sp.today & sp.xMask) != pkSlot2) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2) - lowest) / (highest - lowest) * 100.0;
+            cur_tempBuffer = ((((sp.today & sp.xMask) != pkSlot0) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2) - lowest) / (highest - lowest) * 100.0;
          } else {
             cur_tempBuffer = 0.0;
          }
@@ -1089,22 +1067,20 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
-      double lowest = 0;
-      double highest = 0;
+      double lowest;
+      double highest;
       double tmp = 0;
       Span<double> tempBuffer;
-      int outIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int lookbackTotal = 0;
-      int lookbackK = 0;
-      int lookbackFastD = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int fastDIdx = 0;
-      int bufferIsAllocated = 0;
+      int outIdx;
+      int lowestIdx;
+      int highestIdx;
+      int lookbackTotal;
+      int lookbackK;
+      int lookbackFastD;
+      int trailingIdx;
+      int today;
+      int i;
+      int fastDIdx;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -1120,7 +1096,7 @@ public partial class Core
       }
       if( optInFastD_Period == int.MinValue ) {
          optInFastD_Period = 3;
-      } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+      } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInFastD_MAType == int.MinValue || optInFastD_MAType == MAType.DEFAULT ) {
@@ -1172,9 +1148,6 @@ public partial class Core
       /* Identify the lookback needed. */
       lookbackK = optInFastK_Period - 1;
       lookbackFastD = MaLookback(optInFastD_Period, optInFastD_MAType);
-      if( lookbackFastD < 0 ) {
-         return RetCode.BadParam ;
-      }
       lookbackTotal = lookbackK + lookbackFastD;
       /* Move up the start index if there is not
        * enough initial data.
@@ -1232,11 +1205,9 @@ public partial class Core
        * elected: the %D ma() below would then run in place over the raw K
        * that the memmove into outFastK still needs (issue #130).
        */
-      bufferIsAllocated = 0;
       if( sc_outFastK == inHigh || sc_outFastK == inLow || sc_outFastK == inClose ) {
          tempBuffer = sc_outFastK;
       } else {
-         bufferIsAllocated = 1;
          tempBuffer = new double[(int)((endIdx - today + 1) * 1)];
       }
       /* Do the K calculation */
@@ -1302,8 +1273,7 @@ public partial class Core
       double[] subSrc0_0 = new double[subLen0];
       tempBuffer.Slice(0, subLen0).CopyTo(subSrc0_0);
       MaStream sub0 = MaOpenAndFillInternal(subSrc0_0, fastDIdx, optInFastD_Period, optInFastD_MAType, out outBegIdx, out outNBElement, sc_outFastD);
-      retCode = RetCode.Success;
-      if( (int)outNBElement == 0 ) {
+      if( outNBElement == 0 ) {
          /* Something wrong happen? No further data? */
          outBegIdx = 0;
          outNBElement = 0;
@@ -1317,7 +1287,7 @@ public partial class Core
       /* memmove, not memcpy: tempBuffer aliases outFastK when the caller buffer is
        * reused as scratch, so source and destination overlap (issue #94).
        */
-      tempBuffer.Slice(fastDIdx, (int)outNBElement * 1).CopyTo(sc_outFastK.Slice(0));
+      tempBuffer.Slice(fastDIdx, outNBElement * 1).CopyTo(sc_outFastK.Slice(0));
       /* Note: Keep the outBegIdx relative to the
        *       caller input before returning.
        */

@@ -84,8 +84,8 @@
    {
       double[] tempHigh;
       RetCode retCode;
-      int i = 0;
-      int lookbackTotal = 0;
+      int i;
+      int lookbackTotal;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
@@ -170,8 +170,8 @@
    {
       double[] tempHigh;
       RetCode retCode;
-      int i = 0;
-      int lookbackTotal = 0;
+      int i;
+      int lookbackTotal;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
@@ -531,8 +531,8 @@
    {
       double[] tempHigh;
       RetCode retCode;
-      int i = 0;
-      int lookbackTotal = 0;
+      int i;
+      int lookbackTotal;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
       int historyLen = inHigh.length;
@@ -696,7 +696,7 @@
       int guardOutLen = openFillCount("RVIR openAndFill", inHigh.length, rvirLookback(optInTimePeriod, optInStdDevPeriod));
       requireHistoryLength("RVIR openAndFill", "inLow", inLow.length, inHigh.length);
       requireLength("RVIR openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow ) {
+      if( outReal == inHigh || outReal == inLow ) {
          throw streamFailure("RVIR openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

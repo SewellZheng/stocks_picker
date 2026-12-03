@@ -19,14 +19,47 @@ pub(crate) fn c_max(a: f64, b: f64) -> f64 {
 /// `relaxed-simd` must check for FMA at load, and must pass `-C no-vectorize-loops
 /// -C no-vectorize-slp`: with the feature on, LLVM turns vectorised float
 /// selects into relaxed min/max, whose NaN and signed-zero answers vary by engine.
+///
+/// A loop-carried `v` is written `fmadd!(a, v @ v_c, c)`, with `carry!(let v_c = v)`
+/// ahead of the loop and `carry!(v_c = v)` after its other writes: on WASM `v_c`
+/// keeps `v` splatted, which takes V8's re-splat off the recurrence's latency chain.
+/// Everywhere else `carry!` is empty and `@ v_c` is dropped, so the expansion is
+/// the unmarked one token for token; keep it so, or native code moves.
 #[cfg(not(all(target_arch = "wasm32", target_feature = "relaxed-simd")))]
 macro_rules! fmadd {
+    ($v:ident @ $vc:ident, $b:expr, $c:expr) => {
+        ($v).mul_add($b, $c)
+    };
+    ($a:expr, $v:ident @ $vc:ident, $c:expr) => {
+        ($a).mul_add($v, $c)
+    };
     ($a:expr, $b:expr, $c:expr) => {
         ($a).mul_add($b, $c)
     };
 }
+#[cfg(not(all(target_arch = "wasm32", target_feature = "relaxed-simd")))]
+macro_rules! carry {
+    (let $vc:ident = $v:ident) => {};
+    ($vc:ident = $v:ident) => {};
+}
 #[cfg(all(target_arch = "wasm32", target_feature = "relaxed-simd"))]
 macro_rules! fmadd {
+    ($v:ident @ $vc:ident, $b:expr, $c:expr) => {{
+        $vc = core::arch::wasm32::f64x2_relaxed_madd(
+            $vc,
+            core::arch::wasm32::f64x2_splat($b),
+            core::arch::wasm32::f64x2_splat($c),
+        );
+        core::arch::wasm32::f64x2_extract_lane::<0>($vc)
+    }};
+    ($a:expr, $v:ident @ $vc:ident, $c:expr) => {{
+        $vc = core::arch::wasm32::f64x2_relaxed_madd(
+            core::arch::wasm32::f64x2_splat($a),
+            $vc,
+            core::arch::wasm32::f64x2_splat($c),
+        );
+        core::arch::wasm32::f64x2_extract_lane::<0>($vc)
+    }};
     ($a:expr, $b:expr, $c:expr) => {
         core::arch::wasm32::f64x2_extract_lane::<0>(core::arch::wasm32::f64x2_relaxed_madd(
             core::arch::wasm32::f64x2_splat($a),
@@ -35,14 +68,60 @@ macro_rules! fmadd {
         ))
     };
 }
+#[cfg(all(target_arch = "wasm32", target_feature = "relaxed-simd"))]
+macro_rules! carry {
+    (let $vc:ident = $v:ident) => {
+        let mut $vc = core::arch::wasm32::f64x2_splat($v);
+    };
+    ($vc:ident = $v:ident) => {
+        $vc = core::arch::wasm32::f64x2_splat($v);
+    };
+}
+pub(crate) use carry;
 pub(crate) use fmadd;
 
-/// The else arm of a divisor guard (`if( d > 0.0 ) x += a/d;`). Without a
-/// call on a cold path LLVM if-converts the guarded division into a blend,
-/// silently slower than the predicted branch gcc keeps.
+/// Opens the else of a divisor guard (`if( d > 0.0 ) x += a/d;`), which LLVM
+/// otherwise if-converts into a blend, silently slower than the predicted
+/// branch gcc keeps. Keep it `#[inline]`: under `#[inline(never)]` a build with
+/// several codegen units, cargo's default release profile, keeps a real call,
+/// and every float live across it spills.
 #[cold]
-#[inline(never)]
+#[inline]
 pub(crate) fn cold_arm() {}
+
+/// Opens a rare then-arm (`TA_UNLIKELY`, or a once-per-call float guard). Once
+/// inlined, `#[cold]` leaves no trace, and LLVM silently folds the arm's
+/// assignments into the hot path as selects and copies; the empty `black_box`
+/// keeps the arm a block of its own and emits no instruction. Keep it out of
+/// `cold_arm`: it stops a guarded loop unrolling.
+#[cold]
+#[inline]
+pub(crate) fn unlikely_arm() {
+    core::hint::black_box(());
+}
+
+/// Opens a once-per-call float guard's then-arm: `unlikely_arm` on x86-64
+/// only. The blend it avoids costs a cycle per FMA on Intel P-cores alone;
+/// elsewhere the branch only stops the SLP vectorizer packing the setup.
+macro_rules! guard_arm {
+    () => {
+        #[cfg(target_arch = "x86_64")]
+        unlikely_arm();
+    };
+}
+pub(crate) use guard_arm;
+
+/// `v` through memory on x86-64, so that a load last wrote its register.
+macro_rules! reload {
+    ($v:expr) => {{
+        #[cfg(target_arch = "x86_64")]
+        let v = core::hint::black_box($v);
+        #[cfg(not(target_arch = "x86_64"))]
+        let v = $v;
+        v
+    }};
+}
+pub(crate) use reload;
 
 /// C's `min(a, b)` macro, `a < b ? a : b`. One MINSD.
 #[inline(always)]

@@ -35,6 +35,10 @@
 
 package talib
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) minusDmLookback(optInTimePeriod int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 14
@@ -410,10 +414,8 @@ func (sp *MINUS_DMStream) Peek(inHigh, inLow float64) (float64, error) {
 		prevLow := sp.prevLow
 		tempReal = inHigh
 		diffP = tempReal - prevHigh
-		prevHigh = tempReal
 		tempReal = inLow
 		diffM = prevLow - tempReal
-		prevLow = tempReal
 		minusDM1 = selF(diffM > 0.0, diffM, 0.0)
 		minusDM1 = selF(diffP < diffM, minusDM1, 0.0)
 		cur_outReal = minusDM1
@@ -427,10 +429,8 @@ func (sp *MINUS_DMStream) Peek(inHigh, inLow float64) (float64, error) {
 		prevMinusDM := sp.prevMinusDM
 		tempReal = inHigh
 		diffP = tempReal - prevHigh
-		prevHigh = tempReal
 		tempReal = inLow
 		diffM = prevLow - tempReal
-		prevLow = tempReal
 		tempReal = diffM - diffP
 		minusDM1 = selF(tempReal > 0.0, diffM, 0.0)
 		tempReal = prevMinusDM - float64(prevMinusDM*sp.invPeriod)

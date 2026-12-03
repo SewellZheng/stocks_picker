@@ -63,20 +63,14 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::pvo`]: the number of leading input values consumed before the
     /// first output value can be produced.
     ///
     /// # Arguments
     ///
-    /// * `optInFastPeriod` — Period of the fast MA (default 12, range 2..=100000)
-    /// * `optInSlowPeriod` — Period of the slow MA (default 26, range 2..=100000)
+    /// * `optInFastPeriod` — Period of the fast MA (default 12, range 2..=10000)
+    /// * `optInSlowPeriod` — Period of the slow MA (default 26, range 2..=10000)
     /// * `optInMAType` — Moving average type used for both MAs (default 1 = EMA, values: 0=SMA,
     ///   1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
     ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the
@@ -91,12 +85,12 @@ impl Core {
     pub fn pvo_lookback(&self, mut optInFastPeriod: i32, mut optInSlowPeriod: i32, mut optInMAType: MAType) -> Result<usize, RetCode> {
         if optInFastPeriod == i32::MIN {
             optInFastPeriod = 12;
-        } else if optInFastPeriod < 2 || optInFastPeriod > 100000 {
+        } else if optInFastPeriod < 2 || optInFastPeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInSlowPeriod == i32::MIN {
             optInSlowPeriod = 26;
-        } else if optInSlowPeriod < 2 || optInSlowPeriod > 100000 {
+        } else if optInSlowPeriod < 2 || optInSlowPeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInMAType == MAType::DEFAULT {
@@ -113,8 +107,8 @@ impl Core {
     ///
     /// # Arguments
     ///
-    /// * `optInFastPeriod` — Period of the fast MA (default 12, range 2..=100000)
-    /// * `optInSlowPeriod` — Period of the slow MA (default 26, range 2..=100000)
+    /// * `optInFastPeriod` — Period of the fast MA (default 12, range 2..=10000)
+    /// * `optInSlowPeriod` — Period of the slow MA (default 26, range 2..=10000)
     /// * `optInMAType` — Moving average type used for both MAs (default 1 = EMA, values: 0=SMA,
     ///   1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
     ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the
@@ -190,12 +184,12 @@ impl Core {
         }
         if optInFastPeriod == i32::MIN {
             optInFastPeriod = 12;
-        } else if optInFastPeriod < 2 || optInFastPeriod > 100000 {
+        } else if optInFastPeriod < 2 || optInFastPeriod > 10000 {
             return RetCode::BadParam;
         }
         if optInSlowPeriod == i32::MIN {
             optInSlowPeriod = 26;
-        } else if optInSlowPeriod < 2 || optInSlowPeriod > 100000 {
+        } else if optInSlowPeriod < 2 || optInSlowPeriod > 10000 {
             return RetCode::BadParam;
         }
         if optInMAType == MAType::DEFAULT {
@@ -380,11 +374,13 @@ impl Core {
             _eFastBeta = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
             _eFastK = 1.0 - _eFastBeta;
             if _eFastBeta < 0.5 {
+                guard_arm!();
                 _eFastBeta = 1.0 - _eFastK;
             }
             _eSlowBeta = ((optInSlowPeriod - 1) as f64) / ((optInSlowPeriod + 1) as f64);
             _eSlowK = 1.0 - _eSlowBeta;
             if _eSlowBeta < 0.5 {
+                guard_arm!();
                 _eSlowBeta = 1.0 - _eSlowK;
             }
             _eFastToday = self.ema_lookback(optInFastPeriod).unwrap_or(usize::MAX);
@@ -403,13 +399,15 @@ impl Core {
                 _eFast = inVolume[0];
                 _eSlow = inVolume[0];
                 _eToday = 1;
+                carry!(let _eFast_c = _eFast);
+                carry!(let _eSlow_c = _eSlow);
                 if _eToday <= _eSlowStart {
                     let _wn: usize = _eSlowStart - _eToday + 1;
                     let _w0 = &inVolume[_eToday..][.._wn];
                     for _wk in 0.._wn {
                         _eX = _w0[_wk];
-                        _eFast = fmadd!(_eFastBeta, _eFast, _eFastK * _eX);
-                        _eSlow = fmadd!(_eSlowBeta, _eSlow, _eSlowK * _eX);
+                        _eFast = fmadd!(_eFastBeta, _eFast @ _eFast_c, _eFastK * _eX);
+                        _eSlow = fmadd!(_eSlowBeta, _eSlow @ _eSlow_c, _eSlowK * _eX);
                     }
                 }
             } else {
@@ -421,8 +419,9 @@ impl Core {
                     _eN += 1;
                 }
                 _eFast = _eFast / (optInFastPeriod as f64);
+                carry!(let _eFast_c = _eFast);
                 while _eFastToday <= _eSlowStart {
-                    _eFast = fmadd!(_eFastBeta, _eFast, _eFastK * inVolume[{ let _v = _eFastToday; _eFastToday += 1; _v }]);
+                    _eFast = fmadd!(_eFastBeta, _eFast @ _eFast_c, _eFastK * inVolume[{ let _v = _eFastToday; _eFastToday += 1; _v }]);
                 }
                 _eSlow = 0.0;
                 // for( _eN = 0; _eN < ((optInSlowPeriod) as usize); _eN += 1 )
@@ -432,8 +431,9 @@ impl Core {
                     _eN += 1;
                 }
                 _eSlow = _eSlow / (optInSlowPeriod as f64);
+                carry!(let _eSlow_c = _eSlow);
                 while _eSlowToday <= _eSlowStart {
-                    _eSlow = fmadd!(_eSlowBeta, _eSlow, _eSlowK * inVolume[{ let _v = _eSlowToday; _eSlowToday += 1; _v }]);
+                    _eSlow = fmadd!(_eSlowBeta, _eSlow @ _eSlow_c, _eSlowK * inVolume[{ let _v = _eSlowToday; _eSlowToday += 1; _v }]);
                 }
             }
             _eOutIdx = 0;
@@ -444,10 +444,12 @@ impl Core {
             }
             _eOutIdx += 1;
             _eToday = _eSlowStart + 1;
+            carry!(let _eFast_c = _eFast);
+            carry!(let _eSlow_c = _eSlow);
             while _eToday <= endIdx {
                 _eX = inVolume[{ let _v = _eToday; _eToday += 1; _v }];
-                _eFast = fmadd!(_eFastBeta, _eFast, _eFastK * _eX);
-                _eSlow = fmadd!(_eSlowBeta, _eSlow, _eSlowK * _eX);
+                _eFast = fmadd!(_eFastBeta, _eFast @ _eFast_c, _eFastK * _eX);
+                _eSlow = fmadd!(_eSlowBeta, _eSlow @ _eSlow_c, _eSlowK * _eX);
                 if !(_eSlow.abs() < 1e-14) {
                     outReal[_eOutIdx] = (_eFast - _eSlow) / _eSlow * 100.0;
                 } else {
@@ -489,17 +491,19 @@ impl Core {
         slowLookback = self.ma_lookback(optInSlowPeriod, optInMAType).unwrap_or(usize::MAX);
         windowed = if optInMAType == MAType::SMA || optInMAType == MAType::WMA || optInMAType == MAType::TRIMA || optInMAType == MAType::HMA { 1 } else { 0 };
         zeroRun = 0;
-        // for( i = (*outBegIdx) - slowLookback; i < (*outBegIdx); i += 1 )
         i = *outBegIdx - slowLookback;
-        while i < *outBegIdx {
-            zeroRun = if inVolume[i].abs() <= 0.0 { zeroRun + 1 } else { 0 };
-            i += 1;
+        if i < *outBegIdx {
+            let _wn: usize = *outBegIdx - i;
+            let _w0 = &inVolume[i..][.._wn];
+            for _wk in 0.._wn {
+                zeroRun = if _w0[_wk].abs() <= 0.0 { zeroRun + 1 } else { 0 };
+            }
         }
         if windowed != 0 {
-            // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < ((*outNBElement as usize) as usize) {
-                zeroRun = if inVolume[(*outBegIdx + i) as usize].abs() <= 0.0 { zeroRun + 1 } else { 0 };
+            while i < *outNBElement {
+                zeroRun = if inVolume[*outBegIdx + i].abs() <= 0.0 { zeroRun + 1 } else { 0 };
                 tempReal = outReal[i];
                 if zeroRun > slowLookback {
                     zeroRun = slowLookback;
@@ -513,9 +517,9 @@ impl Core {
             }
         } else {
             // Calculate ((fast MA)-(slow MA))/(slow MA) in the output.
-            // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < ((*outNBElement as usize) as usize) {
+            while i < *outNBElement {
                 tempReal = outReal[i];
                 if !(tempReal.abs() < 1e-14) {
                     outReal[i] = ((tempBuffer[i + offset] - tempReal) / tempReal * 100.0) as f64;
@@ -541,8 +545,8 @@ impl Core {
     /// * `startIdx` — Start index of the requested calculation range.
     /// * `endIdx` — End index of the requested calculation range (inclusive).
     /// * `inVolume` — Volume of each bar.
-    /// * `optInFastPeriod` — Period of the fast MA (default 12, range 2..=100000)
-    /// * `optInSlowPeriod` — Period of the slow MA (default 26, range 2..=100000)
+    /// * `optInFastPeriod` — Period of the fast MA (default 12, range 2..=10000)
+    /// * `optInSlowPeriod` — Period of the slow MA (default 26, range 2..=10000)
     /// * `optInMAType` — Moving average type used for both MAs (default 1 = EMA, values: 0=SMA,
     ///   1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
     ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the
@@ -665,7 +669,6 @@ pub struct PvoStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct PvoStreamState {
     sub0: MaStream,
     sub1: MaStream,
@@ -675,11 +678,6 @@ struct PvoStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn pvo_step_impl(sp: &mut PvoStreamState, inVolume: f64, outReal: &mut f64) -> Result<(), RetCode> {
         let mut tempReal: f64 = 0.0_f64;
@@ -728,12 +726,12 @@ impl Core {
         }
         if optInFastPeriod == i32::MIN {
             optInFastPeriod = 12;
-        } else if optInFastPeriod < 2 || optInFastPeriod > 100000 {
+        } else if optInFastPeriod < 2 || optInFastPeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInSlowPeriod == i32::MIN {
             optInSlowPeriod = 26;
-        } else if optInSlowPeriod < 2 || optInSlowPeriod > 100000 {
+        } else if optInSlowPeriod < 2 || optInSlowPeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInMAType == MAType::DEFAULT {
@@ -814,10 +812,10 @@ impl Core {
             i += 1;
         }
         if windowed != 0 {
-            // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < ((*outNBElement as usize) as usize) {
-                zeroRun = if inVolume[(*outBegIdx + i) as usize].abs() <= 0.0 { zeroRun + 1 } else { 0 };
+            while i < *outNBElement {
+                zeroRun = if inVolume[*outBegIdx + i].abs() <= 0.0 { zeroRun + 1 } else { 0 };
                 tempReal = sc_outReal[i];
                 if zeroRun > slowLookback {
                     zeroRun = slowLookback;
@@ -831,9 +829,9 @@ impl Core {
             }
         } else {
             // Calculate ((fast MA)-(slow MA))/(slow MA) in the output.
-            // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < ((*outNBElement as usize) as usize) {
+            while i < *outNBElement {
                 tempReal = sc_outReal[i];
                 if !(tempReal.abs() < 1e-14) {
                     sc_outReal[i] = (tempBuffer[i + offset] - tempReal) / tempReal * 100.0;
@@ -965,11 +963,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl PvoStream {
     /// Commit one closed bar.
     ///

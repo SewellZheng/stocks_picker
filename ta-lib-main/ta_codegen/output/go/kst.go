@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) kstLookback(optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod int32) int32 {
 	if optInROC1Period == IntegerDefault {
 		optInROC1Period = 10
@@ -127,27 +131,22 @@ func (c *Core) kstImpl(startIdx, endIdx int32, inReal []float64, optInROC1Period
 	var local_ring1 [30]float64
 	var ring1_Idx int32
 	var maxIdx_ring1 int32
-	maxIdx_ring1 = 29
 	var ring2 []float64
 	var local_ring2 [30]float64
 	var ring2_Idx int32
 	var maxIdx_ring2 int32
-	maxIdx_ring2 = 29
 	var ring3 []float64
 	var local_ring3 [30]float64
 	var ring3_Idx int32
 	var maxIdx_ring3 int32
-	maxIdx_ring3 = 29
 	var ring4 []float64
 	var local_ring4 [30]float64
 	var ring4_Idx int32
 	var maxIdx_ring4 int32
-	maxIdx_ring4 = 29
 	var sigRing []float64
 	var local_sigRing [30]float64
 	var sigRing_Idx int32
 	var maxIdx_sigRing int32
-	maxIdx_sigRing = 29
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -739,15 +738,10 @@ type KSTStream struct {
 	ringPos_den4      int32
 	ringCap_den4      int32
 	ring_den4_inReal  []float64
-	cbSize_ring1      int32
 	cb_ring1          []float64
-	cbSize_ring2      int32
 	cb_ring2          []float64
-	cbSize_ring3      int32
 	cb_ring3          []float64
-	cbSize_ring4      int32
 	cb_ring4          []float64
-	cbSize_sigRing    int32
 	cb_sigRing        []float64
 	cur_outKST        float64
 	cur_outKSTSignal  float64
@@ -948,15 +942,15 @@ func (sp *KSTStream) Peek(inReal float64) (float64, float64, error) {
 	var pkVal2 float64
 	pkSlot3 := int32(-1)
 	var pkVal3 float64
-	pkSlot4 := int32(-1)
+	var pkSlot4 int32
 	var pkVal4 float64
-	pkSlot5 := int32(-1)
+	var pkSlot5 int32
 	var pkVal5 float64
-	pkSlot6 := int32(-1)
+	var pkSlot6 int32
 	var pkVal6 float64
-	pkSlot7 := int32(-1)
+	var pkSlot7 int32
 	var pkVal7 float64
-	pkSlot8 := int32(-1)
+	var pkSlot8 int32
 	var pkVal8 float64
 	if sp.ringCap_den1 == 0 {
 		pkSlot0 = 0
@@ -1158,23 +1152,18 @@ func (c *Core) kstOpenImpl(sp *KSTStream, inReal []float64, startIdx, optInROC1P
 	var ring1 []float64
 	var ring1_Idx int32
 	var maxIdx_ring1 int32
-	maxIdx_ring1 = 29
 	var ring2 []float64
 	var ring2_Idx int32
 	var maxIdx_ring2 int32
-	maxIdx_ring2 = 29
 	var ring3 []float64
 	var ring3_Idx int32
 	var maxIdx_ring3 int32
-	maxIdx_ring3 = 29
 	var ring4 []float64
 	var ring4_Idx int32
 	var maxIdx_ring4 int32
-	maxIdx_ring4 = 29
 	var sigRing []float64
 	var sigRing_Idx int32
 	var maxIdx_sigRing int32
-	maxIdx_sigRing = 29
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -1600,15 +1589,10 @@ func (c *Core) kstOpenImpl(sp *KSTStream, inReal []float64, startIdx, optInROC1P
 	sp.ringPos_den4 = 0
 	sp.ringCap_den4 = cap_den4
 	sp.ring_den4_inReal = capRing_den4_inReal
-	sp.cbSize_ring1 = capCb_ring1
 	sp.cb_ring1 = ring1
-	sp.cbSize_ring2 = capCb_ring2
 	sp.cb_ring2 = ring2
-	sp.cbSize_ring3 = capCb_ring3
 	sp.cb_ring3 = ring3
-	sp.cbSize_ring4 = capCb_ring4
 	sp.cb_ring4 = ring4
-	sp.cbSize_sigRing = capCb_sigRing
 	sp.cb_sigRing = sigRing
 	sp.cur_outKST = outKST[(*outNBElement-1)*outStride]
 	sp.cur_outKSTSignal = outKSTSignal[(*outNBElement-1)*outStride]

@@ -373,6 +373,11 @@ fn build_typing_from(
             circbuf_len_of: HashMap::new(),
             stream_step: false,
             one_path_open: false,
+            function_scope: false,
+            reload_assigns: Vec::new(),
+            carried: Vec::new(),
+            carry_loop: 0,
+            carry_site: None,
         },
         extrema_i32,
         stride: Stride::Param,
@@ -758,9 +763,6 @@ fn dispatch_trio(method: &str, verb: &str) -> String {
     t
 }
 
-/// The lint preamble shared by every tier's generated `impl Core` block.
-const IMPL_ALLOW: &str = "#[allow(unused_variables)]\n#[allow(dead_code)]\n#[allow(unused_mut)]\n#[allow(unused_assignments)]\n#[allow(unused_parens)]\n";
-
 #[allow(clippy::too_many_arguments)]
 fn emit_loop(
     o: &mut String,
@@ -780,7 +782,7 @@ fn emit_loop(
     emit_state_struct_from(o, func, &fields, &split);
 
     let taped = registry.in_tape_set(&func.name.to_lowercase());
-    let _ = writeln!(o, "{IMPL_ALLOW}impl Core {{");
+    let _ = writeln!(o, "impl Core {{");
     emit_step(o, func, model, &typing, &split, enums, registry, helpers, counter);
     if taped {
         emit_step_tape_impl(o, func, &[model], None, &typing, &split, enums, registry, helpers, counter);
@@ -1211,7 +1213,7 @@ fn emit_state_struct_decl(
         }
         let _ = writeln!(o, "    {name}: {rty},");
     };
-    let head = "#[derive(Debug, Clone)]\n#[allow(non_snake_case, dead_code)]\nstruct";
+    let head = "#[derive(Debug, Clone)]\nstruct";
     let _ = writeln!(o, "{head} {state} {{");
     if split.is_split() {
         let _ = writeln!(o, "    scalars: {},", split.sp_ty);
@@ -1771,9 +1773,11 @@ fn peek_frame_arm(
         }
         let _ = writeln!(out, "{pad}let mut {name} = sp.{name};");
     }
-    for sh in &pt.shadows {
+    for (k, sh) in pt.shadows.iter().enumerate() {
         let (t, z) = if sh.int_elem { ("i32", "0_i32") } else { ("f64", "0.0_f64") };
-        let _ = writeln!(out, "{pad}let mut {}: usize = usize::MAX;", sh.slot_var);
+        if streaming::declares_slot(&pt.shadows, k) {
+            let _ = writeln!(out, "{pad}let mut {}: usize = usize::MAX;", sh.slot_var);
+        }
         let _ = writeln!(out, "{pad}let mut {}: {t} = {z};", sh.val_var);
     }
     for t in &pt.slot_temps {
@@ -2625,7 +2629,11 @@ fn render_open_region(
     inserts: &[(usize, String)],
     tail: &mut dyn FnMut(&mut String),
 ) {
-    let ctx = &typing.ctx;
+    let ctx = &RustRenderCtx {
+        function_scope: true,
+        reload_assigns: super::common::reload_coefficient_assigns(body),
+        ..typing.ctx.clone()
+    };
     let for_loop_vars = collect_for_loop_vars(body);
     let output_names: Vec<String> = func.outputs.iter().map(|out| out.name.clone()).collect();
     let opt_real_params: Vec<String> = func
@@ -3135,6 +3143,15 @@ fn emit_open_wrapper(o: &mut String, func: &FuncDef, enums: &HashMap<String, Enu
         "    pub fn {sn}_open(&self, {sig_inputs}{}) -> Result<({handle}, {vt}), RetCode> {{",
         sig_opts.trim_start_matches(", ")
     );
+    // A rejected parameter outranks a short history, but not rS2.
+    if common::lookback_can_reject(func) {
+        let _ = writeln!(
+            o,
+            "        if {}.len() > Self::INDEX_MAX + 1 {{\n            return Err(RetCode::OutOfRangeEndIndex);\n        }}",
+            inputs[0]
+        );
+        let _ = writeln!(o, "        self.{}_lookback({})?;", common::snake_words(&func.name), fwd_opts.trim_start_matches(", "));
+    }
     let _ = writeln!(
         o,
         "        self.{sn}_open_internal({fwd_inputs}0{fwd_opts})"
@@ -3398,7 +3415,7 @@ fn emit_update_and_peek(
     let step_try = if step_fallible { "?" } else { "" };
     let _ = writeln!(
         o,
-        "#[allow(non_snake_case)]\n#[allow(unused_variables)]\n#[allow(unused_mut)]\n#[allow(unused_assignments)]\n#[allow(unused_parens)]\nimpl {handle} {{"
+        "impl {handle} {{"
     );
     let _ = writeln!(
         o,
@@ -3789,7 +3806,7 @@ fn emit_tape_methods(
 fn emit_tape_impl_head(o: &mut String, func: &FuncDef) {
     let _ = writeln!(
         o,
-        "#[allow(non_snake_case)]\n#[allow(unused_variables)]\n#[allow(unused_mut)]\n#[allow(unused_assignments)]\n#[allow(unused_parens)]\nimpl {} {{",
+        "impl {} {{",
         stream_type_name(func)
     );
 }
@@ -3942,7 +3959,7 @@ fn emit_dual_mode(
     emit_handle_struct(o, func);
     emit_state_struct_from(o, func, &union_fields, &split);
 
-    let _ = writeln!(o, "{IMPL_ALLOW}impl Core {{");
+    let _ = writeln!(o, "impl Core {{");
 
     // --- step: one function, the mode re-derived from the stored param ------
     let opt_real_params: Vec<String> = func
@@ -4112,6 +4129,11 @@ fn plan_ctx(func: &FuncDef, enums: &HashMap<String, EnumDef>) -> RustRenderCtx {
         circbuf_len_of: HashMap::new(),
         stream_step: false,
         one_path_open: false,
+        function_scope: false,
+        reload_assigns: Vec::new(),
+        carried: Vec::new(),
+        carry_loop: 0,
+        carry_site: None,
     }
 }
 
@@ -4193,7 +4215,7 @@ fn emit_dispatch(
         );
     }
     let _ = writeln!(o, "}}\n");
-    let _ = writeln!(o, "{IMPL_ALLOW}impl Core {{");
+    let _ = writeln!(o, "impl Core {{");
 
     // --- step ---------------------------------------------------------------
     emit_step_sig(o, func, &split, true);
@@ -4310,14 +4332,16 @@ fn emit_dispatch(
         emit_open_sig(o, func, mode, enums);
         emit_open_validation_head(o, func, mode, enums);
         let _ = writeln!(o, "        let historyLen: usize = {}.len();", inputs[0]);
+        // Ahead of the dispatch: an arm's discarded scratch outputs are sized
+        // `historyLen`, so on an empty history the callee would reject them first.
+        let _ = writeln!(
+            o,
+            "        if historyLen < {lb_call} + 1 {{\n            return Err(RetCode::InsufficientHistory);\n        }}"
+        );
         if let Some(idp) = &dp.identity {
             // The identity path FIRST (batch order — it applies to every arm).
             let cond = render_expr(&idp.condition, &ctx, &[], registry, helpers);
             let _ = writeln!(o, "        if {cond} {{");
-            let _ = writeln!(
-                o,
-                "            if historyLen < {lb_call} + 1 {{\n                return Err(RetCode::InsufficientHistory);\n            }}"
-            );
             // The identity arm produces its whole range in every mode — only the
             // fills go on to write the caller's arrays with it — so `fillLb` is
             // emitted unconditionally.
@@ -4784,7 +4808,7 @@ fn emit_period_bank(
     let split = StateSplit::of(func, &state_fields, &[]);
     emit_state_struct_decl(o, func, &state, &state_fields, &split, &[("bank", bank_note)]);
 
-    let _ = writeln!(o, "{IMPL_ALLOW}impl Core {{");
+    let _ = writeln!(o, "impl Core {{");
 
     // --- step: the bar into the tape, then ALL slots; output the clamped-period slot
     // Infallible, as the slots' tape steps are, so it retains its own value.
@@ -5880,7 +5904,11 @@ fn emit_composed_region(
     let folded = super::ir_cleanup::drop_deallocation(&folded);
     let folded = respell(func, &super::ir_cleanup::drop_inert_guards(&folded), &typing.ctx, helpers);
     let body: &[Statement] = &folded;
-    let ctx = &typing.ctx;
+    let ctx = &RustRenderCtx {
+        function_scope: true,
+        reload_assigns: super::common::reload_coefficient_assigns(body),
+        ..typing.ctx.clone()
+    };
     let for_loop_vars = collect_for_loop_vars(body);
     let output_names: Vec<String> = func.outputs.iter().map(|out| out.name.clone()).collect();
     let opt_real_params: Vec<String> = func
@@ -6054,7 +6082,7 @@ fn emit_composed(
     emit_state_struct_from(o, func, &fields, &split);
 
     // --- impl Core ----------------------------------------------------------
-    let _ = writeln!(o, "{IMPL_ALLOW}impl Core {{");
+    let _ = writeln!(o, "impl Core {{");
     emit_composed_step(
         o, func, cp, &typing, &split, &outputs, enums, registry, helpers, counter, false,
     );

@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -65,7 +63,7 @@ public partial class Core
     *  092526 MF,CC  #442. Allocate the multi-period buffers on that path only.
     *  100226 MF,CC  #497. An inverted window is refused with the range untouched.
     *  103026 YV,CC  Equal bounds skip the period clamp scan (PR #563).
-    *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
+    *  120226 MF,CC  Period clamp as selects, floor at 1 hoisted onto the bounds.
     */
    /// <summary>
    /// Number of leading input bars <c>Mavp</c> consumes before it can produce
@@ -155,30 +153,27 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int lookbackTotal = 0;
-      int outputSize = 0;
-      int firstOut = 0;
-      int tempInt = 0;
-      int curPeriod = 0;
-      double tempPeriod = 0;
-      double minPeriodReal = 0;
-      double maxPeriodReal = 0;
-      int firstOccurrence = 0;
-      int lastOccurrence = 0;
-      int bucketStart = 0;
-      int bucketEnd = 0;
-      int minUsed = 0;
-      int maxUsed = 0;
+      int i;
+      int lookbackTotal;
+      int outputSize;
+      int firstOut;
+      int tempInt;
+      int curPeriod;
+      double tempPeriod;
+      double minPeriodReal;
+      double maxPeriodReal;
+      int firstOccurrence;
+      int lastOccurrence;
+      int bucketStart;
+      int bucketEnd;
+      int minUsed;
+      int maxUsed;
       Span<int> localPeriodArray;
       Span<int> sortedIdx;
       Span<int> bucketOfs;
       Span<double> localOutputArray;
       Span<double> localFinalArray;
-      int finalIsAllocated = 0;
-      int localBegIdx = 0;
-      int localNbElement = 0;
-      RetCode retCode;
+      int finalIsAllocated;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -220,9 +215,6 @@ public partial class Core
        * to calculate at least one output.
        */
       lookbackTotal = MaLookback(optInMaxPeriod, optInMAType);
-      if( lookbackTotal < 0 ) {
-         return RetCode.BadParam ;
-      }
       /* Move up the start index if there is not
        * enough initial data.
        */
@@ -268,12 +260,13 @@ public partial class Core
       }
       /* Read the caller array of period, truncate to min/max, and track the
        * range of periods actually used so all later work is sized by the data,
-       * not by optInMaxPeriod. The floor at 1 (and on minUsed's start value)
-       * keeps a period below 1 from indexing the occurrence tables out of range.
+       * not by optInMaxPeriod. The floor at 1 on both real bounds (and on
+       * minUsed's start value) keeps a period below 1 from indexing the
+       * occurrence tables out of range.
        * mavp.yaml's period range starts at 1, so it is inert through the API;
-       * it is kept because this file is the source of truth for four
-       * backends and it makes the shared source safe by construction rather than
-       * by trusting each backend's prologue to be identical.
+       * it is kept because this file is the source of truth for every backend
+       * and it makes the shared source safe by construction rather than by
+       * trusting each backend's prologue to be identical.
        */
       minUsed = optInMaxPeriod;
       if( minUsed < 1 ) {
@@ -285,6 +278,8 @@ public partial class Core
        */
       minPeriodReal = optInMinPeriod;
       maxPeriodReal = optInMaxPeriod;
+      minPeriodReal = MaxGt(1.0, minPeriodReal);
+      maxPeriodReal = MaxGt(1.0, maxPeriodReal);
       /* Equal bounds clamp every period to the same value, so the period array
        * is left unwritten: only the multi-period path may read it.
        */
@@ -292,33 +287,19 @@ public partial class Core
          maxUsed = minUsed;
       } else {
          for( i = 0; i < outputSize; i += 1 ) {
-            /* Clamp in the real domain, then narrow -- the order matters in the C
-             * backend, and only there. C leaves an out-of-range narrowing undefined
-             * and x86 lands EVERY such value on INT_MIN, so clamping afterwards pulls
-             * a huge POSITIVE period down to the minimum. Java, C# and Rust saturate
-             * to their maximum instead, so they were already right and this form
-             * simply keeps them so.
-             * `!(x >= min)` rather than `x < min`: both plain comparisons are false
-             * for NaN, so only the inverted spelling catches it.
+            /* Clamp in the real domain, then narrow: C leaves an out-of-range
+             * narrowing undefined. Each select keeps the input on the side where
+             * its comparison is true, so a NaN takes the minimum.
+             * Keep every statement a select: in Rust an if here keeps every
+             * bounds check and mispredicts on a varying period series.
              */
             tempPeriod = inPeriods[startIdx + i];
-            if( !(tempPeriod >= minPeriodReal) ) {
-               tempInt = optInMinPeriod;
-            } else if( tempPeriod > maxPeriodReal ) {
-               tempInt = optInMaxPeriod;
-            } else {
-               tempInt = (int)tempPeriod;
-            }
-            if( tempInt < 1 ) {
-               tempInt = 1;
-            }
+            tempPeriod = MaxGt(tempPeriod, minPeriodReal);
+            tempPeriod = MinLt(tempPeriod, maxPeriodReal);
+            tempInt = (int)tempPeriod;
             localPeriodArray[i] = tempInt;
-            if( tempInt < minUsed ) {
-               minUsed = tempInt;
-            }
-            if( tempInt > maxUsed ) {
-               maxUsed = tempInt;
-            }
+            minUsed = (tempInt < minUsed) ? tempInt : minUsed;
+            maxUsed = (tempInt > maxUsed) ? tempInt : maxUsed;
          }
       }
       /* Bound the bucket table before sizing it.
@@ -352,9 +333,6 @@ public partial class Core
           * destination buffer. Nothing to group or copy.
           */
          OutRange _xr0 = Ma(startIdx, endIdx, inReal, minUsed, optInMAType, localFinalArray);
-         localBegIdx = _xr0.BegIdx;
-         localNbElement = _xr0.Count;
-         retCode = RetCode.Success;
       } else {
          _rent_localOutputArray = System.Buffers.ArrayPool<double>.Shared.Rent((int)(outputSize * 1));
          localOutputArray = _rent_localOutputArray.AsSpan(0, (int)(outputSize * 1));
@@ -438,9 +416,6 @@ public partial class Core
                lastOccurrence = sortedIdx[bucketEnd - 1];
                /* Calculation of the MA required. */
                OutRange _xr1 = Ma(startIdx, startIdx + lastOccurrence, inReal, curPeriod, optInMAType, localOutputArray);
-               localBegIdx = _xr1.BegIdx;
-               localNbElement = _xr1.Count;
-               retCode = RetCode.Success;
                if( lastOccurrence - firstOccurrence == bucketEnd - 1 - bucketStart ) {
                   /* The period's outputs form one contiguous run: block copy. */
                   localOutputArray.Slice(firstOccurrence, (bucketEnd - bucketStart) * 1).CopyTo(localFinalArray.Slice(firstOccurrence));
@@ -482,30 +457,27 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int lookbackTotal = 0;
-      int outputSize = 0;
-      int firstOut = 0;
-      int tempInt = 0;
-      int curPeriod = 0;
-      double tempPeriod = 0;
-      double minPeriodReal = 0;
-      double maxPeriodReal = 0;
-      int firstOccurrence = 0;
-      int lastOccurrence = 0;
-      int bucketStart = 0;
-      int bucketEnd = 0;
-      int minUsed = 0;
-      int maxUsed = 0;
+      int i;
+      int lookbackTotal;
+      int outputSize;
+      int firstOut;
+      int tempInt;
+      int curPeriod;
+      double tempPeriod;
+      double minPeriodReal;
+      double maxPeriodReal;
+      int firstOccurrence;
+      int lastOccurrence;
+      int bucketStart;
+      int bucketEnd;
+      int minUsed;
+      int maxUsed;
       Span<int> localPeriodArray;
       Span<int> sortedIdx;
       Span<int> bucketOfs;
       Span<double> localOutputArray;
       Span<double> localFinalArray;
-      int finalIsAllocated = 0;
-      int localBegIdx = 0;
-      int localNbElement = 0;
-      RetCode retCode;
+      int finalIsAllocated;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -539,9 +511,6 @@ public partial class Core
          return RetCode.BadParam ;
       }
       lookbackTotal = MaLookback(optInMaxPeriod, optInMAType);
-      if( lookbackTotal < 0 ) {
-         return RetCode.BadParam ;
-      }
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
       }
@@ -572,28 +541,19 @@ public partial class Core
       maxUsed = 1;
       minPeriodReal = optInMinPeriod;
       maxPeriodReal = optInMaxPeriod;
+      minPeriodReal = MaxGt(1.0, minPeriodReal);
+      maxPeriodReal = MaxGt(1.0, maxPeriodReal);
       if( optInMinPeriod == optInMaxPeriod ) {
          maxUsed = minUsed;
       } else {
          for( i = 0; i < outputSize; i += 1 ) {
             tempPeriod = (double)inPeriods[startIdx + i];
-            if( !(tempPeriod >= minPeriodReal) ) {
-               tempInt = optInMinPeriod;
-            } else if( tempPeriod > maxPeriodReal ) {
-               tempInt = optInMaxPeriod;
-            } else {
-               tempInt = (int)tempPeriod;
-            }
-            if( tempInt < 1 ) {
-               tempInt = 1;
-            }
+            tempPeriod = MaxGt(tempPeriod, minPeriodReal);
+            tempPeriod = MinLt(tempPeriod, maxPeriodReal);
+            tempInt = (int)tempPeriod;
             localPeriodArray[i] = tempInt;
-            if( tempInt < minUsed ) {
-               minUsed = tempInt;
-            }
-            if( tempInt > maxUsed ) {
-               maxUsed = tempInt;
-            }
+            minUsed = (tempInt < minUsed) ? tempInt : minUsed;
+            maxUsed = (tempInt > maxUsed) ? tempInt : maxUsed;
          }
       }
       if( maxUsed < minUsed || maxUsed - minUsed > 100000 ) {
@@ -605,9 +565,6 @@ public partial class Core
       }
       if( minUsed == maxUsed ) {
          OutRange _xr0 = Ma(startIdx, endIdx, inReal, minUsed, optInMAType, localFinalArray);
-         localBegIdx = _xr0.BegIdx;
-         localNbElement = _xr0.Count;
-         retCode = RetCode.Success;
       } else {
          _rent_localOutputArray = System.Buffers.ArrayPool<double>.Shared.Rent((int)(outputSize * 1));
          localOutputArray = _rent_localOutputArray.AsSpan(0, (int)(outputSize * 1));
@@ -669,9 +626,6 @@ public partial class Core
                firstOccurrence = sortedIdx[bucketStart];
                lastOccurrence = sortedIdx[bucketEnd - 1];
                OutRange _xr1 = Ma(startIdx, startIdx + lastOccurrence, inReal, curPeriod, optInMAType, localOutputArray);
-               localBegIdx = _xr1.BegIdx;
-               localNbElement = _xr1.Count;
-               retCode = RetCode.Success;
                if( lastOccurrence - firstOccurrence == bucketEnd - 1 - bucketStart ) {
                   localOutputArray.Slice(firstOccurrence, (bucketEnd - bucketStart) * 1).CopyTo(localFinalArray.Slice(firstOccurrence));
                } else {
@@ -1389,6 +1343,7 @@ public partial class Core
       if( !inReal.IsEmpty ) {
          if( inPeriods.IsEmpty ) throw new TALibArgumentException("MAVP open: inPeriods is empty", nameof(inPeriods), RetCode.BadParam);
       }
+      if( MavpLookback(optInMinPeriod, optInMaxPeriod, optInMAType) < 0 ) throw StreamFailure("MAVP", "open", RetCode.BadParam);
       RequireHistoryLength("MAVP", "open", "inPeriods", inPeriods.Length, inReal.Length);
       return MavpOpenInternal(inReal, inPeriods, 0, optInMinPeriod, optInMaxPeriod, optInMAType);
    }

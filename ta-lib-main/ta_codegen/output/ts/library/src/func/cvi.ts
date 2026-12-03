@@ -113,7 +113,7 @@ export function cviImpl(
   let lookbackTotal = 0;
   let emaRing!: Float64Array;
   let emaRing_Idx = 0;
-  let maxIdx_emaRing = (32) - 1;
+  let maxIdx_emaRing = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -494,8 +494,6 @@ export class CviStream {
   /** @internal */
   maxIdx_emaRing: number = 0;
   /** @internal */
-  cbSize_emaRing: number = 0;
-  /** @internal */
   cb_emaRing: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
@@ -582,10 +580,6 @@ export class CviStream {
     tempReal = inHigh - inLow;
     prevEMA = fma(sp.emaBeta, prevEMA, sp.optInK_1 * tempReal);
     laggedEMA = sp.cb_emaRing[emaRing_Idx];
-    emaRing_Idx = emaRing_Idx + 1;
-    if (emaRing_Idx > sp.maxIdx_emaRing) {
-      emaRing_Idx = 0;
-    }
     if (laggedEMA !== 0.0) {
       cur_outReal = 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
     } else {
@@ -614,7 +608,6 @@ export class CviStream {
     c.emaBeta = this.emaBeta;
     c.emaRing_Idx = this.emaRing_Idx;
     c.maxIdx_emaRing = this.maxIdx_emaRing;
-    c.cbSize_emaRing = this.cbSize_emaRing;
     c.cb_emaRing = this.cb_emaRing.slice();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -665,7 +658,7 @@ function cviOpenImpl(
   let lookbackTotal = 0;
   let emaRing!: Float64Array;
   let emaRing_Idx = 0;
-  let maxIdx_emaRing = (32) - 1;
+  let maxIdx_emaRing = 0;
   const historyLen = inHigh.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -788,7 +781,6 @@ function cviOpenImpl(
   sp.emaBeta = emaBeta;
   sp.emaRing_Idx = emaRing_Idx;
   sp.maxIdx_emaRing = maxIdx_emaRing;
-  sp.cbSize_emaRing = capCb_emaRing;
   sp.cb_emaRing = emaRing;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;

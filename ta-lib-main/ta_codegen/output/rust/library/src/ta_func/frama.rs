@@ -60,12 +60,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::frama`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -325,6 +319,7 @@ impl Core {
         }
         prevFRAMA = (inHigh[seedIdx] + inLow[seedIdx]) / 2.0;
         outIdx = 0;
+        carry!(let prevFRAMA_c = prevFRAMA);
         while today <= endIdx {
             tmpHigh = inHigh[today];
             tmpLow = inLow[today];
@@ -356,9 +351,10 @@ impl Core {
             // returns the price exactly too.
             if r1 > 0.0 && r2 > 0.0 && r1 + r2 > r {
                 alpha = (expScale * ((r1 + r2) / r).ln()).exp();
-                prevFRAMA = fmadd!(1.0 - alpha, prevFRAMA, alpha * price);
+                prevFRAMA = fmadd!(1.0 - alpha, prevFRAMA @ prevFRAMA_c, alpha * price);
             } else {
                 prevFRAMA = price;
+                carry!(prevFRAMA_c = prevFRAMA);
             }
             if today >= startIdx {
                 outReal[outIdx] = prevFRAMA;
@@ -522,7 +518,6 @@ pub struct FramaStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct FramaStreamState {
     scalars: FramaStreamScalars,
     cb_slot_sufHigh: Vec<f64>,
@@ -532,7 +527,6 @@ struct FramaStreamState {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct FramaStreamScalars {
     expScale: f64,
     preHigh: f64,
@@ -544,11 +538,6 @@ struct FramaStreamScalars {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn frama_step_impl(sp: &mut FramaStreamScalars, cb_slot_sufHigh: &mut [f64], cb_slot_sufLow: &mut [f64], cb_slot_oldHigh: &mut [f64], cb_slot_oldLow: &mut [f64], inHigh: f64, inLow: f64, outReal: &mut f64) {
         let mut tmpHigh: f64 = 0.0_f64;
@@ -775,6 +764,7 @@ impl Core {
         }
         prevFRAMA = (inHigh[seedIdx] + inLow[seedIdx]) / 2.0;
         outIdx = 0;
+        carry!(let prevFRAMA_c = prevFRAMA);
         while today <= endIdx {
             tmpHigh = inHigh[today];
             tmpLow = inLow[today];
@@ -806,9 +796,10 @@ impl Core {
             // returns the price exactly too.
             if r1 > 0.0 && r2 > 0.0 && r1 + r2 > r {
                 alpha = (expScale * ((r1 + r2) / r).ln()).exp();
-                prevFRAMA = fmadd!(1.0 - alpha, prevFRAMA, alpha * price);
+                prevFRAMA = fmadd!(1.0 - alpha, prevFRAMA @ prevFRAMA_c, alpha * price);
             } else {
                 prevFRAMA = price;
+                carry!(prevFRAMA_c = prevFRAMA);
             }
             if today >= startIdx {
                 outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = prevFRAMA;
@@ -902,6 +893,10 @@ impl Core {
     /// ```
     #[doc(alias = "TA_FRAMA_Open")]
     pub fn frama_open(&self, inHigh: &[f64], inLow: &[f64], optInTimePeriod: i32) -> Result<(FramaStream, f64), RetCode> {
+        if inHigh.len() > Self::INDEX_MAX + 1 {
+            return Err(RetCode::OutOfRangeEndIndex);
+        }
+        self.frama_lookback(optInTimePeriod)?;
         self.frama_open_internal(inHigh, inLow, 0, optInTimePeriod)
     }
 
@@ -970,11 +965,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl FramaStream {
     /// Commit one closed bar.
     ///

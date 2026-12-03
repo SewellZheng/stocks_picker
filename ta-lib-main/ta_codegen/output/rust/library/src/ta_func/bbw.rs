@@ -57,12 +57,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::bbw`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -70,7 +64,7 @@ impl Core {
     /// # Arguments
     ///
     /// * `optInTimePeriod` — Periods for the MA and standard deviation (default 20, range
-    ///   2..=100000)
+    ///   2..=10000)
     /// * `optInNbDevUp` — Standard-deviation multiplier for the upper band (default 2)
     /// * `optInNbDevDn` — Standard-deviation multiplier for the lower band (default 2)
     /// * `optInMAType` — Moving-average type for the middle band (default 0 = SMA, values: 0=SMA,
@@ -88,7 +82,7 @@ impl Core {
     pub fn bbw_lookback(&self, mut optInTimePeriod: i32, mut optInNbDevUp: f64, mut optInNbDevDn: f64, mut optInMAType: MAType) -> Result<usize, RetCode> {
         if optInTimePeriod == i32::MIN {
             optInTimePeriod = 20;
-        } else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+        } else if optInTimePeriod < 2 || optInTimePeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInNbDevUp == Self::REAL_DEFAULT {
@@ -115,7 +109,7 @@ impl Core {
     /// # Arguments
     ///
     /// * `optInTimePeriod` — Periods for the MA and standard deviation (default 20, range
-    ///   2..=100000)
+    ///   2..=10000)
     /// * `optInNbDevUp` — Standard-deviation multiplier for the upper band (default 2)
     /// * `optInNbDevDn` — Standard-deviation multiplier for the lower band (default 2)
     /// * `optInMAType` — Moving-average type for the middle band (default 0 = SMA, values: 0=SMA,
@@ -197,7 +191,7 @@ impl Core {
         }
         if optInTimePeriod == i32::MIN {
             optInTimePeriod = 20;
-        } else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+        } else if optInTimePeriod < 2 || optInTimePeriod > 10000 {
             return RetCode::BadParam;
         }
         if optInNbDevUp == Self::REAL_DEFAULT {
@@ -432,9 +426,9 @@ impl Core {
         *outNBElement = _xr1.count;
         offset = maNbElement - *outNBElement;
         if optInNbDevUp == optInNbDevDn {
-            // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < ((*outNBElement as usize) as usize) {
+            while i < *outNBElement {
                 middle = tempBuffer[i + offset];
                 tempReal = outReal[i].sqrt() * optInNbDevUp;
                 upper = middle + tempReal;
@@ -446,9 +440,9 @@ impl Core {
                 i += 1;
             }
         } else {
-            // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < ((*outNBElement as usize) as usize) {
+            while i < *outNBElement {
                 middle = tempBuffer[i + offset];
                 deviation = outReal[i].sqrt();
                 upper = fmadd!(deviation, optInNbDevUp, middle);
@@ -474,7 +468,7 @@ impl Core {
     /// * `endIdx` — End index of the requested calculation range (inclusive).
     /// * `inReal` — Input data series.
     /// * `optInTimePeriod` — Periods for the MA and standard deviation (default 20, range
-    ///   2..=100000)
+    ///   2..=10000)
     /// * `optInNbDevUp` — Standard-deviation multiplier for the upper band (default 2)
     /// * `optInNbDevDn` — Standard-deviation multiplier for the lower band (default 2)
     /// * `optInMAType` — Moving-average type for the middle band (default 0 = SMA, values: 0=SMA,
@@ -602,7 +596,6 @@ pub struct BbwStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct BbwStreamState {
     optInNbDevUp: f64,
     optInNbDevDn: f64,
@@ -611,11 +604,6 @@ struct BbwStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn bbw_step_impl(sp: &mut BbwStreamState, inReal: f64, outReal: &mut f64) -> Result<(), RetCode> {
         let mut deviation: f64 = 0.0_f64;
@@ -681,7 +669,7 @@ impl Core {
         }
         if optInTimePeriod == i32::MIN {
             optInTimePeriod = 20;
-        } else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+        } else if optInTimePeriod < 2 || optInTimePeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInNbDevUp == Self::REAL_DEFAULT {
@@ -735,9 +723,9 @@ impl Core {
         let sub1 = self.var_open_and_fill_internal(&inReal[..(endIdx as usize) + 1], maBegIdx as usize, optInTimePeriod, 1.0, outBegIdx, outNBElement, &mut sc_outReal[..])?;
         offset = maNbElement - *outNBElement;
         if optInNbDevUp == optInNbDevDn {
-            // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < ((*outNBElement as usize) as usize) {
+            while i < *outNBElement {
                 middle = tempBuffer[i + offset];
                 tempReal = sc_outReal[i].sqrt() * optInNbDevUp;
                 upper = middle + tempReal;
@@ -749,9 +737,9 @@ impl Core {
                 i += 1;
             }
         } else {
-            // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < ((*outNBElement as usize) as usize) {
+            while i < *outNBElement {
                 middle = tempBuffer[i + offset];
                 deviation = sc_outReal[i].sqrt();
                 upper = fmadd!(deviation, optInNbDevUp, middle);
@@ -884,11 +872,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl BbwStream {
     /// Commit one closed bar.
     ///

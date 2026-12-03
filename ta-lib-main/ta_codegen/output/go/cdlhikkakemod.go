@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) cdlhikkakemodLookback() int32 {
 	candles := c.candles()
 	Near_avgPeriod := int32(candles[CandleSettingTypeNear].AvgPeriod)
@@ -1016,9 +1020,6 @@ func (sp *CDLHIKKAKEMODStream) Peek(inOpen, inHigh, inLow, inClose float64) (int
 			_T10 = -1
 		}
 		patternResult = 100 * _T10
-		patternHigh = sp.lag1_inHigh
-		patternLow = sp.lag1_inLow
-		patternCount = 4
 		cur_outInteger = patternResult
 	} else if patternCount > 0 && (patternResult > 0 && inClose > patternHigh || patternResult < 0 && inClose < patternLow) {
 		var _T11 int32
@@ -1028,7 +1029,6 @@ func (sp *CDLHIKKAKEMODStream) Peek(inOpen, inHigh, inLow, inClose float64) (int
 			_T11 = -1
 		}
 		cur_outInteger = patternResult + 100*_T11
-		patternCount = 0
 	} else {
 		cur_outInteger = 0
 	}

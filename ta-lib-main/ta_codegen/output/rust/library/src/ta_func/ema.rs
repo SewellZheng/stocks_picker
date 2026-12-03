@@ -61,12 +61,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::ema`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -198,6 +192,7 @@ impl Core {
         emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
         optInK_1 = 1.0 - emaBeta;
         if emaBeta < 0.5 {
+            guard_arm!();
             emaBeta = 1.0 - (optInK_1 as f64);
         }
         // Move up the start index if there is not
@@ -243,13 +238,15 @@ impl Core {
             }
             prevMA = tempReal / (optInTimePeriod as f64);
         }
+        carry!(let prevMA_c = prevMA);
         while today <= startIdx {
-            prevMA = fmadd!(emaBeta, prevMA, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
+            prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
         }
         outReal[0] = prevMA;
         outIdx = 1;
+        carry!(let prevMA_c = prevMA);
         while today <= endIdx {
-            prevMA = fmadd!(emaBeta, prevMA, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
+            prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
             outReal[outIdx] = prevMA;
             outIdx += 1;
         }
@@ -377,7 +374,6 @@ pub struct EmaStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct EmaStreamState {
     optInTimePeriod: i32,
     emaBeta: f64,
@@ -386,11 +382,6 @@ struct EmaStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn ema_step_impl(sp: &mut EmaStreamState, inReal: f64, outReal: &mut f64) {
         if sp.optInTimePeriod == 1 {
@@ -493,6 +484,7 @@ impl Core {
         emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
         optInK_1 = 1.0 - emaBeta;
         if emaBeta < 0.5 {
+            guard_arm!();
             emaBeta = 1.0 - (optInK_1 as f64);
         }
         // Move up the start index if there is not
@@ -521,13 +513,15 @@ impl Core {
             }
             prevMA = tempReal / (optInTimePeriod as f64);
         }
+        carry!(let prevMA_c = prevMA);
         while today <= startIdx {
-            prevMA = fmadd!(emaBeta, prevMA, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
+            prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
         }
         outReal[0] = prevMA;
         outIdx = 1;
+        carry!(let prevMA_c = prevMA);
         while today <= endIdx {
-            prevMA = fmadd!(emaBeta, prevMA, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
+            prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
             outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = prevMA;
         }
         *outNBElement = outIdx;
@@ -644,11 +638,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl EmaStream {
     /// Commit one closed bar.
     ///
@@ -768,11 +757,6 @@ impl EmaStream {
     }
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl EmaStream {
     pub(crate) fn step_tape(&mut self, _tape: &[f64], _tapeBase: usize, _tapeMask: usize, inReal: f64) -> f64 {
         let mut outReal: f64 = 0.0_f64;

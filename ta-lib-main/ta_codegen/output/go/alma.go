@@ -39,6 +39,10 @@ import "math"
 
 // Using alma_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES}
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) almaLookback(optInTimePeriod int32, optInSigma, optInOffset float64) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 9
@@ -349,7 +353,6 @@ type ALMAStream struct {
 	winPos_j        int32
 	winCap_j        int32
 	win_j_inReal    []float64
-	cbSize_weights  int32
 	cb_weights      []float64
 	cur_outReal     float64
 	outRangeBegIdx  int
@@ -437,7 +440,7 @@ func (sp *ALMAStream) Peek(inReal float64) (float64, error) {
 	var winPos_j int32
 	var win_j_inReal []float64
 	var cur_outReal float64
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	if sp.optInTimePeriod == 1 {
 		cur_outReal = inReal
@@ -507,7 +510,6 @@ func (c *Core) almaOpenImpl(sp *ALMAStream, inReal []float64, startIdx, optInTim
 	var weights []float64
 	var weights_Idx int32
 	var maxIdx_weights int32
-	maxIdx_weights = 29
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -550,7 +552,6 @@ func (c *Core) almaOpenImpl(sp *ALMAStream, inReal []float64, startIdx, optInTim
 		sp.winPos_j = 0
 		sp.winCap_j = 1
 		sp.win_j_inReal = make([]float64, 1)
-		sp.cbSize_weights = 0
 		sp.cb_weights = make([]float64, 1)
 		*outBegIdx = fillLb
 		*outNBElement = historyLen - fillLb
@@ -625,7 +626,6 @@ func (c *Core) almaOpenImpl(sp *ALMAStream, inReal []float64, startIdx, optInTim
 	sp.winPos_j = 0
 	sp.winCap_j = cap_j
 	sp.win_j_inReal = capWin_j_inReal
-	sp.cbSize_weights = capCb_weights
 	sp.cb_weights = weights
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success
@@ -738,7 +738,7 @@ func almaPeekTape(sp *ALMAStream, tape []float64, tapeBase, tapeMask int32, inRe
 	var cb_weights []float64
 	var lookbackTotal int32
 	var cur_outReal float64
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	pkSlot0 = tapeBase & tapeMask
 	pkVal0 = inReal

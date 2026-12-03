@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -76,9 +74,9 @@ public partial class Core
    /// series is requested. Feed at least <c>lookback + 1</c> bars to get any
    /// output.
    /// </remarks>
-   /// <param name="optInFastPeriod">Period of the fast MA (default 12; range 2..100000; <c>int.MinValue</c>
+   /// <param name="optInFastPeriod">Period of the fast MA (default 12; range 2..10000; <c>int.MinValue</c>
    /// selects the default).</param>
-   /// <param name="optInSlowPeriod">Period of the slow MA (default 26; range 2..100000; <c>int.MinValue</c>
+   /// <param name="optInSlowPeriod">Period of the slow MA (default 26; range 2..10000; <c>int.MinValue</c>
    /// selects the default).</param>
    /// <param name="optInMAType">Moving average type used for both MAs (default 1 = EMA; values: 0=SMA,
    /// 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
@@ -90,12 +88,12 @@ public partial class Core
    {
       if( optInFastPeriod == int.MinValue ) {
          optInFastPeriod = 12;
-      } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+      } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
          return -1;
       }
       if( optInSlowPeriod == int.MinValue ) {
          optInSlowPeriod = 26;
-      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
          return -1;
       }
       if( (int)optInMAType == int.MinValue || optInMAType == MAType.DEFAULT ) {
@@ -114,9 +112,9 @@ public partial class Core
    /// <remarks>
    /// Every output of this function is drawn at its own bar, so the answer is 0.
    /// </remarks>
-   /// <param name="optInFastPeriod">Period of the fast MA (default 12; range 2..100000; <c>int.MinValue</c>
+   /// <param name="optInFastPeriod">Period of the fast MA (default 12; range 2..10000; <c>int.MinValue</c>
    /// selects the default).</param>
-   /// <param name="optInSlowPeriod">Period of the slow MA (default 26; range 2..100000; <c>int.MinValue</c>
+   /// <param name="optInSlowPeriod">Period of the slow MA (default 26; range 2..10000; <c>int.MinValue</c>
    /// selects the default).</param>
    /// <param name="optInMAType">Moving average type used for both MAs (default 1 = EMA; values: 0=SMA,
    /// 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
@@ -149,16 +147,15 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       Span<double> tempBuffer;
-      RetCode retCode;
-      double tempReal = 0;
-      int tempInteger = 0;
+      double tempReal;
+      int tempInteger;
       int fastBeg = 0;
       int fastNb = 0;
-      int offset = 0;
-      int slowLookback = 0;
-      int windowed = 0;
-      int zeroRun = 0;
-      int i = 0;
+      int offset;
+      int slowLookback;
+      int windowed;
+      int zeroRun;
+      int i;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -167,12 +164,12 @@ public partial class Core
       }
       if( optInFastPeriod == int.MinValue ) {
          optInFastPeriod = 12;
-      } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+      } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInSlowPeriod == int.MinValue ) {
          optInSlowPeriod = 26;
-      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInMAType == int.MinValue || optInMAType == MAType.DEFAULT ) {
@@ -425,12 +422,10 @@ public partial class Core
       OutRange _xr0 = Ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, tempBuffer);
       fastBeg = _xr0.BegIdx;
       fastNb = _xr0.Count;
-      retCode = RetCode.Success;
       /* Calculate the slow MA into the output. */
       OutRange _xr1 = Ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, outReal);
       outBegIdx = _xr1.BegIdx;
       outNBElement = _xr1.Count;
-      retCode = RetCode.Success;
       /* fastNb - *outNBElement == slowBeg - fastBeg (the fast MA has at least as
        * many outputs), so tempBuffer[i+offset] is the fast MA at the same bar as
        * outReal[i], with a non-negative index. An empty slow MA skips the loop.
@@ -450,7 +445,7 @@ public partial class Core
          zeroRun = (Math.Abs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
       }
       if( windowed != 0 ) {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             zeroRun = (Math.Abs(inReal[outBegIdx + i]) <= 0.0) ? zeroRun + 1 : 0;
             tempReal = outReal[i];
             if( zeroRun > slowLookback ) {
@@ -464,7 +459,7 @@ public partial class Core
          }
       } else {
          /* Calculate ((fast MA)-(slow MA))/(slow MA) in the output. */
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             tempReal = outReal[i];
             if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
                outReal[i] = (tempBuffer[i + offset] - tempReal) / tempReal * 100.0;
@@ -489,16 +484,14 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       Span<double> tempBuffer;
-      RetCode retCode;
-      double tempReal = 0;
-      int tempInteger = 0;
-      int fastBeg = 0;
+      double tempReal;
+      int tempInteger;
       int fastNb = 0;
-      int offset = 0;
-      int slowLookback = 0;
-      int windowed = 0;
-      int zeroRun = 0;
-      int i = 0;
+      int offset;
+      int slowLookback;
+      int windowed;
+      int zeroRun;
+      int i;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -507,12 +500,12 @@ public partial class Core
       }
       if( optInFastPeriod == int.MinValue ) {
          optInFastPeriod = 12;
-      } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+      } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInSlowPeriod == int.MinValue ) {
          optInSlowPeriod = 26;
-      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInMAType == int.MinValue || optInMAType == MAType.DEFAULT ) {
@@ -698,13 +691,10 @@ public partial class Core
          optInFastPeriod = tempInteger;
       }
       OutRange _xr0 = Ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, tempBuffer);
-      fastBeg = _xr0.BegIdx;
       fastNb = _xr0.Count;
-      retCode = RetCode.Success;
       OutRange _xr1 = Ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, outReal);
       outBegIdx = _xr1.BegIdx;
       outNBElement = _xr1.Count;
-      retCode = RetCode.Success;
       offset = fastNb - outNBElement;
       slowLookback = MaLookback(optInSlowPeriod, optInMAType);
       windowed = (optInMAType == MAType.SMA || optInMAType == MAType.WMA || optInMAType == MAType.TRIMA || optInMAType == MAType.HMA) ? 1 : 0;
@@ -713,7 +703,7 @@ public partial class Core
          zeroRun = (Math.Abs((double)inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
       }
       if( windowed != 0 ) {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             zeroRun = (Math.Abs((double)inReal[outBegIdx + i]) <= 0.0) ? zeroRun + 1 : 0;
             tempReal = outReal[i];
             if( zeroRun > slowLookback ) {
@@ -726,7 +716,7 @@ public partial class Core
             }
          }
       } else {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             tempReal = outReal[i];
             if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
                outReal[i] = (tempBuffer[i + offset] - tempReal) / tempReal * 100.0;
@@ -771,9 +761,9 @@ public partial class Core
    /// <param name="startIdx">First bar of the requested range (inclusive).</param>
    /// <param name="endIdx">Last bar of the requested range (inclusive).</param>
    /// <param name="inReal">Input data series.</param>
-   /// <param name="optInFastPeriod">Period of the fast MA (default 12; range 2..100000; <c>int.MinValue</c>
+   /// <param name="optInFastPeriod">Period of the fast MA (default 12; range 2..10000; <c>int.MinValue</c>
    /// selects the default).</param>
-   /// <param name="optInSlowPeriod">Period of the slow MA (default 26; range 2..100000; <c>int.MinValue</c>
+   /// <param name="optInSlowPeriod">Period of the slow MA (default 26; range 2..10000; <c>int.MinValue</c>
    /// selects the default).</param>
    /// <param name="optInMAType">Moving average type used for both MAs (default 1 = EMA; values: 0=SMA,
    /// 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
@@ -867,9 +857,9 @@ public partial class Core
    /// <param name="startIdx">First bar of the requested range (inclusive).</param>
    /// <param name="endIdx">Last bar of the requested range (inclusive).</param>
    /// <param name="inReal">Input data series.</param>
-   /// <param name="optInFastPeriod">Period of the fast MA (default 12; range 2..100000; <c>int.MinValue</c>
+   /// <param name="optInFastPeriod">Period of the fast MA (default 12; range 2..10000; <c>int.MinValue</c>
    /// selects the default).</param>
-   /// <param name="optInSlowPeriod">Period of the slow MA (default 26; range 2..100000; <c>int.MinValue</c>
+   /// <param name="optInSlowPeriod">Period of the slow MA (default 26; range 2..10000; <c>int.MinValue</c>
    /// selects the default).</param>
    /// <param name="optInMAType">Moving average type used for both MAs (default 1 = EMA; values: 0=SMA,
    /// 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
@@ -1145,16 +1135,15 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       Span<double> tempBuffer;
-      RetCode retCode;
       double tempReal = 0;
       int tempInteger = 0;
       int fastBeg = 0;
       int fastNb = 0;
-      int offset = 0;
-      int slowLookback = 0;
-      int windowed = 0;
-      int zeroRun = 0;
-      int i = 0;
+      int offset;
+      int slowLookback;
+      int windowed;
+      int zeroRun;
+      int i;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -1162,12 +1151,12 @@ public partial class Core
       }
       if( optInFastPeriod == int.MinValue ) {
          optInFastPeriod = 12;
-      } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+      } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInSlowPeriod == int.MinValue ) {
          optInSlowPeriod = 26;
-      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInMAType == int.MinValue || optInMAType == MAType.DEFAULT ) {
@@ -1216,12 +1205,10 @@ public partial class Core
       /* Sub-stream 0: ma over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       MaStream sub0 = MaOpenAndFillInternal(inReal, startIdx, optInFastPeriod, optInMAType, out fastBeg, out fastNb, tempBuffer);
-      retCode = RetCode.Success;
       /* Calculate the slow MA into the output. */
       /* Sub-stream 1: ma over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       MaStream sub1 = MaOpenAndFillInternal(inReal, startIdx, optInSlowPeriod, optInMAType, out outBegIdx, out outNBElement, sc_outReal);
-      retCode = RetCode.Success;
       /* fastNb - *outNBElement == slowBeg - fastBeg (the fast MA has at least as
        * many outputs), so tempBuffer[i+offset] is the fast MA at the same bar as
        * outReal[i], with a non-negative index. An empty slow MA skips the loop.
@@ -1241,7 +1228,7 @@ public partial class Core
          zeroRun = (Math.Abs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
       }
       if( windowed != 0 ) {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             zeroRun = (Math.Abs(inReal[outBegIdx + i]) <= 0.0) ? zeroRun + 1 : 0;
             tempReal = sc_outReal[i];
             if( zeroRun > slowLookback ) {
@@ -1255,7 +1242,7 @@ public partial class Core
          }
       } else {
          /* Calculate ((fast MA)-(slow MA))/(slow MA) in the output. */
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             tempReal = sc_outReal[i];
             if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
                sc_outReal[i] = (tempBuffer[i + offset] - tempReal) / tempReal * 100.0;

@@ -60,12 +60,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::cksp`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -366,6 +360,7 @@ impl Core {
         // from the lookback rather than naming the setting keeps the two from
         // disagreeing.
         i = lookbackTotal - lastQ - (optInTimePeriod as usize);
+        carry!(let prevATR_c = prevATR);
         if i != 0 {
             let _wn: usize = i;
             let _w0 = &inClose[today - 1..][.._wn];
@@ -381,7 +376,7 @@ impl Core {
                 greatest = c_max(val2, greatest);
                 val3 = (tempCY - tempLT).abs();
                 greatest = c_max(val3, greatest);
-                prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+                prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
                 today += 1;
             }
         }
@@ -424,6 +419,7 @@ impl Core {
         hsBuf_Idx += 1;
         if hsBuf_Idx >= hsBuf.len() { hsBuf_Idx = 0; }
         // Fill the first stop window, through startIdx inclusive.
+        carry!(let prevATR_c = prevATR);
         while today <= startIdx {
             tempLT = inLow[today];
             tempHT = inHigh[today];
@@ -434,7 +430,7 @@ impl Core {
             greatest = c_max(val2, greatest);
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
-            prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
             // Keep this shape: the prefix extreme selected in a local, the
             // block-start override after it, one store. A store made only when the
             // bar sets a new extreme, or the override ahead of the select, compiles
@@ -512,6 +508,7 @@ impl Core {
         outHighStop[0] = hsPre;
         outLowStop[0] = lsPre;
         outIdx = 1;
+        carry!(let prevATR_c = prevATR);
         while today <= endIdx {
             tempLT = inLow[today];
             tempHT = inHigh[today];
@@ -522,7 +519,7 @@ impl Core {
             greatest = c_max(val2, greatest);
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
-            prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
             highest = hhPre;
             lowest = llPre;
             highest = c_max(tempHT, highest);
@@ -784,7 +781,6 @@ pub struct CkspStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct CkspStreamState {
     scalars: CkspStreamScalars,
     cb_hhBuf: Vec<f64>,
@@ -794,7 +790,6 @@ struct CkspStreamState {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct CkspStreamScalars {
     optInMultiplier: f64,
     lastP: usize,
@@ -815,11 +810,6 @@ struct CkspStreamScalars {
     cur_outLowStop: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn cksp_step_impl(sp: &mut CkspStreamScalars, cb_hhBuf: &mut [f64], cb_llBuf: &mut [f64], cb_hsBuf: &mut [f64], cb_lsBuf: &mut [f64], inHigh: f64, inLow: f64, inClose: f64, outHighStop: &mut f64, outLowStop: &mut f64) {
         let mut ip: usize = 0_usize;
@@ -1093,6 +1083,7 @@ impl Core {
         // from the lookback rather than naming the setting keeps the two from
         // disagreeing.
         i = lookbackTotal - lastQ - (optInTimePeriod as usize);
+        carry!(let prevATR_c = prevATR);
         while i != 0 {
             tempLT = inLow[today];
             tempHT = inHigh[today];
@@ -1103,7 +1094,7 @@ impl Core {
             greatest = c_max(val2, greatest);
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
-            prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
             today += 1;
             i -= 1;
         }
@@ -1139,6 +1130,7 @@ impl Core {
         hsBuf_Idx += 1;
         if hsBuf_Idx > maxIdx_hsBuf { hsBuf_Idx = 0; }
         // Fill the first stop window, through startIdx inclusive.
+        carry!(let prevATR_c = prevATR);
         while today <= startIdx {
             tempLT = inLow[today];
             tempHT = inHigh[today];
@@ -1149,7 +1141,7 @@ impl Core {
             greatest = c_max(val2, greatest);
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
-            prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
             // Keep this shape: the prefix extreme selected in a local, the
             // block-start override after it, one store. A store made only when the
             // bar sets a new extreme, or the override ahead of the select, compiles
@@ -1217,6 +1209,7 @@ impl Core {
         outHighStop[0] = hsPre;
         outLowStop[0] = lsPre;
         outIdx = 1;
+        carry!(let prevATR_c = prevATR);
         while today <= endIdx {
             tempLT = inLow[today];
             tempHT = inHigh[today];
@@ -1227,7 +1220,7 @@ impl Core {
             greatest = c_max(val2, greatest);
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
-            prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
             highest = hhPre;
             lowest = llPre;
             highest = c_max(tempHT, highest);
@@ -1480,11 +1473,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl CkspStream {
     /// Commit one closed bar.
     ///

@@ -52,18 +52,11 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092526 MF,CC  First version (issue #449).
- *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
  */
 
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::percentb`]: the number of leading input values consumed before
     /// the first output value can be produced.
@@ -71,7 +64,7 @@ impl Core {
     /// # Arguments
     ///
     /// * `optInTimePeriod` — Periods for the MA and standard deviation (default 20, range
-    ///   2..=100000)
+    ///   2..=10000)
     /// * `optInNbDevUp` — Standard-deviation multiplier for the upper band (default 2)
     /// * `optInNbDevDn` — Standard-deviation multiplier for the lower band (default 2)
     /// * `optInMAType` — Moving-average type for the middle band (default 0 = SMA, values: 0=SMA,
@@ -89,7 +82,7 @@ impl Core {
     pub fn percentb_lookback(&self, mut optInTimePeriod: i32, mut optInNbDevUp: f64, mut optInNbDevDn: f64, mut optInMAType: MAType) -> Result<usize, RetCode> {
         if optInTimePeriod == i32::MIN {
             optInTimePeriod = 20;
-        } else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+        } else if optInTimePeriod < 2 || optInTimePeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInNbDevUp == Self::REAL_DEFAULT {
@@ -116,7 +109,7 @@ impl Core {
     /// # Arguments
     ///
     /// * `optInTimePeriod` — Periods for the MA and standard deviation (default 20, range
-    ///   2..=100000)
+    ///   2..=10000)
     /// * `optInNbDevUp` — Standard-deviation multiplier for the upper band (default 2)
     /// * `optInNbDevDn` — Standard-deviation multiplier for the lower band (default 2)
     /// * `optInMAType` — Moving-average type for the middle band (default 0 = SMA, values: 0=SMA,
@@ -198,7 +191,7 @@ impl Core {
         }
         if optInTimePeriod == i32::MIN {
             optInTimePeriod = 20;
-        } else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+        } else if optInTimePeriod < 2 || optInTimePeriod > 10000 {
             return RetCode::BadParam;
         }
         if optInNbDevUp == Self::REAL_DEFAULT {
@@ -445,9 +438,9 @@ impl Core {
         offsetMA = maNbElement - *outNBElement;
         offsetX = xNbElement - *outNBElement;
         if optInNbDevUp == optInNbDevDn {
-            // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < ((*outNBElement as usize) as usize) {
+            while i < *outNBElement {
                 middle = tempMA[i + offsetMA];
                 tempReal = outReal[i].sqrt() * optInNbDevUp;
                 upper = middle + tempReal;
@@ -460,9 +453,9 @@ impl Core {
                 i += 1;
             }
         } else {
-            // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < ((*outNBElement as usize) as usize) {
+            while i < *outNBElement {
                 middle = tempMA[i + offsetMA];
                 deviation = outReal[i].sqrt();
                 upper = fmadd!(deviation, optInNbDevUp, middle);
@@ -489,7 +482,7 @@ impl Core {
     /// * `endIdx` — End index of the requested calculation range (inclusive).
     /// * `inReal` — Input data series.
     /// * `optInTimePeriod` — Periods for the MA and standard deviation (default 20, range
-    ///   2..=100000)
+    ///   2..=10000)
     /// * `optInNbDevUp` — Standard-deviation multiplier for the upper band (default 2)
     /// * `optInNbDevDn` — Standard-deviation multiplier for the lower band (default 2)
     /// * `optInMAType` — Moving-average type for the middle band (default 0 = SMA, values: 0=SMA,
@@ -621,7 +614,6 @@ pub struct PercentbStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct PercentbStreamState {
     optInNbDevUp: f64,
     optInNbDevDn: f64,
@@ -630,11 +622,6 @@ struct PercentbStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn percentb_step_impl(sp: &mut PercentbStreamState, inReal: f64, outReal: &mut f64) -> Result<(), RetCode> {
         let mut den: f64 = 0.0_f64;
@@ -705,7 +692,7 @@ impl Core {
         }
         if optInTimePeriod == i32::MIN {
             optInTimePeriod = 20;
-        } else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+        } else if optInTimePeriod < 2 || optInTimePeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInNbDevUp == Self::REAL_DEFAULT {
@@ -777,24 +764,24 @@ impl Core {
         let sub1 = self.var_open_and_fill_internal(&inReal[..(endIdx as usize) + 1], maBegIdx as usize, optInTimePeriod, 1.0, outBegIdx, outNBElement, &mut sc_outReal[..])?;
         offset = maNbElement - *outNBElement;
         if optInNbDevUp == optInNbDevDn {
-            if ((*outNBElement as usize) as i64) < 1 {
+            if (*outNBElement as i64) < 1 {
                 return Err(RetCode::InsufficientHistory);
             }
-            if lagNb0 - ((*outNBElement as usize) as i64) != 0 {
+            if lagNb0 - (*outNBElement as i64) != 0 {
                 return Err(RetCode::InternalError);
             }
         } else {
-            if ((*outNBElement as usize) as i64) < 1 {
+            if (*outNBElement as i64) < 1 {
                 return Err(RetCode::InsufficientHistory);
             }
-            if lagNb0 - ((*outNBElement as usize) as i64) != 0 {
+            if lagNb0 - (*outNBElement as i64) != 0 {
                 return Err(RetCode::InternalError);
             }
         }
         if optInNbDevUp == optInNbDevDn {
-            // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < ((*outNBElement as usize) as usize) {
+            while i < *outNBElement {
                 middle = tempMA[i + offset];
                 tempReal = sc_outReal[i].sqrt() * optInNbDevUp;
                 upper = middle + tempReal;
@@ -807,9 +794,9 @@ impl Core {
                 i += 1;
             }
         } else {
-            // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < ((*outNBElement as usize) as usize) {
+            while i < *outNBElement {
                 middle = tempMA[i + offset];
                 deviation = sc_outReal[i].sqrt();
                 upper = fmadd!(deviation, optInNbDevUp, middle);
@@ -942,11 +929,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl PercentbStream {
     /// Commit one closed bar.
     ///

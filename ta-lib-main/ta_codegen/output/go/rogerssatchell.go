@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) rogerssatchellLookback(optInTimePeriod int32, optInAnnualization float64) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 10
@@ -73,7 +77,6 @@ func (c *Core) rogerssatchellImpl(startIdx, endIdx int32, inOpen, inHigh, inLow,
 	var local_termRing [32]float64
 	var termRing_Idx int32
 	var maxIdx_termRing int32
-	maxIdx_termRing = 31
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -317,7 +320,6 @@ type ROGERSSATCHELLStream struct {
 	barsSinceRebuild   int32
 	termRing_Idx       int32
 	maxIdx_termRing    int32
-	cbSize_termRing    int32
 	cb_termRing        []float64
 	cur_outReal        float64
 	outRangeBegIdx     int
@@ -439,7 +441,7 @@ func (sp *ROGERSSATCHELLStream) Peek(inOpen, inHigh, inLow, inClose float64) (fl
 	peakTotal := sp.peakTotal
 	periodTotal := sp.periodTotal
 	termRing_Idx := sp.termRing_Idx
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	o = inOpen
 	h = inHigh
@@ -471,7 +473,6 @@ func (sp *ROGERSSATCHELLStream) Peek(inOpen, inHigh, inLow, inClose float64) (fl
 	periodTotal -= _T0
 	barsSinceRebuild -= 1
 	if windowMagnitude < float64(1e-6*peakTotal) || barsSinceRebuild <= 0 {
-		barsSinceRebuild = 32 * sp.optInTimePeriod
 		windowTotal = 0.0
 		cb_termRing = sp.cb_termRing
 		optInTimePeriod = sp.optInTimePeriod
@@ -546,7 +547,6 @@ func (c *Core) rogerssatchellOpenImpl(sp *ROGERSSATCHELLStream, inOpen, inHigh, 
 	var termRing []float64
 	var termRing_Idx int32
 	var maxIdx_termRing int32
-	maxIdx_termRing = 31
 	if len(inOpen) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -671,7 +671,6 @@ func (c *Core) rogerssatchellOpenImpl(sp *ROGERSSATCHELLStream, inOpen, inHigh, 
 	sp.barsSinceRebuild = barsSinceRebuild
 	sp.termRing_Idx = termRing_Idx
 	sp.maxIdx_termRing = maxIdx_termRing
-	sp.cbSize_termRing = capCb_termRing
 	sp.cb_termRing = termRing
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success

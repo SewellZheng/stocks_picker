@@ -59,12 +59,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::kvo`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -293,16 +287,19 @@ impl Core {
         betaFast = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
         kFast = 1.0 - betaFast;
         if betaFast < 0.5 {
+            guard_arm!();
             betaFast = 1.0 - kFast;
         }
         betaSlow = ((optInSlowPeriod - 1) as f64) / ((optInSlowPeriod + 1) as f64);
         kSlow = 1.0 - betaSlow;
         if betaSlow < 0.5 {
+            guard_arm!();
             betaSlow = 1.0 - kSlow;
         }
         betaSignal = ((optInSignalPeriod - 1) as f64) / ((optInSignalPeriod + 1) as f64);
         kSignal = 1.0 - betaSignal;
         if betaSignal < 0.5 {
+            guard_arm!();
             betaSignal = 1.0 - kSignal;
         }
         // The anchor: only its H+L+C and range are read, and the trend starts at +1.
@@ -336,6 +333,9 @@ impl Core {
         prevDm = dmToday;
         prevTrend = trend;
         today = today + 1;
+        carry!(let emaFast_c = emaFast);
+        carry!(let emaSlow_c = emaSlow);
+        carry!(let signalValue_c = signalValue);
         while today < startIdx {
             hlc = inHigh[today] + inLow[today] + inClose[today];
             dmToday = inHigh[today] - inLow[today];
@@ -359,16 +359,19 @@ impl Core {
             } else {
                 vf = inVolume[today] * (2.0 * (dmToday / cm) - 1.0).abs() * 100.0 * trend;
             }
-            emaFast = fmadd!(betaFast, emaFast, kFast * vf);
-            emaSlow = fmadd!(betaSlow, emaSlow, kSlow * vf);
+            emaFast = fmadd!(betaFast, emaFast @ emaFast_c, kFast * vf);
+            emaSlow = fmadd!(betaSlow, emaSlow @ emaSlow_c, kSlow * vf);
             kvoValue = emaFast - emaSlow;
-            signalValue = fmadd!(betaSignal, signalValue, kSignal * kvoValue);
+            signalValue = fmadd!(betaSignal, signalValue @ signalValue_c, kSignal * kvoValue);
             prevHlc = hlc;
             prevDm = dmToday;
             prevTrend = trend;
             today = today + 1;
         }
         outIdx = 0;
+        carry!(let emaFast_c = emaFast);
+        carry!(let emaSlow_c = emaSlow);
+        carry!(let signalValue_c = signalValue);
         while today <= endIdx {
             hlc = inHigh[today] + inLow[today] + inClose[today];
             dmToday = inHigh[today] - inLow[today];
@@ -389,10 +392,10 @@ impl Core {
             } else {
                 vf = inVolume[today] * (2.0 * (dmToday / cm) - 1.0).abs() * 100.0 * trend;
             }
-            emaFast = fmadd!(betaFast, emaFast, kFast * vf);
-            emaSlow = fmadd!(betaSlow, emaSlow, kSlow * vf);
+            emaFast = fmadd!(betaFast, emaFast @ emaFast_c, kFast * vf);
+            emaSlow = fmadd!(betaSlow, emaSlow @ emaSlow_c, kSlow * vf);
             kvoValue = emaFast - emaSlow;
-            signalValue = fmadd!(betaSignal, signalValue, kSignal * kvoValue);
+            signalValue = fmadd!(betaSignal, signalValue @ signalValue_c, kSignal * kvoValue);
             outKVO[outIdx] = kvoValue;
             outKVOSignal[outIdx] = signalValue;
             outIdx = outIdx + 1;
@@ -582,7 +585,6 @@ pub struct KvoStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct KvoStreamState {
     kFast: f64,
     kSlow: f64,
@@ -601,11 +603,6 @@ struct KvoStreamState {
     cur_outKVOSignal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     #[inline(always)]
     fn kvo_step_impl(sp: &mut KvoStreamState, inHigh: f64, inLow: f64, inClose: f64, inVolume: f64, outKVO: &mut f64, outKVOSignal: &mut f64) {
@@ -753,16 +750,19 @@ impl Core {
         betaFast = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
         kFast = 1.0 - betaFast;
         if betaFast < 0.5 {
+            guard_arm!();
             betaFast = 1.0 - kFast;
         }
         betaSlow = ((optInSlowPeriod - 1) as f64) / ((optInSlowPeriod + 1) as f64);
         kSlow = 1.0 - betaSlow;
         if betaSlow < 0.5 {
+            guard_arm!();
             betaSlow = 1.0 - kSlow;
         }
         betaSignal = ((optInSignalPeriod - 1) as f64) / ((optInSignalPeriod + 1) as f64);
         kSignal = 1.0 - betaSignal;
         if betaSignal < 0.5 {
+            guard_arm!();
             betaSignal = 1.0 - kSignal;
         }
         // The anchor: only its H+L+C and range are read, and the trend starts at +1.
@@ -796,6 +796,9 @@ impl Core {
         prevDm = dmToday;
         prevTrend = trend;
         today = today + 1;
+        carry!(let emaFast_c = emaFast);
+        carry!(let emaSlow_c = emaSlow);
+        carry!(let signalValue_c = signalValue);
         while today < startIdx {
             hlc = inHigh[today] + inLow[today] + inClose[today];
             dmToday = inHigh[today] - inLow[today];
@@ -819,16 +822,19 @@ impl Core {
             } else {
                 vf = inVolume[today] * (2.0 * (dmToday / cm) - 1.0).abs() * 100.0 * trend;
             }
-            emaFast = fmadd!(betaFast, emaFast, kFast * vf);
-            emaSlow = fmadd!(betaSlow, emaSlow, kSlow * vf);
+            emaFast = fmadd!(betaFast, emaFast @ emaFast_c, kFast * vf);
+            emaSlow = fmadd!(betaSlow, emaSlow @ emaSlow_c, kSlow * vf);
             kvoValue = emaFast - emaSlow;
-            signalValue = fmadd!(betaSignal, signalValue, kSignal * kvoValue);
+            signalValue = fmadd!(betaSignal, signalValue @ signalValue_c, kSignal * kvoValue);
             prevHlc = hlc;
             prevDm = dmToday;
             prevTrend = trend;
             today = today + 1;
         }
         outIdx = 0;
+        carry!(let emaFast_c = emaFast);
+        carry!(let emaSlow_c = emaSlow);
+        carry!(let signalValue_c = signalValue);
         while today <= endIdx {
             hlc = inHigh[today] + inLow[today] + inClose[today];
             dmToday = inHigh[today] - inLow[today];
@@ -849,10 +855,10 @@ impl Core {
             } else {
                 vf = inVolume[today] * (2.0 * (dmToday / cm) - 1.0).abs() * 100.0 * trend;
             }
-            emaFast = fmadd!(betaFast, emaFast, kFast * vf);
-            emaSlow = fmadd!(betaSlow, emaSlow, kSlow * vf);
+            emaFast = fmadd!(betaFast, emaFast @ emaFast_c, kFast * vf);
+            emaSlow = fmadd!(betaSlow, emaSlow @ emaSlow_c, kSlow * vf);
             kvoValue = emaFast - emaSlow;
-            signalValue = fmadd!(betaSignal, signalValue, kSignal * kvoValue);
+            signalValue = fmadd!(betaSignal, signalValue @ signalValue_c, kSignal * kvoValue);
             outKVO[outIdx * outStride] = kvoValue;
             outKVOSignal[outIdx * outStride] = signalValue;
             outIdx = outIdx + 1;
@@ -1016,11 +1022,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl KvoStream {
     /// Commit one closed bar.
     ///

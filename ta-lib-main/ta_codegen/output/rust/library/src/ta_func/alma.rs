@@ -63,12 +63,6 @@ use super::*;
 
 /* Using alma_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::alma`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -208,8 +202,8 @@ impl Core {
             *outNBElement = endIdx - startIdx + 1;
             i = startIdx;
             outIdx = 0;
-            if outIdx < ((*outNBElement as usize) as usize) {
-                let _wn: usize = ((*outNBElement as usize) as usize) - outIdx;
+            if outIdx < *outNBElement {
+                let _wn: usize = *outNBElement - outIdx;
                 let _w0 = &inReal[i..][.._wn];
                 let _w1 = &mut outReal[outIdx..][.._wn];
                 for _wk in 0.._wn {
@@ -447,7 +441,6 @@ pub struct AlmaStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct AlmaStreamState {
     optInTimePeriod: i32,
     lookbackTotal: usize,
@@ -458,11 +451,6 @@ struct AlmaStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn alma_step_impl(sp: &mut AlmaStreamState, inReal: f64, outReal: &mut f64) {
         let mut sum: f64 = 0.0_f64;
@@ -758,11 +746,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl AlmaStream {
     /// Commit one closed bar.
     ///
@@ -897,11 +880,6 @@ impl AlmaStream {
     }
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl AlmaStream {
     pub(crate) fn step_tape(&mut self, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
         let mut outReal: f64 = 0.0_f64;

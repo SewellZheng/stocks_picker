@@ -126,12 +126,12 @@ export function sarImpl(
   }
   if (optInAcceleration === Core.REAL_DEFAULT) {
     optInAcceleration = 0.02;
-  } else if (!(optInAcceleration >= 0e0 && optInAcceleration <= Core.REAL_MAX)) {
+  } else if ((optInAcceleration = +optInAcceleration, !(optInAcceleration >= 0e0 && optInAcceleration <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if (optInMaximum === Core.REAL_DEFAULT) {
     optInMaximum = 0.2;
-  } else if (!(optInMaximum >= 0e0 && optInMaximum <= Core.REAL_MAX)) {
+  } else if ((optInMaximum = +optInMaximum, !(optInMaximum >= 0e0 && optInMaximum <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   /* > 0 indicates long. == 0 indicates short */
@@ -753,7 +753,6 @@ export class SarStream {
       /* Switch to short if the low penetrates the SAR value. */
       if (newLow <= sar) {
         /* Switch and Overide the SAR with the ep */
-        isLong = 0;
         sar = ep;
         /* Make sure the overide SAR is within
          * yesterday's and today's range.
@@ -788,12 +787,6 @@ export class SarStream {
         /* Make sure the new SAR is within
          * yesterday's and today's range.
          */
-        if (sar < prevHigh) {
-          sar = prevHigh;
-        }
-        if (sar < newHigh) {
-          sar = newHigh;
-        }
       } else {
         /* No switch */
         /* Output the SAR (was calculated in the previous iteration) */
@@ -825,17 +818,10 @@ export class SarStream {
         /* Make sure the new SAR is within
          * yesterday's and today's range.
          */
-        if (sar > prevLow) {
-          sar = prevLow;
-        }
-        if (sar > newLow) {
-          sar = newLow;
-        }
       }
     /* Switch to long if the high penetrates the SAR value. */
     } else if (newHigh >= sar) {
       /* Switch and Overide the SAR with the ep */
-      isLong = 1;
       sar = ep;
       /* Make sure the overide SAR is within
        * yesterday's and today's range.
@@ -870,12 +856,6 @@ export class SarStream {
       /* Make sure the new SAR is within
        * yesterday's and today's range.
        */
-      if (sar > prevLow) {
-        sar = prevLow;
-      }
-      if (sar > newLow) {
-        sar = newLow;
-      }
     } else {
       /* No switch */
       /* Output the SAR (was calculated in the previous iteration) */
@@ -907,12 +887,6 @@ export class SarStream {
       /* Make sure the new SAR is within
        * yesterday's and today's range.
        */
-      if (sar < prevHigh) {
-        sar = prevHigh;
-      }
-      if (sar < newHigh) {
-        sar = newHigh;
-      }
     }
     return cur_outReal;
   }

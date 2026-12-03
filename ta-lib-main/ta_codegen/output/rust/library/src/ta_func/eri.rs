@@ -57,12 +57,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::eri`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -253,6 +247,7 @@ impl Core {
         beta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
         k = 1.0 - beta;
         if beta < 0.5 {
+            guard_arm!();
             beta = 1.0 - k;
         }
         if self.ema_variation == EMAVariation::FirstBarSeed {
@@ -269,8 +264,9 @@ impl Core {
             prevMA = tempReal / (optInTimePeriod as f64);
         }
         // The warm-up also consumes the EMA unstable period.
+        carry!(let prevMA_c = prevMA);
         while today <= startIdx {
-            prevMA = fmadd!(beta, prevMA, k * inClose[{ let _v = today; today += 1; _v }]);
+            prevMA = fmadd!(beta, prevMA @ prevMA_c, k * inClose[{ let _v = today; today += 1; _v }]);
         }
         // prevMA is the EMA at bar startIdx; today == startIdx + 1. Load the
         // extremes into temps BEFORE writing either output: with two outputs
@@ -281,6 +277,7 @@ impl Core {
         outBullPower[0] = tempHT - prevMA;
         outBearPower[0] = tempLT - prevMA;
         outIdx = 1;
+        carry!(let prevMA_c = prevMA);
         if today <= endIdx {
             let _wn: usize = endIdx - today + 1;
             let _w0 = &inClose[today..][.._wn];
@@ -289,7 +286,7 @@ impl Core {
             let _w3 = &mut outBearPower[outIdx..][.._wn];
             let _w4 = &mut outBullPower[outIdx..][.._wn];
             for _wk in 0.._wn {
-                prevMA = fmadd!(beta, prevMA, k * _w0[_wk]);
+                prevMA = fmadd!(beta, prevMA @ prevMA_c, k * _w0[_wk]);
                 tempHT = _w1[_wk];
                 tempLT = _w2[_wk];
                 _w4[_wk] = tempHT - prevMA;
@@ -453,7 +450,6 @@ pub struct EriStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct EriStreamState {
     optInTimePeriod: i32,
     prevMA: f64,
@@ -463,11 +459,6 @@ struct EriStreamState {
     cur_outBearPower: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn eri_step_impl(sp: &mut EriStreamState, inHigh: f64, inLow: f64, inClose: f64, outBullPower: &mut f64, outBearPower: &mut f64) {
         if sp.optInTimePeriod == 1 {
@@ -644,6 +635,7 @@ impl Core {
             beta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
             k = 1.0 - beta;
             if beta < 0.5 {
+                guard_arm!();
                 beta = 1.0 - k;
             }
             if self.ema_variation == EMAVariation::FirstBarSeed {
@@ -660,8 +652,9 @@ impl Core {
                 prevMA = tempReal / (optInTimePeriod as f64);
             }
             // The warm-up also consumes the EMA unstable period.
+            carry!(let prevMA_c = prevMA);
             while today <= startIdx {
-                prevMA = fmadd!(beta, prevMA, k * inClose[{ let _v = today; today += 1; _v }]);
+                prevMA = fmadd!(beta, prevMA @ prevMA_c, k * inClose[{ let _v = today; today += 1; _v }]);
             }
             // prevMA is the EMA at bar startIdx; today == startIdx + 1. Load the
             // extremes into temps BEFORE writing either output: with two outputs
@@ -672,8 +665,9 @@ impl Core {
             outBullPower[0] = tempHT - prevMA;
             outBearPower[0] = tempLT - prevMA;
             outIdx = 1;
+            carry!(let prevMA_c = prevMA);
             while today <= endIdx {
-                prevMA = fmadd!(beta, prevMA, k * inClose[today]);
+                prevMA = fmadd!(beta, prevMA @ prevMA_c, k * inClose[today]);
                 tempHT = inHigh[today];
                 tempLT = inLow[today];
                 outBullPower[outIdx * outStride] = tempHT - prevMA;
@@ -822,11 +816,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl EriStream {
     /// Commit one closed bar.
     ///

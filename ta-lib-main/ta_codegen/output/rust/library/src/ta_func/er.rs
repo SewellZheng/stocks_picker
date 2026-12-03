@@ -59,12 +59,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::er`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -256,7 +250,7 @@ impl Core {
             live = if (tempReal - inReal[today - 1]).abs() <= 0.0 { 0 } else { 1 };
             nullRun = nullRun + 1 & live.wrapping_sub(1);
             if nullRun >= (optInTimePeriod as usize) {
-                cold_arm();
+                unlikely_arm();
                 nullRun = optInTimePeriod as usize;
                 sumROC1 = 0.0;
                 outReal[outIdx] = 1.0;
@@ -412,7 +406,6 @@ pub struct ErStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct ErStreamState {
     optInTimePeriod: i32,
     nullRun: usize,
@@ -425,11 +418,6 @@ struct ErStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn er_step_impl(sp: &mut ErStreamState, inReal: f64, outReal: &mut f64) {
         let mut live: usize = 0_usize;
@@ -450,7 +438,7 @@ impl Core {
         live = if (tempReal - sp.lag1_inReal).abs() <= 0.0 { 0 } else { 1 };
         sp.nullRun = sp.nullRun + 1 & live.wrapping_sub(1);
         if sp.nullRun >= (sp.optInTimePeriod as usize) {
-            cold_arm();
+            unlikely_arm();
             sp.nullRun = sp.optInTimePeriod as usize;
             sp.sumROC1 = 0.0;
             *outReal = 1.0;
@@ -606,7 +594,7 @@ impl Core {
             live = if (tempReal - inReal[today - 1]).abs() <= 0.0 { 0 } else { 1 };
             nullRun = nullRun + 1 & live.wrapping_sub(1);
             if nullRun >= (optInTimePeriod as usize) {
-                cold_arm();
+                unlikely_arm();
                 nullRun = optInTimePeriod as usize;
                 sumROC1 = 0.0;
                 outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = 1.0;
@@ -752,11 +740,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl ErStream {
     /// Commit one closed bar.
     ///

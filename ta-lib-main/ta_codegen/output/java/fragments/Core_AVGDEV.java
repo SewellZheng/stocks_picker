@@ -65,9 +65,9 @@
                        MInteger outNBElement,
                        double outReal[] )
    {
-      int today = 0;
-      int outIdx = 0;
-      int lookback = 0;
+      int today;
+      int outIdx;
+      int lookback;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -122,9 +122,9 @@
                        MInteger outNBElement,
                        double outReal[] )
    {
-      int today = 0;
-      int outIdx = 0;
-      int lookback = 0;
+      int today;
+      int outIdx;
+      int lookback;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -399,23 +399,27 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("AVGDEV peek", "inReal");
          AvgdevStream sp = this;
-         double todaySum = 0.0;
-         double todayMean = 0.0;
-         double todayDev = 0.0;
-         int i = 0;
-         double cur_outReal = 0.0;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         double todaySum;
+         double todayMean;
+         double todayDev;
+         int i;
+         double cur_outReal;
+         int pkSlot0;
+         double pkVal0;
+         int pkIdx0;
+         int pkIdx1;
          pkSlot0 = sp.winPos_i;
          pkVal0 = inReal;
          todaySum = 0.0;
          for( i = 0; i < sp.optInTimePeriod; i += 1 ) {
-            todaySum += (((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) != pkSlot0) ? sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal0;
+            pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+            todaySum += (pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
          }
          todayMean = todaySum / sp.optInTimePeriod;
          todayDev = 0.0;
          for( i = 0; i < sp.optInTimePeriod; i += 1 ) {
-            todayDev += Math.abs(((((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) != pkSlot0) ? sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal0) - todayMean);
+            pkIdx1 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+            todayDev += Math.abs(((pkIdx1 != pkSlot0) ? sp.win_i_inReal[pkIdx1] : pkVal0) - todayMean);
          }
          cur_outReal = todayDev / sp.optInTimePeriod;
          return cur_outReal;
@@ -449,10 +453,10 @@
    }
    private void avgdevStepImpl( AvgdevStream sp, double inReal )
    {
-      double todaySum = 0.0;
-      double todayMean = 0.0;
-      double todayDev = 0.0;
-      int i = 0;
+      double todaySum;
+      double todayMean;
+      double todayDev;
+      int i;
       sp.win_i_inReal[sp.winPos_i] = inReal;
       todaySum = 0.0;
       for( i = 0; i < sp.optInTimePeriod; i += 1 ) {
@@ -471,9 +475,9 @@
    }
    private RetCode avgdevOpenImpl( AvgdevStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int today = 0;
-      int outIdx = 0;
-      int lookback = 0;
+      int today;
+      int outIdx;
+      int lookback;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -603,7 +607,7 @@
       requireHistory("AVGDEV openAndFill", inReal.length);
       int guardOutLen = openFillCount("AVGDEV openAndFill", inReal.length, avgdevLookback(optInTimePeriod));
       requireLength("AVGDEV openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("AVGDEV openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

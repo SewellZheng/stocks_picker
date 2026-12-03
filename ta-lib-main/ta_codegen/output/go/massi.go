@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) massiLookback(optInFastPeriod, optInSlowPeriod int32) int32 {
 	if optInFastPeriod == IntegerDefault {
 		optInFastPeriod = 9
@@ -73,7 +77,6 @@ func (c *Core) massiImpl(startIdx, endIdx int32, inHigh, inLow []float64, optInF
 	var local_ratioRing [32]float64
 	var ratioRing_Idx int32
 	var maxIdx_ratioRing int32
-	maxIdx_ratioRing = 31
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -370,7 +373,6 @@ type MASSIStream struct {
 	total            float64
 	ratioRing_Idx    int32
 	maxIdx_ratioRing int32
-	cbSize_ratioRing int32
 	cb_ratioRing     []float64
 	cur_outReal      float64
 	outRangeBegIdx   int
@@ -441,10 +443,7 @@ func (sp *MASSIStream) Peek(inHigh, inLow float64) (float64, error) {
 	var cur_outReal float64
 	ema1 := sp.ema1
 	ema2 := sp.ema2
-	ratioRing_Idx := sp.ratioRing_Idx
 	total := sp.total
-	pkSlot0 := int32(-1)
-	var pkVal0 float64
 	hl = inHigh - inLow
 	ema1 = math.FMA(sp.emaBeta, ema1, float64(sp.optInK_1*hl))
 	ema2 = math.FMA(sp.emaBeta, ema2, float64(sp.optInK_1*ema1))
@@ -453,21 +452,8 @@ func (sp *MASSIStream) Peek(inHigh, inLow float64) (float64, error) {
 	} else {
 		ratio = ema1 / ema2
 	}
-	pkSlot0 = ratioRing_Idx
-	pkVal0 = ratio
 	total = total + ratio
-	ratioRing_Idx = ratioRing_Idx + 1
-	if ratioRing_Idx > sp.maxIdx_ratioRing {
-		ratioRing_Idx = 0
-	}
 	tempReal = total
-	var _T0 float64
-	if ratioRing_Idx != pkSlot0 {
-		_T0 = sp.cb_ratioRing[ratioRing_Idx]
-	} else {
-		_T0 = pkVal0
-	}
-	total = total - _T0
 	cur_outReal = tempReal
 	return cur_outReal, nil
 }
@@ -506,7 +492,6 @@ func (c *Core) massiOpenImpl(sp *MASSIStream, inHigh, inLow []float64, startIdx,
 	var ratioRing []float64
 	var ratioRing_Idx int32
 	var maxIdx_ratioRing int32
-	maxIdx_ratioRing = 31
 	if len(inHigh) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -676,7 +661,6 @@ func (c *Core) massiOpenImpl(sp *MASSIStream, inHigh, inLow []float64, startIdx,
 	sp.total = total
 	sp.ratioRing_Idx = ratioRing_Idx
 	sp.maxIdx_ratioRing = maxIdx_ratioRing
-	sp.cbSize_ratioRing = capCb_ratioRing
 	sp.cb_ratioRing = ratioRing
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success

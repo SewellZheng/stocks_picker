@@ -57,12 +57,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::rma`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -220,11 +214,12 @@ impl Core {
         prevRMA = periodTotal / (optInTimePeriod as f64);
         // Skip the unstable period.
         i = lookbackTotal - ((optInTimePeriod - 1) as usize);
+        carry!(let prevRMA_c = prevRMA);
         if i != 0 {
             let _wn: usize = i;
             let _w0 = &inReal[today..][.._wn];
             for _wk in 0.._wn {
-                prevRMA = fmadd!(wBeta, prevRMA, wAlpha * _w0[_wk]);
+                prevRMA = fmadd!(wBeta, prevRMA @ prevRMA_c, wAlpha * _w0[_wk]);
                 today += 1;
             }
         }
@@ -234,18 +229,19 @@ impl Core {
         outReal[0] = prevRMA;
         // Now do the number of requested RMA.
         nbRMA = endIdx - startIdx + 1;
+        carry!(let prevRMA_c = prevRMA);
         if nbRMA > 1 {
             let _wn: usize = nbRMA - 1;
             let _w0 = &inReal[today..][.._wn];
             let _w1 = &mut outReal[outIdx..][.._wn];
             for _wk in 0.._wn {
-                prevRMA = fmadd!(wBeta, prevRMA, wAlpha * _w0[_wk]);
+                prevRMA = fmadd!(wBeta, prevRMA @ prevRMA_c, wAlpha * _w0[_wk]);
                 _w1[_wk] = prevRMA;
                 outIdx += 1;
             }
         } else {
             while { nbRMA = nbRMA.wrapping_sub(1); nbRMA } != 0 {
-                prevRMA = fmadd!(wBeta, prevRMA, wAlpha * inReal[today]);
+                prevRMA = fmadd!(wBeta, prevRMA @ prevRMA_c, wAlpha * inReal[today]);
                 outReal[outIdx] = prevRMA;
                 outIdx += 1;
                 today += 1;
@@ -406,7 +402,6 @@ pub struct RmaStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct RmaStreamState {
     prevRMA: f64,
     wAlpha: f64,
@@ -414,11 +409,6 @@ struct RmaStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn rma_step_impl(sp: &mut RmaStreamState, inReal: f64, outReal: &mut f64) {
         sp.prevRMA = fmadd!(sp.wBeta, sp.prevRMA, sp.wAlpha * inReal);
@@ -511,8 +501,9 @@ impl Core {
         prevRMA = periodTotal / (optInTimePeriod as f64);
         // Skip the unstable period.
         i = lookbackTotal - ((optInTimePeriod - 1) as usize);
+        carry!(let prevRMA_c = prevRMA);
         while i != 0 {
-            prevRMA = fmadd!(wBeta, prevRMA, wAlpha * inReal[today]);
+            prevRMA = fmadd!(wBeta, prevRMA @ prevRMA_c, wAlpha * inReal[today]);
             today += 1;
             i -= 1;
         }
@@ -522,8 +513,9 @@ impl Core {
         outReal[0] = prevRMA;
         // Now do the number of requested RMA.
         nbRMA = endIdx - startIdx + 1;
+        carry!(let prevRMA_c = prevRMA);
         while { nbRMA = nbRMA.wrapping_sub(1); nbRMA } != 0 {
-            prevRMA = fmadd!(wBeta, prevRMA, wAlpha * inReal[today]);
+            prevRMA = fmadd!(wBeta, prevRMA @ prevRMA_c, wAlpha * inReal[today]);
             outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = prevRMA;
             today += 1;
         }
@@ -641,11 +633,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl RmaStream {
     /// Commit one closed bar.
     ///
@@ -761,11 +748,6 @@ impl RmaStream {
     }
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl RmaStream {
     pub(crate) fn step_tape(&mut self, _tape: &[f64], _tapeBase: usize, _tapeMask: usize, inReal: f64) -> f64 {
         let mut outReal: f64 = 0.0_f64;

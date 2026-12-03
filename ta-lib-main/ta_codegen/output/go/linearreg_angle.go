@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) linearregAngleLookback(optInTimePeriod int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 14
@@ -377,11 +381,10 @@ func (sp *LINEARREG_ANGLEStream) Peek(inReal float64) (float64, error) {
 	SumY := sp.SumY
 	barsSinceReseed := sp.barsSinceReseed
 	var cur_outReal float64
-	j := sp.j
+	var j int32
 	sumAbs := sp.sumAbs
-	trailingIdx := sp.trailingIdx
 	trailingValue := sp.trailingValue
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	pkSlot0 = sp.today & sp.xMask
 	pkVal0 = inReal
@@ -403,7 +406,6 @@ func (sp *LINEARREG_ANGLEStream) Peek(inReal float64) (float64, error) {
 	sumAbs = sumAbs - math.Abs(trailingValue) + math.Abs(_T1)
 	barsSinceReseed -= 1
 	if barsSinceReseed <= 0 || math.Abs(weightedTrailing) > float64(100.0*sumAbs) {
-		barsSinceReseed = 32 * sp.optInTimePeriod
 		windowStart = sp.today - sp.lookbackTotal
 		SumY = 0.0
 		SumXY = 0.0
@@ -427,14 +429,6 @@ func (sp *LINEARREG_ANGLEStream) Peek(inReal float64) (float64, error) {
 		}
 	}
 	m = (float64(float64(sp.optInTimePeriod)*SumXY) - float64(sp.SumX*SumY)) / sp.Divisor
-	var _T3 float64
-	if trailingIdx&sp.xMask != pkSlot0 {
-		_T3 = sp.x_inReal[trailingIdx&sp.xMask]
-	} else {
-		_T3 = pkVal0
-	}
-	trailingValue = _T3
-	trailingIdx += 1
 	cur_outReal = float64(math.Atan(m) * float64(float64(180.0)/float64(3.141592653589793)))
 	return cur_outReal, nil
 }
@@ -506,9 +500,9 @@ func (c *Core) linearregAngleOpenImpl(sp *LINEARREG_ANGLEStream, inReal []float6
 	SumY = 0.0
 	sumAbs = 0.0
 	for i = optInTimePeriod; ; {
-		_C4 := i != 0
+		_C3 := i != 0
 		i--
-		if !_C4 {
+		if !_C3 {
 			break
 		}
 		tempValue1 = inReal[today-i]

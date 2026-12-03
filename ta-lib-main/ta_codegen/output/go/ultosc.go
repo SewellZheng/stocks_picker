@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) ultoscLookback(optInTimePeriod1, optInTimePeriod2, optInTimePeriod3 int32) int32 {
 	if optInTimePeriod1 == IntegerDefault {
 		optInTimePeriod1 = 7
@@ -96,7 +100,6 @@ func (c *Core) ultoscImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float
 	var local_term_trueRange [32]float64
 	var term_Idx int32
 	var maxIdx_term int32
-	maxIdx_term = 31
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -490,7 +493,6 @@ type ULTOSCStream struct {
 	term_Idx                  int32
 	maxIdx_term               int32
 	lag1_inClose              float64
-	cbSize_term               int32
 	cb_term_closeMinusTrueLow []float64
 	cb_term_trueRange         []float64
 	cur_outReal               float64
@@ -707,9 +709,8 @@ func (sp *ULTOSCStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 	trailingPos1 := sp.trailingPos1
 	trailingPos2 := sp.trailingPos2
 	trailingPos3 := sp.trailingPos3
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
-	pkSlot1 := int32(-1)
 	var pkVal1 float64
 	tempLT = inLow
 	tempHT = inHigh
@@ -723,18 +724,10 @@ func (sp *ULTOSCStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 	trueRange = selF(tempDouble > trueRange, tempDouble, trueRange)
 	pkSlot0 = term_Idx
 	pkVal0 = closeMinusTrueLow
-	pkSlot1 = term_Idx
 	pkVal1 = trueRange
 	live = b2i(!(trueRange+math.Abs(closeMinusTrueLow) <= 0.0))
 	nullRun = (nullRun + 1) & (live - 1)
 	if nullRun >= sp.optInTimePeriod3 {
-		nullRun = sp.optInTimePeriod3
-		a1Total = 0.0
-		b1Total = 0.0
-		a2Total = 0.0
-		b2Total = 0.0
-		a3Total = 0.0
-		b3Total = 0.0
 		output = 0.0
 	} else {
 		a1Total += closeMinusTrueLow
@@ -769,7 +762,7 @@ func (sp *ULTOSCStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 		}
 		a1Total -= _T0
 		var _T1 float64
-		if trailingPos1 != pkSlot1 {
+		if trailingPos1 != pkSlot0 {
 			_T1 = sp.cb_term_trueRange[trailingPos1]
 		} else {
 			_T1 = pkVal1
@@ -783,7 +776,7 @@ func (sp *ULTOSCStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 		}
 		a2Total -= _T2
 		var _T3 float64
-		if trailingPos2 != pkSlot1 {
+		if trailingPos2 != pkSlot0 {
 			_T3 = sp.cb_term_trueRange[trailingPos2]
 		} else {
 			_T3 = pkVal1
@@ -797,7 +790,7 @@ func (sp *ULTOSCStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 		}
 		a3Total -= _T4
 		var _T5 float64
-		if trailingPos3 != pkSlot1 {
+		if trailingPos3 != pkSlot0 {
 			_T5 = sp.cb_term_trueRange[trailingPos3]
 		} else {
 			_T5 = pkVal1
@@ -805,18 +798,8 @@ func (sp *ULTOSCStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 		b3Total -= _T5
 	}
 	trailingPos1 += 1
-	if trailingPos1 >= sp.optInTimePeriod3 {
-		trailingPos1 = 0
-	}
 	trailingPos2 += 1
-	if trailingPos2 >= sp.optInTimePeriod3 {
-		trailingPos2 = 0
-	}
-	term_Idx = trailingPos3
 	trailingPos3 += 1
-	if trailingPos3 >= sp.optInTimePeriod3 {
-		trailingPos3 = 0
-	}
 	cur_outReal = float64(100.0 * (output / 7.0))
 	return cur_outReal, nil
 }
@@ -871,7 +854,6 @@ func (c *Core) ultoscOpenImpl(sp *ULTOSCStream, inHigh, inLow, inClose []float64
 	var term_trueRange []float64
 	var term_Idx int32
 	var maxIdx_term int32
-	maxIdx_term = 31
 	if len(inHigh) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -1122,7 +1104,6 @@ func (c *Core) ultoscOpenImpl(sp *ULTOSCStream, inHigh, inLow, inClose []float64
 	sp.term_Idx = term_Idx
 	sp.maxIdx_term = maxIdx_term
 	sp.lag1_inClose = inClose[historyLen-1]
-	sp.cbSize_term = capCb_term
 	sp.cb_term_closeMinusTrueLow = term_closeMinusTrueLow
 	sp.cb_term_trueRange = term_trueRange
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]

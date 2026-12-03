@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType int32) int32 {
 	if optInFastK_Period == IntegerDefault {
 		optInFastK_Period = 5
@@ -45,7 +49,7 @@ func (c *Core) stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_M
 	}
 	if optInFastD_Period == IntegerDefault {
 		optInFastD_Period = 3
-	} else if optInFastD_Period < 1 || optInFastD_Period > 100000 {
+	} else if optInFastD_Period < 1 || optInFastD_Period > 10000 {
 		return -1
 	}
 	if optInFastD_MAType == IntegerDefault || optInFastD_MAType == int32(MATypeDEFAULT) {
@@ -54,13 +58,8 @@ func (c *Core) stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_M
 		return -1
 	}
 	var retValue int32
-	var maLookback int32
 	retValue = optInFastK_Period - 1
-	maLookback = c.maLookback(optInFastD_Period, optInFastD_MAType)
-	if maLookback < 0 {
-		return -1
-	}
-	retValue += maLookback
+	retValue += c.maLookback(optInFastD_Period, optInFastD_MAType)
 	return retValue
 }
 
@@ -92,7 +91,7 @@ func (c *Core) stochfImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float
 	}
 	if optInFastD_Period == IntegerDefault {
 		optInFastD_Period = 3
-	} else if optInFastD_Period < 1 || optInFastD_Period > 100000 {
+	} else if optInFastD_Period < 1 || optInFastD_Period > 10000 {
 		return BadParam
 	}
 	if optInFastD_MAType == IntegerDefault || optInFastD_MAType == int32(MATypeDEFAULT) {
@@ -105,9 +104,6 @@ func (c *Core) stochfImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float
 	}
 	lookbackK = optInFastK_Period - 1
 	lookbackFastD = c.maLookback(optInFastD_Period, optInFastD_MAType)
-	if lookbackFastD < 0 {
-		return BadParam
-	}
 	lookbackTotal = lookbackK + lookbackFastD
 	if startIdx < lookbackTotal {
 		startIdx = lookbackTotal
@@ -269,7 +265,7 @@ func (c *Core) STOCHFDisplayShift(optInFastK_Period, optInFastD_Period int, optI
 //   - optInFastK_Period: Lookback window for the highest-high/lowest-low of
 //     Fast-K. Default 5; range 1 to 100000; IntegerDefault selects the default.
 //   - optInFastD_Period: Smoothing period for the Fast-D line. Default 3; range
-//     1 to 100000; IntegerDefault selects the default.
+//     1 to 10000; IntegerDefault selects the default.
 //   - optInFastD_MAType: Moving-average type used to smooth Fast-D. Default
 //     MATypeSMA; MATypeDEFAULT selects the default.
 //
@@ -504,23 +500,19 @@ func (sp *STOCHFStream) Peek(inHigh, inLow, inClose float64) (float64, float64, 
 	var x_inHigh []float64
 	highest := sp.highest
 	highestIdx := sp.highestIdx
-	i := sp.i
+	var i int32
 	lowest := sp.lowest
 	lowestIdx := sp.lowestIdx
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
-	pkSlot1 := int32(-1)
 	var pkVal1 float64
-	pkSlot2 := int32(-1)
 	var pkVal2 float64
 	pkSlot0 = sp.today & sp.xMask
 	pkVal0 = inHigh
-	pkSlot1 = sp.today & sp.xMask
 	pkVal1 = inLow
-	pkSlot2 = sp.today & sp.xMask
 	pkVal2 = inClose
 	var _T0 float64
-	if sp.today&sp.xMask != pkSlot1 {
+	if sp.today&sp.xMask != pkSlot0 {
 		_T0 = sp.x_inLow[sp.today&sp.xMask]
 	} else {
 		_T0 = pkVal1
@@ -529,7 +521,7 @@ func (sp *STOCHFStream) Peek(inHigh, inLow, inClose float64) (float64, float64, 
 	if lowestIdx < sp.trailingIdx {
 		lowestIdx = sp.trailingIdx
 		var _T1 float64
-		if lowestIdx&sp.xMask != pkSlot1 {
+		if lowestIdx&sp.xMask != pkSlot0 {
 			_T1 = sp.x_inLow[lowestIdx&sp.xMask]
 		} else {
 			_T1 = pkVal1
@@ -543,7 +535,7 @@ func (sp *STOCHFStream) Peek(inHigh, inLow, inClose float64) (float64, float64, 
 	scan0:
 		if i <= today {
 			var _T2 float64
-			if i&xMask != pkSlot1 {
+			if i&xMask != pkSlot0 {
 				_T2 = x_inLow[i&xMask]
 			} else {
 				_T2 = pkVal1
@@ -559,7 +551,6 @@ func (sp *STOCHFStream) Peek(inHigh, inLow, inClose float64) (float64, float64, 
 			goto scan0
 		}
 	} else if tmp <= lowest {
-		lowestIdx = sp.today
 		lowest = tmp
 	}
 	var _T3 float64
@@ -602,12 +593,11 @@ func (sp *STOCHFStream) Peek(inHigh, inLow, inClose float64) (float64, float64, 
 			goto scan1
 		}
 	} else if tmp >= highest {
-		highestIdx = sp.today
 		highest = tmp
 	}
 	if !isZeroScaled(highest-lowest, math.Abs(highest)+math.Abs(lowest)) {
 		var _T6 float64
-		if sp.today&sp.xMask != pkSlot2 {
+		if sp.today&sp.xMask != pkSlot0 {
 			_T6 = sp.x_inClose[sp.today&sp.xMask]
 		} else {
 			_T6 = pkVal2
@@ -671,7 +661,7 @@ func (c *Core) stochfOpenImpl(sp *STOCHFStream, inHigh, inLow, inClose []float64
 	}
 	if optInFastD_Period == IntegerDefault {
 		optInFastD_Period = 3
-	} else if optInFastD_Period < 1 || optInFastD_Period > 100000 {
+	} else if optInFastD_Period < 1 || optInFastD_Period > 10000 {
 		return BadParam
 	}
 	if optInFastD_MAType == IntegerDefault || optInFastD_MAType == int32(MATypeDEFAULT) {
@@ -702,9 +692,6 @@ func (c *Core) stochfOpenImpl(sp *STOCHFStream, inHigh, inLow, inClose []float64
 	i = 0
 	lookbackK = optInFastK_Period - 1
 	lookbackFastD = c.maLookback(optInFastD_Period, optInFastD_MAType)
-	if lookbackFastD < 0 {
-		return BadParam
-	}
 	lookbackTotal = lookbackK + lookbackFastD
 	if startIdx < lookbackTotal {
 		startIdx = lookbackTotal

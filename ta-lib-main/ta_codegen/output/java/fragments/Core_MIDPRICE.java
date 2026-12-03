@@ -75,29 +75,29 @@
    {
       double[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       double[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       double[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       double[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
-      double lowest = 0;
-      double highest = 0;
-      double tmpLow = 0;
-      double tmpHigh = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int blockStart = 0;
-      int nAvail = 0;
-      int m = 0;
-      int blockNext = 0;
+      int maxIdx_preLowest;
+      double lowest;
+      double highest;
+      double tmpLow;
+      double tmpHigh;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int m;
+      int blockNext;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -269,29 +269,29 @@
    {
       long[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       long[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       long[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       long[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
-      long lowest = 0;
-      long highest = 0;
-      long tmpLow = 0;
-      long tmpHigh = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int blockStart = 0;
-      int nAvail = 0;
-      int m = 0;
-      int blockNext = 0;
+      int maxIdx_preLowest;
+      long lowest;
+      long highest;
+      long tmpLow;
+      long tmpHigh;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int m;
+      int blockNext;
       nbInitialElementNeeded = optInTimePeriod - 1;
       if( startIdx < nbInitialElementNeeded ) {
          startIdx = nbInitialElementNeeded;
@@ -390,29 +390,29 @@
    {
       double[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       double[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       double[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       double[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
-      double lowest = 0;
-      double highest = 0;
-      double tmpLow = 0;
-      double tmpHigh = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int blockStart = 0;
-      int nAvail = 0;
-      int m = 0;
-      int blockNext = 0;
+      int maxIdx_preLowest;
+      double lowest;
+      double highest;
+      double tmpLow;
+      double tmpHigh;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int m;
+      int blockNext;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -538,29 +538,29 @@
    {
       long[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       long[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       long[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       long[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
-      long lowest = 0;
-      long highest = 0;
-      long tmpLow = 0;
-      long tmpHigh = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int blockStart = 0;
-      int nAvail = 0;
-      int m = 0;
-      int blockNext = 0;
+      int maxIdx_preLowest;
+      long lowest;
+      long highest;
+      long tmpLow;
+      long tmpHigh;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int m;
+      int blockNext;
       nbInitialElementNeeded = optInTimePeriod - 1;
       if( startIdx < nbInitialElementNeeded ) {
          startIdx = nbInitialElementNeeded;
@@ -900,24 +900,22 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("MIDPRICE peek", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
          MidpriceStream sp = this;
-         double tmpLow = 0.0;
-         double tmpHigh = 0.0;
-         double cur_outReal = 0.0;
+         double tmpLow;
+         double tmpHigh;
+         double cur_outReal;
          double highest = sp.highest;
          int highestIdx = sp.highestIdx;
-         int i = sp.i;
+         int i;
          double lowest = sp.lowest;
          int lowestIdx = sp.lowestIdx;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         int pkSlot1 = -1;
-         double pkVal1 = 0.0;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inHigh;
-         pkSlot1 = sp.today & sp.xMask;
          pkVal1 = inLow;
          tmpHigh = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inHigh[sp.today & sp.xMask] : pkVal0;
-         tmpLow = ((sp.today & sp.xMask) != pkSlot1) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
+         tmpLow = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
          if( highestIdx < sp.trailingIdx ) {
             highestIdx = sp.trailingIdx;
             highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
@@ -930,22 +928,20 @@
                }
             }
          } else if( tmpHigh >= highest ) {
-            highestIdx = sp.today;
             highest = tmpHigh;
          }
          if( lowestIdx < sp.trailingIdx ) {
             lowestIdx = sp.trailingIdx;
-            lowest = ((lowestIdx & sp.xMask) != pkSlot1) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
+            lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
             i = lowestIdx;
             while( ++i <= sp.today ) {
-               tmpLow = ((i & sp.xMask) != pkSlot1) ? sp.x_inLow[i & sp.xMask] : pkVal1;
+               tmpLow = ((i & sp.xMask) != pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
                if( tmpLow < lowest ) {
                   lowestIdx = i;
                   lowest = tmpLow;
                }
             }
          } else if( tmpLow <= lowest ) {
-            lowestIdx = sp.today;
             lowest = tmpLow;
          }
          cur_outReal = (highest + lowest) / 2.0;
@@ -980,8 +976,8 @@
    }
    private void midpriceStepImpl( MidpriceStream sp, double inHigh, double inLow )
    {
-      double tmpLow = 0.0;
-      double tmpHigh = 0.0;
+      double tmpLow;
+      double tmpHigh;
       sp.x_inHigh[sp.today & sp.xMask] = inHigh;
       sp.x_inLow[sp.today & sp.xMask] = inLow;
       tmpHigh = sp.x_inHigh[sp.today & sp.xMask];
@@ -1022,16 +1018,16 @@
    }
    private RetCode midpriceOpenImpl( MidpriceStream sp, double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double lowest = 0;
-      double highest = 0;
+      double lowest;
+      double highest;
       double tmpLow = 0;
       double tmpHigh = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int today = 0;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int lowestIdx;
+      int highestIdx;
+      int today;
       int i = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
@@ -1243,7 +1239,7 @@
       int guardOutLen = openFillCount("MIDPRICE openAndFill", inHigh.length, midpriceLookback(optInTimePeriod));
       requireHistoryLength("MIDPRICE openAndFill", "inLow", inLow.length, inHigh.length);
       requireLength("MIDPRICE openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow ) {
+      if( outReal == inHigh || outReal == inLow ) {
          throw streamFailure("MIDPRICE openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

@@ -65,21 +65,21 @@
                           MInteger outNBElement,
                           double outReal[] )
    {
-      double value = 0;
-      double highest = 0;
-      double tmp = 0;
-      double drawdown = 0;
-      double square = 0;
-      double sumSq = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      int highestAge = 0;
-      int i = 0;
-      int j = 0;
+      double value;
+      double highest;
+      double tmp;
+      double drawdown;
+      double square;
+      double sumSq;
+      int outIdx;
+      int lookbackTotal;
+      int today;
+      int highestAge;
+      int i;
+      int j;
       double[] sqDrawdown;
       int sqDrawdown_Idx = 0;
-      int maxIdx_sqDrawdown = (30)-1;
+      int maxIdx_sqDrawdown;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -168,21 +168,21 @@
                           MInteger outNBElement,
                           double outReal[] )
    {
-      double value = 0;
-      double highest = 0;
-      double tmp = 0;
-      double drawdown = 0;
-      double square = 0;
-      double sumSq = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      int highestAge = 0;
-      int i = 0;
-      int j = 0;
+      double value;
+      double highest;
+      double tmp;
+      double drawdown;
+      double square;
+      double sumSq;
+      int outIdx;
+      int lookbackTotal;
+      int today;
+      int highestAge;
+      int i;
+      int j;
       double[] sqDrawdown;
       int sqDrawdown_Idx = 0;
-      int maxIdx_sqDrawdown = (30)-1;
+      int maxIdx_sqDrawdown;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -421,7 +421,6 @@
       private int winPos_i;
       private int winCap_i;
       private double[] win_i_inReal;
-      private int cbSize_sqDrawdown;
       private double[] cb_sqDrawdown;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -473,7 +472,6 @@
          this.winPos_i = other.winPos_i;
          this.winCap_i = other.winCap_i;
          this.win_i_inReal = other.win_i_inReal.clone();
-         this.cbSize_sqDrawdown = other.cbSize_sqDrawdown;
          this.cb_sqDrawdown = other.cb_sqDrawdown.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -520,18 +518,19 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("ULCER_ROLL peek", "inReal");
          UlcerRollStream sp = this;
-         double value = 0.0;
-         double tmp = 0.0;
-         double drawdown = 0.0;
-         double square = 0.0;
-         double sumSq = 0.0;
-         int i = 0;
-         int j = 0;
-         double cur_outReal = 0.0;
+         double value;
+         double tmp;
+         double drawdown;
+         double square;
+         double sumSq;
+         int i;
+         int j;
+         double cur_outReal;
          double highest = sp.highest;
          int highestAge = sp.highestAge;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         int pkSlot0;
+         double pkVal0;
+         int pkIdx0;
          pkSlot0 = sp.winPos_i;
          pkVal0 = inReal;
          value = inReal;
@@ -539,7 +538,8 @@
             highest = value;
             highestAge = 0;
             for( i = 0; i < sp.optInTimePeriod; i += 1 ) {
-               tmp = (((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) != pkSlot0) ? sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal0;
+               pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+               tmp = (pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
                if( tmp > highest ) {
                   highest = tmp;
                   highestAge = i;
@@ -547,7 +547,6 @@
             }
          } else if( value >= highest ) {
             highest = value;
-            highestAge = 0;
          } else {
             highestAge += 1;
          }
@@ -602,13 +601,13 @@
    }
    private void ulcerRollStepImpl( UlcerRollStream sp, double inReal )
    {
-      double value = 0.0;
-      double tmp = 0.0;
-      double drawdown = 0.0;
-      double square = 0.0;
-      double sumSq = 0.0;
-      int i = 0;
-      int j = 0;
+      double value;
+      double tmp;
+      double drawdown;
+      double square;
+      double sumSq;
+      int i;
+      int j;
       sp.win_i_inReal[sp.winPos_i] = inReal;
       value = inReal;
       if( sp.highestAge >= sp.optInTimePeriod - 1 ) {
@@ -660,20 +659,20 @@
    private RetCode ulcerRollOpenImpl( UlcerRollStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
       double value = 0;
-      double highest = 0;
+      double highest;
       double tmp = 0;
       double drawdown = 0;
       double square = 0;
       double sumSq = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      int highestAge = 0;
+      int outIdx;
+      int lookbackTotal;
+      int today;
+      int highestAge;
       int i = 0;
       int j = 0;
       double[] sqDrawdown;
       int sqDrawdown_Idx = 0;
-      int maxIdx_sqDrawdown = (30)-1;
+      int maxIdx_sqDrawdown = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -775,7 +774,6 @@
       sp.winPos_i = 0;
       sp.winCap_i = cap_i;
       sp.win_i_inReal = capWin_i_inReal;
-      sp.cbSize_sqDrawdown = capCb_sqDrawdown;
       sp.cb_sqDrawdown = sqDrawdown;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
@@ -847,7 +845,7 @@
       requireHistory("ULCER_ROLL openAndFill", inReal.length);
       int guardOutLen = openFillCount("ULCER_ROLL openAndFill", inReal.length, ulcerRollLookback(optInTimePeriod));
       requireLength("ULCER_ROLL openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("ULCER_ROLL openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

@@ -669,17 +669,15 @@ export class FisherStream {
     let cur_outTrigger = 0;
     let highest = sp.highest;
     let highestIdx = sp.highestIdx;
-    let i = sp.i;
+    let i = 0;
     let lowest = sp.lowest;
     let lowestIdx = sp.lowestIdx;
     let smoothed = sp.smoothed;
     let pkSlot0 = -1;
     let pkVal0 = 0;
-    let pkSlot1 = -1;
     let pkVal1 = 0;
     pkSlot0 = sp.today & sp.xMask;
     pkVal0 = inHigh;
-    pkSlot1 = sp.today & sp.xMask;
     pkVal1 = inLow;
     /* The channel, over the midpoints rather than over the highs and the
      * lows separately: this indicator reads one series, which happens to be
@@ -687,16 +685,16 @@ export class FisherStream {
      * with the midpoint recomputed on the rare rescan rather than held in a
      * buffer the caller would have to own.
      */
-    price = ((((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inHigh[sp.today & sp.xMask] : pkVal0) + (((sp.today & sp.xMask) !== pkSlot1) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1)) / 2.0;
+    price = ((((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inHigh[sp.today & sp.xMask] : pkVal0) + (((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1)) / 2.0;
     if (highestIdx < sp.trailingIdx) {
       highestIdx = sp.trailingIdx;
       tempHigh = ((highestIdx & sp.xMask) !== pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
-      tempLow = ((highestIdx & sp.xMask) !== pkSlot1) ? sp.x_inLow[highestIdx & sp.xMask] : pkVal1;
+      tempLow = ((highestIdx & sp.xMask) !== pkSlot0) ? sp.x_inLow[highestIdx & sp.xMask] : pkVal1;
       highest = (tempHigh + tempLow) / 2.0;
       i = highestIdx;
       while (++i <= sp.today) {
         tempHigh = ((i & sp.xMask) !== pkSlot0) ? sp.x_inHigh[i & sp.xMask] : pkVal0;
-        tempLow = ((i & sp.xMask) !== pkSlot1) ? sp.x_inLow[i & sp.xMask] : pkVal1;
+        tempLow = ((i & sp.xMask) !== pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
         tempReal = (tempHigh + tempLow) / 2.0;
         if (tempReal > highest) {
           highestIdx = i;
@@ -704,18 +702,17 @@ export class FisherStream {
         }
       }
     } else if (price >= highest) {
-      highestIdx = sp.today;
       highest = price;
     }
     if (lowestIdx < sp.trailingIdx) {
       lowestIdx = sp.trailingIdx;
       tempHigh = ((lowestIdx & sp.xMask) !== pkSlot0) ? sp.x_inHigh[lowestIdx & sp.xMask] : pkVal0;
-      tempLow = ((lowestIdx & sp.xMask) !== pkSlot1) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
+      tempLow = ((lowestIdx & sp.xMask) !== pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
       lowest = (tempHigh + tempLow) / 2.0;
       i = lowestIdx;
       while (++i <= sp.today) {
         tempHigh = ((i & sp.xMask) !== pkSlot0) ? sp.x_inHigh[i & sp.xMask] : pkVal0;
-        tempLow = ((i & sp.xMask) !== pkSlot1) ? sp.x_inLow[i & sp.xMask] : pkVal1;
+        tempLow = ((i & sp.xMask) !== pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
         tempReal = (tempHigh + tempLow) / 2.0;
         if (tempReal < lowest) {
           lowestIdx = i;
@@ -723,7 +720,6 @@ export class FisherStream {
         }
       }
     } else if (price <= lowest) {
-      lowestIdx = sp.today;
       lowest = price;
     }
     /* A flat window answers the neutral position rather than dividing by

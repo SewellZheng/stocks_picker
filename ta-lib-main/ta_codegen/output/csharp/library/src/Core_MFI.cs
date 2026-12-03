@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -129,25 +127,25 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double posSumMF = 0;
-      double negSumMF = 0;
-      double prevValue = 0;
-      double tempValue1 = 0;
-      double tempValue2 = 0;
-      double tempValue3 = 0;
-      double moneyFlow = 0;
-      double posFlow = 0;
-      double negFlow = 0;
-      double posClamped = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int today = 0;
-      int nullRun = 0;
+      double posSumMF;
+      double negSumMF;
+      double prevValue;
+      double tempValue1;
+      double tempValue2;
+      double tempValue3;
+      double moneyFlow;
+      double posFlow;
+      double negFlow;
+      double posClamped;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int today;
+      int nullRun;
       double[] mflow_positive;
       double[] mflow_negative;
       int mflow_Idx = 0;
-      int maxIdx_mflow = (50)-1;
+      int maxIdx_mflow;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -311,25 +309,25 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double posSumMF = 0;
-      double negSumMF = 0;
-      double prevValue = 0;
-      double tempValue1 = 0;
-      double tempValue2 = 0;
-      double tempValue3 = 0;
-      double moneyFlow = 0;
-      double posFlow = 0;
-      double negFlow = 0;
-      double posClamped = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int today = 0;
-      int nullRun = 0;
+      double posSumMF;
+      double negSumMF;
+      double prevValue;
+      double tempValue1;
+      double tempValue2;
+      double tempValue3;
+      double moneyFlow;
+      double posFlow;
+      double negFlow;
+      double posClamped;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int today;
+      int nullRun;
       double[] mflow_positive;
       double[] mflow_negative;
       int mflow_Idx = 0;
-      int maxIdx_mflow = (50)-1;
+      int maxIdx_mflow;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -639,7 +637,6 @@ public partial class Core
       internal int nullRun;
       internal int mflow_Idx;
       internal int maxIdx_mflow;
-      internal int cbSize_mflow;
       internal double[] cb_mflow_positive = [];
       internal double[] cb_mflow_negative = [];
       internal double cur_outReal;
@@ -691,7 +688,6 @@ public partial class Core
          this.nullRun = other.nullRun;
          this.mflow_Idx = other.mflow_Idx;
          this.maxIdx_mflow = other.maxIdx_mflow;
-         this.cbSize_mflow = other.cbSize_mflow;
          this.cb_mflow_positive = new double[other.cb_mflow_positive.Length];
          Array.Copy( other.cb_mflow_positive, this.cb_mflow_positive, other.cb_mflow_positive.Length );
          this.cb_mflow_negative = new double[other.cb_mflow_negative.Length];
@@ -751,14 +747,14 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) || !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("MFI", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : !double.IsFinite(inClose) ? nameof(inClose) : nameof(inVolume));
          MfiStream sp = this;
-         double tempValue1 = 0.0;
-         double tempValue2 = 0.0;
-         double tempValue3 = 0.0;
-         double moneyFlow = 0.0;
-         double posFlow = 0.0;
-         double negFlow = 0.0;
-         double posClamped = 0.0;
-         double cur_outReal = 0.0;
+         double tempValue1;
+         double tempValue2;
+         double tempValue3;
+         double moneyFlow;
+         double posFlow;
+         double negFlow;
+         double posClamped;
+         double cur_outReal;
          double negSumMF = sp.negSumMF;
          int nullRun = sp.nullRun;
          double posSumMF = sp.posSumMF;
@@ -771,7 +767,6 @@ public partial class Core
           * Captured before prevValue/tempValue1 are repurposed below.
           */
          tempValue3 = Math.Abs(tempValue1) + Math.Abs(prevValue);
-         prevValue = tempValue1;
          tempValue1 *= inVolume;
          moneyFlow = (Math.Abs(tempValue2) <= 0.00000000000001 * (tempValue3)) ? 0.0 : tempValue1;
          posFlow = ZeroIfLt(tempValue2, 0.0, moneyFlow);
@@ -780,7 +775,6 @@ public partial class Core
          negSumMF += negFlow;
          nullRun = (moneyFlow == 0.0) ? nullRun + 1 : 0;
          if( nullRun >= sp.optInTimePeriod ) {
-            nullRun = sp.optInTimePeriod;
             posSumMF = 0.0;
             negSumMF = 0.0;
          }
@@ -813,13 +807,13 @@ public partial class Core
 
    private void MfiStepImpl( MfiStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
-      double tempValue1 = 0.0;
-      double tempValue2 = 0.0;
-      double tempValue3 = 0.0;
-      double moneyFlow = 0.0;
-      double posFlow = 0.0;
-      double negFlow = 0.0;
-      double posClamped = 0.0;
+      double tempValue1;
+      double tempValue2;
+      double tempValue3;
+      double moneyFlow;
+      double posFlow;
+      double negFlow;
+      double posClamped;
       sp.posSumMF -= sp.cb_mflow_positive[sp.mflow_Idx];
       sp.negSumMF -= sp.cb_mflow_negative[sp.mflow_Idx];
       tempValue1 = (inHigh + inLow + inClose) / 3.0;
@@ -860,25 +854,25 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double posSumMF = 0;
-      double negSumMF = 0;
-      double prevValue = 0;
-      double tempValue1 = 0;
+      double posSumMF;
+      double negSumMF;
+      double prevValue;
+      double tempValue1;
       double tempValue2 = 0;
       double tempValue3 = 0;
       double moneyFlow = 0;
       double posFlow = 0;
       double negFlow = 0;
-      double posClamped = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int today = 0;
-      int nullRun = 0;
+      double posClamped;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int today;
+      int nullRun;
       double[] mflow_positive = [];
       double[] mflow_negative = [];
       int mflow_Idx = 0;
-      int maxIdx_mflow = (50)-1;
+      int maxIdx_mflow = 0;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -1043,7 +1037,6 @@ public partial class Core
       sp.nullRun = nullRun;
       sp.mflow_Idx = mflow_Idx;
       sp.maxIdx_mflow = maxIdx_mflow;
-      sp.cbSize_mflow = capCb_mflow;
       sp.cb_mflow_positive = mflow_positive;
       sp.cb_mflow_negative = mflow_negative;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];

@@ -10,7 +10,6 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092526 MF,CC  First version (issue #449).
- *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
  */
 
 /* Using percentb_ALT1 for TA_ALT={BATCH,JAVA} */
@@ -23,7 +22,7 @@
     * output.
     *
     * @param optInTimePeriod Periods for the MA and standard deviation (default
-    *        20; range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInNbDevUp Standard-deviation multiplier for the upper band
     *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
     * @param optInNbDevDn Standard-deviation multiplier for the lower band
@@ -41,7 +40,7 @@
       }
       if( optInTimePeriod == Integer.MIN_VALUE ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
          return -1;
       }
       if( optInNbDevUp == REAL_DEFAULT ) {
@@ -67,7 +66,7 @@
     * 0.
     *
     * @param optInTimePeriod Periods for the MA and standard deviation (default
-    *        20; range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInNbDevUp Standard-deviation multiplier for the upper band
     *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
     * @param optInNbDevDn Standard-deviation multiplier for the lower band
@@ -102,19 +101,19 @@
                          double outReal[] )
    {
       RetCode retCode;
-      int i = 0;
+      int i;
       MInteger maBegIdx = new MInteger();
       MInteger maNbElement = new MInteger();
       MInteger xBegIdx = new MInteger();
       MInteger xNbElement = new MInteger();
-      int offsetMA = 0;
-      int offsetX = 0;
-      double middle = 0;
-      double deviation = 0;
-      double tempReal = 0;
-      double upper = 0;
-      double lower = 0;
-      double den = 0;
+      int offsetMA;
+      int offsetX;
+      double middle;
+      double deviation;
+      double tempReal;
+      double upper;
+      double lower;
+      double den;
       double[] tempMA;
       double[] tempX;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
@@ -125,7 +124,7 @@
       }
       if( optInTimePeriod == Integer.MIN_VALUE ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInNbDevUp == REAL_DEFAULT ) {
@@ -321,7 +320,7 @@
          System.arraycopy(tempX, offsetX, tempX, 0, outNBElement.value * 1);
       }
       if( optInNbDevUp == optInNbDevDn ) {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             middle = tempMA[i];
             tempReal = Math.sqrt(outReal[i]) * optInNbDevUp;
             upper = tempReal + middle;
@@ -331,7 +330,7 @@
             tempMA[i] = den;
          }
       } else {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             middle = tempMA[i];
             deviation = Math.sqrt(outReal[i]);
             upper = Math.fma(deviation, optInNbDevUp, middle);
@@ -341,7 +340,7 @@
             tempMA[i] = den;
          }
       }
-      for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+      for( i = 0; i < outNBElement.value; i += 1 ) {
          if( tempMA[i] == 0.0 ) {
             outReal[i] = 0.5;
          }
@@ -360,19 +359,19 @@
                          double outReal[] )
    {
       RetCode retCode;
-      int i = 0;
+      int i;
       MInteger maBegIdx = new MInteger();
       MInteger maNbElement = new MInteger();
       MInteger xBegIdx = new MInteger();
       MInteger xNbElement = new MInteger();
-      int offsetMA = 0;
-      int offsetX = 0;
-      double middle = 0;
-      double deviation = 0;
-      double tempReal = 0;
-      double upper = 0;
-      double lower = 0;
-      double den = 0;
+      int offsetMA;
+      int offsetX;
+      double middle;
+      double deviation;
+      double tempReal;
+      double upper;
+      double lower;
+      double den;
       double[] tempMA;
       double[] tempX;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
@@ -383,7 +382,7 @@
       }
       if( optInTimePeriod == Integer.MIN_VALUE ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInNbDevUp == REAL_DEFAULT ) {
@@ -578,7 +577,7 @@
          System.arraycopy(tempX, offsetX, tempX, 0, outNBElement.value * 1);
       }
       if( optInNbDevUp == optInNbDevDn ) {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             middle = tempMA[i];
             tempReal = Math.sqrt(outReal[i]) * optInNbDevUp;
             upper = tempReal + middle;
@@ -588,7 +587,7 @@
             tempMA[i] = den;
          }
       } else {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             middle = tempMA[i];
             deviation = Math.sqrt(outReal[i]);
             upper = Math.fma(deviation, optInNbDevUp, middle);
@@ -598,7 +597,7 @@
             tempMA[i] = den;
          }
       }
-      for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+      for( i = 0; i < outNBElement.value; i += 1 ) {
          if( tempMA[i] == 0.0 ) {
             outReal[i] = 0.5;
          }
@@ -629,7 +628,7 @@
     * @param endIdx Last bar of the requested range (inclusive).
     * @param inReal Input data series.
     * @param optInTimePeriod Periods for the MA and standard deviation (default
-    *        20; range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInNbDevUp Standard-deviation multiplier for the upper band
     *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
     * @param optInNbDevDn Standard-deviation multiplier for the lower band
@@ -710,7 +709,7 @@
     * @param endIdx Last bar of the requested range (inclusive).
     * @param inReal Input data series.
     * @param optInTimePeriod Periods for the MA and standard deviation (default
-    *        20; range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInNbDevUp Standard-deviation multiplier for the upper band
     *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
     * @param optInNbDevDn Standard-deviation multiplier for the lower band
@@ -989,14 +988,14 @@
    private RetCode percentbOpenImpl( PercentbStream sp, double inReal[], int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
       RetCode retCode;
-      int i = 0;
-      int lookbackTotal = 0;
-      int firstIdx = 0;
-      int today = 0;
-      int outIdx = 0;
+      int i;
+      int lookbackTotal;
+      int firstIdx;
+      int today;
+      int outIdx;
       MInteger maBegIdx = new MInteger();
       MInteger maNbElement = new MInteger();
-      int offset = 0;
+      int offset;
       double middle = 0;
       double deviation = 0;
       double tempReal = 0;
@@ -1012,7 +1011,7 @@
       }
       if( optInTimePeriod == Integer.MIN_VALUE ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInNbDevUp == REAL_DEFAULT ) {
@@ -1039,9 +1038,6 @@
       double[] sc_outReal = outStride == 1 ? outReal : new double[historyLen];
       int lagNb0 = 0;
       lookbackTotal = percentbLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
-      if( lookbackTotal < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       firstIdx = startIdx;
       if( firstIdx < lookbackTotal ) {
          firstIdx = lookbackTotal;
@@ -1070,22 +1066,22 @@
       retCode = RetCode.SUCCESS;
       offset = maNbElement.value - outNBElement.value;
       if( optInNbDevUp == optInNbDevDn ) {
-         if( (int)outNBElement.value < 1 ) {
+         if( outNBElement.value < 1 ) {
             return RetCode.INSUFFICIENT_HISTORY;
          }
-         if( lagNb0 - (int)outNBElement.value != 0 ) {
+         if( lagNb0 - outNBElement.value != 0 ) {
             return RetCode.INTERNAL_ERROR;
          }
       } else {
-         if( (int)outNBElement.value < 1 ) {
+         if( outNBElement.value < 1 ) {
             return RetCode.INSUFFICIENT_HISTORY;
          }
-         if( lagNb0 - (int)outNBElement.value != 0 ) {
+         if( lagNb0 - outNBElement.value != 0 ) {
             return RetCode.INTERNAL_ERROR;
          }
       }
       if( optInNbDevUp == optInNbDevDn ) {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             middle = tempMA[i + offset];
             tempReal = Math.sqrt(sc_outReal[i]) * optInNbDevUp;
             upper = middle + tempReal;
@@ -1097,7 +1093,7 @@
             }
          }
       } else {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             middle = tempMA[i + offset];
             deviation = Math.sqrt(sc_outReal[i]);
             upper = Math.fma(deviation, optInNbDevUp, middle);
@@ -1193,7 +1189,7 @@
       requireArgument("PERCENTB openAndFill", "optInMAType", optInMAType);
       int guardOutLen = openFillCount("PERCENTB openAndFill", inReal.length, percentbLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType));
       requireLength("PERCENTB openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("PERCENTB openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

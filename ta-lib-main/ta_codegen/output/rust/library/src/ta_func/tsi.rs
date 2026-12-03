@@ -58,12 +58,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::tsi`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -244,11 +238,13 @@ impl Core {
         betaFirst = ((optInFirstPeriod - 1) as f64) / ((optInFirstPeriod + 1) as f64);
         kFirst = 1.0 - betaFirst;
         if betaFirst < 0.5 {
+            guard_arm!();
             betaFirst = 1.0 - kFirst;
         }
         betaSecond = ((optInSecondPeriod - 1) as f64) / ((optInSecondPeriod + 1) as f64);
         kSecond = 1.0 - betaSecond;
         if betaSecond < 0.5 {
+            guard_arm!();
             betaSecond = 1.0 - kSecond;
         }
         lookbackFirst = self.ema_lookback(optInFirstPeriod).unwrap_or(usize::MAX);
@@ -266,24 +262,32 @@ impl Core {
             prevClose = inReal[0];
             today = 1;
             nBar = 0;
+            carry!(let emaFirstNum_c = emaFirstNum);
+            carry!(let emaFirstDen_c = emaFirstDen);
+            carry!(let emaSecondNum_c = emaSecondNum);
+            carry!(let emaSecondDen_c = emaSecondDen);
             while today <= startIdx {
                 mom = inReal[today] - prevClose;
                 prevClose = inReal[today];
                 absMom = mom.abs();
                 if nBar == 0 {
                     emaFirstNum = mom;
+                    carry!(emaFirstNum_c = emaFirstNum);
                     emaFirstDen = absMom;
+                    carry!(emaFirstDen_c = emaFirstDen);
                 } else {
-                    emaFirstNum = fmadd!(betaFirst, emaFirstNum, kFirst * mom);
-                    emaFirstDen = fmadd!(betaFirst, emaFirstDen, kFirst * absMom);
+                    emaFirstNum = fmadd!(betaFirst, emaFirstNum @ emaFirstNum_c, kFirst * mom);
+                    emaFirstDen = fmadd!(betaFirst, emaFirstDen @ emaFirstDen_c, kFirst * absMom);
                 }
                 if nBar >= startIdx - lookbackTotal + lookbackFirst {
                     if nBar == startIdx - lookbackTotal + lookbackFirst {
                         emaSecondNum = emaFirstNum;
+                        carry!(emaSecondNum_c = emaSecondNum);
                         emaSecondDen = emaFirstDen;
+                        carry!(emaSecondDen_c = emaSecondDen);
                     } else {
-                        emaSecondNum = fmadd!(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-                        emaSecondDen = fmadd!(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+                        emaSecondNum = fmadd!(betaSecond, emaSecondNum @ emaSecondNum_c, kSecond * emaFirstNum);
+                        emaSecondDen = fmadd!(betaSecond, emaSecondDen @ emaSecondDen_c, kSecond * emaFirstDen);
                     }
                 }
                 nBar = nBar + 1;
@@ -296,6 +300,10 @@ impl Core {
             nBar = 0;
             // Warm-up. Runs through startIdx inclusive: the last pass here completes
             // the second stage's seed, so it produces the first output.
+            carry!(let emaFirstNum_c = emaFirstNum);
+            carry!(let emaFirstDen_c = emaFirstDen);
+            carry!(let emaSecondNum_c = emaSecondNum);
+            carry!(let emaSecondDen_c = emaSecondDen);
             while today <= startIdx {
                 mom = inReal[today] - prevClose;
                 prevClose = inReal[today];
@@ -306,11 +314,13 @@ impl Core {
                     sumFirstDen = sumFirstDen + absMom;
                     if nBar == ((optInFirstPeriod - 1) as usize) {
                         emaFirstNum = sumFirstNum / (optInFirstPeriod as f64);
+                        carry!(emaFirstNum_c = emaFirstNum);
                         emaFirstDen = sumFirstDen / (optInFirstPeriod as f64);
+                        carry!(emaFirstDen_c = emaFirstDen);
                     }
                 } else {
-                    emaFirstNum = fmadd!(betaFirst, emaFirstNum, kFirst * mom);
-                    emaFirstDen = fmadd!(betaFirst, emaFirstDen, kFirst * absMom);
+                    emaFirstNum = fmadd!(betaFirst, emaFirstNum @ emaFirstNum_c, kFirst * mom);
+                    emaFirstDen = fmadd!(betaFirst, emaFirstDen @ emaFirstDen_c, kFirst * absMom);
                 }
                 // Stage 2: the second EMA, over what stage 1 publishes.
                 //
@@ -330,11 +340,13 @@ impl Core {
                         sumSecondDen = sumSecondDen + emaFirstDen;
                         if nSecond == ((optInSecondPeriod - 1) as usize) {
                             emaSecondNum = sumSecondNum / (optInSecondPeriod as f64);
+                            carry!(emaSecondNum_c = emaSecondNum);
                             emaSecondDen = sumSecondDen / (optInSecondPeriod as f64);
+                            carry!(emaSecondDen_c = emaSecondDen);
                         }
                     } else {
-                        emaSecondNum = fmadd!(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-                        emaSecondDen = fmadd!(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+                        emaSecondNum = fmadd!(betaSecond, emaSecondNum @ emaSecondNum_c, kSecond * emaFirstNum);
+                        emaSecondDen = fmadd!(betaSecond, emaSecondDen @ emaSecondDen_c, kSecond * emaFirstDen);
                     }
                 }
                 nBar = nBar + 1;
@@ -356,14 +368,18 @@ impl Core {
         outReal[0] = tsiValue;
         outIdx = 1;
         // Stable zone. Both stages are a pure recursion from here on.
+        carry!(let emaFirstNum_c = emaFirstNum);
+        carry!(let emaFirstDen_c = emaFirstDen);
+        carry!(let emaSecondNum_c = emaSecondNum);
+        carry!(let emaSecondDen_c = emaSecondDen);
         while today <= endIdx {
             mom = inReal[today] - prevClose;
             prevClose = inReal[today];
             absMom = mom.abs();
-            emaFirstNum = fmadd!(betaFirst, emaFirstNum, kFirst * mom);
-            emaFirstDen = fmadd!(betaFirst, emaFirstDen, kFirst * absMom);
-            emaSecondNum = fmadd!(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-            emaSecondDen = fmadd!(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+            emaFirstNum = fmadd!(betaFirst, emaFirstNum @ emaFirstNum_c, kFirst * mom);
+            emaFirstDen = fmadd!(betaFirst, emaFirstDen @ emaFirstDen_c, kFirst * absMom);
+            emaSecondNum = fmadd!(betaSecond, emaSecondNum @ emaSecondNum_c, kSecond * emaFirstNum);
+            emaSecondDen = fmadd!(betaSecond, emaSecondDen @ emaSecondDen_c, kSecond * emaFirstDen);
             if emaSecondDen > 0.0 {
                 tsiValue = 100.0 * emaSecondNum / emaSecondDen;
             } else {
@@ -516,7 +532,6 @@ pub struct TsiStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct TsiStreamState {
     kFirst: f64,
     kSecond: f64,
@@ -530,11 +545,6 @@ struct TsiStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     #[inline(always)]
     fn tsi_step_impl(sp: &mut TsiStreamState, inReal: f64, outReal: &mut f64) {
@@ -653,11 +663,13 @@ impl Core {
         betaFirst = ((optInFirstPeriod - 1) as f64) / ((optInFirstPeriod + 1) as f64);
         kFirst = 1.0 - betaFirst;
         if betaFirst < 0.5 {
+            guard_arm!();
             betaFirst = 1.0 - kFirst;
         }
         betaSecond = ((optInSecondPeriod - 1) as f64) / ((optInSecondPeriod + 1) as f64);
         kSecond = 1.0 - betaSecond;
         if betaSecond < 0.5 {
+            guard_arm!();
             betaSecond = 1.0 - kSecond;
         }
         lookbackFirst = self.ema_lookback(optInFirstPeriod)?;
@@ -675,24 +687,32 @@ impl Core {
             prevClose = inReal[0];
             today = 1;
             nBar = 0;
+            carry!(let emaFirstNum_c = emaFirstNum);
+            carry!(let emaFirstDen_c = emaFirstDen);
+            carry!(let emaSecondNum_c = emaSecondNum);
+            carry!(let emaSecondDen_c = emaSecondDen);
             while today <= startIdx {
                 mom = inReal[today] - prevClose;
                 prevClose = inReal[today];
                 absMom = mom.abs();
                 if nBar == 0 {
                     emaFirstNum = mom;
+                    carry!(emaFirstNum_c = emaFirstNum);
                     emaFirstDen = absMom;
+                    carry!(emaFirstDen_c = emaFirstDen);
                 } else {
-                    emaFirstNum = fmadd!(betaFirst, emaFirstNum, kFirst * mom);
-                    emaFirstDen = fmadd!(betaFirst, emaFirstDen, kFirst * absMom);
+                    emaFirstNum = fmadd!(betaFirst, emaFirstNum @ emaFirstNum_c, kFirst * mom);
+                    emaFirstDen = fmadd!(betaFirst, emaFirstDen @ emaFirstDen_c, kFirst * absMom);
                 }
                 if nBar >= startIdx - lookbackTotal + lookbackFirst {
                     if nBar == startIdx - lookbackTotal + lookbackFirst {
                         emaSecondNum = emaFirstNum;
+                        carry!(emaSecondNum_c = emaSecondNum);
                         emaSecondDen = emaFirstDen;
+                        carry!(emaSecondDen_c = emaSecondDen);
                     } else {
-                        emaSecondNum = fmadd!(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-                        emaSecondDen = fmadd!(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+                        emaSecondNum = fmadd!(betaSecond, emaSecondNum @ emaSecondNum_c, kSecond * emaFirstNum);
+                        emaSecondDen = fmadd!(betaSecond, emaSecondDen @ emaSecondDen_c, kSecond * emaFirstDen);
                     }
                 }
                 nBar = nBar + 1;
@@ -705,6 +725,10 @@ impl Core {
             nBar = 0;
             // Warm-up. Runs through startIdx inclusive: the last pass here completes
             // the second stage's seed, so it produces the first output.
+            carry!(let emaFirstNum_c = emaFirstNum);
+            carry!(let emaFirstDen_c = emaFirstDen);
+            carry!(let emaSecondNum_c = emaSecondNum);
+            carry!(let emaSecondDen_c = emaSecondDen);
             while today <= startIdx {
                 mom = inReal[today] - prevClose;
                 prevClose = inReal[today];
@@ -715,11 +739,13 @@ impl Core {
                     sumFirstDen = sumFirstDen + absMom;
                     if nBar == ((optInFirstPeriod - 1) as usize) {
                         emaFirstNum = sumFirstNum / (optInFirstPeriod as f64);
+                        carry!(emaFirstNum_c = emaFirstNum);
                         emaFirstDen = sumFirstDen / (optInFirstPeriod as f64);
+                        carry!(emaFirstDen_c = emaFirstDen);
                     }
                 } else {
-                    emaFirstNum = fmadd!(betaFirst, emaFirstNum, kFirst * mom);
-                    emaFirstDen = fmadd!(betaFirst, emaFirstDen, kFirst * absMom);
+                    emaFirstNum = fmadd!(betaFirst, emaFirstNum @ emaFirstNum_c, kFirst * mom);
+                    emaFirstDen = fmadd!(betaFirst, emaFirstDen @ emaFirstDen_c, kFirst * absMom);
                 }
                 // Stage 2: the second EMA, over what stage 1 publishes.
                 //
@@ -739,11 +765,13 @@ impl Core {
                         sumSecondDen = sumSecondDen + emaFirstDen;
                         if nSecond == ((optInSecondPeriod - 1) as usize) {
                             emaSecondNum = sumSecondNum / (optInSecondPeriod as f64);
+                            carry!(emaSecondNum_c = emaSecondNum);
                             emaSecondDen = sumSecondDen / (optInSecondPeriod as f64);
+                            carry!(emaSecondDen_c = emaSecondDen);
                         }
                     } else {
-                        emaSecondNum = fmadd!(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-                        emaSecondDen = fmadd!(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+                        emaSecondNum = fmadd!(betaSecond, emaSecondNum @ emaSecondNum_c, kSecond * emaFirstNum);
+                        emaSecondDen = fmadd!(betaSecond, emaSecondDen @ emaSecondDen_c, kSecond * emaFirstDen);
                     }
                 }
                 nBar = nBar + 1;
@@ -765,14 +793,18 @@ impl Core {
         outReal[0] = tsiValue;
         outIdx = 1;
         // Stable zone. Both stages are a pure recursion from here on.
+        carry!(let emaFirstNum_c = emaFirstNum);
+        carry!(let emaFirstDen_c = emaFirstDen);
+        carry!(let emaSecondNum_c = emaSecondNum);
+        carry!(let emaSecondDen_c = emaSecondDen);
         while today <= endIdx {
             mom = inReal[today] - prevClose;
             prevClose = inReal[today];
             absMom = mom.abs();
-            emaFirstNum = fmadd!(betaFirst, emaFirstNum, kFirst * mom);
-            emaFirstDen = fmadd!(betaFirst, emaFirstDen, kFirst * absMom);
-            emaSecondNum = fmadd!(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-            emaSecondDen = fmadd!(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+            emaFirstNum = fmadd!(betaFirst, emaFirstNum @ emaFirstNum_c, kFirst * mom);
+            emaFirstDen = fmadd!(betaFirst, emaFirstDen @ emaFirstDen_c, kFirst * absMom);
+            emaSecondNum = fmadd!(betaSecond, emaSecondNum @ emaSecondNum_c, kSecond * emaFirstNum);
+            emaSecondDen = fmadd!(betaSecond, emaSecondDen @ emaSecondDen_c, kSecond * emaFirstDen);
             if emaSecondDen > 0.0 {
                 tsiValue = 100.0 * emaSecondNum / emaSecondDen;
             } else {
@@ -901,11 +933,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl TsiStream {
     /// Commit one closed bar.
     ///

@@ -58,12 +58,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::ht_phasor`]: the number of leading input values consumed before
     /// the first output value can be produced.
@@ -328,6 +322,8 @@ impl Core {
         // To understadn better, it is strongly suggested to look
         // first at the Excel implementation in "test_MAMA.xls" included
         // in this package.
+        carry!(let Re_c = Re);
+        carry!(let Im_c = Im);
         while today <= endIdx {
             adjustedPrevPeriod = fmadd!(0.075 as f64, period, 0.54);
             todayValue = inReal[today];
@@ -446,8 +442,8 @@ impl Core {
                 I1ForEvenPrev2 = detrender;
             }
             // Adjust the period for next price bar
-            Re = fmadd!(0.8 as f64, Re, 0.2 * fmadd!(I2, prevI2, Q2 * prevQ2));
-            Im = fmadd!(0.8 as f64, Im, 0.2 * (I2 * prevQ2 - Q2 * prevI2));
+            Re = fmadd!(0.8 as f64, Re @ Re_c, 0.2 * fmadd!(I2, prevI2, Q2 * prevQ2));
+            Im = fmadd!(0.8 as f64, Im @ Im_c, 0.2 * (I2 * prevQ2 - Q2 * prevI2));
             prevQ2 = Q2;
             prevI2 = I2;
             tempReal = period;
@@ -605,7 +601,6 @@ pub struct HtPhasorStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct HtPhasorStreamState {
     period: f64,
     periodWMASum: f64,
@@ -655,11 +650,6 @@ struct HtPhasorStreamState {
     cur_outQuadrature: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     #[inline(always)]
     fn ht_phasor_step_impl(sp: &mut HtPhasorStreamState, inReal: f64, outInPhase: &mut f64, outQuadrature: &mut f64) {
@@ -1035,6 +1025,8 @@ impl Core {
         // To understadn better, it is strongly suggested to look
         // first at the Excel implementation in "test_MAMA.xls" included
         // in this package.
+        carry!(let Re_c = Re);
+        carry!(let Im_c = Im);
         while today <= endIdx {
             adjustedPrevPeriod = fmadd!(0.075 as f64, period, 0.54);
             todayValue = inReal[today];
@@ -1151,8 +1143,8 @@ impl Core {
                 I1ForEvenPrev2 = detrender;
             }
             // Adjust the period for next price bar
-            Re = fmadd!(0.8 as f64, Re, 0.2 * fmadd!(I2, prevI2, Q2 * prevQ2));
-            Im = fmadd!(0.8 as f64, Im, 0.2 * (I2 * prevQ2 - Q2 * prevI2));
+            Re = fmadd!(0.8 as f64, Re @ Re_c, 0.2 * fmadd!(I2, prevI2, Q2 * prevQ2));
+            Im = fmadd!(0.8 as f64, Im @ Im_c, 0.2 * (I2 * prevQ2 - Q2 * prevI2));
             prevQ2 = Q2;
             prevI2 = I2;
             tempReal = period;
@@ -1349,11 +1341,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl HtPhasorStream {
     /// Commit one closed bar.
     ///

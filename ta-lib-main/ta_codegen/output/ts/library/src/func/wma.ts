@@ -611,6 +611,7 @@ export class WmaStream {
     let periodSum = sp.periodSum;
     let pkSlot0 = -1;
     let pkVal0 = 0;
+    let pkIdx0 = 0;
     if (sp.optInTimePeriod === 1) {
       cur_outReal = inReal;
       return cur_outReal;
@@ -667,11 +668,11 @@ export class WmaStream {
      */
     barsSinceReseed -= 1;
     if (barsSinceReseed <= 0) {
-      barsSinceReseed = ((8 * sp.optInTimePeriod) | 0);
       periodSum = 0.0;
       rw = 1;
       for (j = sp.lookbackWin; j >= 0; j -= 1) {
-        tempReal = (((sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j) !== pkSlot0) ? sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j] : pkVal0;
+        pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
+        tempReal = (pkIdx0 !== pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0;
         periodSum += tempReal * rw;
         rw += 1;
       }
@@ -1365,7 +1366,6 @@ export function wmaPeekTape(sp: WmaStream, tape: Float64Array, tapeBase: number,
    */
   barsSinceReseed -= 1;
   if (barsSinceReseed <= 0) {
-    barsSinceReseed = ((8 * sp.optInTimePeriod) | 0);
     periodSum = 0.0;
     rw = 1;
     for (j = sp.lookbackWin; j >= 0; j -= 1) {

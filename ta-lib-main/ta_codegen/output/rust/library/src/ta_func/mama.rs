@@ -59,12 +59,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::mama`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -402,6 +396,10 @@ impl Core {
         // To understadn better, it is strongly suggested to look
         // first at the Excel implementation in "test_MAMA.xls" included
         // in this package.
+        carry!(let mama_c = mama);
+        carry!(let fama_c = fama);
+        carry!(let Re_c = Re);
+        carry!(let Im_c = Im);
         while today <= endIdx {
             adjustedPrevPeriod = fmadd!(0.075 as f64, period, 0.54);
             todayValue = inReal[today];
@@ -535,17 +533,17 @@ impl Core {
                 tempReal = optInFastLimit;
             }
             // Calculate MAMA, FAMA
-            mama = fmadd!(1_f64 - tempReal, mama, tempReal * todayValue);
+            mama = fmadd!(1_f64 - tempReal, mama @ mama_c, tempReal * todayValue);
             tempReal *= 0.5;
-            fama = fmadd!(1_f64 - tempReal, fama, tempReal * mama);
+            fama = fmadd!(1_f64 - tempReal, fama @ fama_c, tempReal * mama);
             if today >= startIdx {
                 outFAMA[outIdx] = fama;
                 outMAMA[outIdx] = mama;
                 outIdx += 1;
             }
             // Adjust the period for next price bar
-            Re = fmadd!(0.8 as f64, Re, 0.2 * fmadd!(I2, prevI2, Q2 * prevQ2));
-            Im = fmadd!(0.8 as f64, Im, 0.2 * (I2 * prevQ2 - Q2 * prevI2));
+            Re = fmadd!(0.8 as f64, Re @ Re_c, 0.2 * fmadd!(I2, prevI2, Q2 * prevQ2));
+            Im = fmadd!(0.8 as f64, Im @ Im_c, 0.2 * (I2 * prevQ2 - Q2 * prevI2));
             prevQ2 = Q2;
             prevI2 = I2;
             tempReal = period;
@@ -710,7 +708,6 @@ pub struct MamaStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct MamaStreamState {
     optInFastLimit: f64,
     optInSlowLimit: f64,
@@ -765,11 +762,6 @@ struct MamaStreamState {
     cur_outFAMA: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     #[inline(always)]
     fn mama_step_impl(sp: &mut MamaStreamState, inReal: f64, outMAMA: &mut f64, outFAMA: &mut f64) {
@@ -1367,6 +1359,10 @@ impl Core {
         // To understadn better, it is strongly suggested to look
         // first at the Excel implementation in "test_MAMA.xls" included
         // in this package.
+        carry!(let mama_c = mama);
+        carry!(let fama_c = fama);
+        carry!(let Re_c = Re);
+        carry!(let Im_c = Im);
         while today <= endIdx {
             adjustedPrevPeriod = fmadd!(0.075 as f64, period, 0.54);
             todayValue = inReal[today];
@@ -1500,16 +1496,16 @@ impl Core {
                 tempReal = optInFastLimit;
             }
             // Calculate MAMA, FAMA
-            mama = fmadd!(1_f64 - tempReal, mama, tempReal * todayValue);
+            mama = fmadd!(1_f64 - tempReal, mama @ mama_c, tempReal * todayValue);
             tempReal *= 0.5;
-            fama = fmadd!(1_f64 - tempReal, fama, tempReal * mama);
+            fama = fmadd!(1_f64 - tempReal, fama @ fama_c, tempReal * mama);
             if today >= startIdx {
                 outFAMA[outIdx * outStride] = fama;
                 outMAMA[{ let _v = outIdx; outIdx += 1; _v } * outStride] = mama;
             }
             // Adjust the period for next price bar
-            Re = fmadd!(0.8 as f64, Re, 0.2 * fmadd!(I2, prevI2, Q2 * prevQ2));
-            Im = fmadd!(0.8 as f64, Im, 0.2 * (I2 * prevQ2 - Q2 * prevI2));
+            Re = fmadd!(0.8 as f64, Re @ Re_c, 0.2 * fmadd!(I2, prevI2, Q2 * prevQ2));
+            Im = fmadd!(0.8 as f64, Im @ Im_c, 0.2 * (I2 * prevQ2 - Q2 * prevI2));
             prevQ2 = Q2;
             prevI2 = I2;
             tempReal = period;
@@ -1711,11 +1707,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl MamaStream {
     /// Commit one closed bar.
     ///
@@ -1945,11 +1936,6 @@ impl MamaStream {
     }
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl MamaStream {
     pub(crate) fn step_tape(&mut self, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> (f64, f64) {
         let mut outMAMA: f64 = 0.0_f64;

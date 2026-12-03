@@ -57,12 +57,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::efi`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -218,6 +212,7 @@ impl Core {
         emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
         optInK_1 = 1.0 - emaBeta;
         if emaBeta < 0.5 {
+            guard_arm!();
             emaBeta = 1.0 - (optInK_1 as f64);
         }
         // Move up the start index if there is not
@@ -284,14 +279,16 @@ impl Core {
             }
             prevMA = tempReal / (optInTimePeriod as f64);
         }
+        carry!(let prevMA_c = prevMA);
         while today <= startIdx {
             force = (inClose[today] - prevClose) * inVolume[today];
             prevClose = inClose[today];
-            prevMA = fmadd!(emaBeta, prevMA, (optInK_1 as f64) * force);
+            prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * force);
             today = today + 1;
         }
         outReal[0] = prevMA;
         outIdx = 1;
+        carry!(let prevMA_c = prevMA);
         if today <= endIdx {
             let _wn: usize = endIdx - today + 1;
             let _w0 = &inClose[today..][.._wn];
@@ -300,7 +297,7 @@ impl Core {
             for _wk in 0.._wn {
                 force = (_w0[_wk] - prevClose) * _w1[_wk];
                 prevClose = _w0[_wk];
-                prevMA = fmadd!(emaBeta, prevMA, (optInK_1 as f64) * force);
+                prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * force);
                 _w2[_wk] = prevMA;
                 outIdx = outIdx + 1;
             }
@@ -452,7 +449,6 @@ pub struct EfiStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct EfiStreamState {
     optInTimePeriod: i32,
     prevClose: f64,
@@ -462,11 +458,6 @@ struct EfiStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn efi_step_impl(sp: &mut EfiStreamState, inClose: f64, inVolume: f64, outReal: &mut f64) {
         if sp.optInTimePeriod == 1 {
@@ -570,6 +561,7 @@ impl Core {
             emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
             optInK_1 = 1.0 - emaBeta;
             if emaBeta < 0.5 {
+                guard_arm!();
                 emaBeta = 1.0 - (optInK_1 as f64);
             }
             // Move up the start index if there is not
@@ -654,6 +646,7 @@ impl Core {
             emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
             optInK_1 = 1.0 - emaBeta;
             if emaBeta < 0.5 {
+                guard_arm!();
                 emaBeta = 1.0 - (optInK_1 as f64);
             }
             // Move up the start index if there is not
@@ -693,18 +686,20 @@ impl Core {
                 }
                 prevMA = tempReal / (optInTimePeriod as f64);
             }
+            carry!(let prevMA_c = prevMA);
             while today <= startIdx {
                 force = (inClose[today] - prevClose) * inVolume[today];
                 prevClose = inClose[today];
-                prevMA = fmadd!(emaBeta, prevMA, (optInK_1 as f64) * force);
+                prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * force);
                 today = today + 1;
             }
             outReal[0] = prevMA;
             outIdx = 1;
+            carry!(let prevMA_c = prevMA);
             while today <= endIdx {
                 force = (inClose[today] - prevClose) * inVolume[today];
                 prevClose = inClose[today];
-                prevMA = fmadd!(emaBeta, prevMA, (optInK_1 as f64) * force);
+                prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * force);
                 outReal[outIdx * outStride] = prevMA;
                 outIdx = outIdx + 1;
                 today = today + 1;
@@ -834,11 +829,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl EfiStream {
     /// Commit one closed bar.
     ///

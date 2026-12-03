@@ -81,26 +81,26 @@
                       MInteger outNBElement,
                       double outReal[] )
    {
-      double optInK_1 = 0;
-      double emaBeta = 0;
-      double hl = 0;
-      double ema1 = 0;
-      double ema2 = 0;
-      double sum1 = 0;
-      double sum2 = 0;
-      double ratio = 0;
-      double total = 0;
-      double tempReal = 0;
-      int lookbackTotal = 0;
-      int lookbackEma = 0;
-      int lookbackEma2 = 0;
-      int today = 0;
-      int outIdx = 0;
-      int nBar = 0;
-      int n2 = 0;
+      double optInK_1;
+      double emaBeta;
+      double hl;
+      double ema1;
+      double ema2;
+      double sum1;
+      double sum2;
+      double ratio;
+      double total;
+      double tempReal;
+      int lookbackTotal;
+      int lookbackEma;
+      int lookbackEma2;
+      int today;
+      int outIdx;
+      int nBar;
+      int n2;
       double[] ratioRing;
       int ratioRing_Idx = 0;
-      int maxIdx_ratioRing = (32)-1;
+      int maxIdx_ratioRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -290,26 +290,26 @@
                       MInteger outNBElement,
                       double outReal[] )
    {
-      double optInK_1 = 0;
-      double emaBeta = 0;
-      double hl = 0;
-      double ema1 = 0;
-      double ema2 = 0;
-      double sum1 = 0;
-      double sum2 = 0;
-      double ratio = 0;
-      double total = 0;
-      double tempReal = 0;
-      int lookbackTotal = 0;
-      int lookbackEma = 0;
-      int lookbackEma2 = 0;
-      int today = 0;
-      int outIdx = 0;
-      int nBar = 0;
-      int n2 = 0;
+      double optInK_1;
+      double emaBeta;
+      double hl;
+      double ema1;
+      double ema2;
+      double sum1;
+      double sum2;
+      double ratio;
+      double total;
+      double tempReal;
+      int lookbackTotal;
+      int lookbackEma;
+      int lookbackEma2;
+      int today;
+      int outIdx;
+      int nBar;
+      int n2;
       double[] ratioRing;
       int ratioRing_Idx = 0;
-      int maxIdx_ratioRing = (32)-1;
+      int maxIdx_ratioRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -647,7 +647,6 @@
       private double total;
       private int ratioRing_Idx;
       private int maxIdx_ratioRing;
-      private int cbSize_ratioRing;
       private double[] cb_ratioRing;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -700,7 +699,6 @@
          this.total = other.total;
          this.ratioRing_Idx = other.ratioRing_Idx;
          this.maxIdx_ratioRing = other.maxIdx_ratioRing;
-         this.cbSize_ratioRing = other.cbSize_ratioRing;
          this.cb_ratioRing = other.cb_ratioRing.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -747,16 +745,15 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("MASSI peek", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
          MassiStream sp = this;
-         double hl = 0.0;
-         double ratio = 0.0;
-         double tempReal = 0.0;
-         double cur_outReal = 0.0;
+         double hl;
+         double ratio;
+         double tempReal;
+         double cur_outReal;
          double ema1 = sp.ema1;
          double ema2 = sp.ema2;
-         int ratioRing_Idx = sp.ratioRing_Idx;
          double total = sp.total;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         int pkSlot0;
+         double pkVal0;
          hl = inHigh - inLow;
          ema1 = Math.fma(sp.emaBeta, ema1, sp.optInK_1 * hl);
          ema2 = Math.fma(sp.emaBeta, ema2, sp.optInK_1 * ema1);
@@ -765,15 +762,8 @@
          } else {
             ratio = ema1 / ema2;
          }
-         pkSlot0 = ratioRing_Idx;
-         pkVal0 = ratio;
          total = total + ratio;
-         ratioRing_Idx = ratioRing_Idx + 1;
-         if( ratioRing_Idx > sp.maxIdx_ratioRing ) {
-            ratioRing_Idx = 0;
-         }
          tempReal = total;
-         total = total - ((ratioRing_Idx != pkSlot0) ? sp.cb_ratioRing[ratioRing_Idx] : pkVal0);
          cur_outReal = tempReal;
          return cur_outReal;
       }
@@ -806,9 +796,9 @@
    }
    private void massiStepImpl( MassiStream sp, double inHigh, double inLow )
    {
-      double hl = 0.0;
-      double ratio = 0.0;
-      double tempReal = 0.0;
+      double hl;
+      double ratio;
+      double tempReal;
       hl = inHigh - inLow;
       sp.ema1 = Math.fma(sp.emaBeta, sp.ema1, sp.optInK_1 * hl);
       sp.ema2 = Math.fma(sp.emaBeta, sp.ema2, sp.optInK_1 * sp.ema1);
@@ -829,26 +819,26 @@
    }
    private RetCode massiOpenImpl( MassiStream sp, double inHigh[], double inLow[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double optInK_1 = 0;
-      double emaBeta = 0;
+      double optInK_1;
+      double emaBeta;
       double hl = 0;
-      double ema1 = 0;
-      double ema2 = 0;
-      double sum1 = 0;
-      double sum2 = 0;
+      double ema1;
+      double ema2;
+      double sum1;
+      double sum2;
       double ratio = 0;
-      double total = 0;
-      double tempReal = 0;
-      int lookbackTotal = 0;
-      int lookbackEma = 0;
-      int lookbackEma2 = 0;
-      int today = 0;
-      int outIdx = 0;
+      double total;
+      double tempReal;
+      int lookbackTotal;
+      int lookbackEma;
+      int lookbackEma2;
+      int today;
+      int outIdx;
       int nBar = 0;
       int n2 = 0;
       double[] ratioRing;
       int ratioRing_Idx = 0;
-      int maxIdx_ratioRing = (32)-1;
+      int maxIdx_ratioRing = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -1047,7 +1037,6 @@
       sp.total = total;
       sp.ratioRing_Idx = ratioRing_Idx;
       sp.maxIdx_ratioRing = maxIdx_ratioRing;
-      sp.cbSize_ratioRing = capCb_ratioRing;
       sp.cb_ratioRing = ratioRing;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
@@ -1123,7 +1112,7 @@
       int guardOutLen = openFillCount("MASSI openAndFill", inHigh.length, massiLookback(optInFastPeriod, optInSlowPeriod));
       requireHistoryLength("MASSI openAndFill", "inLow", inLow.length, inHigh.length);
       requireLength("MASSI openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow ) {
+      if( outReal == inHigh || outReal == inLow ) {
          throw streamFailure("MASSI openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

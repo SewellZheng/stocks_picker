@@ -35,6 +35,10 @@
 
 package talib
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) sqzmomLookback(optInBBPeriod int32, optInNbDev float64, optInKCPeriod int32, optInFactorWide, optInFactorNormal, optInFactorNarrow float64) int32 {
 	if optInBBPeriod == IntegerDefault {
 		optInBBPeriod = 20
@@ -840,6 +844,12 @@ func (c *Core) SQZMOMOpen(inHigh, inLow, inClose []float64, optInBBPeriod int, o
 		return nil, 0, 0, BadParam
 	}
 	if !fitsInt32(optInKCPeriod) {
+		return nil, 0, 0, BadParam
+	}
+	if len(inHigh) > IndexMax+1 {
+		return nil, 0, 0, OutOfRangeEndIndex
+	}
+	if c.sqzmomLookback(int32(optInBBPeriod), optInNbDev, int32(optInKCPeriod), optInFactorWide, optInFactorNormal, optInFactorNarrow) < 0 {
 		return nil, 0, 0, BadParam
 	}
 	sp, err := c.sqzmomOpenInternal(inHigh, inLow, inClose, 0, int32(optInBBPeriod), optInNbDev, int32(optInKCPeriod), optInFactorWide, optInFactorNormal, optInFactorNarrow)

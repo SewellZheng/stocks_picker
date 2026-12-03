@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) vwmaLookback(optInTimePeriod int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 30
@@ -383,8 +387,6 @@ func (sp *VWMAStream) Peek(inReal, inVolume float64) (float64, error) {
 	if zeroCount >= sp.optInTimePeriod {
 		tempPV = 0.0
 		tempV = 0.0
-		sumPV = 0.0 - tempReal
-		sumV = 0.0 - trailingVolume
 		cur_outReal = tempPV / float64(sp.optInTimePeriod) / (tempV / float64(sp.optInTimePeriod))
 	} else {
 		tempPV = sumPV

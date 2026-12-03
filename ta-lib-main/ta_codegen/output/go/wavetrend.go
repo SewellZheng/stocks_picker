@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) wavetrendLookback(optInChannelPeriod, optInAveragePeriod, optInSignalPeriod int32) int32 {
 	if optInChannelPeriod == IntegerDefault {
 		optInChannelPeriod = 10
@@ -87,7 +91,6 @@ func (c *Core) wavetrendImpl(startIdx, endIdx int32, inHigh, inLow, inClose []fl
 	var local_wtBuffer [32]float64
 	var wtBuffer_Idx int32
 	var maxIdx_wtBuffer int32
-	maxIdx_wtBuffer = 31
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -470,7 +473,6 @@ type WAVETRENDStream struct {
 	sumSignal          float64
 	wtBuffer_Idx       int32
 	maxIdx_wtBuffer    int32
-	cbSize_wtBuffer    int32
 	cb_wtBuffer        []float64
 	cur_outWT1         float64
 	cur_outWT2         float64
@@ -625,7 +627,6 @@ func (c *Core) wavetrendOpenImpl(sp *WAVETRENDStream, inHigh, inLow, inClose []f
 	var wtBuffer []float64
 	var wtBuffer_Idx int32
 	var maxIdx_wtBuffer int32
-	maxIdx_wtBuffer = 31
 	if len(inHigh) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -853,7 +854,6 @@ func (c *Core) wavetrendOpenImpl(sp *WAVETRENDStream, inHigh, inLow, inClose []f
 	sp.sumSignal = sumSignal
 	sp.wtBuffer_Idx = wtBuffer_Idx
 	sp.maxIdx_wtBuffer = maxIdx_wtBuffer
-	sp.cbSize_wtBuffer = capCb_wtBuffer
 	sp.cb_wtBuffer = wtBuffer
 	sp.cur_outWT1 = outWT1[(*outNBElement-1)*outStride]
 	sp.cur_outWT2 = outWT2[(*outNBElement-1)*outStride]

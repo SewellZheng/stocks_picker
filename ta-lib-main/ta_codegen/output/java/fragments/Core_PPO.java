@@ -31,9 +31,9 @@
     * series is requested. Feed at least {@code lookback + 1} bars to get any
     * output.
     *
-    * @param optInFastPeriod Period of the fast MA (default 12; range 2..100000;
+    * @param optInFastPeriod Period of the fast MA (default 12; range 2..10000;
     *        {@code Integer.MIN_VALUE} selects the default).
-    * @param optInSlowPeriod Period of the slow MA (default 26; range 2..100000;
+    * @param optInSlowPeriod Period of the slow MA (default 26; range 2..10000;
     *        {@code Integer.MIN_VALUE} selects the default).
     * @param optInMAType Moving average type used for both MAs (default 1 = EMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
@@ -48,12 +48,12 @@
       }
       if( optInFastPeriod == Integer.MIN_VALUE ) {
          optInFastPeriod = 12;
-      } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+      } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
          return -1;
       }
       if( optInSlowPeriod == Integer.MIN_VALUE ) {
          optInSlowPeriod = 26;
-      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
          return -1;
       }
       if( optInMAType == MAType.DEFAULT ) {
@@ -69,9 +69,9 @@
     * <p>Every output of this function is drawn at its own bar, so the answer is
     * 0.
     *
-    * @param optInFastPeriod Period of the fast MA (default 12; range 2..100000;
+    * @param optInFastPeriod Period of the fast MA (default 12; range 2..10000;
     *        {@code Integer.MIN_VALUE} selects the default).
-    * @param optInSlowPeriod Period of the slow MA (default 26; range 2..100000;
+    * @param optInSlowPeriod Period of the slow MA (default 26; range 2..10000;
     *        {@code Integer.MIN_VALUE} selects the default).
     * @param optInMAType Moving average type used for both MAs (default 1 = EMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
@@ -103,15 +103,15 @@
    {
       double[] tempBuffer;
       RetCode retCode;
-      double tempReal = 0;
-      int tempInteger = 0;
+      double tempReal;
+      int tempInteger;
       MInteger fastBeg = new MInteger();
       MInteger fastNb = new MInteger();
-      int offset = 0;
-      int slowLookback = 0;
-      int windowed = 0;
-      int zeroRun = 0;
-      int i = 0;
+      int offset;
+      int slowLookback;
+      int windowed;
+      int zeroRun;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -120,12 +120,12 @@
       }
       if( optInFastPeriod == Integer.MIN_VALUE ) {
          optInFastPeriod = 12;
-      } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+      } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSlowPeriod == Integer.MIN_VALUE ) {
          optInSlowPeriod = 26;
-      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInMAType == MAType.DEFAULT ) {
@@ -396,7 +396,7 @@
          zeroRun = (Math.abs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
       }
       if( windowed != 0 ) {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             zeroRun = (Math.abs(inReal[outBegIdx.value + i]) <= 0.0) ? zeroRun + 1 : 0;
             tempReal = outReal[i];
             if( zeroRun > slowLookback ) {
@@ -410,7 +410,7 @@
          }
       } else {
          /* Calculate ((fast MA)-(slow MA))/(slow MA) in the output. */
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             tempReal = outReal[i];
             if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
                outReal[i] = (tempBuffer[i + offset] - tempReal) / tempReal * 100.0;
@@ -433,15 +433,15 @@
    {
       double[] tempBuffer;
       RetCode retCode;
-      double tempReal = 0;
-      int tempInteger = 0;
+      double tempReal;
+      int tempInteger;
       MInteger fastBeg = new MInteger();
       MInteger fastNb = new MInteger();
-      int offset = 0;
-      int slowLookback = 0;
-      int windowed = 0;
-      int zeroRun = 0;
-      int i = 0;
+      int offset;
+      int slowLookback;
+      int windowed;
+      int zeroRun;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -450,12 +450,12 @@
       }
       if( optInFastPeriod == Integer.MIN_VALUE ) {
          optInFastPeriod = 12;
-      } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+      } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSlowPeriod == Integer.MIN_VALUE ) {
          optInSlowPeriod = 26;
-      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInMAType == MAType.DEFAULT ) {
@@ -649,7 +649,7 @@
          zeroRun = (Math.abs((double)inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
       }
       if( windowed != 0 ) {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             zeroRun = (Math.abs((double)inReal[outBegIdx.value + i]) <= 0.0) ? zeroRun + 1 : 0;
             tempReal = outReal[i];
             if( zeroRun > slowLookback ) {
@@ -662,7 +662,7 @@
             }
          }
       } else {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             tempReal = outReal[i];
             if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
                outReal[i] = (tempBuffer[i + offset] - tempReal) / tempReal * 100.0;
@@ -696,9 +696,9 @@
     * @param startIdx First bar of the requested range (inclusive).
     * @param endIdx Last bar of the requested range (inclusive).
     * @param inReal Input data series.
-    * @param optInFastPeriod Period of the fast MA (default 12; range 2..100000;
+    * @param optInFastPeriod Period of the fast MA (default 12; range 2..10000;
     *        {@code Integer.MIN_VALUE} selects the default).
-    * @param optInSlowPeriod Period of the slow MA (default 26; range 2..100000;
+    * @param optInSlowPeriod Period of the slow MA (default 26; range 2..10000;
     *        {@code Integer.MIN_VALUE} selects the default).
     * @param optInMAType Moving average type used for both MAs (default 1 = EMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
@@ -773,9 +773,9 @@
     * @param startIdx First bar of the requested range (inclusive).
     * @param endIdx Last bar of the requested range (inclusive).
     * @param inReal Input data series.
-    * @param optInFastPeriod Period of the fast MA (default 12; range 2..100000;
+    * @param optInFastPeriod Period of the fast MA (default 12; range 2..10000;
     *        {@code Integer.MIN_VALUE} selects the default).
-    * @param optInSlowPeriod Period of the slow MA (default 26; range 2..100000;
+    * @param optInSlowPeriod Period of the slow MA (default 26; range 2..10000;
     *        {@code Integer.MIN_VALUE} selects the default).
     * @param optInMAType Moving average type used for both MAs (default 1 = EMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
@@ -1047,11 +1047,11 @@
       int tempInteger = 0;
       MInteger fastBeg = new MInteger();
       MInteger fastNb = new MInteger();
-      int offset = 0;
-      int slowLookback = 0;
-      int windowed = 0;
-      int zeroRun = 0;
-      int i = 0;
+      int offset;
+      int slowLookback;
+      int windowed;
+      int zeroRun;
+      int i;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -1059,12 +1059,12 @@
       }
       if( optInFastPeriod == Integer.MIN_VALUE ) {
          optInFastPeriod = 12;
-      } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+      } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSlowPeriod == Integer.MIN_VALUE ) {
          optInSlowPeriod = 26;
-      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInMAType == MAType.DEFAULT ) {
@@ -1136,7 +1136,7 @@
          zeroRun = (Math.abs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
       }
       if( windowed != 0 ) {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             zeroRun = (Math.abs(inReal[outBegIdx.value + i]) <= 0.0) ? zeroRun + 1 : 0;
             tempReal = sc_outReal[i];
             if( zeroRun > slowLookback ) {
@@ -1150,7 +1150,7 @@
          }
       } else {
          /* Calculate ((fast MA)-(slow MA))/(slow MA) in the output. */
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             tempReal = sc_outReal[i];
             if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
                sc_outReal[i] = (tempBuffer[i + offset] - tempReal) / tempReal * 100.0;
@@ -1243,7 +1243,7 @@
       requireArgument("PPO openAndFill", "optInMAType", optInMAType);
       int guardOutLen = openFillCount("PPO openAndFill", inReal.length, ppoLookback(optInFastPeriod, optInSlowPeriod, optInMAType));
       requireLength("PPO openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("PPO openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

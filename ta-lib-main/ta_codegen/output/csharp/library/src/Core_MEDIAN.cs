@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -111,28 +109,26 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double newValue = 0;
-      double oldValue = 0;
-      double result = 0;
-      double lower = 0;
-      double upper = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int j = 0;
-      int pos = 0;
-      int nbSorted = 0;
-      int lowerIdx = 0;
-      int upperIdx = 0;
-      int lo = 0;
-      int hi = 0;
-      int mid = 0;
+      double newValue;
+      double oldValue;
+      double result;
+      double lower;
+      double upper;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int j;
+      int pos;
+      int nbSorted;
+      int lowerIdx;
+      int upperIdx;
+      int lo;
+      int hi;
+      int mid;
       double[] ring;
       int ring_Idx = 0;
-      int maxIdx_ring = (30)-1;
+      int maxIdx_ring;
       double[] sorted;
-      int sorted_Idx = 0;
-      int maxIdx_sorted = (30)-1;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -163,8 +159,6 @@ public partial class Core
       ring_Idx = 0;
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       sorted = new double[optInTimePeriod];
-      maxIdx_sorted = (optInTimePeriod)-1;
-      sorted_Idx = 0;
       /* Never read: set so two handles opened over the same bars hold the same
        * state.
        */
@@ -339,28 +333,26 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double newValue = 0;
-      double oldValue = 0;
-      double result = 0;
-      double lower = 0;
-      double upper = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int j = 0;
-      int pos = 0;
-      int nbSorted = 0;
-      int lowerIdx = 0;
-      int upperIdx = 0;
-      int lo = 0;
-      int hi = 0;
-      int mid = 0;
+      double newValue;
+      double oldValue;
+      double result;
+      double lower;
+      double upper;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int j;
+      int pos;
+      int nbSorted;
+      int lowerIdx;
+      int upperIdx;
+      int lo;
+      int hi;
+      int mid;
       double[] ring;
       int ring_Idx = 0;
-      int maxIdx_ring = (30)-1;
+      int maxIdx_ring;
       double[] sorted;
-      int sorted_Idx = 0;
-      int maxIdx_sorted = (30)-1;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -390,8 +382,6 @@ public partial class Core
       ring_Idx = 0;
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       sorted = new double[optInTimePeriod];
-      maxIdx_sorted = (optInTimePeriod)-1;
-      sorted_Idx = 0;
       sorted[lookbackTotal] = 0.0;
       lowerIdx = (optInTimePeriod - 1) / 2;
       upperIdx = optInTimePeriod / 2;
@@ -736,9 +726,7 @@ public partial class Core
       internal int maxIdx_ring;
       internal int sorted_Idx;
       internal int maxIdx_sorted;
-      internal int cbSize_ring;
       internal double[] cb_ring = [];
-      internal int cbSize_sorted;
       internal double[] cb_sorted = [];
       internal double cur_outReal;
       internal int outRangeBegIdx;
@@ -790,10 +778,8 @@ public partial class Core
          this.maxIdx_ring = other.maxIdx_ring;
          this.sorted_Idx = other.sorted_Idx;
          this.maxIdx_sorted = other.maxIdx_sorted;
-         this.cbSize_ring = other.cbSize_ring;
          this.cb_ring = new double[other.cb_ring.Length];
          Array.Copy( other.cb_ring, this.cb_ring, other.cb_ring.Length );
-         this.cbSize_sorted = other.cbSize_sorted;
          this.cb_sorted = new double[other.cb_sorted.Length];
          Array.Copy( other.cb_sorted, this.cb_sorted, other.cb_sorted.Length );
          this.cur_outReal = other.cur_outReal;
@@ -845,15 +831,15 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("MEDIAN", "peek", nameof(inReal));
          MedianStream sp = this;
-         double newValue = 0.0;
-         double result = 0.0;
-         double lower = 0.0;
-         double upper = 0.0;
-         int pos = 0;
-         int lo = 0;
-         int hi = 0;
-         int mid = 0;
-         double cur_outReal = 0.0;
+         double newValue;
+         double result;
+         double lower;
+         double upper;
+         int pos;
+         int lo;
+         int hi;
+         int mid;
+         double cur_outReal;
          newValue = inReal;
          /* pos counts the retained values <= newValue, so the full window is
           * sorted[0..pos-1], newValue, sorted[pos..].
@@ -921,16 +907,16 @@ public partial class Core
 
    private void MedianStepImpl( MedianStream sp, double inReal )
    {
-      double newValue = 0.0;
-      double oldValue = 0.0;
-      double result = 0.0;
-      double lower = 0.0;
-      double upper = 0.0;
-      int j = 0;
-      int pos = 0;
-      int lo = 0;
-      int hi = 0;
-      int mid = 0;
+      double newValue;
+      double oldValue;
+      double result;
+      double lower;
+      double upper;
+      int j;
+      int pos;
+      int lo;
+      int hi;
+      int mid;
       newValue = inReal;
       /* pos counts the retained values <= newValue, so the full window is
        * sorted[0..pos-1], newValue, sorted[pos..].
@@ -1033,23 +1019,23 @@ public partial class Core
       double result = 0;
       double lower = 0;
       double upper = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
+      int lookbackTotal;
+      int outIdx;
+      int i;
       int j = 0;
       int pos = 0;
-      int nbSorted = 0;
-      int lowerIdx = 0;
-      int upperIdx = 0;
+      int nbSorted;
+      int lowerIdx;
+      int upperIdx;
       int lo = 0;
       int hi = 0;
       int mid = 0;
       double[] ring = [];
       int ring_Idx = 0;
-      int maxIdx_ring = (30)-1;
+      int maxIdx_ring = 0;
       double[] sorted = [];
       int sorted_Idx = 0;
-      int maxIdx_sorted = (30)-1;
+      int maxIdx_sorted = 0;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -1247,9 +1233,7 @@ public partial class Core
       sp.maxIdx_ring = maxIdx_ring;
       sp.sorted_Idx = sorted_Idx;
       sp.maxIdx_sorted = maxIdx_sorted;
-      sp.cbSize_ring = capCb_ring;
       sp.cb_ring = ring;
-      sp.cbSize_sorted = capCb_sorted;
       sp.cb_sorted = sorted;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
       return RetCode.Success;

@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -134,21 +132,21 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double sumFast = 0;
-      double sumSlow = 0;
-      double sumSignal = 0;
-      double medianPrice = 0;
-      double osc = 0;
-      double tempReal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingFastIdx = 0;
-      int trailingSlowIdx = 0;
-      int oscStartIdx = 0;
-      int lookbackTotal = 0;
+      double sumFast;
+      double sumSlow;
+      double sumSignal;
+      double medianPrice;
+      double osc;
+      double tempReal;
+      int i;
+      int outIdx;
+      int trailingFastIdx;
+      int trailingSlowIdx;
+      int oscStartIdx;
+      int lookbackTotal;
       double[] oscBuffer;
       int oscBuffer_Idx = 0;
-      int maxIdx_oscBuffer = (32)-1;
+      int maxIdx_oscBuffer;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -327,21 +325,21 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double sumFast = 0;
-      double sumSlow = 0;
-      double sumSignal = 0;
-      double medianPrice = 0;
-      double osc = 0;
-      double tempReal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingFastIdx = 0;
-      int trailingSlowIdx = 0;
-      int oscStartIdx = 0;
-      int lookbackTotal = 0;
+      double sumFast;
+      double sumSlow;
+      double sumSignal;
+      double medianPrice;
+      double osc;
+      double tempReal;
+      int i;
+      int outIdx;
+      int trailingFastIdx;
+      int trailingSlowIdx;
+      int oscStartIdx;
+      int lookbackTotal;
       double[] oscBuffer;
       int oscBuffer_Idx = 0;
-      int maxIdx_oscBuffer = (32)-1;
+      int maxIdx_oscBuffer;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -680,7 +678,6 @@ public partial class Core
       internal int ringPos_trailingSlowIdx;
       internal int ringCap_trailingSlowIdx;
       internal double[] ring_trailingSlowIdx_derived = [];
-      internal int cbSize_oscBuffer;
       internal double[] cb_oscBuffer = [];
       internal double cur_outReal;
       internal int outRangeBegIdx;
@@ -740,7 +737,6 @@ public partial class Core
          this.ringCap_trailingSlowIdx = other.ringCap_trailingSlowIdx;
          this.ring_trailingSlowIdx_derived = new double[other.ring_trailingSlowIdx_derived.Length];
          Array.Copy( other.ring_trailingSlowIdx_derived, this.ring_trailingSlowIdx_derived, other.ring_trailingSlowIdx_derived.Length );
-         this.cbSize_oscBuffer = other.cbSize_oscBuffer;
          this.cb_oscBuffer = new double[other.cb_oscBuffer.Length];
          Array.Copy( other.cb_oscBuffer, this.cb_oscBuffer, other.cb_oscBuffer.Length );
          this.cur_outReal = other.cur_outReal;
@@ -794,16 +790,16 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("AC", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
          AcStream sp = this;
-         double medianPrice = 0.0;
-         double osc = 0.0;
-         double tempReal = 0.0;
-         double cur_outReal = 0.0;
+         double medianPrice;
+         double osc;
+         double tempReal;
+         double cur_outReal;
          int oscBuffer_Idx = sp.oscBuffer_Idx;
          double sumFast = sp.sumFast;
          double sumSignal = sp.sumSignal;
          double sumSlow = sp.sumSlow;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         int pkSlot0;
+         double pkVal0;
          medianPrice = (inHigh + inLow) / 2.0;
          sumFast += medianPrice;
          sumSlow += medianPrice;
@@ -858,13 +854,13 @@ public partial class Core
 
    private void AcStepImpl( AcStream sp, double inHigh, double inLow )
    {
-      double medianPrice = 0.0;
-      double osc = 0.0;
-      double tempReal = 0.0;
-      int ringPosL_trailingFastIdx = 0;
-      int ringPosL_trailingSlowIdx = 0;
-      int ringCapL_trailingFastIdx = 0;
-      int ringCapL_trailingSlowIdx = 0;
+      double medianPrice;
+      double osc;
+      double tempReal;
+      int ringPosL_trailingFastIdx;
+      int ringPosL_trailingSlowIdx;
+      int ringCapL_trailingFastIdx;
+      int ringCapL_trailingSlowIdx;
       medianPrice = (inHigh + inLow) / 2.0;
       sp.sumFast += medianPrice;
       sp.sumSlow += medianPrice;
@@ -918,21 +914,21 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double sumFast = 0;
-      double sumSlow = 0;
-      double sumSignal = 0;
+      double sumFast;
+      double sumSlow;
+      double sumSignal;
       double medianPrice = 0;
       double osc = 0;
       double tempReal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingFastIdx = 0;
-      int trailingSlowIdx = 0;
-      int oscStartIdx = 0;
-      int lookbackTotal = 0;
+      int i;
+      int outIdx;
+      int trailingFastIdx;
+      int trailingSlowIdx;
+      int oscStartIdx;
+      int lookbackTotal;
       double[] oscBuffer = [];
       int oscBuffer_Idx = 0;
-      int maxIdx_oscBuffer = (32)-1;
+      int maxIdx_oscBuffer = 0;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -1137,7 +1133,6 @@ public partial class Core
       sp.ringPos_trailingSlowIdx = 0;
       sp.ringCap_trailingSlowIdx = cap_trailingSlowIdx;
       sp.ring_trailingSlowIdx_derived = capRing_trailingSlowIdx_derived;
-      sp.cbSize_oscBuffer = capCb_oscBuffer;
       sp.cb_oscBuffer = oscBuffer;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
       return RetCode.Success;

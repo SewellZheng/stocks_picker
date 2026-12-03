@@ -54,7 +54,6 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  090426 MF,CC  First version (issue #365).
- *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
  */
 
 TA_LIB_API int TA_KDJ_Lookback( int optInFastK_Period, int optInSlowK_Period, TA_MAType optInSlowK_MAType, int optInSlowD_Period, TA_MAType optInSlowD_MAType )
@@ -65,7 +64,7 @@ TA_LIB_API int TA_KDJ_Lookback( int optInFastK_Period, int optInSlowK_Period, TA
       return -1;
    if( (int)optInSlowK_Period == TA_INTEGER_DEFAULT )
       optInSlowK_Period = 3;
-   else if( (int)optInSlowK_Period < 1 || (int)optInSlowK_Period > 100000 )
+   else if( (int)optInSlowK_Period < 1 || (int)optInSlowK_Period > 10000 )
       return -1;
    if( (int)optInSlowK_MAType == TA_INTEGER_DEFAULT || optInSlowK_MAType == TA_MAType_DEFAULT )
       optInSlowK_MAType = 13;
@@ -73,7 +72,7 @@ TA_LIB_API int TA_KDJ_Lookback( int optInFastK_Period, int optInSlowK_Period, TA
       return -1;
    if( (int)optInSlowD_Period == TA_INTEGER_DEFAULT )
       optInSlowD_Period = 3;
-   else if( (int)optInSlowD_Period < 1 || (int)optInSlowD_Period > 100000 )
+   else if( (int)optInSlowD_Period < 1 || (int)optInSlowD_Period > 10000 )
       return -1;
    if( (int)optInSlowD_MAType == TA_INTEGER_DEFAULT || optInSlowD_MAType == TA_MAType_DEFAULT )
       optInSlowD_MAType = 13;
@@ -122,7 +121,7 @@ TA_LIB_API TA_RetCode TA_KDJ( int    startIdx,
       return TA_BAD_PARAM;
    if( (int)optInSlowK_Period == TA_INTEGER_DEFAULT )
       optInSlowK_Period = 3;
-   else if( (int)optInSlowK_Period < 1 || (int)optInSlowK_Period > 100000 )
+   else if( (int)optInSlowK_Period < 1 || (int)optInSlowK_Period > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInSlowK_MAType == TA_INTEGER_DEFAULT || optInSlowK_MAType == TA_MAType_DEFAULT )
       optInSlowK_MAType = 13;
@@ -130,7 +129,7 @@ TA_LIB_API TA_RetCode TA_KDJ( int    startIdx,
       return TA_BAD_PARAM;
    if( (int)optInSlowD_Period == TA_INTEGER_DEFAULT )
       optInSlowD_Period = 3;
-   else if( (int)optInSlowD_Period < 1 || (int)optInSlowD_Period > 100000 )
+   else if( (int)optInSlowD_Period < 1 || (int)optInSlowD_Period > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInSlowD_MAType == TA_INTEGER_DEFAULT || optInSlowD_MAType == TA_MAType_DEFAULT )
       optInSlowD_MAType = 13;
@@ -154,10 +153,6 @@ TA_LIB_API TA_RetCode TA_KDJ( int    startIdx,
       return TA_BAD_PARAM;
 
    lookbackTotal = TA_KDJ_Lookback(optInFastK_Period,optInSlowK_Period,optInSlowK_MAType,optInSlowD_Period,optInSlowD_MAType);
-   if( lookbackTotal < 0 )
-   {
-      return TA_BAD_PARAM;
-   }
    /* Nothing to produce: the range ends before the lookback. Answering here
     * keeps the sub-call out of the phantom-I/O sweep's zero-length range, where
     * its own argument check would reject before any array is touched.
@@ -169,7 +164,7 @@ TA_LIB_API TA_RetCode TA_KDJ( int    startIdx,
       return TA_SUCCESS;
    }
    retCode = TA_STOCH(startIdx,endIdx,inHigh,inLow,inClose,optInFastK_Period,optInSlowK_Period,optInSlowK_MAType,optInSlowD_Period,optInSlowD_MAType,outBegIdx,outNBElement,outK,outD);
-   if( retCode != TA_SUCCESS || (int)*outNBElement == 0 )
+   if( retCode != TA_SUCCESS || *outNBElement == 0 )
    {
       *outBegIdx= 0;
       *outNBElement= 0;
@@ -178,7 +173,7 @@ TA_LIB_API TA_RetCode TA_KDJ( int    startIdx,
    /* Keep this one Sub expression: spelling it as an Add of a negated term
     * would arm the multiply-add fusion and move the last bits of J.
     */
-   for( i = 0; i < (int)*outNBElement; i += 1 )
+   for( i = 0; i < *outNBElement; i += 1 )
    {
       outJ[i] = 3.0 * outK[i] - 2.0 * outD[i];
    }
@@ -216,7 +211,7 @@ TA_RetCode TA_S_KDJ( int    startIdx,
       return TA_BAD_PARAM;
    if( (int)optInSlowK_Period == TA_INTEGER_DEFAULT )
       optInSlowK_Period = 3;
-   else if( (int)optInSlowK_Period < 1 || (int)optInSlowK_Period > 100000 )
+   else if( (int)optInSlowK_Period < 1 || (int)optInSlowK_Period > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInSlowK_MAType == TA_INTEGER_DEFAULT || optInSlowK_MAType == TA_MAType_DEFAULT )
       optInSlowK_MAType = 13;
@@ -224,7 +219,7 @@ TA_RetCode TA_S_KDJ( int    startIdx,
       return TA_BAD_PARAM;
    if( (int)optInSlowD_Period == TA_INTEGER_DEFAULT )
       optInSlowD_Period = 3;
-   else if( (int)optInSlowD_Period < 1 || (int)optInSlowD_Period > 100000 )
+   else if( (int)optInSlowD_Period < 1 || (int)optInSlowD_Period > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInSlowD_MAType == TA_INTEGER_DEFAULT || optInSlowD_MAType == TA_MAType_DEFAULT )
       optInSlowD_MAType = 13;
@@ -248,10 +243,6 @@ TA_RetCode TA_S_KDJ( int    startIdx,
       return TA_BAD_PARAM;
 
    lookbackTotal = TA_KDJ_Lookback(optInFastK_Period,optInSlowK_Period,optInSlowK_MAType,optInSlowD_Period,optInSlowD_MAType);
-   if( lookbackTotal < 0 )
-   {
-      return TA_BAD_PARAM;
-   }
    if( lookbackTotal > endIdx )
    {
       *outBegIdx= 0;
@@ -259,13 +250,13 @@ TA_RetCode TA_S_KDJ( int    startIdx,
       return TA_SUCCESS;
    }
    retCode = TA_S_STOCH(startIdx,endIdx,inHigh,inLow,inClose,optInFastK_Period,optInSlowK_Period,optInSlowK_MAType,optInSlowD_Period,optInSlowD_MAType,outBegIdx,outNBElement,outK,outD);
-   if( retCode != TA_SUCCESS || (int)*outNBElement == 0 )
+   if( retCode != TA_SUCCESS || *outNBElement == 0 )
    {
       *outBegIdx= 0;
       *outNBElement= 0;
       return retCode;
    }
-   for( i = 0; i < (int)*outNBElement; i += 1 )
+   for( i = 0; i < *outNBElement; i += 1 )
    {
       outJ[i] = 3.0 * outK[i] - 2.0 * outD[i];
    }
@@ -352,11 +343,6 @@ static TA_OPEN_INLINE TA_RetCode TA_KDJ_OpenBody( struct TA_KDJ_Stream **stream,
       int i;
       int lookbackTotal;
       lookbackTotal = TA_KDJ_Lookback(optInFastK_Period,optInSlowK_Period,optInSlowK_MAType,optInSlowD_Period,optInSlowD_MAType);
-      if( lookbackTotal < 0 )
-      {
-         TA_STOCH_Close( sub0 ); if( !outStride ) TA_Free( sc_outK ); if( !outStride ) TA_Free( sc_outD ); if( !outStride ) TA_Free( sc_outJ );
-         return TA_BAD_PARAM;
-      }
       /* Nothing to produce: the range ends before the lookback. Answering here
        * keeps the sub-call out of the phantom-I/O sweep's zero-length range, where
        * its own argument check would reject before any array is touched.
@@ -380,7 +366,7 @@ static TA_OPEN_INLINE TA_RetCode TA_KDJ_OpenBody( struct TA_KDJ_Stream **stream,
          }
       }
       retCode = subRc;
-      if( retCode != TA_SUCCESS || (int)dummyNBElement == 0 )
+      if( retCode != TA_SUCCESS || dummyNBElement == 0 )
       {
          dummyBegIdx = 0;
          dummyNBElement = 0;
@@ -390,7 +376,7 @@ static TA_OPEN_INLINE TA_RetCode TA_KDJ_OpenBody( struct TA_KDJ_Stream **stream,
       /* Keep this one Sub expression: spelling it as an Add of a negated term
        * would arm the multiply-add fusion and move the last bits of J.
        */
-      for( i = 0; i < (int)dummyNBElement; i += 1 )
+      for( i = 0; i < dummyNBElement; i += 1 )
       {
          sc_outJ[i] = 3.0 * sc_outK[i] - 2.0 * sc_outD[i];
       }
@@ -456,7 +442,7 @@ static TA_RetCode TA_KDJ_OpenImpl( struct TA_KDJ_Stream **stream, const double i
       return TA_BAD_PARAM;
    if( (int)optInSlowK_Period == TA_INTEGER_DEFAULT )
       optInSlowK_Period = 3;
-   else if( (int)optInSlowK_Period < 1 || (int)optInSlowK_Period > 100000 )
+   else if( (int)optInSlowK_Period < 1 || (int)optInSlowK_Period > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInSlowK_MAType == TA_INTEGER_DEFAULT || optInSlowK_MAType == TA_MAType_DEFAULT )
       optInSlowK_MAType = 13;
@@ -464,7 +450,7 @@ static TA_RetCode TA_KDJ_OpenImpl( struct TA_KDJ_Stream **stream, const double i
       return TA_BAD_PARAM;
    if( (int)optInSlowD_Period == TA_INTEGER_DEFAULT )
       optInSlowD_Period = 3;
-   else if( (int)optInSlowD_Period < 1 || (int)optInSlowD_Period > 100000 )
+   else if( (int)optInSlowD_Period < 1 || (int)optInSlowD_Period > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInSlowD_MAType == TA_INTEGER_DEFAULT || optInSlowD_MAType == TA_MAType_DEFAULT )
       optInSlowD_MAType = 13;

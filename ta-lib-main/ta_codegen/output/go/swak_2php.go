@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) swak2phpLookback(optInTimePeriod int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 20
@@ -309,10 +313,6 @@ func (sp *SWAK_2PHPStream) Peek(inReal float64) (float64, error) {
 	y2 := sp.y2
 	x0 = inReal
 	y = math.FMA(sp.a1, y1, math.FMA(sp.a2, y2, float64(sp.c0*(x0-float64(2.0*x1)+x2))))
-	x2 = x1
-	x1 = x0
-	y2 = y1
-	y1 = y
 	cur_outReal = y
 	return cur_outReal, nil
 }

@@ -885,7 +885,6 @@ export class CgStream {
     let j = 0;
     let k = 0;
     let fits = 0;
-    let maxAt = 0;
     let failAt = 0;
     let fit2Mid = 0;
     let fit2Lo = 0;
@@ -923,6 +922,11 @@ export class CgStream {
     let ylim = sp.ylim;
     let pkSlot0 = -1;
     let pkVal0 = 0;
+    let pkIdx0 = 0;
+    let pkIdx1 = 0;
+    let pkIdx2 = 0;
+    let pkIdx3 = 0;
+    let pkIdx4 = 0;
     pkSlot0 = sp.winPos_j;
     pkVal0 = inReal;
     /* Between bars the sums hold the window less its oldest value. */
@@ -973,7 +977,8 @@ export class CgStream {
       num = 0.0;
       den = 0.0;
       for (j = sp.lookbackTotal; j >= 0; j -= 1) {
-        den += (((sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j) !== pkSlot0) ? sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j] : pkVal0;
+        pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
+        den += (pkIdx0 !== pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0;
         num += den;
       }
     } else if (fits === 0) {
@@ -981,13 +986,12 @@ export class CgStream {
        * window alone.
        */
       maxAbs = 0.0;
-      maxAt = 0;
       k = 0;
       for (j = sp.lookbackTotal; j >= 0; j -= 1) {
-        x = Math.abs((((sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j) !== pkSlot0) ? sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j] : pkVal0);
+        pkIdx1 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
+        x = Math.abs((pkIdx1 !== pkSlot0) ? sp.win_j_inReal[pkIdx1] : pkVal0);
         if (x >= maxAbs) {
           maxAbs = x;
-          maxAt = k;
         }
         k += 1;
       }
@@ -1040,7 +1044,8 @@ export class CgStream {
       den = 0.0;
       k = 0;
       for (j = sp.lookbackTotal; j >= 0; j -= 1) {
-        x = (((sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j) !== pkSlot0) ? sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j] : pkVal0;
+        pkIdx2 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
+        x = (pkIdx2 !== pkSlot0) ? sp.win_j_inReal[pkIdx2] : pkVal0;
         den += x;
         num += den;
         y = Math.abs(x * scale2Mid);
@@ -1063,16 +1068,10 @@ export class CgStream {
       }
       limbs = 0;
       if (failAt >= 0) {
-        if (failAt < maxAt) {
-          stickyBars = failAt;
-        } else {
-          stickyBars = maxAt;
-        }
       } else {
         if (fit2Mid === 1 || fit2Lo === 1) {
           limbs = 2;
           width = sp.width2;
-          ylim = sp.ylim2;
           if (fit2Mid === 1) {
             scale = scale2Mid;
           } else {
@@ -1081,7 +1080,6 @@ export class CgStream {
         } else {
           limbs = 3;
           width = sp.width3;
-          ylim = sp.ylim3;
           if (fit3Mid === 1) {
             scale = scale3Mid;
           } else {
@@ -1099,7 +1097,8 @@ export class CgStream {
         numC = 0.0;
         if (limbs === 2) {
           for (j = sp.lookbackTotal; j >= 0; j -= 1) {
-            y = ((((sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j) !== pkSlot0) ? sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j] : pkVal0) * scale;
+            pkIdx3 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
+            y = ((pkIdx3 !== pkSlot0) ? sp.win_j_inReal[pkIdx3] : pkVal0) * scale;
             t = y * invWidth;
             a = t + 6755399441055744.0 - 6755399441055744.0;
             t = a * width;
@@ -1111,7 +1110,8 @@ export class CgStream {
           }
         } else {
           for (j = sp.lookbackTotal; j >= 0; j -= 1) {
-            y = ((((sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j) !== pkSlot0) ? sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j] : pkVal0) * scale;
+            pkIdx4 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
+            y = ((pkIdx4 !== pkSlot0) ? sp.win_j_inReal[pkIdx4] : pkVal0) * scale;
             t = y * invWidthSq;
             a = t + 6755399441055744.0 - 6755399441055744.0;
             t = a * widthSq;

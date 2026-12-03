@@ -66,11 +66,11 @@ TA_LIB_API int TA_PVO_Lookback( int optInFastPeriod, int optInSlowPeriod, TA_MAT
 {
    if( (int)optInFastPeriod == TA_INTEGER_DEFAULT )
       optInFastPeriod = 12;
-   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 100000 )
+   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 10000 )
       return -1;
    if( (int)optInSlowPeriod == TA_INTEGER_DEFAULT )
       optInSlowPeriod = 26;
-   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 100000 )
+   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 10000 )
       return -1;
    if( (int)optInMAType == TA_INTEGER_DEFAULT || optInMAType == TA_MAType_DEFAULT )
       optInMAType = 1;
@@ -119,11 +119,11 @@ TA_LIB_API TA_RetCode TA_PVO( int    startIdx,
 
    if( (int)optInFastPeriod == TA_INTEGER_DEFAULT )
       optInFastPeriod = 12;
-   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 100000 )
+   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInSlowPeriod == TA_INTEGER_DEFAULT )
       optInSlowPeriod = 26;
-   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 100000 )
+   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInMAType == TA_INTEGER_DEFAULT || optInMAType == TA_MAType_DEFAULT )
       optInMAType = 1;
@@ -444,7 +444,7 @@ TA_LIB_API TA_RetCode TA_PVO( int    startIdx,
    }
    if( windowed != 0 )
    {
-      for( i = 0; i < (int)*outNBElement; i += 1 )
+      for( i = 0; i < *outNBElement; i += 1 )
       {
          zeroRun = (fabs(inVolume[*outBegIdx + i]) <= 0.0) ? zeroRun + 1 : 0;
          tempReal = outReal[i];
@@ -463,7 +463,7 @@ TA_LIB_API TA_RetCode TA_PVO( int    startIdx,
    } else 
    {
       /* Calculate ((fast MA)-(slow MA))/(slow MA) in the output. */
-      for( i = 0; i < (int)*outNBElement; i += 1 )
+      for( i = 0; i < *outNBElement; i += 1 )
       {
          tempReal = outReal[i];
          if( !TA_IS_ZERO(tempReal) )
@@ -509,11 +509,11 @@ TA_RetCode TA_S_PVO( int    startIdx,
 
    if( (int)optInFastPeriod == TA_INTEGER_DEFAULT )
       optInFastPeriod = 12;
-   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 100000 )
+   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInSlowPeriod == TA_INTEGER_DEFAULT )
       optInSlowPeriod = 26;
-   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 100000 )
+   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInMAType == TA_INTEGER_DEFAULT || optInMAType == TA_MAType_DEFAULT )
       optInMAType = 1;
@@ -757,7 +757,7 @@ TA_RetCode TA_S_PVO( int    startIdx,
    }
    if( windowed != 0 )
    {
-      for( i = 0; i < (int)*outNBElement; i += 1 )
+      for( i = 0; i < *outNBElement; i += 1 )
       {
          zeroRun = (fabs((double)inVolume[*outBegIdx + i]) <= 0.0) ? zeroRun + 1 : 0;
          tempReal = outReal[i];
@@ -775,7 +775,7 @@ TA_RetCode TA_S_PVO( int    startIdx,
       }
    } else 
    {
-      for( i = 0; i < (int)*outNBElement; i += 1 )
+      for( i = 0; i < *outNBElement; i += 1 )
       {
          tempReal = outReal[i];
          if( !TA_IS_ZERO(tempReal) )
@@ -997,7 +997,7 @@ static TA_OPEN_INLINE TA_RetCode TA_PVO_OpenBody( struct TA_PVO_Stream **stream,
       }
       if( windowed != 0 )
       {
-         for( i = 0; i < (int)dummyNBElement; i += 1 )
+         for( i = 0; i < dummyNBElement; i += 1 )
          {
             zeroRun = (fabs(inVolume[dummyBegIdx + i]) <= 0.0) ? zeroRun + 1 : 0;
             tempReal = sc_outReal[i];
@@ -1016,7 +1016,7 @@ static TA_OPEN_INLINE TA_RetCode TA_PVO_OpenBody( struct TA_PVO_Stream **stream,
       } else 
       {
          /* Calculate ((fast MA)-(slow MA))/(slow MA) in the output. */
-         for( i = 0; i < (int)dummyNBElement; i += 1 )
+         for( i = 0; i < dummyNBElement; i += 1 )
          {
             tempReal = sc_outReal[i];
             if( !TA_IS_ZERO(tempReal) )
@@ -1079,11 +1079,11 @@ static TA_RetCode TA_PVO_OpenImpl( struct TA_PVO_Stream **stream, const double i
    if( !inVolume || !outReal ) return TA_BAD_PARAM;
    if( (int)optInFastPeriod == TA_INTEGER_DEFAULT )
       optInFastPeriod = 12;
-   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 100000 )
+   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInSlowPeriod == TA_INTEGER_DEFAULT )
       optInSlowPeriod = 26;
-   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 100000 )
+   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInMAType == TA_INTEGER_DEFAULT || optInMAType == TA_MAType_DEFAULT )
       optInMAType = 1;

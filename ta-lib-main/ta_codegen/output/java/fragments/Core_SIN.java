@@ -49,8 +49,8 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int outIdx = 0;
-      int i = 0;
+      int outIdx;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -71,8 +71,8 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int outIdx = 0;
-      int i = 0;
+      int outIdx;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -298,7 +298,7 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SIN peek", "inReal");
          SinStream sp = this;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          cur_outReal = Math.sin(inReal);
          return cur_outReal;
       }
@@ -335,8 +335,8 @@
    }
    private RetCode sinOpenImpl( SinStream sp, double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int outIdx = 0;
-      int i = 0;
+      int outIdx;
+      int i;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -421,7 +421,7 @@
       requireHistory("SIN openAndFill", inReal.length);
       int guardOutLen = openFillCount("SIN openAndFill", inReal.length, sinLookback());
       requireLength("SIN openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("SIN openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

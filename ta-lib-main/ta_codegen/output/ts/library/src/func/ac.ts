@@ -126,7 +126,7 @@ export function acImpl(
   let lookbackTotal = 0;
   let oscBuffer!: Float64Array;
   let oscBuffer_Idx = 0;
-  let maxIdx_oscBuffer = (32) - 1;
+  let maxIdx_oscBuffer = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -575,8 +575,6 @@ export class AcStream {
   /** @internal */
   ring_trailingSlowIdx_derived: Float64Array = new Float64Array(1);
   /** @internal */
-  cbSize_oscBuffer: number = 0;
-  /** @internal */
   cb_oscBuffer: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
@@ -727,7 +725,6 @@ export class AcStream {
     c.ringPos_trailingSlowIdx = this.ringPos_trailingSlowIdx;
     c.ringCap_trailingSlowIdx = this.ringCap_trailingSlowIdx;
     c.ring_trailingSlowIdx_derived = this.ring_trailingSlowIdx_derived.slice();
-    c.cbSize_oscBuffer = this.cbSize_oscBuffer;
     c.cb_oscBuffer = this.cb_oscBuffer.slice();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -817,7 +814,7 @@ function acOpenImpl(
   let lookbackTotal = 0;
   let oscBuffer!: Float64Array;
   let oscBuffer_Idx = 0;
-  let maxIdx_oscBuffer = (32) - 1;
+  let maxIdx_oscBuffer = 0;
   const historyLen = inHigh.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -1027,7 +1024,6 @@ function acOpenImpl(
   sp.ringPos_trailingSlowIdx = 0;
   sp.ringCap_trailingSlowIdx = cap_trailingSlowIdx;
   sp.ring_trailingSlowIdx_derived = capRing_trailingSlowIdx_derived;
-  sp.cbSize_oscBuffer = capCb_oscBuffer;
   sp.cb_oscBuffer = oscBuffer;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;

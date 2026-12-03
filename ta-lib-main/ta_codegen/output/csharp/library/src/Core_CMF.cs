@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -115,23 +113,23 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double sumMFV = 0;
-      double sumVol = 0;
-      double high = 0;
-      double low = 0;
-      double close = 0;
-      double tmp = 0;
-      double mfv = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int today = 0;
-      int nullRun = 0;
-      int liveVol = 0;
+      double sumMFV;
+      double sumVol;
+      double high;
+      double low;
+      double close;
+      double tmp;
+      double mfv;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int today;
+      int nullRun;
+      int liveVol;
       double[] mfv_flow;
       double[] mfv_volume;
       int mfv_Idx = 0;
-      int maxIdx_mfv = (50)-1;
+      int maxIdx_mfv;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -272,23 +270,23 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double sumMFV = 0;
-      double sumVol = 0;
-      double high = 0;
-      double low = 0;
-      double close = 0;
-      double tmp = 0;
-      double mfv = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int today = 0;
-      int nullRun = 0;
-      int liveVol = 0;
+      double sumMFV;
+      double sumVol;
+      double high;
+      double low;
+      double close;
+      double tmp;
+      double mfv;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int today;
+      int nullRun;
+      int liveVol;
       double[] mfv_flow;
       double[] mfv_volume;
       int mfv_Idx = 0;
-      int maxIdx_mfv = (50)-1;
+      int maxIdx_mfv;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -628,7 +626,6 @@ public partial class Core
       internal int nullRun;
       internal int mfv_Idx;
       internal int maxIdx_mfv;
-      internal int cbSize_mfv;
       internal double[] cb_mfv_flow = [];
       internal double[] cb_mfv_volume = [];
       internal double cur_outReal;
@@ -679,7 +676,6 @@ public partial class Core
          this.nullRun = other.nullRun;
          this.mfv_Idx = other.mfv_Idx;
          this.maxIdx_mfv = other.maxIdx_mfv;
-         this.cbSize_mfv = other.cbSize_mfv;
          this.cb_mfv_flow = new double[other.cb_mfv_flow.Length];
          Array.Copy( other.cb_mfv_flow, this.cb_mfv_flow, other.cb_mfv_flow.Length );
          this.cb_mfv_volume = new double[other.cb_mfv_volume.Length];
@@ -739,13 +735,13 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) || !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("CMF", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : !double.IsFinite(inClose) ? nameof(inClose) : nameof(inVolume));
          CmfStream sp = this;
-         double high = 0.0;
-         double low = 0.0;
-         double close = 0.0;
-         double tmp = 0.0;
-         double mfv = 0.0;
-         int liveVol = 0;
-         double cur_outReal = 0.0;
+         double high;
+         double low;
+         double close;
+         double tmp;
+         double mfv;
+         int liveVol;
+         double cur_outReal;
          int nullRun = sp.nullRun;
          double sumMFV = sp.sumMFV;
          double sumVol = sp.sumVol;
@@ -765,9 +761,6 @@ public partial class Core
          liveVol = (Math.Abs(inVolume) <= 0.0) ? 0 : 1;
          nullRun = (nullRun + 1) & (liveVol - 1);
          if( nullRun >= sp.optInTimePeriod ) {
-            nullRun = sp.optInTimePeriod;
-            sumMFV = 0.0;
-            sumVol = 0.0;
             cur_outReal = 0.0;
          } else if( sumVol > 0.0 ) {
             cur_outReal = sumMFV / sumVol;
@@ -796,12 +789,12 @@ public partial class Core
 
    private void CmfStepImpl( CmfStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
-      double high = 0.0;
-      double low = 0.0;
-      double close = 0.0;
-      double tmp = 0.0;
-      double mfv = 0.0;
-      int liveVol = 0;
+      double high;
+      double low;
+      double close;
+      double tmp;
+      double mfv;
+      int liveVol;
       sp.sumMFV -= sp.cb_mfv_flow[sp.mfv_Idx];
       sp.sumVol -= sp.cb_mfv_volume[sp.mfv_Idx];
       high = inHigh;
@@ -839,23 +832,23 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double sumMFV = 0;
-      double sumVol = 0;
+      double sumMFV;
+      double sumVol;
       double high = 0;
       double low = 0;
       double close = 0;
       double tmp = 0;
       double mfv = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int today = 0;
-      int nullRun = 0;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int today;
+      int nullRun;
       int liveVol = 0;
       double[] mfv_flow = [];
       double[] mfv_volume = [];
       int mfv_Idx = 0;
-      int maxIdx_mfv = (50)-1;
+      int maxIdx_mfv = 0;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -996,7 +989,6 @@ public partial class Core
       sp.nullRun = nullRun;
       sp.mfv_Idx = mfv_Idx;
       sp.maxIdx_mfv = maxIdx_mfv;
-      sp.cbSize_mfv = capCb_mfv;
       sp.cb_mfv_flow = mfv_flow;
       sp.cb_mfv_volume = mfv_volume;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];

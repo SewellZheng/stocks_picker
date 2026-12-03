@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -111,9 +109,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookback = 0;
+      int today;
+      int outIdx;
+      int lookback;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -173,9 +171,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookback = 0;
+      int today;
+      int outIdx;
+      int lookback;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -500,23 +498,27 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("AVGDEV", "peek", nameof(inReal));
          AvgdevStream sp = this;
-         double todaySum = 0.0;
-         double todayMean = 0.0;
-         double todayDev = 0.0;
-         int i = 0;
-         double cur_outReal = 0.0;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         double todaySum;
+         double todayMean;
+         double todayDev;
+         int i;
+         double cur_outReal;
+         int pkSlot0;
+         double pkVal0;
+         int pkIdx0;
+         int pkIdx1;
          pkSlot0 = sp.winPos_i;
          pkVal0 = inReal;
          todaySum = 0.0;
          for( i = 0; i < sp.optInTimePeriod; i += 1 ) {
-            todaySum += (((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) != pkSlot0) ? sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal0;
+            pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+            todaySum += (pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
          }
          todayMean = todaySum / sp.optInTimePeriod;
          todayDev = 0.0;
          for( i = 0; i < sp.optInTimePeriod; i += 1 ) {
-            todayDev += Math.Abs(((((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) != pkSlot0) ? sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal0) - todayMean);
+            pkIdx1 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+            todayDev += Math.Abs(((pkIdx1 != pkSlot0) ? sp.win_i_inReal[pkIdx1] : pkVal0) - todayMean);
          }
          cur_outReal = todayDev / sp.optInTimePeriod;
          return cur_outReal;
@@ -541,10 +543,10 @@ public partial class Core
 
    private void AvgdevStepImpl( AvgdevStream sp, double inReal )
    {
-      double todaySum = 0.0;
-      double todayMean = 0.0;
-      double todayDev = 0.0;
-      int i = 0;
+      double todaySum;
+      double todayMean;
+      double todayDev;
+      int i;
       sp.win_i_inReal[sp.winPos_i] = inReal;
       todaySum = 0.0;
       for( i = 0; i < sp.optInTimePeriod; i += 1 ) {
@@ -566,9 +568,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookback = 0;
+      int today;
+      int outIdx;
+      int lookback;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -127,26 +125,26 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double o = 0;
-      double h = 0;
-      double l = 0;
-      double c = 0;
-      double p1 = 0;
-      double p2 = 0;
-      double term = 0;
-      double periodTotal = 0;
-      double windowTotal = 0;
-      double windowMagnitude = 0;
-      double peakTotal = 0;
-      double sqrtA = 0;
-      int i = 0;
-      int j = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int barsSinceRebuild = 0;
+      double o;
+      double h;
+      double l;
+      double c;
+      double p1;
+      double p2;
+      double term;
+      double periodTotal;
+      double windowTotal;
+      double windowMagnitude;
+      double peakTotal;
+      double sqrtA;
+      int i;
+      int j;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int barsSinceRebuild;
       double[] termRing;
       int termRing_Idx = 0;
-      int maxIdx_termRing = (32)-1;
+      int maxIdx_termRing;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -309,26 +307,26 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double o = 0;
-      double h = 0;
-      double l = 0;
-      double c = 0;
-      double p1 = 0;
-      double p2 = 0;
-      double term = 0;
-      double periodTotal = 0;
-      double windowTotal = 0;
-      double windowMagnitude = 0;
-      double peakTotal = 0;
-      double sqrtA = 0;
-      int i = 0;
-      int j = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int barsSinceRebuild = 0;
+      double o;
+      double h;
+      double l;
+      double c;
+      double p1;
+      double p2;
+      double term;
+      double periodTotal;
+      double windowTotal;
+      double windowMagnitude;
+      double peakTotal;
+      double sqrtA;
+      int i;
+      int j;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int barsSinceRebuild;
       double[] termRing;
       int termRing_Idx = 0;
-      int maxIdx_termRing = (32)-1;
+      int maxIdx_termRing;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -663,7 +661,6 @@ public partial class Core
       internal int barsSinceRebuild;
       internal int termRing_Idx;
       internal int maxIdx_termRing;
-      internal int cbSize_termRing;
       internal double[] cb_termRing = [];
       internal double cur_outReal;
       internal int outRangeBegIdx;
@@ -715,7 +712,6 @@ public partial class Core
          this.barsSinceRebuild = other.barsSinceRebuild;
          this.termRing_Idx = other.termRing_Idx;
          this.maxIdx_termRing = other.maxIdx_termRing;
-         this.cbSize_termRing = other.cbSize_termRing;
          this.cb_termRing = new double[other.cb_termRing.Length];
          Array.Copy( other.cb_termRing, this.cb_termRing, other.cb_termRing.Length );
          this.cur_outReal = other.cur_outReal;
@@ -773,23 +769,23 @@ public partial class Core
       {
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("ROGERSSATCHELL", "peek", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
          RogerssatchellStream sp = this;
-         double o = 0.0;
-         double h = 0.0;
-         double l = 0.0;
-         double c = 0.0;
-         double p1 = 0.0;
-         double p2 = 0.0;
-         double term = 0.0;
-         double windowTotal = 0.0;
-         double windowMagnitude = 0.0;
-         int j = 0;
+         double o;
+         double h;
+         double l;
+         double c;
+         double p1;
+         double p2;
+         double term;
+         double windowTotal;
+         double windowMagnitude;
+         int j;
          int barsSinceRebuild = sp.barsSinceRebuild;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          double peakTotal = sp.peakTotal;
          double periodTotal = sp.periodTotal;
          int termRing_Idx = sp.termRing_Idx;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         int pkSlot0;
+         double pkVal0;
          o = inOpen;
          h = inHigh;
          l = inLow;
@@ -832,7 +828,6 @@ public partial class Core
           */
          barsSinceRebuild -= 1;
          if( windowMagnitude < 0.000001 * peakTotal || barsSinceRebuild <= 0 ) {
-            barsSinceRebuild = 32 * sp.optInTimePeriod;
             windowTotal = 0.0;
             for( j = termRing_Idx; j < sp.optInTimePeriod; j += 1 ) {
                windowTotal += (j != pkSlot0) ? sp.cb_termRing[j] : pkVal0;
@@ -876,16 +871,16 @@ public partial class Core
 
    private void RogerssatchellStepImpl( RogerssatchellStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      double o = 0.0;
-      double h = 0.0;
-      double l = 0.0;
-      double c = 0.0;
-      double p1 = 0.0;
-      double p2 = 0.0;
-      double term = 0.0;
-      double windowTotal = 0.0;
-      double windowMagnitude = 0.0;
-      int j = 0;
+      double o;
+      double h;
+      double l;
+      double c;
+      double p1;
+      double p2;
+      double term;
+      double windowTotal;
+      double windowMagnitude;
+      int j;
       o = inOpen;
       h = inHigh;
       l = inLow;
@@ -962,19 +957,19 @@ public partial class Core
       double p1 = 0;
       double p2 = 0;
       double term = 0;
-      double periodTotal = 0;
+      double periodTotal;
       double windowTotal = 0;
       double windowMagnitude = 0;
-      double peakTotal = 0;
-      double sqrtA = 0;
-      int i = 0;
-      int j = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int barsSinceRebuild = 0;
+      double peakTotal;
+      double sqrtA;
+      int i;
+      int j;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int barsSinceRebuild;
       double[] termRing = [];
       int termRing_Idx = 0;
-      int maxIdx_termRing = (32)-1;
+      int maxIdx_termRing = 0;
       int historyLen = inOpen.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -1138,7 +1133,6 @@ public partial class Core
       sp.barsSinceRebuild = barsSinceRebuild;
       sp.termRing_Idx = termRing_Idx;
       sp.maxIdx_termRing = maxIdx_termRing;
-      sp.cbSize_termRing = capCb_termRing;
       sp.cb_termRing = termRing;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
       return RetCode.Success;

@@ -71,12 +71,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::t3`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -263,7 +257,7 @@ impl Core {
         *outBegIdx = startIdx;
         today = startIdx - lookbackTotal;
         k = 2.0 / ((optInTimePeriod as f64) + 1.0);
-        one_minus_k = 1.0 - k;
+        one_minus_k = reload!(1.0 - k);
         // Initialize e1
         tempReal = inReal[{ let _v = today; today += 1; _v }];
         // for( i = (optInTimePeriod - 1) as usize; i > 0; i -= 1 )
@@ -275,73 +269,94 @@ impl Core {
         e1 = tempReal / (optInTimePeriod as f64);
         // Initialize e2
         tempReal = e1;
+        carry!(let e1_c = e1);
         // for( i = (optInTimePeriod - 1) as usize; i > 0; i -= 1 )
         i = (optInTimePeriod - 1) as usize;
         while i > 0 {
-            e1 = fmadd!(one_minus_k, e1, k * inReal[{ let _v = today; today += 1; _v }]);
+            e1 = fmadd!(one_minus_k, e1 @ e1_c, k * inReal[{ let _v = today; today += 1; _v }]);
             tempReal += e1;
             i -= 1;
         }
         e2 = tempReal / (optInTimePeriod as f64);
         // Initialize e3
         tempReal = e2;
+        carry!(let e1_c = e1);
+        carry!(let e2_c = e2);
         // for( i = (optInTimePeriod - 1) as usize; i > 0; i -= 1 )
         i = (optInTimePeriod - 1) as usize;
         while i > 0 {
-            e1 = fmadd!(one_minus_k, e1, k * inReal[{ let _v = today; today += 1; _v }]);
-            e2 = fmadd!(one_minus_k, e2, k * e1);
+            e1 = fmadd!(one_minus_k, e1 @ e1_c, k * inReal[{ let _v = today; today += 1; _v }]);
+            e2 = fmadd!(one_minus_k, e2 @ e2_c, k * e1);
             tempReal += e2;
             i -= 1;
         }
         e3 = tempReal / (optInTimePeriod as f64);
         // Initialize e4
         tempReal = e3;
+        carry!(let e1_c = e1);
+        carry!(let e2_c = e2);
+        carry!(let e3_c = e3);
         // for( i = (optInTimePeriod - 1) as usize; i > 0; i -= 1 )
         i = (optInTimePeriod - 1) as usize;
         while i > 0 {
-            e1 = fmadd!(one_minus_k, e1, k * inReal[{ let _v = today; today += 1; _v }]);
-            e2 = fmadd!(one_minus_k, e2, k * e1);
-            e3 = fmadd!(one_minus_k, e3, k * e2);
+            e1 = fmadd!(one_minus_k, e1 @ e1_c, k * inReal[{ let _v = today; today += 1; _v }]);
+            e2 = fmadd!(one_minus_k, e2 @ e2_c, k * e1);
+            e3 = fmadd!(one_minus_k, e3 @ e3_c, k * e2);
             tempReal += e3;
             i -= 1;
         }
         e4 = tempReal / (optInTimePeriod as f64);
         // Initialize e5
         tempReal = e4;
+        carry!(let e1_c = e1);
+        carry!(let e2_c = e2);
+        carry!(let e3_c = e3);
+        carry!(let e4_c = e4);
         // for( i = (optInTimePeriod - 1) as usize; i > 0; i -= 1 )
         i = (optInTimePeriod - 1) as usize;
         while i > 0 {
-            e1 = fmadd!(one_minus_k, e1, k * inReal[{ let _v = today; today += 1; _v }]);
-            e2 = fmadd!(one_minus_k, e2, k * e1);
-            e3 = fmadd!(one_minus_k, e3, k * e2);
-            e4 = fmadd!(one_minus_k, e4, k * e3);
+            e1 = fmadd!(one_minus_k, e1 @ e1_c, k * inReal[{ let _v = today; today += 1; _v }]);
+            e2 = fmadd!(one_minus_k, e2 @ e2_c, k * e1);
+            e3 = fmadd!(one_minus_k, e3 @ e3_c, k * e2);
+            e4 = fmadd!(one_minus_k, e4 @ e4_c, k * e3);
             tempReal += e4;
             i -= 1;
         }
         e5 = tempReal / (optInTimePeriod as f64);
         // Initialize e6
         tempReal = e5;
+        carry!(let e1_c = e1);
+        carry!(let e2_c = e2);
+        carry!(let e3_c = e3);
+        carry!(let e4_c = e4);
+        carry!(let e5_c = e5);
         // for( i = (optInTimePeriod - 1) as usize; i > 0; i -= 1 )
         i = (optInTimePeriod - 1) as usize;
         while i > 0 {
-            e1 = fmadd!(one_minus_k, e1, k * inReal[{ let _v = today; today += 1; _v }]);
-            e2 = fmadd!(one_minus_k, e2, k * e1);
-            e3 = fmadd!(one_minus_k, e3, k * e2);
-            e4 = fmadd!(one_minus_k, e4, k * e3);
-            e5 = fmadd!(one_minus_k, e5, k * e4);
+            e1 = fmadd!(one_minus_k, e1 @ e1_c, k * inReal[{ let _v = today; today += 1; _v }]);
+            e2 = fmadd!(one_minus_k, e2 @ e2_c, k * e1);
+            e3 = fmadd!(one_minus_k, e3 @ e3_c, k * e2);
+            e4 = fmadd!(one_minus_k, e4 @ e4_c, k * e3);
+            e5 = fmadd!(one_minus_k, e5 @ e5_c, k * e4);
             tempReal += e5;
             i -= 1;
         }
         e6 = tempReal / (optInTimePeriod as f64);
         // Skip the unstable period
+        carry!(let e1_c = e1);
+        carry!(let e2_c = e2);
+        carry!(let e3_c = e3);
+        carry!(let e4_c = e4);
+        carry!(let e5_c = e5);
+        carry!(let e6_c = e6);
         while today <= startIdx {
             // Do the calculation but do not write the output
-            e1 = fmadd!(one_minus_k, e1, k * inReal[{ let _v = today; today += 1; _v }]);
-            e2 = fmadd!(one_minus_k, e2, k * e1);
-            e3 = fmadd!(one_minus_k, e3, k * e2);
-            e4 = fmadd!(one_minus_k, e4, k * e3);
-            e5 = fmadd!(one_minus_k, e5, k * e4);
-            e6 = fmadd!(one_minus_k, e6, k * e5);
+            e1 = fmadd!(one_minus_k, e1 @ e1_c, k * inReal[{ let _v = today; today += 1; _v }]);
+            e2 = fmadd!(one_minus_k, e2 @ e2_c, k * e1);
+            e3 = fmadd!(one_minus_k, e3 @ e3_c, k * e2);
+            e4 = fmadd!(one_minus_k, e4 @ e4_c, k * e3);
+            e5 = fmadd!(one_minus_k, e5 @ e5_c, k * e4);
+            e6 = fmadd!(one_minus_k, e6 @ e6_c, k * e5);
         }
         // Calculate the constants
         tempReal = optInVFactor * optInVFactor;
@@ -354,13 +369,19 @@ impl Core {
         outReal[outIdx] = fmadd!(c4, e3, fmadd!(c3, e4, fmadd!(c1, e6, c2 * e5)));
         outIdx += 1;
         // Calculate and output the remaining of the range.
+        carry!(let e1_c = e1);
+        carry!(let e2_c = e2);
+        carry!(let e3_c = e3);
+        carry!(let e4_c = e4);
+        carry!(let e5_c = e5);
+        carry!(let e6_c = e6);
         while today <= endIdx {
-            e1 = fmadd!(one_minus_k, e1, k * inReal[{ let _v = today; today += 1; _v }]);
-            e2 = fmadd!(one_minus_k, e2, k * e1);
-            e3 = fmadd!(one_minus_k, e3, k * e2);
-            e4 = fmadd!(one_minus_k, e4, k * e3);
-            e5 = fmadd!(one_minus_k, e5, k * e4);
-            e6 = fmadd!(one_minus_k, e6, k * e5);
+            e1 = fmadd!(one_minus_k, e1 @ e1_c, k * inReal[{ let _v = today; today += 1; _v }]);
+            e2 = fmadd!(one_minus_k, e2 @ e2_c, k * e1);
+            e3 = fmadd!(one_minus_k, e3 @ e3_c, k * e2);
+            e4 = fmadd!(one_minus_k, e4 @ e4_c, k * e3);
+            e5 = fmadd!(one_minus_k, e5 @ e5_c, k * e4);
+            e6 = fmadd!(one_minus_k, e6 @ e6_c, k * e5);
             outReal[outIdx] = fmadd!(c4, e3, fmadd!(c3, e4, fmadd!(c1, e6, c2 * e5)));
             outIdx += 1;
         }
@@ -497,7 +518,6 @@ pub struct T3Stream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct T3StreamState {
     optInTimePeriod: i32,
     k: f64,
@@ -515,11 +535,6 @@ struct T3StreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     #[inline(always)]
     fn t3_step_impl(sp: &mut T3StreamState, inReal: f64, outReal: &mut f64) {
@@ -662,7 +677,7 @@ impl Core {
         *outBegIdx = startIdx;
         today = startIdx - lookbackTotal;
         k = 2.0 / ((optInTimePeriod as f64) + 1.0);
-        one_minus_k = 1.0 - k;
+        one_minus_k = reload!(1.0 - k);
         // Initialize e1
         tempReal = inReal[{ let _v = today; today += 1; _v }];
         // for( i = (optInTimePeriod - 1) as usize; i > 0; i -= 1 )
@@ -674,73 +689,94 @@ impl Core {
         e1 = tempReal / (optInTimePeriod as f64);
         // Initialize e2
         tempReal = e1;
+        carry!(let e1_c = e1);
         // for( i = (optInTimePeriod - 1) as usize; i > 0; i -= 1 )
         i = (optInTimePeriod - 1) as usize;
         while i > 0 {
-            e1 = fmadd!(one_minus_k, e1, k * inReal[{ let _v = today; today += 1; _v }]);
+            e1 = fmadd!(one_minus_k, e1 @ e1_c, k * inReal[{ let _v = today; today += 1; _v }]);
             tempReal += e1;
             i -= 1;
         }
         e2 = tempReal / (optInTimePeriod as f64);
         // Initialize e3
         tempReal = e2;
+        carry!(let e1_c = e1);
+        carry!(let e2_c = e2);
         // for( i = (optInTimePeriod - 1) as usize; i > 0; i -= 1 )
         i = (optInTimePeriod - 1) as usize;
         while i > 0 {
-            e1 = fmadd!(one_minus_k, e1, k * inReal[{ let _v = today; today += 1; _v }]);
-            e2 = fmadd!(one_minus_k, e2, k * e1);
+            e1 = fmadd!(one_minus_k, e1 @ e1_c, k * inReal[{ let _v = today; today += 1; _v }]);
+            e2 = fmadd!(one_minus_k, e2 @ e2_c, k * e1);
             tempReal += e2;
             i -= 1;
         }
         e3 = tempReal / (optInTimePeriod as f64);
         // Initialize e4
         tempReal = e3;
+        carry!(let e1_c = e1);
+        carry!(let e2_c = e2);
+        carry!(let e3_c = e3);
         // for( i = (optInTimePeriod - 1) as usize; i > 0; i -= 1 )
         i = (optInTimePeriod - 1) as usize;
         while i > 0 {
-            e1 = fmadd!(one_minus_k, e1, k * inReal[{ let _v = today; today += 1; _v }]);
-            e2 = fmadd!(one_minus_k, e2, k * e1);
-            e3 = fmadd!(one_minus_k, e3, k * e2);
+            e1 = fmadd!(one_minus_k, e1 @ e1_c, k * inReal[{ let _v = today; today += 1; _v }]);
+            e2 = fmadd!(one_minus_k, e2 @ e2_c, k * e1);
+            e3 = fmadd!(one_minus_k, e3 @ e3_c, k * e2);
             tempReal += e3;
             i -= 1;
         }
         e4 = tempReal / (optInTimePeriod as f64);
         // Initialize e5
         tempReal = e4;
+        carry!(let e1_c = e1);
+        carry!(let e2_c = e2);
+        carry!(let e3_c = e3);
+        carry!(let e4_c = e4);
         // for( i = (optInTimePeriod - 1) as usize; i > 0; i -= 1 )
         i = (optInTimePeriod - 1) as usize;
         while i > 0 {
-            e1 = fmadd!(one_minus_k, e1, k * inReal[{ let _v = today; today += 1; _v }]);
-            e2 = fmadd!(one_minus_k, e2, k * e1);
-            e3 = fmadd!(one_minus_k, e3, k * e2);
-            e4 = fmadd!(one_minus_k, e4, k * e3);
+            e1 = fmadd!(one_minus_k, e1 @ e1_c, k * inReal[{ let _v = today; today += 1; _v }]);
+            e2 = fmadd!(one_minus_k, e2 @ e2_c, k * e1);
+            e3 = fmadd!(one_minus_k, e3 @ e3_c, k * e2);
+            e4 = fmadd!(one_minus_k, e4 @ e4_c, k * e3);
             tempReal += e4;
             i -= 1;
         }
         e5 = tempReal / (optInTimePeriod as f64);
         // Initialize e6
         tempReal = e5;
+        carry!(let e1_c = e1);
+        carry!(let e2_c = e2);
+        carry!(let e3_c = e3);
+        carry!(let e4_c = e4);
+        carry!(let e5_c = e5);
         // for( i = (optInTimePeriod - 1) as usize; i > 0; i -= 1 )
         i = (optInTimePeriod - 1) as usize;
         while i > 0 {
-            e1 = fmadd!(one_minus_k, e1, k * inReal[{ let _v = today; today += 1; _v }]);
-            e2 = fmadd!(one_minus_k, e2, k * e1);
-            e3 = fmadd!(one_minus_k, e3, k * e2);
-            e4 = fmadd!(one_minus_k, e4, k * e3);
-            e5 = fmadd!(one_minus_k, e5, k * e4);
+            e1 = fmadd!(one_minus_k, e1 @ e1_c, k * inReal[{ let _v = today; today += 1; _v }]);
+            e2 = fmadd!(one_minus_k, e2 @ e2_c, k * e1);
+            e3 = fmadd!(one_minus_k, e3 @ e3_c, k * e2);
+            e4 = fmadd!(one_minus_k, e4 @ e4_c, k * e3);
+            e5 = fmadd!(one_minus_k, e5 @ e5_c, k * e4);
             tempReal += e5;
             i -= 1;
         }
         e6 = tempReal / (optInTimePeriod as f64);
         // Skip the unstable period
+        carry!(let e1_c = e1);
+        carry!(let e2_c = e2);
+        carry!(let e3_c = e3);
+        carry!(let e4_c = e4);
+        carry!(let e5_c = e5);
+        carry!(let e6_c = e6);
         while today <= startIdx {
             // Do the calculation but do not write the output
-            e1 = fmadd!(one_minus_k, e1, k * inReal[{ let _v = today; today += 1; _v }]);
-            e2 = fmadd!(one_minus_k, e2, k * e1);
-            e3 = fmadd!(one_minus_k, e3, k * e2);
-            e4 = fmadd!(one_minus_k, e4, k * e3);
-            e5 = fmadd!(one_minus_k, e5, k * e4);
-            e6 = fmadd!(one_minus_k, e6, k * e5);
+            e1 = fmadd!(one_minus_k, e1 @ e1_c, k * inReal[{ let _v = today; today += 1; _v }]);
+            e2 = fmadd!(one_minus_k, e2 @ e2_c, k * e1);
+            e3 = fmadd!(one_minus_k, e3 @ e3_c, k * e2);
+            e4 = fmadd!(one_minus_k, e4 @ e4_c, k * e3);
+            e5 = fmadd!(one_minus_k, e5 @ e5_c, k * e4);
+            e6 = fmadd!(one_minus_k, e6 @ e6_c, k * e5);
         }
         // Calculate the constants
         tempReal = optInVFactor * optInVFactor;
@@ -752,13 +788,19 @@ impl Core {
         outIdx = 0;
         outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = fmadd!(c4, e3, fmadd!(c3, e4, fmadd!(c1, e6, c2 * e5)));
         // Calculate and output the remaining of the range.
+        carry!(let e1_c = e1);
+        carry!(let e2_c = e2);
+        carry!(let e3_c = e3);
+        carry!(let e4_c = e4);
+        carry!(let e5_c = e5);
+        carry!(let e6_c = e6);
         while today <= endIdx {
-            e1 = fmadd!(one_minus_k, e1, k * inReal[{ let _v = today; today += 1; _v }]);
-            e2 = fmadd!(one_minus_k, e2, k * e1);
-            e3 = fmadd!(one_minus_k, e3, k * e2);
-            e4 = fmadd!(one_minus_k, e4, k * e3);
-            e5 = fmadd!(one_minus_k, e5, k * e4);
-            e6 = fmadd!(one_minus_k, e6, k * e5);
+            e1 = fmadd!(one_minus_k, e1 @ e1_c, k * inReal[{ let _v = today; today += 1; _v }]);
+            e2 = fmadd!(one_minus_k, e2 @ e2_c, k * e1);
+            e3 = fmadd!(one_minus_k, e3 @ e3_c, k * e2);
+            e4 = fmadd!(one_minus_k, e4 @ e4_c, k * e3);
+            e5 = fmadd!(one_minus_k, e5 @ e5_c, k * e4);
+            e6 = fmadd!(one_minus_k, e6 @ e6_c, k * e5);
             outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = fmadd!(c4, e3, fmadd!(c3, e4, fmadd!(c1, e6, c2 * e5)));
         }
         // Indicates to the caller the number of output
@@ -886,11 +928,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl T3Stream {
     /// Commit one closed bar.
     ///
@@ -1034,11 +1071,6 @@ impl T3Stream {
     }
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl T3Stream {
     pub(crate) fn step_tape(&mut self, _tape: &[f64], _tapeBase: usize, _tapeMask: usize, inReal: f64) -> f64 {
         let mut outReal: f64 = 0.0_f64;

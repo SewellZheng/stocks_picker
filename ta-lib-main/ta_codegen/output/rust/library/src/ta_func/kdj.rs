@@ -52,18 +52,11 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  090426 MF,CC  First version (issue #365).
- *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
  */
 
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::kdj`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -73,13 +66,13 @@ impl Core {
     /// * `optInFastK_Period` — Lookback window for the raw stochastic high-low range (default 9,
     ///   range 1..=100000)
     /// * `optInSlowK_Period` — Smoothing period turning the raw stochastic into K (default 3,
-    ///   range 1..=100000)
+    ///   range 1..=10000)
     /// * `optInSlowK_MAType` — MA type used to smooth into K (default 13 = RMA, values: 0=SMA,
     ///   1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
     ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the
     ///   default)
     /// * `optInSlowD_Period` — Smoothing period for the D signal line (default 3, range
-    ///   1..=100000)
+    ///   1..=10000)
     /// * `optInSlowD_MAType` — MA type used for the D line (default 13 = RMA, values: 0=SMA,
     ///   1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
     ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the
@@ -99,7 +92,7 @@ impl Core {
         }
         if optInSlowK_Period == i32::MIN {
             optInSlowK_Period = 3;
-        } else if optInSlowK_Period < 1 || optInSlowK_Period > 100000 {
+        } else if optInSlowK_Period < 1 || optInSlowK_Period > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInSlowK_MAType == MAType::DEFAULT {
@@ -107,7 +100,7 @@ impl Core {
         }
         if optInSlowD_Period == i32::MIN {
             optInSlowD_Period = 3;
-        } else if optInSlowD_Period < 1 || optInSlowD_Period > 100000 {
+        } else if optInSlowD_Period < 1 || optInSlowD_Period > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInSlowD_MAType == MAType::DEFAULT {
@@ -126,13 +119,13 @@ impl Core {
     /// * `optInFastK_Period` — Lookback window for the raw stochastic high-low range (default 9,
     ///   range 1..=100000)
     /// * `optInSlowK_Period` — Smoothing period turning the raw stochastic into K (default 3,
-    ///   range 1..=100000)
+    ///   range 1..=10000)
     /// * `optInSlowK_MAType` — MA type used to smooth into K (default 13 = RMA, values: 0=SMA,
     ///   1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
     ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the
     ///   default)
     /// * `optInSlowD_Period` — Smoothing period for the D signal line (default 3, range
-    ///   1..=100000)
+    ///   1..=10000)
     /// * `optInSlowD_MAType` — MA type used for the D line (default 13 = RMA, values: 0=SMA,
     ///   1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
     ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the
@@ -185,7 +178,7 @@ impl Core {
         }
         if optInSlowK_Period == i32::MIN {
             optInSlowK_Period = 3;
-        } else if optInSlowK_Period < 1 || optInSlowK_Period > 100000 {
+        } else if optInSlowK_Period < 1 || optInSlowK_Period > 10000 {
             return RetCode::BadParam;
         }
         if optInSlowK_MAType == MAType::DEFAULT {
@@ -193,7 +186,7 @@ impl Core {
         }
         if optInSlowD_Period == i32::MIN {
             optInSlowD_Period = 3;
-        } else if optInSlowD_Period < 1 || optInSlowD_Period > 100000 {
+        } else if optInSlowD_Period < 1 || optInSlowD_Period > 10000 {
             return RetCode::BadParam;
         }
         if optInSlowD_MAType == MAType::DEFAULT {
@@ -226,7 +219,7 @@ impl Core {
         *outBegIdx = _xr0.beg_idx;
         *outNBElement = _xr0.count;
         retCode = RetCode::Success;
-        if (*outNBElement as usize) == 0 {
+        if *outNBElement == 0 {
             *outBegIdx = 0;
             *outNBElement = 0;
             return retCode;
@@ -234,8 +227,8 @@ impl Core {
         // Keep this one Sub expression: spelling it as an Add of a negated term
         // would arm the multiply-add fusion and move the last bits of J.
         i = 0;
-        if i < ((*outNBElement as usize) as usize) {
-            let _wn: usize = ((*outNBElement as usize) as usize) - i;
+        if i < *outNBElement {
+            let _wn: usize = *outNBElement - i;
             let _w0 = &outD[i..][.._wn];
             let _w1 = &mut outJ[i..][.._wn];
             let _w2 = &outK[i..][.._wn];
@@ -265,13 +258,13 @@ impl Core {
     /// * `optInFastK_Period` — Lookback window for the raw stochastic high-low range (default 9,
     ///   range 1..=100000)
     /// * `optInSlowK_Period` — Smoothing period turning the raw stochastic into K (default 3,
-    ///   range 1..=100000)
+    ///   range 1..=10000)
     /// * `optInSlowK_MAType` — MA type used to smooth into K (default 13 = RMA, values: 0=SMA,
     ///   1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
     ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the
     ///   default)
     /// * `optInSlowD_Period` — Smoothing period for the D signal line (default 3, range
-    ///   1..=100000)
+    ///   1..=10000)
     /// * `optInSlowD_MAType` — MA type used for the D line (default 13 = RMA, values: 0=SMA,
     ///   1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
     ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the
@@ -435,7 +428,6 @@ pub struct KdjStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct KdjStreamState {
     sub0: StochStream,
     cur_outK: f64,
@@ -443,11 +435,6 @@ struct KdjStreamState {
     cur_outJ: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn kdj_step_impl(sp: &mut KdjStreamState, inHigh: f64, inLow: f64, inClose: f64, outK: &mut f64, outD: &mut f64, outJ: &mut f64) -> Result<(), RetCode> {
         let mut cur_outK: f64 = 0.0_f64;
@@ -483,7 +470,7 @@ impl Core {
         }
         if optInSlowK_Period == i32::MIN {
             optInSlowK_Period = 3;
-        } else if optInSlowK_Period < 1 || optInSlowK_Period > 100000 {
+        } else if optInSlowK_Period < 1 || optInSlowK_Period > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInSlowK_MAType == MAType::DEFAULT {
@@ -491,7 +478,7 @@ impl Core {
         }
         if optInSlowD_Period == i32::MIN {
             optInSlowD_Period = 3;
-        } else if optInSlowD_Period < 1 || optInSlowD_Period > 100000 {
+        } else if optInSlowD_Period < 1 || optInSlowD_Period > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInSlowD_MAType == MAType::DEFAULT {
@@ -533,16 +520,16 @@ impl Core {
         // Sub-stream 0: stoch over `inHigh, inLow, inClose`, warmed from bar 0 up to the
         // sub-call's own startIdx (the seeding point).
         let sub0 = self.stoch_open_and_fill_internal(&inHigh[..(endIdx as usize) + 1], &inLow[..(endIdx as usize) + 1], &inClose[..(endIdx as usize) + 1], startIdx as usize, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, &mut sc_outK[..], &mut sc_outD[..])?;
-        if (*outNBElement as usize) == 0 {
+        if *outNBElement == 0 {
             *outBegIdx = 0;
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
         // Keep this one Sub expression: spelling it as an Add of a negated term
         // would arm the multiply-add fusion and move the last bits of J.
-        // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+        // for( i = 0; i < (*outNBElement); i += 1 )
         i = 0;
-        while i < ((*outNBElement as usize) as usize) {
+        while i < *outNBElement {
             sc_outJ[i] = 3.0 * sc_outK[i] - 2.0 * sc_outD[i];
             i += 1;
         }
@@ -709,11 +696,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl KdjStream {
     /// Commit one closed bar.
     ///

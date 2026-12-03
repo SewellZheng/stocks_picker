@@ -57,12 +57,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::chop`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -361,7 +355,6 @@ pub struct ChopStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct ChopStreamState {
     optInTimePeriod: i32,
     logPeriod: f64,
@@ -373,11 +366,6 @@ struct ChopStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn chop_step_impl(sp: &mut ChopStreamState, inHigh: f64, inLow: f64, inClose: f64, outReal: &mut f64) {
         let mut i: usize = 0_usize;
@@ -666,11 +654,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl ChopStream {
     /// Commit one closed bar.
     ///
@@ -737,15 +720,11 @@ impl ChopStream {
             let mut trueLow: f64 = 0.0_f64;
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
-            let mut pkSlot1: usize = usize::MAX;
             let mut pkVal1: f64 = 0.0_f64;
-            let mut pkSlot2: usize = usize::MAX;
             let mut pkVal2: f64 = 0.0_f64;
             pkSlot0 = sp.winPos_i as usize;
             pkVal0 = inHigh;
-            pkSlot1 = sp.winPos_i as usize;
             pkVal1 = inLow;
-            pkSlot2 = sp.winPos_i as usize;
             pkVal2 = inClose;
             // Re-summed oldest to newest every bar, never a running total: a
             // running total leaves a residue on a window of zero true ranges, which
@@ -759,7 +738,7 @@ impl ChopStream {
             loop {
                 if i < (sp.optInTimePeriod as usize) {
                     tempHT = if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot0 { sp.win_i_inHigh[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal0 };
-                    tempLT = if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot1 { sp.win_i_inLow[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal1 };
+                    tempLT = if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot0 { sp.win_i_inLow[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal1 };
                     trueHigh = tempHT;
                     trueHigh = c_max(prevClose, trueHigh);
                     trueLow = tempLT;
@@ -768,7 +747,7 @@ impl ChopStream {
                     highest = c_max(tempHT, highest);
                     lowest = c_min(tempLT, lowest);
                 }
-                prevClose = if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot2 { sp.win_i_inClose[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal2 };
+                prevClose = if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot0 { sp.win_i_inClose[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal2 };
                 if i == 0 { break; }
                 i -= 1;
             }

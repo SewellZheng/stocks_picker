@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -99,14 +97,14 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      double prevPVI = 0;
-      double prevClose = 0;
-      double prevVolume = 0;
-      double tempClose = 0;
-      double tempVolume = 0;
-      double tempPVI = 0;
+      int i;
+      int outIdx;
+      double prevPVI;
+      double prevClose;
+      double prevVolume;
+      double tempClose;
+      double tempVolume;
+      double tempPVI;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -166,14 +164,14 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      double prevPVI = 0;
-      double prevClose = 0;
-      double prevVolume = 0;
-      double tempClose = 0;
-      double tempVolume = 0;
-      double tempPVI = 0;
+      int i;
+      int outIdx;
+      double prevPVI;
+      double prevClose;
+      double prevVolume;
+      double tempClose;
+      double tempVolume;
+      double tempPVI;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -487,10 +485,10 @@ public partial class Core
       {
          if( !double.IsFinite(inClose) || !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("PVI", "peek", !double.IsFinite(inClose) ? nameof(inClose) : nameof(inVolume));
          PviStream sp = this;
-         double tempClose = 0.0;
-         double tempVolume = 0.0;
-         double tempPVI = 0.0;
-         double cur_outReal = 0.0;
+         double tempClose;
+         double tempVolume;
+         double tempPVI;
+         double cur_outReal;
          double prevPVI = sp.prevPVI;
          tempClose = inClose;
          tempVolume = inVolume;
@@ -539,9 +537,9 @@ public partial class Core
 
    private void PviStepImpl( PviStream sp, double inClose, double inVolume )
    {
-      double tempClose = 0.0;
-      double tempVolume = 0.0;
-      double tempPVI = 0.0;
+      double tempClose;
+      double tempVolume;
+      double tempPVI;
       tempClose = inClose;
       tempVolume = inVolume;
       /* prevClose != 0 guards the percentage-change division: a zero previous
@@ -575,11 +573,11 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      double prevPVI = 0;
-      double prevClose = 0;
-      double prevVolume = 0;
+      int i;
+      int outIdx;
+      double prevPVI;
+      double prevClose;
+      double prevVolume;
       double tempClose = 0;
       double tempVolume = 0;
       double tempPVI = 0;

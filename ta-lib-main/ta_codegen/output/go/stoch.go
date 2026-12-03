@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) stochLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType int32) int32 {
 	if optInFastK_Period == IntegerDefault {
 		optInFastK_Period = 5
@@ -45,7 +49,7 @@ func (c *Core) stochLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MA
 	}
 	if optInSlowK_Period == IntegerDefault {
 		optInSlowK_Period = 3
-	} else if optInSlowK_Period < 1 || optInSlowK_Period > 100000 {
+	} else if optInSlowK_Period < 1 || optInSlowK_Period > 10000 {
 		return -1
 	}
 	if optInSlowK_MAType == IntegerDefault || optInSlowK_MAType == int32(MATypeDEFAULT) {
@@ -55,7 +59,7 @@ func (c *Core) stochLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MA
 	}
 	if optInSlowD_Period == IntegerDefault {
 		optInSlowD_Period = 3
-	} else if optInSlowD_Period < 1 || optInSlowD_Period > 100000 {
+	} else if optInSlowD_Period < 1 || optInSlowD_Period > 10000 {
 		return -1
 	}
 	if optInSlowD_MAType == IntegerDefault || optInSlowD_MAType == int32(MATypeDEFAULT) {
@@ -64,18 +68,9 @@ func (c *Core) stochLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MA
 		return -1
 	}
 	var retValue int32
-	var maLookback int32
 	retValue = optInFastK_Period - 1
-	maLookback = c.maLookback(optInSlowK_Period, optInSlowK_MAType)
-	if maLookback < 0 {
-		return -1
-	}
-	retValue += maLookback
-	maLookback = c.maLookback(optInSlowD_Period, optInSlowD_MAType)
-	if maLookback < 0 {
-		return -1
-	}
-	retValue += maLookback
+	retValue += c.maLookback(optInSlowK_Period, optInSlowK_MAType)
+	retValue += c.maLookback(optInSlowD_Period, optInSlowD_MAType)
 	return retValue
 }
 
@@ -108,7 +103,7 @@ func (c *Core) stochImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float6
 	}
 	if optInSlowK_Period == IntegerDefault {
 		optInSlowK_Period = 3
-	} else if optInSlowK_Period < 1 || optInSlowK_Period > 100000 {
+	} else if optInSlowK_Period < 1 || optInSlowK_Period > 10000 {
 		return BadParam
 	}
 	if optInSlowK_MAType == IntegerDefault || optInSlowK_MAType == int32(MATypeDEFAULT) {
@@ -118,7 +113,7 @@ func (c *Core) stochImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float6
 	}
 	if optInSlowD_Period == IntegerDefault {
 		optInSlowD_Period = 3
-	} else if optInSlowD_Period < 1 || optInSlowD_Period > 100000 {
+	} else if optInSlowD_Period < 1 || optInSlowD_Period > 10000 {
 		return BadParam
 	}
 	if optInSlowD_MAType == IntegerDefault || optInSlowD_MAType == int32(MATypeDEFAULT) {
@@ -131,13 +126,7 @@ func (c *Core) stochImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float6
 	}
 	lookbackK = optInFastK_Period - 1
 	lookbackKSlow = c.maLookback(optInSlowK_Period, optInSlowK_MAType)
-	if lookbackKSlow < 0 {
-		return BadParam
-	}
 	lookbackDSlow = c.maLookback(optInSlowD_Period, optInSlowD_MAType)
-	if lookbackDSlow < 0 {
-		return BadParam
-	}
 	lookbackTotal = lookbackK + lookbackDSlow + lookbackKSlow
 	if startIdx < lookbackTotal {
 		startIdx = lookbackTotal
@@ -310,11 +299,11 @@ func (c *Core) STOCHDisplayShift(optInFastK_Period, optInSlowK_Period int, optIn
 //   - optInFastK_Period: Lookback window for the raw %K high-low range. Default
 //     5; range 1 to 100000; IntegerDefault selects the default.
 //   - optInSlowK_Period: Smoothing period turning FastK into SlowK. Default 3;
-//     range 1 to 100000; IntegerDefault selects the default.
+//     range 1 to 10000; IntegerDefault selects the default.
 //   - optInSlowK_MAType: MA type used to smooth into SlowK. Default MATypeSMA;
 //     MATypeDEFAULT selects the default.
 //   - optInSlowD_Period: Smoothing period for the SlowD signal line. Default 3;
-//     range 1 to 100000; IntegerDefault selects the default.
+//     range 1 to 10000; IntegerDefault selects the default.
 //   - optInSlowD_MAType: MA type used for the SlowD line. Default MATypeSMA;
 //     MATypeDEFAULT selects the default.
 //
@@ -558,23 +547,19 @@ func (sp *STOCHStream) Peek(inHigh, inLow, inClose float64) (float64, float64, e
 	var x_inHigh []float64
 	highest := sp.highest
 	highestIdx := sp.highestIdx
-	i := sp.i
+	var i int32
 	lowest := sp.lowest
 	lowestIdx := sp.lowestIdx
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
-	pkSlot1 := int32(-1)
 	var pkVal1 float64
-	pkSlot2 := int32(-1)
 	var pkVal2 float64
 	pkSlot0 = sp.today & sp.xMask
 	pkVal0 = inHigh
-	pkSlot1 = sp.today & sp.xMask
 	pkVal1 = inLow
-	pkSlot2 = sp.today & sp.xMask
 	pkVal2 = inClose
 	var _T0 float64
-	if sp.today&sp.xMask != pkSlot1 {
+	if sp.today&sp.xMask != pkSlot0 {
 		_T0 = sp.x_inLow[sp.today&sp.xMask]
 	} else {
 		_T0 = pkVal1
@@ -583,7 +568,7 @@ func (sp *STOCHStream) Peek(inHigh, inLow, inClose float64) (float64, float64, e
 	if lowestIdx < sp.trailingIdx {
 		lowestIdx = sp.trailingIdx
 		var _T1 float64
-		if lowestIdx&sp.xMask != pkSlot1 {
+		if lowestIdx&sp.xMask != pkSlot0 {
 			_T1 = sp.x_inLow[lowestIdx&sp.xMask]
 		} else {
 			_T1 = pkVal1
@@ -597,7 +582,7 @@ func (sp *STOCHStream) Peek(inHigh, inLow, inClose float64) (float64, float64, e
 	scan0:
 		if i <= today {
 			var _T2 float64
-			if i&xMask != pkSlot1 {
+			if i&xMask != pkSlot0 {
 				_T2 = x_inLow[i&xMask]
 			} else {
 				_T2 = pkVal1
@@ -613,7 +598,6 @@ func (sp *STOCHStream) Peek(inHigh, inLow, inClose float64) (float64, float64, e
 			goto scan0
 		}
 	} else if tmp <= lowest {
-		lowestIdx = sp.today
 		lowest = tmp
 	}
 	var _T3 float64
@@ -656,12 +640,11 @@ func (sp *STOCHStream) Peek(inHigh, inLow, inClose float64) (float64, float64, e
 			goto scan1
 		}
 	} else if tmp >= highest {
-		highestIdx = sp.today
 		highest = tmp
 	}
 	if !isZeroScaled(highest-lowest, math.Abs(highest)+math.Abs(lowest)) {
 		var _T6 float64
-		if sp.today&sp.xMask != pkSlot2 {
+		if sp.today&sp.xMask != pkSlot0 {
 			_T6 = sp.x_inClose[sp.today&sp.xMask]
 		} else {
 			_T6 = pkVal2
@@ -731,7 +714,7 @@ func (c *Core) stochOpenImpl(sp *STOCHStream, inHigh, inLow, inClose []float64, 
 	}
 	if optInSlowK_Period == IntegerDefault {
 		optInSlowK_Period = 3
-	} else if optInSlowK_Period < 1 || optInSlowK_Period > 100000 {
+	} else if optInSlowK_Period < 1 || optInSlowK_Period > 10000 {
 		return BadParam
 	}
 	if optInSlowK_MAType == IntegerDefault || optInSlowK_MAType == int32(MATypeDEFAULT) {
@@ -741,7 +724,7 @@ func (c *Core) stochOpenImpl(sp *STOCHStream, inHigh, inLow, inClose []float64, 
 	}
 	if optInSlowD_Period == IntegerDefault {
 		optInSlowD_Period = 3
-	} else if optInSlowD_Period < 1 || optInSlowD_Period > 100000 {
+	} else if optInSlowD_Period < 1 || optInSlowD_Period > 10000 {
 		return BadParam
 	}
 	if optInSlowD_MAType == IntegerDefault || optInSlowD_MAType == int32(MATypeDEFAULT) {
@@ -772,13 +755,7 @@ func (c *Core) stochOpenImpl(sp *STOCHStream, inHigh, inLow, inClose []float64, 
 	i = 0
 	lookbackK = optInFastK_Period - 1
 	lookbackKSlow = c.maLookback(optInSlowK_Period, optInSlowK_MAType)
-	if lookbackKSlow < 0 {
-		return BadParam
-	}
 	lookbackDSlow = c.maLookback(optInSlowD_Period, optInSlowD_MAType)
-	if lookbackDSlow < 0 {
-		return BadParam
-	}
 	lookbackTotal = lookbackK + lookbackDSlow + lookbackKSlow
 	if startIdx < lookbackTotal {
 		startIdx = lookbackTotal

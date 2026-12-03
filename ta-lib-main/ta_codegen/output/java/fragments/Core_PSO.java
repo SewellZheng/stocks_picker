@@ -88,41 +88,41 @@
    {
       double[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       double[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       double[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       double[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
-      double emaK = 0;
-      double emaBeta = 0;
-      double highest = 0;
-      double lowest = 0;
-      double tmp = 0;
-      double tempReal = 0;
-      double fastK = 0;
-      double nsk = 0;
-      double ema1 = 0;
-      double ema2 = 0;
-      double sum1 = 0;
-      double sum2 = 0;
-      int lookbackTotal = 0;
-      int lookbackEMA = 0;
-      int warmBars = 0;
-      int today = 0;
-      int i = 0;
-      int m = 0;
-      int blockStart = 0;
-      int blockNext = 0;
-      int nAvail = 0;
-      int outIdx = 0;
-      int nBar = 0;
-      int n2 = 0;
-      int nOut = 0;
+      int maxIdx_preLowest;
+      double emaK;
+      double emaBeta;
+      double highest;
+      double lowest;
+      double tmp;
+      double tempReal;
+      double fastK;
+      double nsk;
+      double ema1;
+      double ema2;
+      double sum1;
+      double sum2;
+      int lookbackTotal;
+      int lookbackEMA;
+      int warmBars;
+      int today;
+      int i;
+      int m;
+      int blockStart;
+      int blockNext;
+      int nAvail;
+      int outIdx;
+      int nBar;
+      int n2;
+      int nOut;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -371,41 +371,41 @@
    {
       long[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       long[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       long[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       long[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
-      double emaK = 0;
-      double emaBeta = 0;
-      long highest = 0;
-      long lowest = 0;
-      long tmp = 0;
-      double tempReal = 0;
-      double fastK = 0;
-      double nsk = 0;
-      double ema1 = 0;
-      double ema2 = 0;
-      double sum1 = 0;
-      double sum2 = 0;
-      int lookbackTotal = 0;
-      int lookbackEMA = 0;
-      int warmBars = 0;
-      int today = 0;
-      int i = 0;
-      int m = 0;
-      int blockStart = 0;
-      int blockNext = 0;
-      int nAvail = 0;
-      int outIdx = 0;
-      int nBar = 0;
-      int n2 = 0;
-      int nOut = 0;
+      int maxIdx_preLowest;
+      double emaK;
+      double emaBeta;
+      long highest;
+      long lowest;
+      long tmp;
+      double tempReal;
+      double fastK;
+      double nsk;
+      double ema1;
+      double ema2;
+      double sum1;
+      double sum2;
+      int lookbackTotal;
+      int lookbackEMA;
+      int warmBars;
+      int today;
+      int i;
+      int m;
+      int blockStart;
+      int blockNext;
+      int nAvail;
+      int outIdx;
+      int nBar;
+      int n2;
+      int nOut;
       lookbackTotal = psoLookback(optInFastK_Period, optInEMAPeriod);
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
@@ -594,41 +594,41 @@
    {
       double[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       double[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       double[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       double[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
-      double emaK = 0;
-      double emaBeta = 0;
-      double highest = 0;
-      double lowest = 0;
-      double tmp = 0;
-      double tempReal = 0;
-      double fastK = 0;
-      double nsk = 0;
-      double ema1 = 0;
-      double ema2 = 0;
-      double sum1 = 0;
-      double sum2 = 0;
-      int lookbackTotal = 0;
-      int lookbackEMA = 0;
-      int warmBars = 0;
-      int today = 0;
-      int i = 0;
-      int m = 0;
-      int blockStart = 0;
-      int blockNext = 0;
-      int nAvail = 0;
-      int outIdx = 0;
-      int nBar = 0;
-      int n2 = 0;
-      int nOut = 0;
+      int maxIdx_preLowest;
+      double emaK;
+      double emaBeta;
+      double highest;
+      double lowest;
+      double tmp;
+      double tempReal;
+      double fastK;
+      double nsk;
+      double ema1;
+      double ema2;
+      double sum1;
+      double sum2;
+      int lookbackTotal;
+      int lookbackEMA;
+      int warmBars;
+      int today;
+      int i;
+      int m;
+      int blockStart;
+      int blockNext;
+      int nAvail;
+      int outIdx;
+      int nBar;
+      int n2;
+      int nOut;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -853,41 +853,41 @@
    {
       long[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       long[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       long[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       long[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
-      double emaK = 0;
-      double emaBeta = 0;
-      long highest = 0;
-      long lowest = 0;
-      long tmp = 0;
-      double tempReal = 0;
-      double fastK = 0;
-      double nsk = 0;
-      double ema1 = 0;
-      double ema2 = 0;
-      double sum1 = 0;
-      double sum2 = 0;
-      int lookbackTotal = 0;
-      int lookbackEMA = 0;
-      int warmBars = 0;
-      int today = 0;
-      int i = 0;
-      int m = 0;
-      int blockStart = 0;
-      int blockNext = 0;
-      int nAvail = 0;
-      int outIdx = 0;
-      int nBar = 0;
-      int n2 = 0;
-      int nOut = 0;
+      int maxIdx_preLowest;
+      double emaK;
+      double emaBeta;
+      long highest;
+      long lowest;
+      long tmp;
+      double tempReal;
+      double fastK;
+      double nsk;
+      double ema1;
+      double ema2;
+      double sum1;
+      double sum2;
+      int lookbackTotal;
+      int lookbackEMA;
+      int warmBars;
+      int today;
+      int i;
+      int m;
+      int blockStart;
+      int blockNext;
+      int nAvail;
+      int outIdx;
+      int nBar;
+      int n2;
+      int nOut;
       lookbackTotal = psoLookback(optInFastK_Period, optInEMAPeriod);
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
@@ -1367,44 +1367,39 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("PSO peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          PsoStream sp = this;
-         double tmp = 0.0;
-         double fastK = 0.0;
-         double nsk = 0.0;
-         double cur_outReal = 0.0;
+         double tmp;
+         double fastK;
+         double nsk;
+         double cur_outReal;
          double ema1 = sp.ema1;
          double ema2 = sp.ema2;
          double highest = sp.highest;
          int highestIdx = sp.highestIdx;
-         int i = sp.i;
+         int i;
          double lowest = sp.lowest;
          int lowestIdx = sp.lowestIdx;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         int pkSlot1 = -1;
-         double pkVal1 = 0.0;
-         int pkSlot2 = -1;
-         double pkVal2 = 0.0;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
+         double pkVal2;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inHigh;
-         pkSlot1 = sp.today & sp.xMask;
          pkVal1 = inLow;
-         pkSlot2 = sp.today & sp.xMask;
          pkVal2 = inClose;
          /* Set the lowest low */
-         tmp = ((sp.today & sp.xMask) != pkSlot1) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
+         tmp = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
          if( lowestIdx < sp.trailingIdx ) {
             lowestIdx = sp.trailingIdx;
-            lowest = ((lowestIdx & sp.xMask) != pkSlot1) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
+            lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
             i = lowestIdx;
             while( ++i <= sp.today ) {
-               tmp = ((i & sp.xMask) != pkSlot1) ? sp.x_inLow[i & sp.xMask] : pkVal1;
+               tmp = ((i & sp.xMask) != pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
                if( tmp < lowest ) {
                   lowestIdx = i;
                   lowest = tmp;
                }
             }
          } else if( tmp <= lowest ) {
-            lowestIdx = sp.today;
             lowest = tmp;
          }
          /* Set the highest high */
@@ -1421,11 +1416,10 @@
                }
             }
          } else if( tmp >= highest ) {
-            highestIdx = sp.today;
             highest = tmp;
          }
          if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
-            fastK = ((((sp.today & sp.xMask) != pkSlot2) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2) - lowest) / (highest - lowest) * 100.0;
+            fastK = ((((sp.today & sp.xMask) != pkSlot0) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2) - lowest) / (highest - lowest) * 100.0;
          } else {
             fastK = 50.0;
          }
@@ -1464,9 +1458,9 @@
    }
    private void psoStepImpl( PsoStream sp, double inHigh, double inLow, double inClose )
    {
-      double tmp = 0.0;
-      double fastK = 0.0;
-      double nsk = 0.0;
+      double tmp;
+      double fastK;
+      double nsk;
       sp.x_inHigh[sp.today & sp.xMask] = inHigh;
       sp.x_inLow[sp.today & sp.xMask] = inLow;
       sp.x_inClose[sp.today & sp.xMask] = inClose;
@@ -1518,26 +1512,26 @@
    }
    private RetCode psoOpenImpl( PsoStream sp, double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastK_Period, int optInEMAPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double emaK = 0;
-      double emaBeta = 0;
-      double highest = 0;
-      double lowest = 0;
+      double emaK;
+      double emaBeta;
+      double highest;
+      double lowest;
       double tmp = 0;
       double fastK = 0;
       double nsk = 0;
-      double ema1 = 0;
-      double ema2 = 0;
-      double sum1 = 0;
-      double sum2 = 0;
-      int lookbackTotal = 0;
-      int lookbackEMA = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int highestIdx = 0;
-      int lowestIdx = 0;
+      double ema1;
+      double ema2;
+      double sum1;
+      double sum2;
+      int lookbackTotal;
+      int lookbackEMA;
+      int today;
+      int trailingIdx;
+      int highestIdx;
+      int lowestIdx;
       int i = 0;
-      int outIdx = 0;
-      int nBar = 0;
+      int outIdx;
+      int nBar;
       int n2 = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
@@ -1932,7 +1926,7 @@
       requireHistoryLength("PSO openAndFill", "inLow", inLow.length, inHigh.length);
       requireHistoryLength("PSO openAndFill", "inClose", inClose.length, inHigh.length);
       requireLength("PSO openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+      if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
          throw streamFailure("PSO openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -104,7 +102,7 @@ public partial class Core
       } else if( optInTimePeriod3 < 1 || optInTimePeriod3 > 100000 ) {
          return -1;
       }
-      int maxPeriod = 0;
+      int maxPeriod;
       /* Lookback for the Ultimate Oscillator is the lookback of the SMA with the longest
        * time period, plus 1 for the True Range.
        */
@@ -152,41 +150,41 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double a1Total = 0;
-      double b1Total = 0;
-      double a2Total = 0;
-      double b2Total = 0;
-      double a3Total = 0;
-      double b3Total = 0;
-      double trueLow = 0;
-      double trueRange = 0;
-      double closeMinusTrueLow = 0;
-      double tempDouble = 0;
-      double output = 0;
-      double tempHT = 0;
-      double tempLT = 0;
-      double tempCY = 0;
-      double lowest = 0;
-      int lookbackTotal = 0;
-      int longestPeriod = 0;
-      int longestIndex = 0;
-      int i = 0;
-      int j = 0;
-      int today = 0;
-      int outIdx = 0;
-      int negSlot = 0;
-      int trailingPos1 = 0;
-      int trailingPos2 = 0;
-      int trailingPos3 = 0;
-      int nullRun = 0;
-      int live = 0;
+      double a1Total;
+      double b1Total;
+      double a2Total;
+      double b2Total;
+      double a3Total;
+      double b3Total;
+      double trueLow;
+      double trueRange;
+      double closeMinusTrueLow;
+      double tempDouble;
+      double output;
+      double tempHT;
+      double tempLT;
+      double tempCY;
+      double lowest;
+      int lookbackTotal;
+      int longestPeriod;
+      int longestIndex;
+      int i;
+      int j;
+      int today;
+      int outIdx;
+      int negSlot;
+      int trailingPos1;
+      int trailingPos2;
+      int trailingPos3;
+      int nullRun;
+      int live;
       int[] usedFlag = new int[3];
       int[] periods = new int[3];
       int[] sortedPeriods = new int[3];
       double[] term_closeMinusTrueLow;
       double[] term_trueRange;
       int term_Idx = 0;
-      int maxIdx_term = (32)-1;
+      int maxIdx_term;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -496,41 +494,41 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double a1Total = 0;
-      double b1Total = 0;
-      double a2Total = 0;
-      double b2Total = 0;
-      double a3Total = 0;
-      double b3Total = 0;
-      double trueLow = 0;
-      double trueRange = 0;
-      double closeMinusTrueLow = 0;
-      double tempDouble = 0;
-      double output = 0;
-      double tempHT = 0;
-      double tempLT = 0;
-      double tempCY = 0;
-      double lowest = 0;
-      int lookbackTotal = 0;
-      int longestPeriod = 0;
-      int longestIndex = 0;
-      int i = 0;
-      int j = 0;
-      int today = 0;
-      int outIdx = 0;
-      int negSlot = 0;
-      int trailingPos1 = 0;
-      int trailingPos2 = 0;
-      int trailingPos3 = 0;
-      int nullRun = 0;
-      int live = 0;
+      double a1Total;
+      double b1Total;
+      double a2Total;
+      double b2Total;
+      double a3Total;
+      double b3Total;
+      double trueLow;
+      double trueRange;
+      double closeMinusTrueLow;
+      double tempDouble;
+      double output;
+      double tempHT;
+      double tempLT;
+      double tempCY;
+      double lowest;
+      int lookbackTotal;
+      int longestPeriod;
+      int longestIndex;
+      int i;
+      int j;
+      int today;
+      int outIdx;
+      int negSlot;
+      int trailingPos1;
+      int trailingPos2;
+      int trailingPos3;
+      int nullRun;
+      int live;
       int[] usedFlag = new int[3];
       int[] periods = new int[3];
       int[] sortedPeriods = new int[3];
       double[] term_closeMinusTrueLow;
       double[] term_trueRange;
       int term_Idx = 0;
-      int maxIdx_term = (32)-1;
+      int maxIdx_term;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -974,7 +972,6 @@ public partial class Core
       internal int term_Idx;
       internal int maxIdx_term;
       internal double lag1_inClose;
-      internal int cbSize_term;
       internal double[] cb_term_closeMinusTrueLow = [];
       internal double[] cb_term_trueRange = [];
       internal double cur_outReal;
@@ -1036,7 +1033,6 @@ public partial class Core
          this.term_Idx = other.term_Idx;
          this.maxIdx_term = other.maxIdx_term;
          this.lag1_inClose = other.lag1_inClose;
-         this.cbSize_term = other.cbSize_term;
          this.cb_term_closeMinusTrueLow = new double[other.cb_term_closeMinusTrueLow.Length];
          Array.Copy( other.cb_term_closeMinusTrueLow, this.cb_term_closeMinusTrueLow, other.cb_term_closeMinusTrueLow.Length );
          this.cb_term_trueRange = new double[other.cb_term_trueRange.Length];
@@ -1094,31 +1090,30 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("ULTOSC", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
          UltoscStream sp = this;
-         double trueLow = 0.0;
-         double trueRange = 0.0;
-         double closeMinusTrueLow = 0.0;
-         double tempDouble = 0.0;
-         double output = 0.0;
-         double tempHT = 0.0;
-         double tempLT = 0.0;
-         double tempCY = 0.0;
-         int live = 0;
+         double trueLow;
+         double trueRange;
+         double closeMinusTrueLow;
+         double tempDouble;
+         double output;
+         double tempHT;
+         double tempLT;
+         double tempCY;
+         int live;
          double a1Total = sp.a1Total;
          double a2Total = sp.a2Total;
          double a3Total = sp.a3Total;
          double b1Total = sp.b1Total;
          double b2Total = sp.b2Total;
          double b3Total = sp.b3Total;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          int nullRun = sp.nullRun;
          int term_Idx = sp.term_Idx;
          int trailingPos1 = sp.trailingPos1;
          int trailingPos2 = sp.trailingPos2;
          int trailingPos3 = sp.trailingPos3;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         int pkSlot1 = -1;
-         double pkVal1 = 0.0;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
          /* Add on today's terms */
          tempLT = inLow;
          tempHT = inHigh;
@@ -1132,7 +1127,6 @@ public partial class Core
          trueRange = MaxGt(tempDouble, trueRange);
          pkSlot0 = term_Idx;
          pkVal0 = closeMinusTrueLow;
-         pkSlot1 = term_Idx;
          pkVal1 = trueRange;
          live = (trueRange + Math.Abs(closeMinusTrueLow) <= 0.0) ? 0 : 1;
          nullRun = (nullRun + 1) & (live - 1);
@@ -1145,13 +1139,6 @@ public partial class Core
           * take this path on most bars.
           */
          if( nullRun >= sp.optInTimePeriod3 ) {
-            nullRun = sp.optInTimePeriod3;
-            a1Total = 0.0;
-            b1Total = 0.0;
-            a2Total = 0.0;
-            b2Total = 0.0;
-            a3Total = 0.0;
-            b3Total = 0.0;
             output = 0.0;
          } else {
             a1Total += closeMinusTrueLow;
@@ -1183,25 +1170,15 @@ public partial class Core
                output += a3Total / b3Total;
             }
             a1Total -= (trailingPos1 != pkSlot0) ? sp.cb_term_closeMinusTrueLow[trailingPos1] : pkVal0;
-            b1Total -= (trailingPos1 != pkSlot1) ? sp.cb_term_trueRange[trailingPos1] : pkVal1;
+            b1Total -= (trailingPos1 != pkSlot0) ? sp.cb_term_trueRange[trailingPos1] : pkVal1;
             a2Total -= (trailingPos2 != pkSlot0) ? sp.cb_term_closeMinusTrueLow[trailingPos2] : pkVal0;
-            b2Total -= (trailingPos2 != pkSlot1) ? sp.cb_term_trueRange[trailingPos2] : pkVal1;
+            b2Total -= (trailingPos2 != pkSlot0) ? sp.cb_term_trueRange[trailingPos2] : pkVal1;
             a3Total -= (trailingPos3 != pkSlot0) ? sp.cb_term_closeMinusTrueLow[trailingPos3] : pkVal0;
-            b3Total -= (trailingPos3 != pkSlot1) ? sp.cb_term_trueRange[trailingPos3] : pkVal1;
+            b3Total -= (trailingPos3 != pkSlot0) ? sp.cb_term_trueRange[trailingPos3] : pkVal1;
          }
          trailingPos1 += 1;
-         if( trailingPos1 >= sp.optInTimePeriod3 ) {
-            trailingPos1 = 0;
-         }
          trailingPos2 += 1;
-         if( trailingPos2 >= sp.optInTimePeriod3 ) {
-            trailingPos2 = 0;
-         }
-         term_Idx = trailingPos3;
          trailingPos3 += 1;
-         if( trailingPos3 >= sp.optInTimePeriod3 ) {
-            trailingPos3 = 0;
-         }
          /* Store only after this bar's last input read: the output array may be
           * one of the input arrays.
           */
@@ -1228,18 +1205,18 @@ public partial class Core
 
    private void UltoscStepImpl( UltoscStream sp, double inHigh, double inLow, double inClose )
    {
-      double trueLow = 0.0;
-      double trueRange = 0.0;
-      double closeMinusTrueLow = 0.0;
-      double tempDouble = 0.0;
-      double output = 0.0;
-      double tempHT = 0.0;
-      double tempLT = 0.0;
-      double tempCY = 0.0;
-      double lowest = 0.0;
-      int i = 0;
-      int j = 0;
-      int live = 0;
+      double trueLow;
+      double trueRange;
+      double closeMinusTrueLow;
+      double tempDouble;
+      double output;
+      double tempHT;
+      double tempLT;
+      double tempCY;
+      double lowest;
+      int i;
+      int j;
+      int live;
       /* Add on today's terms */
       tempLT = inLow;
       tempHT = inHigh;
@@ -1380,12 +1357,12 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double a1Total = 0;
-      double b1Total = 0;
-      double a2Total = 0;
-      double b2Total = 0;
-      double a3Total = 0;
-      double b3Total = 0;
+      double a1Total;
+      double b1Total;
+      double a2Total;
+      double b2Total;
+      double a3Total;
+      double b3Total;
       double trueLow = 0;
       double trueRange = 0;
       double closeMinusTrueLow = 0;
@@ -1395,18 +1372,18 @@ public partial class Core
       double tempLT = 0;
       double tempCY = 0;
       double lowest = 0;
-      int lookbackTotal = 0;
+      int lookbackTotal;
       int longestPeriod = 0;
       int longestIndex = 0;
-      int i = 0;
+      int i;
       int j = 0;
-      int today = 0;
-      int outIdx = 0;
-      int negSlot = 0;
-      int trailingPos1 = 0;
-      int trailingPos2 = 0;
-      int trailingPos3 = 0;
-      int nullRun = 0;
+      int today;
+      int outIdx;
+      int negSlot;
+      int trailingPos1;
+      int trailingPos2;
+      int trailingPos3;
+      int nullRun;
       int live = 0;
       int[] usedFlag = new int[3];
       int[] periods = new int[3];
@@ -1414,7 +1391,7 @@ public partial class Core
       double[] term_closeMinusTrueLow = [];
       double[] term_trueRange = [];
       int term_Idx = 0;
-      int maxIdx_term = (32)-1;
+      int maxIdx_term = 0;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -1734,7 +1711,6 @@ public partial class Core
       sp.term_Idx = term_Idx;
       sp.maxIdx_term = maxIdx_term;
       sp.lag1_inClose = inClose[historyLen - 1];
-      sp.cbSize_term = capCb_term;
       sp.cb_term_closeMinusTrueLow = term_closeMinusTrueLow;
       sp.cb_term_trueRange = term_trueRange;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];

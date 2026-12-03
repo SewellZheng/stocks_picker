@@ -68,21 +68,19 @@
  *  090626 MF,CC Fix #390. Divide by the range, scale after: the hoisted
  *               `(highest-lowest)/100.0` underflowed to 0.0 on a denormal
  *               range that the guard still called "not flat".
- *  112426 MF,CC A callee lookback that rejected its MA type is refused (#609).
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
 TA_LIB_API int TA_STOCH_Lookback( int optInFastK_Period, int optInSlowK_Period, TA_MAType optInSlowK_MAType, int optInSlowD_Period, TA_MAType optInSlowD_MAType )
 {
    int retValue;
-   int maLookback;
    if( (int)optInFastK_Period == TA_INTEGER_DEFAULT )
       optInFastK_Period = 5;
    else if( (int)optInFastK_Period < 1 || (int)optInFastK_Period > 100000 )
       return -1;
    if( (int)optInSlowK_Period == TA_INTEGER_DEFAULT )
       optInSlowK_Period = 3;
-   else if( (int)optInSlowK_Period < 1 || (int)optInSlowK_Period > 100000 )
+   else if( (int)optInSlowK_Period < 1 || (int)optInSlowK_Period > 10000 )
       return -1;
    if( (int)optInSlowK_MAType == TA_INTEGER_DEFAULT || optInSlowK_MAType == TA_MAType_DEFAULT )
       optInSlowK_MAType = 0;
@@ -90,7 +88,7 @@ TA_LIB_API int TA_STOCH_Lookback( int optInFastK_Period, int optInSlowK_Period, 
       return -1;
    if( (int)optInSlowD_Period == TA_INTEGER_DEFAULT )
       optInSlowD_Period = 3;
-   else if( (int)optInSlowD_Period < 1 || (int)optInSlowD_Period > 100000 )
+   else if( (int)optInSlowD_Period < 1 || (int)optInSlowD_Period > 10000 )
       return -1;
    if( (int)optInSlowD_MAType == TA_INTEGER_DEFAULT || optInSlowD_MAType == TA_MAType_DEFAULT )
       optInSlowD_MAType = 0;
@@ -98,21 +96,10 @@ TA_LIB_API int TA_STOCH_Lookback( int optInFastK_Period, int optInSlowK_Period, 
       return -1;
    /* Account for the initial data needed for Fast-K. */
    retValue = optInFastK_Period - 1;
-   /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-    * range is narrower than this function's (SSF).
-    */
-   maLookback = TA_MA_Lookback(optInSlowK_Period,optInSlowK_MAType);
-   if( maLookback < 0 )
-   {
-      return -1;
-   }
-   retValue += maLookback;
-   maLookback = TA_MA_Lookback(optInSlowD_Period,optInSlowD_MAType);
-   if( maLookback < 0 )
-   {
-      return -1;
-   }
-   retValue += maLookback;
+   /* Add the smoothing being done for %K slow */
+   retValue += TA_MA_Lookback(optInSlowK_Period,optInSlowK_MAType);
+   /* Add the smoothing being done for %D slow. */
+   retValue += TA_MA_Lookback(optInSlowD_Period,optInSlowD_MAType);
    return retValue;
 }
 
@@ -169,7 +156,7 @@ TA_LIB_API TA_RetCode TA_STOCH( int    startIdx,
       return TA_BAD_PARAM;
    if( (int)optInSlowK_Period == TA_INTEGER_DEFAULT )
       optInSlowK_Period = 3;
-   else if( (int)optInSlowK_Period < 1 || (int)optInSlowK_Period > 100000 )
+   else if( (int)optInSlowK_Period < 1 || (int)optInSlowK_Period > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInSlowK_MAType == TA_INTEGER_DEFAULT || optInSlowK_MAType == TA_MAType_DEFAULT )
       optInSlowK_MAType = 0;
@@ -177,7 +164,7 @@ TA_LIB_API TA_RetCode TA_STOCH( int    startIdx,
       return TA_BAD_PARAM;
    if( (int)optInSlowD_Period == TA_INTEGER_DEFAULT )
       optInSlowD_Period = 3;
-   else if( (int)optInSlowD_Period < 1 || (int)optInSlowD_Period > 100000 )
+   else if( (int)optInSlowD_Period < 1 || (int)optInSlowD_Period > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInSlowD_MAType == TA_INTEGER_DEFAULT || optInSlowD_MAType == TA_MAType_DEFAULT )
       optInSlowD_MAType = 0;
@@ -232,15 +219,7 @@ TA_LIB_API TA_RetCode TA_STOCH( int    startIdx,
    /* Identify the lookback needed. */
    lookbackK = optInFastK_Period - 1;
    lookbackKSlow = TA_MA_Lookback(optInSlowK_Period,optInSlowK_MAType);
-   if( lookbackKSlow < 0 )
-   {
-      return TA_BAD_PARAM;
-   }
    lookbackDSlow = TA_MA_Lookback(optInSlowD_Period,optInSlowD_MAType);
-   if( lookbackDSlow < 0 )
-   {
-      return TA_BAD_PARAM;
-   }
    lookbackTotal = lookbackK + lookbackDSlow + lookbackKSlow;
    /* Move up the start index if there is not
     * enough initial data.
@@ -388,7 +367,7 @@ TA_LIB_API TA_RetCode TA_STOCH( int    startIdx,
     * "K-Slow", but often this end up to be shorten to "K".
     */
    retCode = TA_MA(slowKIdx,outIdx - 1,tempBuffer,optInSlowK_Period,optInSlowK_MAType,outBegIdx,outNBElement,tempBuffer);
-   if( retCode != TA_SUCCESS || (int)*outNBElement == 0 )
+   if( retCode != TA_SUCCESS || *outNBElement == 0 )
    {
       if( bufferIsAllocated )
       {
@@ -402,7 +381,7 @@ TA_LIB_API TA_RetCode TA_STOCH( int    startIdx,
    /* Calculate the %D which is simply a moving average of
     * the already smoothed %K.
     */
-   retCode = TA_MA(0,(int)*outNBElement - 1,tempBuffer,optInSlowD_Period,optInSlowD_MAType,outBegIdx,outNBElement,outSlowD);
+   retCode = TA_MA(0,*outNBElement - 1,tempBuffer,optInSlowD_Period,optInSlowD_MAType,outBegIdx,outNBElement,outSlowD);
    if( retCode != TA_SUCCESS )
    {
       /* Something wrong happen while processing %D? */
@@ -422,7 +401,7 @@ TA_LIB_API TA_RetCode TA_STOCH( int    startIdx,
    /* memmove, not memcpy: tempBuffer aliases outSlowK when the caller buffer is
     * reused as scratch, so source and destination overlap (issue #94).
     */
-   memmove(outSlowK,&tempBuffer[lookbackDSlow],(int)*outNBElement * sizeof(double));
+   memmove(outSlowK,&tempBuffer[lookbackDSlow],*outNBElement * sizeof(double));
    if( bufferIsAllocated )
    {
       free(tempBuffer);
@@ -478,7 +457,7 @@ TA_RetCode TA_S_STOCH( int    startIdx,
       return TA_BAD_PARAM;
    if( (int)optInSlowK_Period == TA_INTEGER_DEFAULT )
       optInSlowK_Period = 3;
-   else if( (int)optInSlowK_Period < 1 || (int)optInSlowK_Period > 100000 )
+   else if( (int)optInSlowK_Period < 1 || (int)optInSlowK_Period > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInSlowK_MAType == TA_INTEGER_DEFAULT || optInSlowK_MAType == TA_MAType_DEFAULT )
       optInSlowK_MAType = 0;
@@ -486,7 +465,7 @@ TA_RetCode TA_S_STOCH( int    startIdx,
       return TA_BAD_PARAM;
    if( (int)optInSlowD_Period == TA_INTEGER_DEFAULT )
       optInSlowD_Period = 3;
-   else if( (int)optInSlowD_Period < 1 || (int)optInSlowD_Period > 100000 )
+   else if( (int)optInSlowD_Period < 1 || (int)optInSlowD_Period > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInSlowD_MAType == TA_INTEGER_DEFAULT || optInSlowD_MAType == TA_MAType_DEFAULT )
       optInSlowD_MAType = 0;
@@ -510,15 +489,7 @@ TA_RetCode TA_S_STOCH( int    startIdx,
    i = 0;
    lookbackK = optInFastK_Period - 1;
    lookbackKSlow = TA_MA_Lookback(optInSlowK_Period,optInSlowK_MAType);
-   if( lookbackKSlow < 0 )
-   {
-      return TA_BAD_PARAM;
-   }
    lookbackDSlow = TA_MA_Lookback(optInSlowD_Period,optInSlowD_MAType);
-   if( lookbackDSlow < 0 )
-   {
-      return TA_BAD_PARAM;
-   }
    lookbackTotal = lookbackK + lookbackDSlow + lookbackKSlow;
    if( startIdx < lookbackTotal )
    {
@@ -613,7 +584,7 @@ TA_RetCode TA_S_STOCH( int    startIdx,
       today += 1;
    }
    retCode = TA_MA(slowKIdx,outIdx - 1,tempBuffer,optInSlowK_Period,optInSlowK_MAType,outBegIdx,outNBElement,tempBuffer);
-   if( retCode != TA_SUCCESS || (int)*outNBElement == 0 )
+   if( retCode != TA_SUCCESS || *outNBElement == 0 )
    {
       if( bufferIsAllocated )
       {
@@ -623,7 +594,7 @@ TA_RetCode TA_S_STOCH( int    startIdx,
       *outNBElement= 0;
       return retCode;
    }
-   retCode = TA_MA(0,(int)*outNBElement - 1,tempBuffer,optInSlowD_Period,optInSlowD_MAType,outBegIdx,outNBElement,outSlowD);
+   retCode = TA_MA(0,*outNBElement - 1,tempBuffer,optInSlowD_Period,optInSlowD_MAType,outBegIdx,outNBElement,outSlowD);
    if( retCode != TA_SUCCESS )
    {
       if( bufferIsAllocated )
@@ -634,7 +605,7 @@ TA_RetCode TA_S_STOCH( int    startIdx,
       *outNBElement= 0;
       return retCode;
    }
-   memmove(outSlowK,&tempBuffer[lookbackDSlow],(int)*outNBElement * sizeof(double));
+   memmove(outSlowK,&tempBuffer[lookbackDSlow],*outNBElement * sizeof(double));
    if( bufferIsAllocated )
    {
       free(tempBuffer);
@@ -854,17 +825,7 @@ static TA_OPEN_INLINE TA_RetCode TA_STOCH_OpenBody( struct TA_STOCH_Stream **str
       /* Identify the lookback needed. */
       lookbackK = optInFastK_Period - 1;
       lookbackKSlow = TA_MA_Lookback(optInSlowK_Period,optInSlowK_MAType);
-      if( lookbackKSlow < 0 )
-      {
-         TA_MA_Close( sub0 ); TA_MA_Close( sub1 ); if( !outStride ) TA_Free( sc_outSlowK ); if( !outStride ) TA_Free( sc_outSlowD );
-         return TA_BAD_PARAM;
-      }
       lookbackDSlow = TA_MA_Lookback(optInSlowD_Period,optInSlowD_MAType);
-      if( lookbackDSlow < 0 )
-      {
-         TA_MA_Close( sub0 ); TA_MA_Close( sub1 ); if( !outStride ) TA_Free( sc_outSlowK ); if( !outStride ) TA_Free( sc_outSlowD );
-         return TA_BAD_PARAM;
-      }
       lookbackTotal = lookbackK + lookbackDSlow + lookbackKSlow;
       /* Move up the start index if there is not
        * enough initial data.
@@ -1027,7 +988,7 @@ static TA_OPEN_INLINE TA_RetCode TA_STOCH_OpenBody( struct TA_STOCH_Stream **str
          }
       }
       retCode = TA_MA(slowKIdx,outIdx - 1,tempBuffer,optInSlowK_Period,optInSlowK_MAType,&dummyBegIdx,&dummyNBElement,tempBuffer);
-      if( retCode != TA_SUCCESS || (int)dummyNBElement == 0 )
+      if( retCode != TA_SUCCESS || dummyNBElement == 0 )
       {
          if( bufferIsAllocated )
          {
@@ -1045,7 +1006,7 @@ static TA_OPEN_INLINE TA_RetCode TA_STOCH_OpenBody( struct TA_STOCH_Stream **str
       /* Sub-stream 1: ma over `tempBuffer`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       {
-         subRc = TA_MA_OpenAndFillInternal( &sub1, tempBuffer, (0), ((int)dummyNBElement - 1) + 1, optInSlowD_Period, optInSlowD_MAType, &dummyBegIdx, &dummyNBElement, sc_outSlowD );
+         subRc = TA_MA_OpenAndFillInternal( &sub1, tempBuffer, (0), (dummyNBElement - 1) + 1, optInSlowD_Period, optInSlowD_MAType, &dummyBegIdx, &dummyNBElement, sc_outSlowD );
          if( TA_UNLIKELY(subRc != TA_SUCCESS) )
          {
             if( bufferIsAllocated )
@@ -1077,7 +1038,7 @@ static TA_OPEN_INLINE TA_RetCode TA_STOCH_OpenBody( struct TA_STOCH_Stream **str
       /* memmove, not memcpy: tempBuffer aliases outSlowK when the caller buffer is
        * reused as scratch, so source and destination overlap (issue #94).
        */
-      memmove(sc_outSlowK,&tempBuffer[lookbackDSlow],(int)dummyNBElement * sizeof(double));
+      memmove(sc_outSlowK,&tempBuffer[lookbackDSlow],dummyNBElement * sizeof(double));
       if( bufferIsAllocated )
       {
          free(tempBuffer);
@@ -1170,7 +1131,7 @@ static TA_RetCode TA_STOCH_OpenImpl( struct TA_STOCH_Stream **stream, const doub
       return TA_BAD_PARAM;
    if( (int)optInSlowK_Period == TA_INTEGER_DEFAULT )
       optInSlowK_Period = 3;
-   else if( (int)optInSlowK_Period < 1 || (int)optInSlowK_Period > 100000 )
+   else if( (int)optInSlowK_Period < 1 || (int)optInSlowK_Period > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInSlowK_MAType == TA_INTEGER_DEFAULT || optInSlowK_MAType == TA_MAType_DEFAULT )
       optInSlowK_MAType = 0;
@@ -1178,7 +1139,7 @@ static TA_RetCode TA_STOCH_OpenImpl( struct TA_STOCH_Stream **stream, const doub
       return TA_BAD_PARAM;
    if( (int)optInSlowD_Period == TA_INTEGER_DEFAULT )
       optInSlowD_Period = 3;
-   else if( (int)optInSlowD_Period < 1 || (int)optInSlowD_Period > 100000 )
+   else if( (int)optInSlowD_Period < 1 || (int)optInSlowD_Period > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInSlowD_MAType == TA_INTEGER_DEFAULT || optInSlowD_MAType == TA_MAType_DEFAULT )
       optInSlowD_MAType = 0;
@@ -1269,9 +1230,7 @@ TA_LIB_API TA_RetCode TA_STOCH_Peek( const TA_STOCH_Stream *stream, double inHig
    double *x_inLow;
    int pkSlot0 = -1;
    double pkVal0 = 0.0;
-   int pkSlot1 = -1;
    double pkVal1 = 0.0;
-   int pkSlot2 = -1;
    double pkVal2 = 0.0;
 
    if( !stream || !outSlowK || !outSlowD ) return TA_BAD_PARAM;
@@ -1286,20 +1245,18 @@ TA_LIB_API TA_RetCode TA_STOCH_Peek( const TA_STOCH_Stream *stream, double inHig
    x_inLow = sp->x_inLow;
    pkSlot0 = sp->today & sp->xMask;
    pkVal0 = inHigh;
-   pkSlot1 = sp->today & sp->xMask;
    pkVal1 = inLow;
-   pkSlot2 = sp->today & sp->xMask;
    pkVal2 = inClose;
    /* Set the lowest low */
-   tmp = ((sp->today & sp->xMask) != pkSlot1) ? x_inLow[sp->today & sp->xMask] : pkVal1;
+   tmp = ((sp->today & sp->xMask) != pkSlot0) ? x_inLow[sp->today & sp->xMask] : pkVal1;
    if( lowestIdx < sp->trailingIdx )
    {
       lowestIdx = sp->trailingIdx;
-      lowest = ((lowestIdx & sp->xMask) != pkSlot1) ? x_inLow[lowestIdx & sp->xMask] : pkVal1;
+      lowest = ((lowestIdx & sp->xMask) != pkSlot0) ? x_inLow[lowestIdx & sp->xMask] : pkVal1;
       i = lowestIdx;
       while( ++i <= sp->today )
       {
-         tmp = ((i & sp->xMask) != pkSlot1) ? x_inLow[i & sp->xMask] : pkVal1;
+         tmp = ((i & sp->xMask) != pkSlot0) ? x_inLow[i & sp->xMask] : pkVal1;
          if( tmp < lowest )
          {
             lowestIdx = i;
@@ -1344,7 +1301,7 @@ TA_LIB_API TA_RetCode TA_STOCH_Peek( const TA_STOCH_Stream *stream, double inHig
     */
    if( !TA_IS_ZERO_SCALED(highest - lowest, fabs(highest) + fabs(lowest)) )
    {
-      cur_tempBuffer = ((((sp->today & sp->xMask) != pkSlot2) ? x_inClose[sp->today & sp->xMask] : pkVal2) - lowest) / (highest - lowest) * 100.0;
+      cur_tempBuffer = ((((sp->today & sp->xMask) != pkSlot0) ? x_inClose[sp->today & sp->xMask] : pkVal2) - lowest) / (highest - lowest) * 100.0;
    } else 
    {
       cur_tempBuffer = 0.0;

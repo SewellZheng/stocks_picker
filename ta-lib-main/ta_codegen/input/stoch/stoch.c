@@ -24,29 +24,22 @@
  *  090626 MF,CC Fix #390. Divide by the range, scale after: the hoisted
  *               `(highest-lowest)/100.0` underflowed to 0.0 on a denormal
  *               range that the guard still called "not flat".
- *  112426 MF,CC A callee lookback that rejected its MA type is refused (#609).
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  *
  */
 
 int stoch_lookback(int optInFastK_Period, int optInSlowK_Period, TA_MAType optInSlowK_MAType, int optInSlowD_Period, TA_MAType optInSlowD_MAType)
 {
-   int retValue, maLookback;
+   int retValue;
 
    /* Account for the initial data needed for Fast-K. */
    retValue = (optInFastK_Period - 1);
 
-   /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-    * range is narrower than this function's (SSF). */
-   maLookback = ma_lookback( optInSlowK_Period, optInSlowK_MAType );
-   if( maLookback < 0 )
-      return -1;
-   retValue += maLookback;
+   /* Add the smoothing being done for %K slow */
+   retValue += ma_lookback( optInSlowK_Period, optInSlowK_MAType );
 
-   maLookback = ma_lookback( optInSlowD_Period, optInSlowD_MAType );
-   if( maLookback < 0 )
-      return -1;
-   retValue += maLookback;
+   /* Add the smoothing being done for %D slow. */
+   retValue += ma_lookback( optInSlowD_Period, optInSlowD_MAType );
 
    return retValue;
 }
@@ -107,11 +100,7 @@ TA_RetCode stoch(int startIdx, int endIdx,
    /* Identify the lookback needed. */
    lookbackK      = optInFastK_Period-1;
    lookbackKSlow = ma_lookback( optInSlowK_Period, optInSlowK_MAType );
-   if( lookbackKSlow < 0 )
-      return TA_BAD_PARAM;
    lookbackDSlow = ma_lookback( optInSlowD_Period, optInSlowD_MAType );
-   if( lookbackDSlow < 0 )
-      return TA_BAD_PARAM;
    lookbackTotal  = lookbackK + lookbackDSlow + lookbackKSlow;
 
    /* Move up the start index if there is not
@@ -273,7 +262,7 @@ TA_RetCode stoch(int startIdx, int endIdx,
       optInSlowK_MAType,
       outBegIdx, outNBElement, tempBuffer );
 
-   if( (retCode != TA_SUCCESS ) || ((int)*outNBElement == 0) )
+   if( (retCode != TA_SUCCESS ) || (*outNBElement == 0) )
    {
       if (bufferIsAllocated) { free(tempBuffer); }
       /* Something wrong happen? No further data? */
@@ -285,7 +274,7 @@ TA_RetCode stoch(int startIdx, int endIdx,
    /* Calculate the %D which is simply a moving average of
     * the already smoothed %K.
     */
-   retCode = ma( 0, (int)*outNBElement-1,
+   retCode = ma( 0, *outNBElement-1,
       tempBuffer, optInSlowD_Period,
       optInSlowD_MAType,
       outBegIdx, outNBElement, outSlowD );
@@ -306,7 +295,7 @@ TA_RetCode stoch(int startIdx, int endIdx,
     */
    /* memmove, not memcpy: tempBuffer aliases outSlowK when the caller buffer is
     * reused as scratch, so source and destination overlap (issue #94). */
-   memmove(outSlowK, &tempBuffer[lookbackDSlow], ((int)*outNBElement) * sizeof(double));
+   memmove(outSlowK, &tempBuffer[lookbackDSlow], (*outNBElement) * sizeof(double));
 
    if (bufferIsAllocated) { free(tempBuffer); }
 

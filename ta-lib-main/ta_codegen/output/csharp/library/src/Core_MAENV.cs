@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -64,7 +62,7 @@ public partial class Core
    /// series is requested. Feed at least <c>lookback + 1</c> bars to get any
    /// output.
    /// </remarks>
-   /// <param name="optInTimePeriod">Periods of the moving average (default 20; range 1..100000;
+   /// <param name="optInTimePeriod">Periods of the moving average (default 20; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInPercentUp">Percent of the moving average added to form the upper band (default 10;
    /// <see cref="Core.RealDefault"/> selects the default).</param>
@@ -80,7 +78,7 @@ public partial class Core
    {
       if( optInTimePeriod == int.MinValue ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
          return -1;
       }
       if( optInPercentUp == RealDefault ) {
@@ -108,7 +106,7 @@ public partial class Core
    /// <remarks>
    /// Every output of this function is drawn at its own bar, so the answer is 0.
    /// </remarks>
-   /// <param name="optInTimePeriod">Periods of the moving average (default 20; range 1..100000;
+   /// <param name="optInTimePeriod">Periods of the moving average (default 20; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInPercentUp">Percent of the moving average added to form the upper band (default 10;
    /// <see cref="Core.RealDefault"/> selects the default).</param>
@@ -147,11 +145,10 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
-      int i = 0;
-      double upFactor = 0;
-      double dnFactor = 0;
-      double middle = 0;
+      int i;
+      double upFactor;
+      double dnFactor;
+      double middle;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -160,7 +157,7 @@ public partial class Core
       }
       if( optInTimePeriod == int.MinValue ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInPercentUp == RealDefault ) {
@@ -192,10 +189,9 @@ public partial class Core
       OutRange _xr0 = Ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outRealMiddleBand);
       outBegIdx = _xr0.BegIdx;
       outNBElement = _xr0.Count;
-      retCode = RetCode.Success;
       upFactor = 1.0 + optInPercentUp / 100.0;
       dnFactor = 1.0 - optInPercentDn / 100.0;
-      for( i = 0; i < (int)outNBElement; i += 1 ) {
+      for( i = 0; i < outNBElement; i += 1 ) {
          middle = outRealMiddleBand[i];
          outRealUpperBand[i] = middle * upFactor;
          outRealLowerBand[i] = middle * dnFactor;
@@ -217,11 +213,10 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
-      int i = 0;
-      double upFactor = 0;
-      double dnFactor = 0;
-      double middle = 0;
+      int i;
+      double upFactor;
+      double dnFactor;
+      double middle;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -230,7 +225,7 @@ public partial class Core
       }
       if( optInTimePeriod == int.MinValue ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInPercentUp == RealDefault ) {
@@ -262,10 +257,9 @@ public partial class Core
       OutRange _xr0 = Ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outRealMiddleBand);
       outBegIdx = _xr0.BegIdx;
       outNBElement = _xr0.Count;
-      retCode = RetCode.Success;
       upFactor = 1.0 + optInPercentUp / 100.0;
       dnFactor = 1.0 - optInPercentDn / 100.0;
-      for( i = 0; i < (int)outNBElement; i += 1 ) {
+      for( i = 0; i < outNBElement; i += 1 ) {
          middle = outRealMiddleBand[i];
          outRealUpperBand[i] = middle * upFactor;
          outRealLowerBand[i] = middle * dnFactor;
@@ -306,7 +300,7 @@ public partial class Core
    /// <param name="startIdx">First bar of the requested range (inclusive).</param>
    /// <param name="endIdx">Last bar of the requested range (inclusive).</param>
    /// <param name="inReal">Input data series.</param>
-   /// <param name="optInTimePeriod">Periods of the moving average (default 20; range 1..100000;
+   /// <param name="optInTimePeriod">Periods of the moving average (default 20; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInPercentUp">Percent of the moving average added to form the upper band (default 10;
    /// <see cref="Core.RealDefault"/> selects the default).</param>
@@ -419,7 +413,7 @@ public partial class Core
    /// <param name="startIdx">First bar of the requested range (inclusive).</param>
    /// <param name="endIdx">Last bar of the requested range (inclusive).</param>
    /// <param name="inReal">Input data series.</param>
-   /// <param name="optInTimePeriod">Periods of the moving average (default 20; range 1..100000;
+   /// <param name="optInTimePeriod">Periods of the moving average (default 20; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInPercentUp">Percent of the moving average added to form the upper band (default 10;
    /// <see cref="Core.RealDefault"/> selects the default).</param>
@@ -693,10 +687,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
-      int i = 0;
-      double upFactor = 0;
-      double dnFactor = 0;
+      int i;
+      double upFactor;
+      double dnFactor;
       double middle = 0;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
@@ -705,7 +698,7 @@ public partial class Core
       }
       if( optInTimePeriod == int.MinValue ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInPercentUp == RealDefault ) {
@@ -742,10 +735,9 @@ public partial class Core
       /* Sub-stream 0: ma over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       MaStream sub0 = MaOpenAndFillInternal(inReal, startIdx, optInTimePeriod, optInMAType, out outBegIdx, out outNBElement, sc_outRealMiddleBand);
-      retCode = RetCode.Success;
       upFactor = 1.0 + optInPercentUp / 100.0;
       dnFactor = 1.0 - optInPercentDn / 100.0;
-      for( i = 0; i < (int)outNBElement; i += 1 ) {
+      for( i = 0; i < outNBElement; i += 1 ) {
          middle = sc_outRealMiddleBand[i];
          sc_outRealUpperBand[i] = middle * upFactor;
          sc_outRealLowerBand[i] = middle * dnFactor;

@@ -14,6 +14,7 @@ mod eager_entry_tests;
 #[cfg(test)]
 mod eager_guard_matrix;
 pub mod ir_cleanup;
+pub mod local_init;
 pub mod csharp;
 pub mod csharp_doc;
 pub mod csharp_enums;
@@ -41,6 +42,7 @@ pub mod go_enums;
 pub mod go_fmt;
 pub mod go_lockstep;
 pub mod go_prune;
+pub mod csharp_prune;
 pub mod go_select;
 pub mod go_stream;
 pub mod java;

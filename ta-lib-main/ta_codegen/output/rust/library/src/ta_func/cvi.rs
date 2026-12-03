@@ -58,12 +58,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::cvi`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -239,6 +233,7 @@ impl Core {
         emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
         optInK_1 = 1.0 - emaBeta;
         if emaBeta < 0.5 {
+            guard_arm!();
             emaBeta = 1.0 - (optInK_1 as f64);
         }
         if self.ema_variation == EMAVariation::FirstBarSeed {
@@ -265,9 +260,10 @@ impl Core {
         emaRing[emaRing_Idx] = prevEMA;
         emaRing_Idx += 1;
         if emaRing_Idx >= emaRing.len() { emaRing_Idx = 0; }
+        carry!(let prevEMA_c = prevEMA);
         while today < startIdx {
             tempReal = inHigh[today] - inLow[today];
-            prevEMA = fmadd!(emaBeta, prevEMA, (optInK_1 as f64) * tempReal);
+            prevEMA = fmadd!(emaBeta, prevEMA @ prevEMA_c, (optInK_1 as f64) * tempReal);
             today += 1;
             emaRing[emaRing_Idx] = prevEMA;
             emaRing_Idx += 1;
@@ -276,9 +272,10 @@ impl Core {
         // Read the expiring slot before overwriting it: that is what makes the lag
         // exactly optInROCPeriod rather than one less.
         outIdx = 0;
+        carry!(let prevEMA_c = prevEMA);
         while today <= endIdx {
             tempReal = inHigh[today] - inLow[today];
-            prevEMA = fmadd!(emaBeta, prevEMA, (optInK_1 as f64) * tempReal);
+            prevEMA = fmadd!(emaBeta, prevEMA @ prevEMA_c, (optInK_1 as f64) * tempReal);
             today += 1;
             laggedEMA = emaRing[emaRing_Idx];
             emaRing[emaRing_Idx] = prevEMA;
@@ -448,7 +445,6 @@ pub struct CviStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct CviStreamState {
     prevEMA: f64,
     optInK_1: f64,
@@ -459,11 +455,6 @@ struct CviStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn cvi_step_impl(sp: &mut CviStreamState, inHigh: f64, inLow: f64, outReal: &mut f64) {
         let mut laggedEMA: f64 = 0.0_f64;
@@ -572,6 +563,7 @@ impl Core {
         emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
         optInK_1 = 1.0 - emaBeta;
         if emaBeta < 0.5 {
+            guard_arm!();
             emaBeta = 1.0 - (optInK_1 as f64);
         }
         if self.ema_variation == EMAVariation::FirstBarSeed {
@@ -593,9 +585,10 @@ impl Core {
         emaRing[emaRing_Idx] = prevEMA;
         emaRing_Idx += 1;
         if emaRing_Idx > maxIdx_emaRing { emaRing_Idx = 0; }
+        carry!(let prevEMA_c = prevEMA);
         while today < startIdx {
             tempReal = inHigh[today] - inLow[today];
-            prevEMA = fmadd!(emaBeta, prevEMA, (optInK_1 as f64) * tempReal);
+            prevEMA = fmadd!(emaBeta, prevEMA @ prevEMA_c, (optInK_1 as f64) * tempReal);
             today += 1;
             emaRing[emaRing_Idx] = prevEMA;
             emaRing_Idx += 1;
@@ -604,9 +597,10 @@ impl Core {
         // Read the expiring slot before overwriting it: that is what makes the lag
         // exactly optInROCPeriod rather than one less.
         outIdx = 0;
+        carry!(let prevEMA_c = prevEMA);
         while today <= endIdx {
             tempReal = inHigh[today] - inLow[today];
-            prevEMA = fmadd!(emaBeta, prevEMA, (optInK_1 as f64) * tempReal);
+            prevEMA = fmadd!(emaBeta, prevEMA @ prevEMA_c, (optInK_1 as f64) * tempReal);
             today += 1;
             laggedEMA = emaRing[emaRing_Idx];
             emaRing[emaRing_Idx] = prevEMA;
@@ -748,11 +742,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl CviStream {
     /// Commit one closed bar.
     ///

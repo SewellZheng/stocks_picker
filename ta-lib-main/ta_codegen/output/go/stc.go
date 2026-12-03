@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) stcLookback(optInFastPeriod, optInSlowPeriod, optInCyclePeriod int32) int32 {
 	if optInFastPeriod == IntegerDefault {
 		optInFastPeriod = 23
@@ -67,7 +71,6 @@ func (c *Core) stcImpl(startIdx, endIdx int32, inReal []float64, optInFastPeriod
 	var local_lineRing [30]float64
 	var lineRing_Idx int32
 	var maxIdx_lineRing int32
-	maxIdx_lineRing = 29
 	var lineSufHi []float64
 	var local_lineSufHi [30]float64
 	var lineSufLo []float64
@@ -76,7 +79,6 @@ func (c *Core) stcImpl(startIdx, endIdx int32, inReal []float64, optInFastPeriod
 	var local_pfRing [30]float64
 	var pfRing_Idx int32
 	var maxIdx_pfRing int32
-	maxIdx_pfRing = 29
 	var pfSufHi []float64
 	var local_pfSufHi [30]float64
 	var pfSufLo []float64
@@ -660,17 +662,11 @@ type STCStream struct {
 	maxIdx_pfSufHi   int32
 	pfSufLo_Idx      int32
 	maxIdx_pfSufLo   int32
-	cbSize_lineRing  int32
 	cb_lineRing      []float64
-	cbSize_lineSufHi int32
 	cb_lineSufHi     []float64
-	cbSize_lineSufLo int32
 	cb_lineSufLo     []float64
-	cbSize_pfRing    int32
 	cb_pfRing        []float64
-	cbSize_pfSufHi   int32
 	cb_pfSufHi       []float64
-	cbSize_pfSufLo   int32
 	cb_pfSufLo       []float64
 	cur_outReal      float64
 	outRangeBegIdx   int
@@ -850,9 +846,9 @@ func (sp *STCStream) Peek(inReal float64) (float64, error) {
 	pff := sp.pff
 	prevFast := sp.prevFast
 	prevSlow := sp.prevSlow
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
-	pkSlot1 := int32(-1)
+	var pkSlot1 int32
 	var pkVal1 float64
 	tempReal = inReal
 	prevFast = math.FMA(sp.fastBeta, prevFast, float64(sp.fastK*tempReal))
@@ -992,27 +988,21 @@ func (c *Core) stcOpenImpl(sp *STCStream, inReal []float64, startIdx, optInFastP
 	var lineRing []float64
 	var lineRing_Idx int32
 	var maxIdx_lineRing int32
-	maxIdx_lineRing = 29
 	var lineSufHi []float64
 	var lineSufHi_Idx int32
 	var maxIdx_lineSufHi int32
-	maxIdx_lineSufHi = 29
 	var lineSufLo []float64
 	var lineSufLo_Idx int32
 	var maxIdx_lineSufLo int32
-	maxIdx_lineSufLo = 29
 	var pfRing []float64
 	var pfRing_Idx int32
 	var maxIdx_pfRing int32
-	maxIdx_pfRing = 29
 	var pfSufHi []float64
 	var pfSufHi_Idx int32
 	var maxIdx_pfSufHi int32
-	maxIdx_pfSufHi = 29
 	var pfSufLo []float64
 	var pfSufLo_Idx int32
 	var maxIdx_pfSufLo int32
-	maxIdx_pfSufLo = 29
 	var prevFast float64
 	var prevSlow float64
 	var fastK float64
@@ -1464,17 +1454,11 @@ func (c *Core) stcOpenImpl(sp *STCStream, inReal []float64, startIdx, optInFastP
 	sp.maxIdx_pfSufHi = maxIdx_pfSufHi
 	sp.pfSufLo_Idx = pfSufLo_Idx
 	sp.maxIdx_pfSufLo = maxIdx_pfSufLo
-	sp.cbSize_lineRing = capCb_lineRing
 	sp.cb_lineRing = lineRing
-	sp.cbSize_lineSufHi = capCb_lineSufHi
 	sp.cb_lineSufHi = lineSufHi
-	sp.cbSize_lineSufLo = capCb_lineSufLo
 	sp.cb_lineSufLo = lineSufLo
-	sp.cbSize_pfRing = capCb_pfRing
 	sp.cb_pfRing = pfRing
-	sp.cbSize_pfSufHi = capCb_pfSufHi
 	sp.cb_pfSufHi = pfSufHi
-	sp.cbSize_pfSufLo = capCb_pfSufLo
 	sp.cb_pfSufLo = pfSufLo
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success

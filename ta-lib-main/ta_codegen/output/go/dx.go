@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) dxLookback(optInTimePeriod int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 14
@@ -103,7 +107,6 @@ func (c *Core) dxImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64, 
 		*outNBElement = 0
 		return Success
 	}
-	outIdx = 0
 	today = startIdx
 	*outBegIdx = today
 	prevMinusDM = 0.0
@@ -522,7 +525,6 @@ func (sp *DXStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 	_true_range_0 = range_0
 	tempReal = _true_range_0
 	prevTR = prevTR - float64(prevTR*sp.invPeriod) + tempReal
-	prevClose = inClose
 	if prevTR > 0.0 {
 		minusDI = float64(100.0 * (prevMinusDM / prevTR))
 		plusDI = float64(100.0 * (prevPlusDM / prevTR))
@@ -598,7 +600,6 @@ func (c *Core) dxOpenImpl(sp *DXStream, inHigh, inLow, inClose []float64, startI
 		*outNBElement = 0
 		return InsufficientHistory
 	}
-	outIdx = 0
 	today = startIdx
 	*outBegIdx = today
 	prevMinusDM = 0.0

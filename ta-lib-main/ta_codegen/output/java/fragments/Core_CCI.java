@@ -33,6 +33,8 @@
  *  102626 MF,CC  The window average is a running sum, rebuilt every period
  *                and whenever it falls well below its peak or an
  *                identical-price window holds a changed sum (#560).
+ *  120126 MF,CC  A non-finite sum is rebuilt at once, so a NaN or Inf bar spoils
+ *                no output after it leaves the window (#632).
  */
 
    /**
@@ -90,24 +92,24 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double tempReal = 0;
-      double tempReal2 = 0;
-      double tempReal3 = 0;
-      double theAverage = 0;
-      double lastValue = 0;
-      double periodTotal = 0;
-      double periodPeak = 0;
-      double prevValue = 0;
-      int i = 0;
-      int j = 0;
-      int k = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int sumDirty = 0;
-      int flatRun = 0;
+      double tempReal;
+      double tempReal2;
+      double tempReal3;
+      double theAverage;
+      double lastValue;
+      double periodTotal;
+      double periodPeak;
+      double prevValue;
+      int i;
+      int j;
+      int k;
+      int outIdx;
+      int lookbackTotal;
+      int sumDirty;
+      int flatRun;
       double[] circBuffer;
       int circBuffer_Idx = 0;
-      int maxIdx_circBuffer = (30)-1;
+      int maxIdx_circBuffer;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -192,7 +194,8 @@
           * of the largest it held since the last pass, keeps that rounding at the
           * scale of the current window. An identical-price window must still
           * average to its own value, so it takes the full pass too unless the
-          * sum took no change since its last one.
+          * sum took no change since its last one. Keep the peak test negated: a
+          * NaN sum must take the full pass too.
           */
          if( circBuffer_Idx != optInTimePeriod - 1 && lastValue != circBuffer[circBuffer_Idx] ) {
             periodTotal += lastValue - circBuffer[circBuffer_Idx];
@@ -201,7 +204,7 @@
          circBuffer[circBuffer_Idx] = lastValue;
          tempReal = Math.abs(periodTotal);
          periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
-         if( circBuffer_Idx == optInTimePeriod - 1 || periodPeak > 1.5 * tempReal || sumDirty != 0 && flatRun >= optInTimePeriod - 1 ) {
+         if( circBuffer_Idx == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) || sumDirty != 0 && flatRun >= optInTimePeriod - 1 ) {
             tempReal = 0;
             for( j = 0; j < circBuffer_Idx; j += 1 ) {
                tempReal += circBuffer[j];
@@ -272,24 +275,24 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double tempReal = 0;
-      double tempReal2 = 0;
-      double tempReal3 = 0;
-      double theAverage = 0;
-      double lastValue = 0;
-      double periodTotal = 0;
-      double periodPeak = 0;
-      double prevValue = 0;
-      int i = 0;
-      int j = 0;
-      int k = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int sumDirty = 0;
-      int flatRun = 0;
+      double tempReal;
+      double tempReal2;
+      double tempReal3;
+      double theAverage;
+      double lastValue;
+      double periodTotal;
+      double periodPeak;
+      double prevValue;
+      int i;
+      int j;
+      int k;
+      int outIdx;
+      int lookbackTotal;
+      int sumDirty;
+      int flatRun;
       double[] circBuffer;
       int circBuffer_Idx = 0;
-      int maxIdx_circBuffer = (30)-1;
+      int maxIdx_circBuffer;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -351,7 +354,7 @@
          circBuffer[circBuffer_Idx] = lastValue;
          tempReal = Math.abs(periodTotal);
          periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
-         if( circBuffer_Idx == optInTimePeriod - 1 || periodPeak > 1.5 * tempReal || sumDirty != 0 && flatRun >= optInTimePeriod - 1 ) {
+         if( circBuffer_Idx == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) || sumDirty != 0 && flatRun >= optInTimePeriod - 1 ) {
             tempReal = 0;
             for( j = 0; j < circBuffer_Idx; j += 1 ) {
                tempReal += circBuffer[j];
@@ -546,7 +549,6 @@
       private int flatRun;
       private int circBuffer_Idx;
       private int maxIdx_circBuffer;
-      private int cbSize_circBuffer;
       private double[] cb_circBuffer;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -598,7 +600,6 @@
          this.flatRun = other.flatRun;
          this.circBuffer_Idx = other.circBuffer_Idx;
          this.maxIdx_circBuffer = other.maxIdx_circBuffer;
-         this.cbSize_circBuffer = other.cbSize_circBuffer;
          this.cb_circBuffer = other.cb_circBuffer.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -645,13 +646,13 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CCI peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          CciStream sp = this;
-         double tempReal = 0.0;
-         double tempReal2 = 0.0;
-         double tempReal3 = 0.0;
-         double theAverage = 0.0;
-         double lastValue = 0.0;
-         int j = 0;
-         double cur_outReal = 0.0;
+         double tempReal;
+         double tempReal2;
+         double tempReal3;
+         double theAverage;
+         double lastValue;
+         int j;
+         double cur_outReal;
          int flatRun = sp.flatRun;
          double periodPeak = sp.periodPeak;
          double periodTotal = sp.periodTotal;
@@ -665,14 +666,14 @@
          } else {
             flatRun = 0;
          }
-         prevValue = lastValue;
          /* A running sum carries the rounding of every bar it took and gave
           * back, at the scale of the sum when it did. The full pass on the bar
           * that stores into the last slot, and whenever the sum falls below 2/3
           * of the largest it held since the last pass, keeps that rounding at the
           * scale of the current window. An identical-price window must still
           * average to its own value, so it takes the full pass too unless the
-          * sum took no change since its last one.
+          * sum took no change since its last one. Keep the peak test negated: a
+          * NaN sum must take the full pass too.
           */
          if( sp.circBuffer_Idx != sp.optInTimePeriod - 1 && lastValue != sp.cb_circBuffer[sp.circBuffer_Idx] ) {
             periodTotal += lastValue - sp.cb_circBuffer[sp.circBuffer_Idx];
@@ -680,7 +681,7 @@
          }
          tempReal = Math.abs(periodTotal);
          periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
-         if( sp.circBuffer_Idx == sp.optInTimePeriod - 1 || periodPeak > 1.5 * tempReal || sumDirty != 0 && flatRun >= sp.optInTimePeriod - 1 ) {
+         if( sp.circBuffer_Idx == sp.optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) || sumDirty != 0 && flatRun >= sp.optInTimePeriod - 1 ) {
             tempReal = 0;
             for( j = 0; j < sp.circBuffer_Idx; j += 1 ) {
                tempReal += sp.cb_circBuffer[j];
@@ -691,7 +692,6 @@
             }
             periodTotal = tempReal;
             periodPeak = Math.abs(tempReal);
-            sumDirty = 0;
          }
          theAverage = periodTotal / sp.optInTimePeriod;
          /* Do the summation of the ABS(TypePrice-average)
@@ -761,12 +761,12 @@
    }
    private void cciStepImpl( CciStream sp, double inHigh, double inLow, double inClose )
    {
-      double tempReal = 0.0;
-      double tempReal2 = 0.0;
-      double tempReal3 = 0.0;
-      double theAverage = 0.0;
-      double lastValue = 0.0;
-      int j = 0;
+      double tempReal;
+      double tempReal2;
+      double tempReal3;
+      double theAverage;
+      double lastValue;
+      int j;
       lastValue = (inHigh + inLow + inClose) / 3;
       if( lastValue == sp.prevValue ) {
          if( sp.flatRun < sp.optInTimePeriod ) {
@@ -782,7 +782,8 @@
        * of the largest it held since the last pass, keeps that rounding at the
        * scale of the current window. An identical-price window must still
        * average to its own value, so it takes the full pass too unless the
-       * sum took no change since its last one.
+       * sum took no change since its last one. Keep the peak test negated: a
+       * NaN sum must take the full pass too.
        */
       if( sp.circBuffer_Idx != sp.optInTimePeriod - 1 && lastValue != sp.cb_circBuffer[sp.circBuffer_Idx] ) {
          sp.periodTotal += lastValue - sp.cb_circBuffer[sp.circBuffer_Idx];
@@ -791,7 +792,7 @@
       sp.cb_circBuffer[sp.circBuffer_Idx] = lastValue;
       tempReal = Math.abs(sp.periodTotal);
       sp.periodPeak = (tempReal > sp.periodPeak) ? tempReal : sp.periodPeak;
-      if( sp.circBuffer_Idx == sp.optInTimePeriod - 1 || sp.periodPeak > 1.5 * tempReal || sp.sumDirty != 0 && sp.flatRun >= sp.optInTimePeriod - 1 ) {
+      if( sp.circBuffer_Idx == sp.optInTimePeriod - 1 || !(sp.periodPeak <= 1.5 * tempReal) || sp.sumDirty != 0 && sp.flatRun >= sp.optInTimePeriod - 1 ) {
          tempReal = 0;
          for( j = 0; j < sp.circBuffer_Idx; j += 1 ) {
             tempReal += sp.cb_circBuffer[j];
@@ -854,19 +855,19 @@
       double tempReal3 = 0;
       double theAverage = 0;
       double lastValue = 0;
-      double periodTotal = 0;
-      double periodPeak = 0;
-      double prevValue = 0;
-      int i = 0;
+      double periodTotal;
+      double periodPeak;
+      double prevValue;
+      int i;
       int j = 0;
-      int k = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int sumDirty = 0;
-      int flatRun = 0;
+      int k;
+      int outIdx;
+      int lookbackTotal;
+      int sumDirty;
+      int flatRun;
       double[] circBuffer;
       int circBuffer_Idx = 0;
-      int maxIdx_circBuffer = (30)-1;
+      int maxIdx_circBuffer = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -958,7 +959,8 @@
           * of the largest it held since the last pass, keeps that rounding at the
           * scale of the current window. An identical-price window must still
           * average to its own value, so it takes the full pass too unless the
-          * sum took no change since its last one.
+          * sum took no change since its last one. Keep the peak test negated: a
+          * NaN sum must take the full pass too.
           */
          if( circBuffer_Idx != optInTimePeriod - 1 && lastValue != circBuffer[circBuffer_Idx] ) {
             periodTotal += lastValue - circBuffer[circBuffer_Idx];
@@ -967,7 +969,7 @@
          circBuffer[circBuffer_Idx] = lastValue;
          tempReal = Math.abs(periodTotal);
          periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
-         if( circBuffer_Idx == optInTimePeriod - 1 || periodPeak > 1.5 * tempReal || sumDirty != 0 && flatRun >= optInTimePeriod - 1 ) {
+         if( circBuffer_Idx == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) || sumDirty != 0 && flatRun >= optInTimePeriod - 1 ) {
             tempReal = 0;
             for( j = 0; j < circBuffer_Idx; j += 1 ) {
                tempReal += circBuffer[j];
@@ -1039,7 +1041,6 @@
       sp.flatRun = flatRun;
       sp.circBuffer_Idx = circBuffer_Idx;
       sp.maxIdx_circBuffer = maxIdx_circBuffer;
-      sp.cbSize_circBuffer = capCb_circBuffer;
       sp.cb_circBuffer = circBuffer;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
@@ -1119,7 +1120,7 @@
       requireHistoryLength("CCI openAndFill", "inLow", inLow.length, inHigh.length);
       requireHistoryLength("CCI openAndFill", "inClose", inClose.length, inHigh.length);
       requireLength("CCI openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+      if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
          throw streamFailure("CCI openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

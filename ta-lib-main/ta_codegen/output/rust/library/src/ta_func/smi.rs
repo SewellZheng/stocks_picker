@@ -61,12 +61,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::smi`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -307,16 +301,19 @@ impl Core {
         betaSlow = ((optInSlowPeriod - 1) as f64) / ((optInSlowPeriod + 1) as f64);
         kSlow = 1.0 - betaSlow;
         if betaSlow < 0.5 {
+            guard_arm!();
             betaSlow = 1.0 - kSlow;
         }
         betaFast = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
         kFast = 1.0 - betaFast;
         if betaFast < 0.5 {
+            guard_arm!();
             betaFast = 1.0 - kFast;
         }
         betaSignal = ((optInSignalPeriod - 1) as f64) / ((optInSignalPeriod + 1) as f64);
         kSignal = 1.0 - betaSignal;
         if betaSignal < 0.5 {
+            guard_arm!();
             betaSignal = 1.0 - kSignal;
         }
         lookbackSlow = self.ema_lookback(optInSlowPeriod).unwrap_or(usize::MAX);
@@ -343,6 +340,11 @@ impl Core {
             trailingIdx = 0;
             today = (optInTimePeriod - 1) as usize;
             nBar = 0;
+            carry!(let emaSlowNum_c = emaSlowNum);
+            carry!(let emaSlowDen_c = emaSlowDen);
+            carry!(let emaFastNum_c = emaFastNum);
+            carry!(let emaFastDen_c = emaFastDen);
+            carry!(let prevSignal_c = prevSignal);
             while today <= startIdx {
                 // Set the lowest low
                 tmp = inLow[today];
@@ -382,18 +384,22 @@ impl Core {
                 num = inClose[today] - (highest + lowest) * 0.5;
                 if nBar == 0 {
                     emaSlowNum = num;
+                    carry!(emaSlowNum_c = emaSlowNum);
                     emaSlowDen = den;
+                    carry!(emaSlowDen_c = emaSlowDen);
                 } else {
-                    emaSlowNum = fmadd!(betaSlow, emaSlowNum, kSlow * num);
-                    emaSlowDen = fmadd!(betaSlow, emaSlowDen, kSlow * den);
+                    emaSlowNum = fmadd!(betaSlow, emaSlowNum @ emaSlowNum_c, kSlow * num);
+                    emaSlowDen = fmadd!(betaSlow, emaSlowDen @ emaSlowDen_c, kSlow * den);
                 }
                 if nBar >= startIdx - lookbackTotal + lookbackSlow {
                     if nBar == startIdx - lookbackTotal + lookbackSlow {
                         emaFastNum = emaSlowNum;
+                        carry!(emaFastNum_c = emaFastNum);
                         emaFastDen = emaSlowDen;
+                        carry!(emaFastDen_c = emaFastDen);
                     } else {
-                        emaFastNum = fmadd!(betaFast, emaFastNum, kFast * emaSlowNum);
-                        emaFastDen = fmadd!(betaFast, emaFastDen, kFast * emaSlowDen);
+                        emaFastNum = fmadd!(betaFast, emaFastNum @ emaFastNum_c, kFast * emaSlowNum);
+                        emaFastDen = fmadd!(betaFast, emaFastDen @ emaFastDen_c, kFast * emaSlowDen);
                     }
                 }
                 if nBar >= startIdx - lookbackTotal + lookbackSlow + lookbackFast {
@@ -405,8 +411,9 @@ impl Core {
                     }
                     if nBar == startIdx - lookbackTotal + lookbackSlow + lookbackFast {
                         prevSignal = smiValue;
+                        carry!(prevSignal_c = prevSignal);
                     } else {
-                        prevSignal = fmadd!(betaSignal, prevSignal, kSignal * smiValue);
+                        prevSignal = fmadd!(betaSignal, prevSignal @ prevSignal_c, kSignal * smiValue);
                     }
                 }
                 nBar = nBar + 1;
@@ -420,6 +427,11 @@ impl Core {
             nBar = 0;
             // Warm-up. Runs through startIdx inclusive: the last pass here is the one
             // that completes the signal seed, so it produces the first output pair.
+            carry!(let emaSlowNum_c = emaSlowNum);
+            carry!(let emaSlowDen_c = emaSlowDen);
+            carry!(let emaFastNum_c = emaFastNum);
+            carry!(let emaFastDen_c = emaFastDen);
+            carry!(let prevSignal_c = prevSignal);
             while today <= startIdx {
                 // Set the lowest low
                 tmp = inLow[today];
@@ -463,11 +475,13 @@ impl Core {
                     sumSlowDen = sumSlowDen + den;
                     if nBar == ((optInSlowPeriod - 1) as usize) {
                         emaSlowNum = sumSlowNum / (optInSlowPeriod as f64);
+                        carry!(emaSlowNum_c = emaSlowNum);
                         emaSlowDen = sumSlowDen / (optInSlowPeriod as f64);
+                        carry!(emaSlowDen_c = emaSlowDen);
                     }
                 } else {
-                    emaSlowNum = fmadd!(betaSlow, emaSlowNum, kSlow * num);
-                    emaSlowDen = fmadd!(betaSlow, emaSlowDen, kSlow * den);
+                    emaSlowNum = fmadd!(betaSlow, emaSlowNum @ emaSlowNum_c, kSlow * num);
+                    emaSlowDen = fmadd!(betaSlow, emaSlowDen @ emaSlowDen_c, kSlow * den);
                 }
                 // Stage 2: the fast EMA, over what stage 1 publishes.
                 //
@@ -487,11 +501,13 @@ impl Core {
                         sumFastDen = sumFastDen + emaSlowDen;
                         if nFast == ((optInFastPeriod - 1) as usize) {
                             emaFastNum = sumFastNum / (optInFastPeriod as f64);
+                            carry!(emaFastNum_c = emaFastNum);
                             emaFastDen = sumFastDen / (optInFastPeriod as f64);
+                            carry!(emaFastDen_c = emaFastDen);
                         }
                     } else {
-                        emaFastNum = fmadd!(betaFast, emaFastNum, kFast * emaSlowNum);
-                        emaFastDen = fmadd!(betaFast, emaFastDen, kFast * emaSlowDen);
+                        emaFastNum = fmadd!(betaFast, emaFastNum @ emaFastNum_c, kFast * emaSlowNum);
+                        emaFastDen = fmadd!(betaFast, emaFastDen @ emaFastDen_c, kFast * emaSlowDen);
                     }
                 }
                 // Stage 3: the SMI line, then the signal EMA over it.
@@ -507,9 +523,10 @@ impl Core {
                         sumSignal = sumSignal + smiValue;
                         if nSignal == ((optInSignalPeriod - 1) as usize) {
                             prevSignal = sumSignal / (optInSignalPeriod as f64);
+                            carry!(prevSignal_c = prevSignal);
                         }
                     } else {
-                        prevSignal = fmadd!(betaSignal, prevSignal, kSignal * smiValue);
+                        prevSignal = fmadd!(betaSignal, prevSignal @ prevSignal_c, kSignal * smiValue);
                     }
                 }
                 nBar = nBar + 1;
@@ -521,6 +538,11 @@ impl Core {
         outSMISignal[0] = prevSignal;
         outIdx = 1;
         // Stable zone. Every stage is a pure recursion from here on.
+        carry!(let emaSlowNum_c = emaSlowNum);
+        carry!(let emaSlowDen_c = emaSlowDen);
+        carry!(let emaFastNum_c = emaFastNum);
+        carry!(let emaFastDen_c = emaFastDen);
+        carry!(let prevSignal_c = prevSignal);
         while today <= endIdx {
             // Set the lowest low
             tmp = inLow[today];
@@ -558,10 +580,10 @@ impl Core {
             }
             den = highest - lowest;
             num = inClose[today] - (highest + lowest) * 0.5;
-            emaSlowNum = fmadd!(betaSlow, emaSlowNum, kSlow * num);
-            emaSlowDen = fmadd!(betaSlow, emaSlowDen, kSlow * den);
-            emaFastNum = fmadd!(betaFast, emaFastNum, kFast * emaSlowNum);
-            emaFastDen = fmadd!(betaFast, emaFastDen, kFast * emaSlowDen);
+            emaSlowNum = fmadd!(betaSlow, emaSlowNum @ emaSlowNum_c, kSlow * num);
+            emaSlowDen = fmadd!(betaSlow, emaSlowDen @ emaSlowDen_c, kSlow * den);
+            emaFastNum = fmadd!(betaFast, emaFastNum @ emaFastNum_c, kFast * emaSlowNum);
+            emaFastDen = fmadd!(betaFast, emaFastDen @ emaFastDen_c, kFast * emaSlowDen);
             // The denominator is an EMA of an EMA of the high-low range: every term
             // is non-negative and every weight is positive, so it carries no
             // cancellation residue and is zero only when every range that reached it
@@ -578,7 +600,7 @@ impl Core {
             } else {
                 smiValue = 0.0;
             }
-            prevSignal = fmadd!(betaSignal, prevSignal, kSignal * smiValue);
+            prevSignal = fmadd!(betaSignal, prevSignal @ prevSignal_c, kSignal * smiValue);
             outSMI[outIdx] = smiValue;
             outSMISignal[outIdx] = prevSignal;
             outIdx = outIdx + 1;
@@ -759,7 +781,6 @@ pub struct SmiStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct SmiStreamState {
     kSlow: f64,
     kFast: f64,
@@ -787,11 +808,6 @@ struct SmiStreamState {
     cur_outSMISignal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn smi_step_impl(sp: &mut SmiStreamState, inHigh: f64, inLow: f64, inClose: f64, outSMI: &mut f64, outSMISignal: &mut f64) {
         let mut tmp: f64 = 0.0_f64;
@@ -988,16 +1004,19 @@ impl Core {
         betaSlow = ((optInSlowPeriod - 1) as f64) / ((optInSlowPeriod + 1) as f64);
         kSlow = 1.0 - betaSlow;
         if betaSlow < 0.5 {
+            guard_arm!();
             betaSlow = 1.0 - kSlow;
         }
         betaFast = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
         kFast = 1.0 - betaFast;
         if betaFast < 0.5 {
+            guard_arm!();
             betaFast = 1.0 - kFast;
         }
         betaSignal = ((optInSignalPeriod - 1) as f64) / ((optInSignalPeriod + 1) as f64);
         kSignal = 1.0 - betaSignal;
         if betaSignal < 0.5 {
+            guard_arm!();
             betaSignal = 1.0 - kSignal;
         }
         lookbackSlow = self.ema_lookback(optInSlowPeriod)?;
@@ -1024,6 +1043,11 @@ impl Core {
             trailingIdx = 0;
             today = (optInTimePeriod - 1) as usize;
             nBar = 0;
+            carry!(let emaSlowNum_c = emaSlowNum);
+            carry!(let emaSlowDen_c = emaSlowDen);
+            carry!(let emaFastNum_c = emaFastNum);
+            carry!(let emaFastDen_c = emaFastDen);
+            carry!(let prevSignal_c = prevSignal);
             while today <= startIdx {
                 // Set the lowest low
                 tmp = inLow[today];
@@ -1063,18 +1087,22 @@ impl Core {
                 num = inClose[today] - (highest + lowest) * 0.5;
                 if nBar == 0 {
                     emaSlowNum = num;
+                    carry!(emaSlowNum_c = emaSlowNum);
                     emaSlowDen = den;
+                    carry!(emaSlowDen_c = emaSlowDen);
                 } else {
-                    emaSlowNum = fmadd!(betaSlow, emaSlowNum, kSlow * num);
-                    emaSlowDen = fmadd!(betaSlow, emaSlowDen, kSlow * den);
+                    emaSlowNum = fmadd!(betaSlow, emaSlowNum @ emaSlowNum_c, kSlow * num);
+                    emaSlowDen = fmadd!(betaSlow, emaSlowDen @ emaSlowDen_c, kSlow * den);
                 }
                 if nBar >= startIdx - lookbackTotal + lookbackSlow {
                     if nBar == startIdx - lookbackTotal + lookbackSlow {
                         emaFastNum = emaSlowNum;
+                        carry!(emaFastNum_c = emaFastNum);
                         emaFastDen = emaSlowDen;
+                        carry!(emaFastDen_c = emaFastDen);
                     } else {
-                        emaFastNum = fmadd!(betaFast, emaFastNum, kFast * emaSlowNum);
-                        emaFastDen = fmadd!(betaFast, emaFastDen, kFast * emaSlowDen);
+                        emaFastNum = fmadd!(betaFast, emaFastNum @ emaFastNum_c, kFast * emaSlowNum);
+                        emaFastDen = fmadd!(betaFast, emaFastDen @ emaFastDen_c, kFast * emaSlowDen);
                     }
                 }
                 if nBar >= startIdx - lookbackTotal + lookbackSlow + lookbackFast {
@@ -1086,8 +1114,9 @@ impl Core {
                     }
                     if nBar == startIdx - lookbackTotal + lookbackSlow + lookbackFast {
                         prevSignal = smiValue;
+                        carry!(prevSignal_c = prevSignal);
                     } else {
-                        prevSignal = fmadd!(betaSignal, prevSignal, kSignal * smiValue);
+                        prevSignal = fmadd!(betaSignal, prevSignal @ prevSignal_c, kSignal * smiValue);
                     }
                 }
                 nBar = nBar + 1;
@@ -1101,6 +1130,11 @@ impl Core {
             nBar = 0;
             // Warm-up. Runs through startIdx inclusive: the last pass here is the one
             // that completes the signal seed, so it produces the first output pair.
+            carry!(let emaSlowNum_c = emaSlowNum);
+            carry!(let emaSlowDen_c = emaSlowDen);
+            carry!(let emaFastNum_c = emaFastNum);
+            carry!(let emaFastDen_c = emaFastDen);
+            carry!(let prevSignal_c = prevSignal);
             while today <= startIdx {
                 // Set the lowest low
                 tmp = inLow[today];
@@ -1144,11 +1178,13 @@ impl Core {
                     sumSlowDen = sumSlowDen + den;
                     if nBar == ((optInSlowPeriod - 1) as usize) {
                         emaSlowNum = sumSlowNum / (optInSlowPeriod as f64);
+                        carry!(emaSlowNum_c = emaSlowNum);
                         emaSlowDen = sumSlowDen / (optInSlowPeriod as f64);
+                        carry!(emaSlowDen_c = emaSlowDen);
                     }
                 } else {
-                    emaSlowNum = fmadd!(betaSlow, emaSlowNum, kSlow * num);
-                    emaSlowDen = fmadd!(betaSlow, emaSlowDen, kSlow * den);
+                    emaSlowNum = fmadd!(betaSlow, emaSlowNum @ emaSlowNum_c, kSlow * num);
+                    emaSlowDen = fmadd!(betaSlow, emaSlowDen @ emaSlowDen_c, kSlow * den);
                 }
                 // Stage 2: the fast EMA, over what stage 1 publishes.
                 //
@@ -1168,11 +1204,13 @@ impl Core {
                         sumFastDen = sumFastDen + emaSlowDen;
                         if nFast == ((optInFastPeriod - 1) as usize) {
                             emaFastNum = sumFastNum / (optInFastPeriod as f64);
+                            carry!(emaFastNum_c = emaFastNum);
                             emaFastDen = sumFastDen / (optInFastPeriod as f64);
+                            carry!(emaFastDen_c = emaFastDen);
                         }
                     } else {
-                        emaFastNum = fmadd!(betaFast, emaFastNum, kFast * emaSlowNum);
-                        emaFastDen = fmadd!(betaFast, emaFastDen, kFast * emaSlowDen);
+                        emaFastNum = fmadd!(betaFast, emaFastNum @ emaFastNum_c, kFast * emaSlowNum);
+                        emaFastDen = fmadd!(betaFast, emaFastDen @ emaFastDen_c, kFast * emaSlowDen);
                     }
                 }
                 // Stage 3: the SMI line, then the signal EMA over it.
@@ -1188,9 +1226,10 @@ impl Core {
                         sumSignal = sumSignal + smiValue;
                         if nSignal == ((optInSignalPeriod - 1) as usize) {
                             prevSignal = sumSignal / (optInSignalPeriod as f64);
+                            carry!(prevSignal_c = prevSignal);
                         }
                     } else {
-                        prevSignal = fmadd!(betaSignal, prevSignal, kSignal * smiValue);
+                        prevSignal = fmadd!(betaSignal, prevSignal @ prevSignal_c, kSignal * smiValue);
                     }
                 }
                 nBar = nBar + 1;
@@ -1202,6 +1241,11 @@ impl Core {
         outSMISignal[0] = prevSignal;
         outIdx = 1;
         // Stable zone. Every stage is a pure recursion from here on.
+        carry!(let emaSlowNum_c = emaSlowNum);
+        carry!(let emaSlowDen_c = emaSlowDen);
+        carry!(let emaFastNum_c = emaFastNum);
+        carry!(let emaFastDen_c = emaFastDen);
+        carry!(let prevSignal_c = prevSignal);
         while today <= endIdx {
             // Set the lowest low
             tmp = inLow[today];
@@ -1239,10 +1283,10 @@ impl Core {
             }
             den = highest - lowest;
             num = inClose[today] - (highest + lowest) * 0.5;
-            emaSlowNum = fmadd!(betaSlow, emaSlowNum, kSlow * num);
-            emaSlowDen = fmadd!(betaSlow, emaSlowDen, kSlow * den);
-            emaFastNum = fmadd!(betaFast, emaFastNum, kFast * emaSlowNum);
-            emaFastDen = fmadd!(betaFast, emaFastDen, kFast * emaSlowDen);
+            emaSlowNum = fmadd!(betaSlow, emaSlowNum @ emaSlowNum_c, kSlow * num);
+            emaSlowDen = fmadd!(betaSlow, emaSlowDen @ emaSlowDen_c, kSlow * den);
+            emaFastNum = fmadd!(betaFast, emaFastNum @ emaFastNum_c, kFast * emaSlowNum);
+            emaFastDen = fmadd!(betaFast, emaFastDen @ emaFastDen_c, kFast * emaSlowDen);
             // The denominator is an EMA of an EMA of the high-low range: every term
             // is non-negative and every weight is positive, so it carries no
             // cancellation residue and is zero only when every range that reached it
@@ -1259,7 +1303,7 @@ impl Core {
             } else {
                 smiValue = 0.0;
             }
-            prevSignal = fmadd!(betaSignal, prevSignal, kSignal * smiValue);
+            prevSignal = fmadd!(betaSignal, prevSignal @ prevSignal_c, kSignal * smiValue);
             outSMI[outIdx * outStride] = smiValue;
             outSMISignal[outIdx * outStride] = prevSignal;
             outIdx = outIdx + 1;
@@ -1443,11 +1487,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl SmiStream {
     /// Commit one closed bar.
     ///
@@ -1523,24 +1562,20 @@ impl SmiStream {
             let mut prevSignal = sp.prevSignal;
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
-            let mut pkSlot1: usize = usize::MAX;
             let mut pkVal1: f64 = 0.0_f64;
-            let mut pkSlot2: usize = usize::MAX;
             let mut pkVal2: f64 = 0.0_f64;
             pkSlot0 = (sp.today & sp.xMask) as usize;
             pkVal0 = inHigh;
-            pkSlot1 = (sp.today & sp.xMask) as usize;
             pkVal1 = inLow;
-            pkSlot2 = (sp.today & sp.xMask) as usize;
             pkVal2 = inClose;
             // Set the lowest low
-            tmp = if ((sp.today & sp.xMask) as usize) != pkSlot1 { sp.x_inLow[(sp.today & sp.xMask) as usize] } else { pkVal1 };
+            tmp = if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(sp.today & sp.xMask) as usize] } else { pkVal1 };
             if lowestIdx < sp.trailingIdx {
                 lowestIdx = sp.trailingIdx;
-                lowest = if ((lowestIdx & sp.xMask) as usize) != pkSlot1 { sp.x_inLow[(lowestIdx & sp.xMask) as usize] } else { pkVal1 };
+                lowest = if ((lowestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(lowestIdx & sp.xMask) as usize] } else { pkVal1 };
                 i = lowestIdx;
                 while (({ i += 1; i }) as i32) <= sp.today {
-                    tmp = if ((i & sp.xMask) as usize) != pkSlot1 { sp.x_inLow[(i & sp.xMask) as usize] } else { pkVal1 };
+                    tmp = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(i & sp.xMask) as usize] } else { pkVal1 };
                     if tmp < lowest {
                         lowest = tmp;
                     }
@@ -1564,7 +1599,7 @@ impl SmiStream {
                 highest = tmp;
             }
             den = highest - lowest;
-            num = (if ((sp.today & sp.xMask) as usize) != pkSlot2 { sp.x_inClose[(sp.today & sp.xMask) as usize] } else { pkVal2 }) - (highest + lowest) * 0.5;
+            num = (if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inClose[(sp.today & sp.xMask) as usize] } else { pkVal2 }) - (highest + lowest) * 0.5;
             emaSlowNum = fmadd!(sp.betaSlow, emaSlowNum, sp.kSlow * num);
             emaSlowDen = fmadd!(sp.betaSlow, emaSlowDen, sp.kSlow * den);
             emaFastNum = fmadd!(sp.betaFast, emaFastNum, sp.kFast * emaSlowNum);

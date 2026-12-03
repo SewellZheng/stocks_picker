@@ -75,48 +75,48 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int lookbackTotal = 0;
-      int lookbackSqrt = 0;
-      int halfPeriod = 0;
-      int sqrtPeriod = 0;
-      int ringSize = 0;
-      int wmaStartIdx = 0;
-      int today = 0;
-      int outIdx = 0;
-      int i = 0;
-      double dividerFull = 0;
-      double dividerHalf = 0;
-      double dividerSqrt = 0;
-      int trailingIdxFull = 0;
-      int trailingIdxHalf = 0;
-      double periodSubFull = 0;
-      double periodSumFull = 0;
-      double trailingFull = 0;
-      double periodSubHalf = 0;
-      double periodSumHalf = 0;
-      double trailingHalf = 0;
-      double subHalf = 0;
-      double periodSubSqrt = 0;
-      double periodSumSqrt = 0;
-      double tempReal = 0;
-      double fullOut = 0;
-      double halfOut = 0;
-      double diffReal = 0;
-      int jFull = 0;
-      int jHalf = 0;
-      int q = 0;
-      int ringWalk = 0;
-      int lookbackFull = 0;
-      int lookbackHalf = 0;
-      int barsSinceReseedFull = 0;
-      int barsSinceReseedHalf = 0;
-      int barsSinceReseedSqrt = 0;
-      double tempReal2 = 0;
-      double w = 0;
-      double rw = 0;
+      int lookbackTotal;
+      int lookbackSqrt;
+      int halfPeriod;
+      int sqrtPeriod;
+      int ringSize;
+      int wmaStartIdx;
+      int today;
+      int outIdx;
+      int i;
+      double dividerFull;
+      double dividerHalf;
+      double dividerSqrt;
+      int trailingIdxFull;
+      int trailingIdxHalf;
+      double periodSubFull;
+      double periodSumFull;
+      double trailingFull;
+      double periodSubHalf;
+      double periodSumHalf;
+      double trailingHalf;
+      double subHalf;
+      double periodSubSqrt;
+      double periodSumSqrt;
+      double tempReal;
+      double fullOut;
+      double halfOut;
+      double diffReal;
+      int jFull;
+      int jHalf;
+      int q;
+      int ringWalk;
+      int lookbackFull;
+      int lookbackHalf;
+      int barsSinceReseedFull;
+      int barsSinceReseedHalf;
+      int barsSinceReseedSqrt;
+      double tempReal2;
+      double w;
+      double rw;
       double[] dRing;
       int dRing_Idx = 0;
-      int maxIdx_dRing = (50)-1;
+      int maxIdx_dRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -437,48 +437,48 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int lookbackTotal = 0;
-      int lookbackSqrt = 0;
-      int halfPeriod = 0;
-      int sqrtPeriod = 0;
-      int ringSize = 0;
-      int wmaStartIdx = 0;
-      int today = 0;
-      int outIdx = 0;
-      int i = 0;
-      double dividerFull = 0;
-      double dividerHalf = 0;
-      double dividerSqrt = 0;
-      int trailingIdxFull = 0;
-      int trailingIdxHalf = 0;
-      double periodSubFull = 0;
-      double periodSumFull = 0;
-      double trailingFull = 0;
-      double periodSubHalf = 0;
-      double periodSumHalf = 0;
-      double trailingHalf = 0;
-      double subHalf = 0;
-      double periodSubSqrt = 0;
-      double periodSumSqrt = 0;
-      double tempReal = 0;
-      double fullOut = 0;
-      double halfOut = 0;
-      double diffReal = 0;
-      int jFull = 0;
-      int jHalf = 0;
-      int q = 0;
-      int ringWalk = 0;
-      int lookbackFull = 0;
-      int lookbackHalf = 0;
-      int barsSinceReseedFull = 0;
-      int barsSinceReseedHalf = 0;
-      int barsSinceReseedSqrt = 0;
-      double tempReal2 = 0;
-      double w = 0;
-      double rw = 0;
+      int lookbackTotal;
+      int lookbackSqrt;
+      int halfPeriod;
+      int sqrtPeriod;
+      int ringSize;
+      int wmaStartIdx;
+      int today;
+      int outIdx;
+      int i;
+      double dividerFull;
+      double dividerHalf;
+      double dividerSqrt;
+      int trailingIdxFull;
+      int trailingIdxHalf;
+      double periodSubFull;
+      double periodSumFull;
+      double trailingFull;
+      double periodSubHalf;
+      double periodSumHalf;
+      double trailingHalf;
+      double subHalf;
+      double periodSubSqrt;
+      double periodSumSqrt;
+      double tempReal;
+      double fullOut;
+      double halfOut;
+      double diffReal;
+      int jFull;
+      int jHalf;
+      int q;
+      int ringWalk;
+      int lookbackFull;
+      int lookbackHalf;
+      int barsSinceReseedFull;
+      int barsSinceReseedHalf;
+      int barsSinceReseedSqrt;
+      double tempReal2;
+      double w;
+      double rw;
       double[] dRing;
       int dRing_Idx = 0;
-      int maxIdx_dRing = (50)-1;
+      int maxIdx_dRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -922,7 +922,6 @@
       private int winPos_jHalf;
       private int winCap_jHalf;
       private double[] win_jHalf_inReal;
-      private int cbSize_dRing;
       private double[] cb_dRing;
       private int outRangeBegIdx;
       private int outRangeCount;
@@ -999,7 +998,6 @@
          this.winPos_jHalf = other.winPos_jHalf;
          this.winCap_jHalf = other.winCap_jHalf;
          this.win_jHalf_inReal = other.win_jHalf_inReal.clone();
-         this.cbSize_dRing = other.cbSize_dRing;
          this.cb_dRing = other.cb_dRing.clone();
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -1051,17 +1049,18 @@
             return cur_outReal ;
          }
          if( sp.optInTimePeriod == 2 || sp.optInTimePeriod == 3 ) {
-            double tempReal = 0.0;
-            double fullOut = 0.0;
-            int jFull = 0;
-            double tempReal2 = 0.0;
-            double rw = 0.0;
+            double tempReal;
+            double fullOut;
+            int jFull;
+            double tempReal2;
+            double rw;
             int barsSinceReseedFull = sp.barsSinceReseedFull;
             double periodSubFull = sp.periodSubFull;
             double periodSumFull = sp.periodSumFull;
             double trailingFull = sp.trailingFull;
-            int pkSlot0 = -1;
-            double pkVal0 = 0.0;
+            int pkSlot0;
+            double pkVal0;
+            int pkIdx0;
             pkSlot0 = sp.winPos_jFull;
             pkVal0 = inReal;
             tempReal = inReal;
@@ -1070,32 +1069,31 @@
             periodSumFull += tempReal * sp.optInTimePeriod;
             barsSinceReseedFull -= 1;
             if( barsSinceReseedFull <= 0 ) {
-               barsSinceReseedFull = 8 * sp.optInTimePeriod;
                periodSubFull = 0.0;
                periodSumFull = 0.0;
                rw = 1.0;
                for( jFull = sp.lookbackFull; jFull >= 0; jFull -= 1 ) {
-                  tempReal2 = (((sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull) ? sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull : sp.winPos_jFull + sp.winCap_jFull - jFull) != pkSlot0) ? sp.win_jFull_inReal[(sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull) ? sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull : sp.winPos_jFull + sp.winCap_jFull - jFull] : pkVal0;
+                  pkIdx0 = (sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull) ? sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull : sp.winPos_jFull + sp.winCap_jFull - jFull;
+                  tempReal2 = (pkIdx0 != pkSlot0) ? sp.win_jFull_inReal[pkIdx0] : pkVal0;
                   periodSubFull += tempReal2;
                   periodSumFull += tempReal2 * rw;
                   rw += 1;
                }
             }
-            trailingFull = sp.ring_trailingIdxFull_inReal[sp.ringPos_trailingIdxFull];
             fullOut = periodSumFull / sp.dividerFull;
             periodSumFull -= periodSubFull;
             cur_outReal = 2.0 * tempReal - fullOut;
          } else {
-            double tempReal = 0.0;
-            double fullOut = 0.0;
-            double halfOut = 0.0;
-            double diffReal = 0.0;
-            int jFull = 0;
-            int jHalf = 0;
-            int q = 0;
-            int ringWalk = 0;
-            double tempReal2 = 0.0;
-            double rw = 0.0;
+            double tempReal;
+            double fullOut;
+            double halfOut;
+            double diffReal;
+            int jFull;
+            int jHalf;
+            int q;
+            int ringWalk;
+            double tempReal2;
+            double rw;
             int barsSinceReseedFull = sp.barsSinceReseedFull;
             int barsSinceReseedHalf = sp.barsSinceReseedHalf;
             int barsSinceReseedSqrt = sp.barsSinceReseedSqrt;
@@ -1106,10 +1104,12 @@
             double periodSumHalf = sp.periodSumHalf;
             double periodSumSqrt = sp.periodSumSqrt;
             double subHalf = sp.subHalf;
-            int pkSlot0 = -1;
-            double pkVal0 = 0.0;
-            int pkSlot1 = -1;
-            double pkVal1 = 0.0;
+            int pkSlot0;
+            double pkVal0;
+            int pkSlot1;
+            double pkVal1;
+            int pkIdx0;
+            int pkIdx1;
             pkSlot0 = sp.winPos_jFull;
             pkVal0 = inReal;
             pkSlot1 = sp.winPos_jHalf;
@@ -1121,12 +1121,12 @@
             periodSumFull += tempReal * sp.optInTimePeriod;
             barsSinceReseedFull -= 1;
             if( barsSinceReseedFull <= 0 ) {
-               barsSinceReseedFull = 8 * sp.optInTimePeriod;
                periodSubFull = 0.0;
                periodSumFull = 0.0;
                rw = 1.0;
                for( jFull = sp.lookbackFull; jFull >= 0; jFull -= 1 ) {
-                  tempReal2 = (((sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull) ? sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull : sp.winPos_jFull + sp.winCap_jFull - jFull) != pkSlot0) ? sp.win_jFull_inReal[(sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull) ? sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull : sp.winPos_jFull + sp.winCap_jFull - jFull] : pkVal0;
+                  pkIdx0 = (sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull) ? sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull : sp.winPos_jFull + sp.winCap_jFull - jFull;
+                  tempReal2 = (pkIdx0 != pkSlot0) ? sp.win_jFull_inReal[pkIdx0] : pkVal0;
                   periodSubFull += tempReal2;
                   periodSumFull += tempReal2 * rw;
                   rw += 1;
@@ -1140,12 +1140,12 @@
             periodSumHalf += tempReal * sp.halfPeriod;
             barsSinceReseedHalf -= 1;
             if( barsSinceReseedHalf <= 0 ) {
-               barsSinceReseedHalf = 8 * sp.halfPeriod;
                subHalf = 0.0;
                periodSumHalf = 0.0;
                rw = 1.0;
                for( jHalf = sp.lookbackHalf; jHalf >= 0; jHalf -= 1 ) {
-                  tempReal2 = (((sp.winPos_jHalf + sp.winCap_jHalf - jHalf >= sp.winCap_jHalf) ? sp.winPos_jHalf + sp.winCap_jHalf - jHalf - sp.winCap_jHalf : sp.winPos_jHalf + sp.winCap_jHalf - jHalf) != pkSlot1) ? sp.win_jHalf_inReal[(sp.winPos_jHalf + sp.winCap_jHalf - jHalf >= sp.winCap_jHalf) ? sp.winPos_jHalf + sp.winCap_jHalf - jHalf - sp.winCap_jHalf : sp.winPos_jHalf + sp.winCap_jHalf - jHalf] : pkVal1;
+                  pkIdx1 = (sp.winPos_jHalf + sp.winCap_jHalf - jHalf >= sp.winCap_jHalf) ? sp.winPos_jHalf + sp.winCap_jHalf - jHalf - sp.winCap_jHalf : sp.winPos_jHalf + sp.winCap_jHalf - jHalf;
+                  tempReal2 = (pkIdx1 != pkSlot1) ? sp.win_jHalf_inReal[pkIdx1] : pkVal1;
                   subHalf += tempReal2;
                   periodSumHalf += tempReal2 * rw;
                   rw += 1;
@@ -1165,7 +1165,6 @@
              */
             barsSinceReseedSqrt -= 1;
             if( barsSinceReseedSqrt <= 0 ) {
-               barsSinceReseedSqrt = 8 * sp.sqrtPeriod;
                periodSubSqrt = 0.0;
                periodSumSqrt = 0.0;
                rw = 1.0;
@@ -1182,10 +1181,6 @@
                }
                periodSubSqrt += diffReal;
                periodSumSqrt += diffReal * sp.sqrtPeriod;
-            }
-            dRing_Idx = dRing_Idx + 1;
-            if( dRing_Idx > sp.maxIdx_dRing ) {
-               dRing_Idx = 0;
             }
             cur_outReal = periodSumSqrt / sp.dividerSqrt;
          }
@@ -1225,13 +1220,13 @@
          return ;
       }
       if( sp.optInTimePeriod == 2 || sp.optInTimePeriod == 3 ) {
-         double tempReal = 0.0;
-         double fullOut = 0.0;
-         int jFull = 0;
-         double tempReal2 = 0.0;
-         double rw = 0.0;
-         int ringPosL_trailingIdxFull = 0;
-         int ringCapL_trailingIdxFull = 0;
+         double tempReal;
+         double fullOut;
+         int jFull;
+         double tempReal2;
+         double rw;
+         int ringPosL_trailingIdxFull;
+         int ringCapL_trailingIdxFull;
          sp.win_jFull_inReal[sp.winPos_jFull] = inReal;
          tempReal = inReal;
          sp.periodSubFull += tempReal;
@@ -1265,20 +1260,20 @@
             sp.winPos_jFull = 0;
          }
       } else {
-         double tempReal = 0.0;
-         double fullOut = 0.0;
-         double halfOut = 0.0;
-         double diffReal = 0.0;
-         int jFull = 0;
-         int jHalf = 0;
-         int q = 0;
-         int ringWalk = 0;
-         double tempReal2 = 0.0;
-         double rw = 0.0;
-         int ringPosL_trailingIdxFull = 0;
-         int ringPosL_trailingIdxHalf = 0;
-         int ringCapL_trailingIdxFull = 0;
-         int ringCapL_trailingIdxHalf = 0;
+         double tempReal;
+         double fullOut;
+         double halfOut;
+         double diffReal;
+         int jFull;
+         int jHalf;
+         int q;
+         int ringWalk;
+         double tempReal2;
+         double rw;
+         int ringPosL_trailingIdxFull;
+         int ringPosL_trailingIdxHalf;
+         int ringCapL_trailingIdxFull;
+         int ringCapL_trailingIdxHalf;
          sp.win_jFull_inReal[sp.winPos_jFull] = inReal;
          sp.win_jHalf_inReal[sp.winPos_jHalf] = inReal;
          tempReal = inReal;
@@ -1430,7 +1425,6 @@
          sp.winPos_jHalf = 0;
          sp.winCap_jHalf = 1;
          sp.win_jHalf_inReal = new double[1];
-         sp.cbSize_dRing = 0;
          sp.cb_dRing = new double[1];
          outBegIdx.value = fillLb;
          outNBElement.value = historyLen - fillLb;
@@ -1445,23 +1439,23 @@
          return RetCode.SUCCESS;
       }
       if( optInTimePeriod == 2 || optInTimePeriod == 3 ) {
-         int lookbackTotal = 0;
-         int lookbackSqrt = 0;
-         int halfPeriod = 0;
-         int sqrtPeriod = 0;
+         int lookbackTotal;
+         int lookbackSqrt;
+         int halfPeriod;
+         int sqrtPeriod;
          int ringSize = 0;
-         int wmaStartIdx = 0;
-         int today = 0;
-         int outIdx = 0;
-         int i = 0;
-         double dividerFull = 0;
+         int wmaStartIdx;
+         int today;
+         int outIdx;
+         int i;
+         double dividerFull;
          double dividerHalf = 0;
          double dividerSqrt = 0;
-         int trailingIdxFull = 0;
+         int trailingIdxFull;
          int trailingIdxHalf = 0;
-         double periodSubFull = 0;
-         double periodSumFull = 0;
-         double trailingFull = 0;
+         double periodSubFull;
+         double periodSumFull;
+         double trailingFull;
          double periodSubHalf = 0;
          double periodSumHalf = 0;
          double trailingHalf = 0;
@@ -1476,17 +1470,17 @@
          int jHalf = 0;
          int q = 0;
          int ringWalk = 0;
-         int lookbackFull = 0;
+         int lookbackFull;
          int lookbackHalf = 0;
-         int barsSinceReseedFull = 0;
+         int barsSinceReseedFull;
          int barsSinceReseedHalf = 0;
          int barsSinceReseedSqrt = 0;
          double tempReal2 = 0;
-         double w = 0;
+         double w;
          double rw = 0;
          double[] dRing;
          int dRing_Idx = 0;
-         int maxIdx_dRing = (50)-1;
+         int maxIdx_dRing = 0;
          /* Keep the weights double: they stay exact (never above the period), and
           * an integer weight slows the Rust loop.
           */
@@ -1634,29 +1628,29 @@
          sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
          return RetCode.SUCCESS;
       } else {
-         int lookbackTotal = 0;
-         int lookbackSqrt = 0;
-         int halfPeriod = 0;
-         int sqrtPeriod = 0;
-         int ringSize = 0;
-         int wmaStartIdx = 0;
-         int today = 0;
-         int outIdx = 0;
-         int i = 0;
-         double dividerFull = 0;
-         double dividerHalf = 0;
-         double dividerSqrt = 0;
-         int trailingIdxFull = 0;
-         int trailingIdxHalf = 0;
-         double periodSubFull = 0;
-         double periodSumFull = 0;
-         double trailingFull = 0;
-         double periodSubHalf = 0;
-         double periodSumHalf = 0;
-         double trailingHalf = 0;
-         double subHalf = 0;
-         double periodSubSqrt = 0;
-         double periodSumSqrt = 0;
+         int lookbackTotal;
+         int lookbackSqrt;
+         int halfPeriod;
+         int sqrtPeriod;
+         int ringSize;
+         int wmaStartIdx;
+         int today;
+         int outIdx;
+         int i;
+         double dividerFull;
+         double dividerHalf;
+         double dividerSqrt;
+         int trailingIdxFull;
+         int trailingIdxHalf;
+         double periodSubFull;
+         double periodSumFull;
+         double trailingFull;
+         double periodSubHalf;
+         double periodSumHalf;
+         double trailingHalf;
+         double subHalf;
+         double periodSubSqrt;
+         double periodSumSqrt;
          double tempReal = 0;
          double fullOut = 0;
          double halfOut = 0;
@@ -1665,17 +1659,17 @@
          int jHalf = 0;
          int q = 0;
          int ringWalk = 0;
-         int lookbackFull = 0;
-         int lookbackHalf = 0;
-         int barsSinceReseedFull = 0;
-         int barsSinceReseedHalf = 0;
-         int barsSinceReseedSqrt = 0;
+         int lookbackFull;
+         int lookbackHalf;
+         int barsSinceReseedFull;
+         int barsSinceReseedHalf;
+         int barsSinceReseedSqrt;
          double tempReal2 = 0;
-         double w = 0;
+         double w;
          double rw = 0;
          double[] dRing;
          int dRing_Idx = 0;
-         int maxIdx_dRing = (50)-1;
+         int maxIdx_dRing = 0;
          /* Keep the weights double: they stay exact (never above the period), and
           * an integer weight slows the Rust loop.
           */
@@ -1989,7 +1983,6 @@
          sp.winPos_jHalf = 0;
          sp.winCap_jHalf = cap_jHalf;
          sp.win_jHalf_inReal = capWin_jHalf_inReal;
-         sp.cbSize_dRing = capCb_dRing;
          sp.cb_dRing = dRing;
          sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
          return RetCode.SUCCESS;
@@ -2062,7 +2055,7 @@
       requireHistory("HMA openAndFill", inReal.length);
       int guardOutLen = openFillCount("HMA openAndFill", inReal.length, hmaLookback(optInTimePeriod));
       requireLength("HMA openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("HMA openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();
@@ -2072,11 +2065,11 @@
    private double hmaStepTape( HmaStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )
    {
       if( sp.optInTimePeriod == 2 || sp.optInTimePeriod == 3 ) {
-         double tempReal = 0.0;
-         double fullOut = 0.0;
-         int jFull = 0;
-         double tempReal2 = 0.0;
-         double rw = 0.0;
+         double tempReal;
+         double fullOut;
+         int jFull;
+         double tempReal2;
+         double rw;
          tempReal = inReal;
          sp.periodSubFull += tempReal;
          sp.periodSubFull -= sp.trailingFull;
@@ -2099,16 +2092,16 @@
          sp.periodSumFull -= sp.periodSubFull;
          sp.cur_outReal = 2.0 * tempReal - fullOut;
       } else {
-         double tempReal = 0.0;
-         double fullOut = 0.0;
-         double halfOut = 0.0;
-         double diffReal = 0.0;
-         int jFull = 0;
-         int jHalf = 0;
-         int q = 0;
-         int ringWalk = 0;
-         double tempReal2 = 0.0;
-         double rw = 0.0;
+         double tempReal;
+         double fullOut;
+         double halfOut;
+         double diffReal;
+         int jFull;
+         int jHalf;
+         int q;
+         int ringWalk;
+         double tempReal2;
+         double rw;
          tempReal = inReal;
          tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdxFull) & tapeMask];
          sp.periodSubFull += tempReal;
@@ -2193,17 +2186,17 @@
    {
       double cur_outReal = 0.0;
       if( sp.optInTimePeriod == 2 || sp.optInTimePeriod == 3 ) {
-         double tempReal = 0.0;
-         double fullOut = 0.0;
-         int jFull = 0;
-         double tempReal2 = 0.0;
-         double rw = 0.0;
+         double tempReal;
+         double fullOut;
+         int jFull;
+         double tempReal2;
+         double rw;
          int barsSinceReseedFull = sp.barsSinceReseedFull;
          double periodSubFull = sp.periodSubFull;
          double periodSumFull = sp.periodSumFull;
          double trailingFull = sp.trailingFull;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         int pkSlot0;
+         double pkVal0;
          pkSlot0 = tapeBase & tapeMask;
          pkVal0 = inReal;
          tempReal = inReal;
@@ -2212,7 +2205,6 @@
          periodSumFull += tempReal * sp.optInTimePeriod;
          barsSinceReseedFull -= 1;
          if( barsSinceReseedFull <= 0 ) {
-            barsSinceReseedFull = 8 * sp.optInTimePeriod;
             periodSubFull = 0.0;
             periodSumFull = 0.0;
             rw = 1.0;
@@ -2223,21 +2215,20 @@
                rw += 1;
             }
          }
-         trailingFull = tape[(tapeBase - sp.ringCap_trailingIdxFull) & tapeMask];
          fullOut = periodSumFull / sp.dividerFull;
          periodSumFull -= periodSubFull;
          cur_outReal = 2.0 * tempReal - fullOut;
       } else {
-         double tempReal = 0.0;
-         double fullOut = 0.0;
-         double halfOut = 0.0;
-         double diffReal = 0.0;
-         int jFull = 0;
-         int jHalf = 0;
-         int q = 0;
-         int ringWalk = 0;
-         double tempReal2 = 0.0;
-         double rw = 0.0;
+         double tempReal;
+         double fullOut;
+         double halfOut;
+         double diffReal;
+         int jFull;
+         int jHalf;
+         int q;
+         int ringWalk;
+         double tempReal2;
+         double rw;
          int barsSinceReseedFull = sp.barsSinceReseedFull;
          int barsSinceReseedHalf = sp.barsSinceReseedHalf;
          int barsSinceReseedSqrt = sp.barsSinceReseedSqrt;
@@ -2248,8 +2239,8 @@
          double periodSumHalf = sp.periodSumHalf;
          double periodSumSqrt = sp.periodSumSqrt;
          double subHalf = sp.subHalf;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         int pkSlot0;
+         double pkVal0;
          pkSlot0 = tapeBase & tapeMask;
          pkVal0 = inReal;
          tempReal = inReal;
@@ -2259,7 +2250,6 @@
          periodSumFull += tempReal * sp.optInTimePeriod;
          barsSinceReseedFull -= 1;
          if( barsSinceReseedFull <= 0 ) {
-            barsSinceReseedFull = 8 * sp.optInTimePeriod;
             periodSubFull = 0.0;
             periodSumFull = 0.0;
             rw = 1.0;
@@ -2278,7 +2268,6 @@
          periodSumHalf += tempReal * sp.halfPeriod;
          barsSinceReseedHalf -= 1;
          if( barsSinceReseedHalf <= 0 ) {
-            barsSinceReseedHalf = 8 * sp.halfPeriod;
             subHalf = 0.0;
             periodSumHalf = 0.0;
             rw = 1.0;
@@ -2303,7 +2292,6 @@
           */
          barsSinceReseedSqrt -= 1;
          if( barsSinceReseedSqrt <= 0 ) {
-            barsSinceReseedSqrt = 8 * sp.sqrtPeriod;
             periodSubSqrt = 0.0;
             periodSumSqrt = 0.0;
             rw = 1.0;
@@ -2320,10 +2308,6 @@
             }
             periodSubSqrt += diffReal;
             periodSumSqrt += diffReal * sp.sqrtPeriod;
-         }
-         dRing_Idx = dRing_Idx + 1;
-         if( dRing_Idx > sp.maxIdx_dRing ) {
-            dRing_Idx = 0;
          }
          cur_outReal = periodSumSqrt / sp.dividerSqrt;
       }

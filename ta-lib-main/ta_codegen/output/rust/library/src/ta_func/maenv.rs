@@ -57,19 +57,13 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::maenv`]: the number of leading input values consumed before the
     /// first output value can be produced.
     ///
     /// # Arguments
     ///
-    /// * `optInTimePeriod` — Periods of the moving average (default 20, range 1..=100000)
+    /// * `optInTimePeriod` — Periods of the moving average (default 20, range 1..=10000)
     /// * `optInPercentUp` — Percent of the moving average added to form the upper band (default
     ///   10)
     /// * `optInPercentDn` — Percent of the moving average subtracted to form the lower band
@@ -89,7 +83,7 @@ impl Core {
     pub fn maenv_lookback(&self, mut optInTimePeriod: i32, optInPercentUp: f64, optInPercentDn: f64, mut optInMAType: MAType) -> Result<usize, RetCode> {
         if optInTimePeriod == i32::MIN {
             optInTimePeriod = 20;
-        } else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+        } else if optInTimePeriod < 1 || optInTimePeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInPercentUp != Self::REAL_DEFAULT && !((optInPercentUp >= Self::REAL_MIN) && (optInPercentUp <= Self::REAL_MAX)) {
@@ -111,7 +105,7 @@ impl Core {
     ///
     /// # Arguments
     ///
-    /// * `optInTimePeriod` — Periods of the moving average (default 20, range 1..=100000)
+    /// * `optInTimePeriod` — Periods of the moving average (default 20, range 1..=10000)
     /// * `optInPercentUp` — Percent of the moving average added to form the upper band (default
     ///   10)
     /// * `optInPercentDn` — Percent of the moving average subtracted to form the lower band
@@ -161,7 +155,7 @@ impl Core {
         }
         if optInTimePeriod == i32::MIN {
             optInTimePeriod = 20;
-        } else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+        } else if optInTimePeriod < 1 || optInTimePeriod > 10000 {
             return RetCode::BadParam;
         }
         if optInPercentUp == Self::REAL_DEFAULT {
@@ -201,8 +195,8 @@ impl Core {
         upFactor = 1.0 + (optInPercentUp as f64) / 100.0;
         dnFactor = 1.0 - (optInPercentDn as f64) / 100.0;
         i = 0;
-        if i < ((*outNBElement as usize) as usize) {
-            let _wn: usize = ((*outNBElement as usize) as usize) - i;
+        if i < *outNBElement {
+            let _wn: usize = *outNBElement - i;
             let _w0 = &mut outRealLowerBand[i..][.._wn];
             let _w1 = &outRealMiddleBand[i..][.._wn];
             let _w2 = &mut outRealUpperBand[i..][.._wn];
@@ -226,7 +220,7 @@ impl Core {
     /// * `startIdx` — Start index of the requested calculation range.
     /// * `endIdx` — End index of the requested calculation range (inclusive).
     /// * `inReal` — Input data series.
-    /// * `optInTimePeriod` — Periods of the moving average (default 20, range 1..=100000)
+    /// * `optInTimePeriod` — Periods of the moving average (default 20, range 1..=10000)
     /// * `optInPercentUp` — Percent of the moving average added to form the upper band (default
     ///   10)
     /// * `optInPercentDn` — Percent of the moving average subtracted to form the lower band
@@ -376,7 +370,6 @@ pub struct MaenvStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct MaenvStreamState {
     sub0: MaStream,
     dnFactor: f64,
@@ -386,11 +379,6 @@ struct MaenvStreamState {
     cur_outRealLowerBand: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn maenv_step_impl(sp: &mut MaenvStreamState, inReal: f64, outRealUpperBand: &mut f64, outRealMiddleBand: &mut f64, outRealLowerBand: &mut f64) -> Result<(), RetCode> {
         let mut middle: f64 = 0.0_f64;
@@ -422,7 +410,7 @@ impl Core {
         }
         if optInTimePeriod == i32::MIN {
             optInTimePeriod = 20;
-        } else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+        } else if optInTimePeriod < 1 || optInTimePeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInPercentUp == Self::REAL_DEFAULT {
@@ -471,9 +459,9 @@ impl Core {
         let sub0 = self.ma_open_and_fill_internal(&inReal[..(endIdx as usize) + 1], startIdx as usize, optInTimePeriod, optInMAType, outBegIdx, outNBElement, &mut sc_outRealMiddleBand[..])?;
         upFactor = 1.0 + (optInPercentUp as f64) / 100.0;
         dnFactor = 1.0 - (optInPercentDn as f64) / 100.0;
-        // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+        // for( i = 0; i < (*outNBElement); i += 1 )
         i = 0;
-        while i < ((*outNBElement as usize) as usize) {
+        while i < *outNBElement {
             middle = sc_outRealMiddleBand[i];
             sc_outRealUpperBand[i] = middle * upFactor;
             sc_outRealLowerBand[i] = middle * dnFactor;
@@ -629,11 +617,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl MaenvStream {
     /// Commit one closed bar.
     ///

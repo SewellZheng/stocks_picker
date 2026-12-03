@@ -72,11 +72,11 @@ TA_LIB_API int TA_APO_Lookback( int optInFastPeriod, int optInSlowPeriod, TA_MAT
 {
    if( (int)optInFastPeriod == TA_INTEGER_DEFAULT )
       optInFastPeriod = 12;
-   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 100000 )
+   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 10000 )
       return -1;
    if( (int)optInSlowPeriod == TA_INTEGER_DEFAULT )
       optInSlowPeriod = 26;
-   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 100000 )
+   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 10000 )
       return -1;
    if( (int)optInMAType == TA_INTEGER_DEFAULT || optInMAType == TA_MAType_DEFAULT )
       optInMAType = 1;
@@ -121,11 +121,11 @@ TA_LIB_API TA_RetCode TA_APO( int    startIdx,
 
    if( (int)optInFastPeriod == TA_INTEGER_DEFAULT )
       optInFastPeriod = 12;
-   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 100000 )
+   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInSlowPeriod == TA_INTEGER_DEFAULT )
       optInSlowPeriod = 26;
-   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 100000 )
+   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInMAType == TA_INTEGER_DEFAULT || optInMAType == TA_MAType_DEFAULT )
       optInMAType = 1;
@@ -392,7 +392,7 @@ TA_LIB_API TA_RetCode TA_APO( int    startIdx,
     */
    offset = fastNb - *outNBElement;
    /* Calculate (fast MA)-(slow MA) in the output. */
-   for( i = 0; i < (int)*outNBElement; i += 1 )
+   for( i = 0; i < *outNBElement; i += 1 )
    {
       outReal[i] = tempBuffer[i + offset] - outReal[i];
    }
@@ -426,11 +426,11 @@ TA_RetCode TA_S_APO( int    startIdx,
 
    if( (int)optInFastPeriod == TA_INTEGER_DEFAULT )
       optInFastPeriod = 12;
-   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 100000 )
+   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInSlowPeriod == TA_INTEGER_DEFAULT )
       optInSlowPeriod = 26;
-   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 100000 )
+   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInMAType == TA_INTEGER_DEFAULT || optInMAType == TA_MAType_DEFAULT )
       optInMAType = 1;
@@ -635,7 +635,7 @@ TA_RetCode TA_S_APO( int    startIdx,
       return retCode;
    }
    offset = fastNb - *outNBElement;
-   for( i = 0; i < (int)*outNBElement; i += 1 )
+   for( i = 0; i < *outNBElement; i += 1 )
    {
       outReal[i] = tempBuffer[i + offset] - outReal[i];
    }
@@ -793,7 +793,7 @@ static TA_OPEN_INLINE TA_RetCode TA_APO_OpenBody( struct TA_APO_Stream **stream,
        */
       offset = fastNb - dummyNBElement;
       /* Calculate (fast MA)-(slow MA) in the output. */
-      for( i = 0; i < (int)dummyNBElement; i += 1 )
+      for( i = 0; i < dummyNBElement; i += 1 )
       {
          sc_outReal[i] = tempBuffer[i + offset] - sc_outReal[i];
       }
@@ -845,11 +845,11 @@ static TA_RetCode TA_APO_OpenImpl( struct TA_APO_Stream **stream, const double i
    if( !inReal || !outReal ) return TA_BAD_PARAM;
    if( (int)optInFastPeriod == TA_INTEGER_DEFAULT )
       optInFastPeriod = 12;
-   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 100000 )
+   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInSlowPeriod == TA_INTEGER_DEFAULT )
       optInSlowPeriod = 26;
-   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 100000 )
+   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInMAType == TA_INTEGER_DEFAULT || optInMAType == TA_MAType_DEFAULT )
       optInMAType = 1;

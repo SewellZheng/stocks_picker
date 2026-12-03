@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) vidyaLookback(optInTimePeriod, optInCMOPeriod int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 12
@@ -522,9 +526,6 @@ func (sp *VIDYAStream) Peek(inReal float64) (float64, error) {
 	live = b2i(!(_e4 <= 0.0))
 	nullRun = (nullRun + 1) & (live - 1)
 	if nullRun >= sp.optInCMOPeriod {
-		nullRun = sp.optInCMOPeriod
-		upSum = 0.0
-		downSum = 0.0
 		k = 0.0
 	} else {
 		sum = upSum + downSum
@@ -913,9 +914,6 @@ func vidyaPeekTape(sp *VIDYAStream, tape []float64, tapeBase, tapeMask int32, in
 	live = b2i(!(_e10 <= 0.0))
 	nullRun = (nullRun + 1) & (live - 1)
 	if nullRun >= sp.optInCMOPeriod {
-		nullRun = sp.optInCMOPeriod
-		upSum = 0.0
-		downSum = 0.0
 		k = 0.0
 	} else {
 		sum = upSum + downSum

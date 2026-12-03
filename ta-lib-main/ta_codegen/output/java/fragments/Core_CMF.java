@@ -69,23 +69,23 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double sumMFV = 0;
-      double sumVol = 0;
-      double high = 0;
-      double low = 0;
-      double close = 0;
-      double tmp = 0;
-      double mfv = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int today = 0;
-      int nullRun = 0;
-      int liveVol = 0;
+      double sumMFV;
+      double sumVol;
+      double high;
+      double low;
+      double close;
+      double tmp;
+      double mfv;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int today;
+      int nullRun;
+      int liveVol;
       double[] mfv_flow;
       double[] mfv_volume;
       int mfv_Idx = 0;
-      int maxIdx_mfv = (50)-1;
+      int maxIdx_mfv;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -221,23 +221,23 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double sumMFV = 0;
-      double sumVol = 0;
-      double high = 0;
-      double low = 0;
-      double close = 0;
-      double tmp = 0;
-      double mfv = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int today = 0;
-      int nullRun = 0;
-      int liveVol = 0;
+      double sumMFV;
+      double sumVol;
+      double high;
+      double low;
+      double close;
+      double tmp;
+      double mfv;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int today;
+      int nullRun;
+      int liveVol;
       double[] mfv_flow;
       double[] mfv_volume;
       int mfv_Idx = 0;
-      int maxIdx_mfv = (50)-1;
+      int maxIdx_mfv;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -536,7 +536,6 @@
       private int nullRun;
       private int mfv_Idx;
       private int maxIdx_mfv;
-      private int cbSize_mfv;
       private double[] cb_mfv_flow;
       private double[] cb_mfv_volume;
       private double cur_outReal;
@@ -587,7 +586,6 @@
          this.nullRun = other.nullRun;
          this.mfv_Idx = other.mfv_Idx;
          this.maxIdx_mfv = other.maxIdx_mfv;
-         this.cbSize_mfv = other.cbSize_mfv;
          this.cb_mfv_flow = other.cb_mfv_flow.clone();
          this.cb_mfv_volume = other.cb_mfv_volume.clone();
          this.cur_outReal = other.cur_outReal;
@@ -635,13 +633,13 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("CMF peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : !Double.isFinite(inClose) ? "inClose" : "inVolume");
          CmfStream sp = this;
-         double high = 0.0;
-         double low = 0.0;
-         double close = 0.0;
-         double tmp = 0.0;
-         double mfv = 0.0;
-         int liveVol = 0;
-         double cur_outReal = 0.0;
+         double high;
+         double low;
+         double close;
+         double tmp;
+         double mfv;
+         int liveVol;
+         double cur_outReal;
          int nullRun = sp.nullRun;
          double sumMFV = sp.sumMFV;
          double sumVol = sp.sumVol;
@@ -661,9 +659,6 @@
          liveVol = (Math.abs(inVolume) <= 0.0) ? 0 : 1;
          nullRun = (nullRun + 1) & (liveVol - 1);
          if( nullRun >= sp.optInTimePeriod ) {
-            nullRun = sp.optInTimePeriod;
-            sumMFV = 0.0;
-            sumVol = 0.0;
             cur_outReal = 0.0;
          } else if( sumVol > 0.0 ) {
             cur_outReal = sumMFV / sumVol;
@@ -701,12 +696,12 @@
    }
    private void cmfStepImpl( CmfStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
-      double high = 0.0;
-      double low = 0.0;
-      double close = 0.0;
-      double tmp = 0.0;
-      double mfv = 0.0;
-      int liveVol = 0;
+      double high;
+      double low;
+      double close;
+      double tmp;
+      double mfv;
+      int liveVol;
       sp.sumMFV -= sp.cb_mfv_flow[sp.mfv_Idx];
       sp.sumVol -= sp.cb_mfv_volume[sp.mfv_Idx];
       high = inHigh;
@@ -741,23 +736,23 @@
    }
    private RetCode cmfOpenImpl( CmfStream sp, double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double sumMFV = 0;
-      double sumVol = 0;
+      double sumMFV;
+      double sumVol;
       double high = 0;
       double low = 0;
       double close = 0;
       double tmp = 0;
       double mfv = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int today = 0;
-      int nullRun = 0;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int today;
+      int nullRun;
       int liveVol = 0;
       double[] mfv_flow;
       double[] mfv_volume;
       int mfv_Idx = 0;
-      int maxIdx_mfv = (50)-1;
+      int maxIdx_mfv = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -898,7 +893,6 @@
       sp.nullRun = nullRun;
       sp.mfv_Idx = mfv_Idx;
       sp.maxIdx_mfv = maxIdx_mfv;
-      sp.cbSize_mfv = capCb_mfv;
       sp.cb_mfv_flow = mfv_flow;
       sp.cb_mfv_volume = mfv_volume;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
@@ -983,7 +977,7 @@
       requireHistoryLength("CMF openAndFill", "inClose", inClose.length, inHigh.length);
       requireHistoryLength("CMF openAndFill", "inVolume", inVolume.length, inHigh.length);
       requireLength("CMF openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose || (Object)outReal == (Object)inVolume ) {
+      if( outReal == inHigh || outReal == inLow || outReal == inClose || outReal == inVolume ) {
          throw streamFailure("CMF openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

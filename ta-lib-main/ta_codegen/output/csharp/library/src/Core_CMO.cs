@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -120,17 +118,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      double gainDelta = 0;
-      double prevGain = 0;
-      double prevLoss = 0;
-      double invPeriod = 0;
-      double prevValue = 0;
-      double tempValue1 = 0;
-      double tempValue2 = 0;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      int i;
+      double gainDelta;
+      double prevGain;
+      double prevLoss;
+      double invPeriod;
+      double prevValue;
+      double tempValue1;
+      double tempValue2;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -257,17 +255,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      double gainDelta = 0;
-      double prevGain = 0;
-      double prevLoss = 0;
-      double invPeriod = 0;
-      double prevValue = 0;
-      double tempValue1 = 0;
-      double tempValue2 = 0;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      int i;
+      double gainDelta;
+      double prevGain;
+      double prevLoss;
+      double invPeriod;
+      double prevValue;
+      double tempValue1;
+      double tempValue2;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -626,16 +624,15 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("CMO", "peek", nameof(inReal));
          CmoStream sp = this;
-         double gainDelta = 0.0;
-         double tempValue1 = 0.0;
-         double tempValue2 = 0.0;
-         double cur_outReal = 0.0;
+         double gainDelta;
+         double tempValue1;
+         double tempValue2;
+         double cur_outReal;
          double prevGain = sp.prevGain;
          double prevLoss = sp.prevLoss;
          double prevValue = sp.prevValue;
          tempValue1 = inReal;
          tempValue2 = tempValue1 - prevValue;
-         prevValue = tempValue1;
          gainDelta = MaxGt(tempValue2, 0.0);
          prevGain += gainDelta * sp.invPeriod - prevGain * sp.invPeriod;
          prevLoss += (gainDelta - tempValue2) * sp.invPeriod - prevLoss * sp.invPeriod;
@@ -667,9 +664,9 @@ public partial class Core
 
    private void CmoStepImpl( CmoStream sp, double inReal )
    {
-      double gainDelta = 0.0;
-      double tempValue1 = 0.0;
-      double tempValue2 = 0.0;
+      double gainDelta;
+      double tempValue1;
+      double tempValue2;
       tempValue1 = inReal;
       tempValue2 = tempValue1 - sp.prevValue;
       sp.prevValue = tempValue1;
@@ -688,15 +685,15 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int i = 0;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      int i;
       double gainDelta = 0;
-      double prevGain = 0;
-      double prevLoss = 0;
-      double invPeriod = 0;
-      double prevValue = 0;
+      double prevGain;
+      double prevLoss;
+      double invPeriod;
+      double prevValue;
       double tempValue1 = 0;
       double tempValue2 = 0;
       int historyLen = inReal.Length;

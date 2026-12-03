@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) ssfLookback(optInTimePeriod int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 10
@@ -341,9 +345,6 @@ func (sp *SSFStream) Peek(inReal float64) (float64, error) {
 	}
 	x0 = inReal
 	y = math.FMA(sp.c2, y1, math.FMA(sp.c3, y2, float64(sp.c1h*(x0+x1))))
-	x1 = x0
-	y2 = y1
-	y1 = y
 	cur_outReal = y
 	return cur_outReal, nil
 }

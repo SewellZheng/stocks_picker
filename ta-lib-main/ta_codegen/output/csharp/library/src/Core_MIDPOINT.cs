@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -114,29 +112,21 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       double[] sufHighest;
-      int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
       double[] preHighest;
-      int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
       double[] sufLowest;
-      int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
       double[] preLowest;
-      int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
-      double lowest = 0;
-      double highest = 0;
-      double tmpHigh = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int blockStart = 0;
-      int nAvail = 0;
-      int m = 0;
-      int blockNext = 0;
+      double lowest;
+      double highest;
+      double tmpHigh;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int m;
+      int blockNext;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -198,20 +188,12 @@ public partial class Core
       trailingIdx = startIdx - nbInitialElementNeeded;
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       sufHighest = new double[optInTimePeriod];
-      maxIdx_sufHighest = (optInTimePeriod)-1;
-      sufHighest_Idx = 0;
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       preHighest = new double[optInTimePeriod];
-      maxIdx_preHighest = (optInTimePeriod)-1;
-      preHighest_Idx = 0;
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       sufLowest = new double[optInTimePeriod];
-      maxIdx_sufLowest = (optInTimePeriod)-1;
-      sufLowest_Idx = 0;
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       preLowest = new double[optInTimePeriod];
-      maxIdx_preLowest = (optInTimePeriod)-1;
-      preLowest_Idx = 0;
       blockStart = trailingIdx;
       while( today <= endIdx ) {
          /* Suffix extrema of the block [blockStart, blockStart+p-1], which
@@ -295,29 +277,21 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       double[] sufHighest;
-      int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
       double[] preHighest;
-      int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
       double[] sufLowest;
-      int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
       double[] preLowest;
-      int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
-      double lowest = 0;
-      double highest = 0;
-      double tmpHigh = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int blockStart = 0;
-      int nAvail = 0;
-      int m = 0;
-      int blockNext = 0;
+      double lowest;
+      double highest;
+      double tmpHigh;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int m;
+      int blockNext;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -346,20 +320,12 @@ public partial class Core
       trailingIdx = startIdx - nbInitialElementNeeded;
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       sufHighest = new double[optInTimePeriod];
-      maxIdx_sufHighest = (optInTimePeriod)-1;
-      sufHighest_Idx = 0;
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       preHighest = new double[optInTimePeriod];
-      maxIdx_preHighest = (optInTimePeriod)-1;
-      preHighest_Idx = 0;
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       sufLowest = new double[optInTimePeriod];
-      maxIdx_sufLowest = (optInTimePeriod)-1;
-      sufLowest_Idx = 0;
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       preLowest = new double[optInTimePeriod];
-      maxIdx_preLowest = (optInTimePeriod)-1;
-      preLowest_Idx = 0;
       blockStart = trailingIdx;
       while( today <= endIdx ) {
          i = blockStart + optInTimePeriod - 1;
@@ -708,16 +674,16 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("MIDPOINT", "peek", nameof(inReal));
          MidpointStream sp = this;
-         double tmpLow = 0.0;
-         double tmpHigh = 0.0;
-         double cur_outReal = 0.0;
+         double tmpLow;
+         double tmpHigh;
+         double cur_outReal;
          double highest = sp.highest;
          int highestIdx = sp.highestIdx;
-         int i = sp.i;
+         int i;
          double lowest = sp.lowest;
          int lowestIdx = sp.lowestIdx;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         int pkSlot0;
+         double pkVal0;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inReal;
          tmpHigh = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0;
@@ -734,7 +700,6 @@ public partial class Core
                }
             }
          } else if( tmpHigh >= highest ) {
-            highestIdx = sp.today;
             highest = tmpHigh;
          }
          if( lowestIdx < sp.trailingIdx ) {
@@ -749,7 +714,6 @@ public partial class Core
                }
             }
          } else if( tmpLow <= lowest ) {
-            lowestIdx = sp.today;
             lowest = tmpLow;
          }
          cur_outReal = (highest + lowest) / 2.0;
@@ -775,8 +739,8 @@ public partial class Core
 
    private void MidpointStepImpl( MidpointStream sp, double inReal )
    {
-      double tmpLow = 0.0;
-      double tmpHigh = 0.0;
+      double tmpLow;
+      double tmpHigh;
       sp.x_inReal[sp.today & sp.xMask] = inReal;
       tmpHigh = sp.x_inReal[sp.today & sp.xMask];
       tmpLow = tmpHigh;
@@ -819,16 +783,16 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double lowest = 0;
-      double highest = 0;
+      double lowest;
+      double highest;
       double tmpLow = 0;
       double tmpHigh = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int today = 0;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int lowestIdx;
+      int highestIdx;
+      int today;
       int i = 0;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;

@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -130,8 +128,8 @@ public partial class Core
       } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
          return -1;
       }
-      int legMax = 0;
-      int leg = 0;
+      int legMax;
+      int leg;
       legMax = optInROC1Period + optInSMA1Period - 1;
       leg = optInROC2Period + optInSMA2Period - 1;
       if( leg > legMax ) {
@@ -205,42 +203,42 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int inIdx = 0;
-      int lookbackTotal = 0;
-      int sigStart = 0;
-      int den1 = 0;
-      int den2 = 0;
-      int den3 = 0;
-      int den4 = 0;
-      double prior = 0;
-      double roc = 0;
-      double kst = 0;
-      double sig = 0;
-      double total1 = 0;
-      double total2 = 0;
-      double total3 = 0;
-      double total4 = 0;
-      double sigTotal = 0;
-      double rcma1 = 0;
-      double rcma2 = 0;
-      double rcma3 = 0;
-      double rcma4 = 0;
+      int outIdx;
+      int inIdx;
+      int lookbackTotal;
+      int sigStart;
+      int den1;
+      int den2;
+      int den3;
+      int den4;
+      double prior;
+      double roc;
+      double kst;
+      double sig;
+      double total1;
+      double total2;
+      double total3;
+      double total4;
+      double sigTotal;
+      double rcma1;
+      double rcma2;
+      double rcma3;
+      double rcma4;
       double[] ring1;
       int ring1_Idx = 0;
-      int maxIdx_ring1 = (30)-1;
+      int maxIdx_ring1;
       double[] ring2;
       int ring2_Idx = 0;
-      int maxIdx_ring2 = (30)-1;
+      int maxIdx_ring2;
       double[] ring3;
       int ring3_Idx = 0;
-      int maxIdx_ring3 = (30)-1;
+      int maxIdx_ring3;
       double[] ring4;
       int ring4_Idx = 0;
-      int maxIdx_ring4 = (30)-1;
+      int maxIdx_ring4;
       double[] sigRing;
       int sigRing_Idx = 0;
-      int maxIdx_sigRing = (30)-1;
+      int maxIdx_sigRing;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -507,42 +505,42 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int inIdx = 0;
-      int lookbackTotal = 0;
-      int sigStart = 0;
-      int den1 = 0;
-      int den2 = 0;
-      int den3 = 0;
-      int den4 = 0;
-      double prior = 0;
-      double roc = 0;
-      double kst = 0;
-      double sig = 0;
-      double total1 = 0;
-      double total2 = 0;
-      double total3 = 0;
-      double total4 = 0;
-      double sigTotal = 0;
-      double rcma1 = 0;
-      double rcma2 = 0;
-      double rcma3 = 0;
-      double rcma4 = 0;
+      int outIdx;
+      int inIdx;
+      int lookbackTotal;
+      int sigStart;
+      int den1;
+      int den2;
+      int den3;
+      int den4;
+      double prior;
+      double roc;
+      double kst;
+      double sig;
+      double total1;
+      double total2;
+      double total3;
+      double total4;
+      double sigTotal;
+      double rcma1;
+      double rcma2;
+      double rcma3;
+      double rcma4;
       double[] ring1;
       int ring1_Idx = 0;
-      int maxIdx_ring1 = (30)-1;
+      int maxIdx_ring1;
       double[] ring2;
       int ring2_Idx = 0;
-      int maxIdx_ring2 = (30)-1;
+      int maxIdx_ring2;
       double[] ring3;
       int ring3_Idx = 0;
-      int maxIdx_ring3 = (30)-1;
+      int maxIdx_ring3;
       double[] ring4;
       int ring4_Idx = 0;
-      int maxIdx_ring4 = (30)-1;
+      int maxIdx_ring4;
       double[] sigRing;
       int sigRing_Idx = 0;
-      int maxIdx_sigRing = (30)-1;
+      int maxIdx_sigRing;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -1098,15 +1096,10 @@ public partial class Core
       internal int ringPos_den4;
       internal int ringCap_den4;
       internal double[] ring_den4_inReal = [];
-      internal int cbSize_ring1;
       internal double[] cb_ring1 = [];
-      internal int cbSize_ring2;
       internal double[] cb_ring2 = [];
-      internal int cbSize_ring3;
       internal double[] cb_ring3 = [];
-      internal int cbSize_ring4;
       internal double[] cb_ring4 = [];
-      internal int cbSize_sigRing;
       internal double[] cb_sigRing = [];
       internal double cur_outKST;
       internal double cur_outKSTSignal;
@@ -1191,19 +1184,14 @@ public partial class Core
          this.ringCap_den4 = other.ringCap_den4;
          this.ring_den4_inReal = new double[other.ring_den4_inReal.Length];
          Array.Copy( other.ring_den4_inReal, this.ring_den4_inReal, other.ring_den4_inReal.Length );
-         this.cbSize_ring1 = other.cbSize_ring1;
          this.cb_ring1 = new double[other.cb_ring1.Length];
          Array.Copy( other.cb_ring1, this.cb_ring1, other.cb_ring1.Length );
-         this.cbSize_ring2 = other.cbSize_ring2;
          this.cb_ring2 = new double[other.cb_ring2.Length];
          Array.Copy( other.cb_ring2, this.cb_ring2, other.cb_ring2.Length );
-         this.cbSize_ring3 = other.cbSize_ring3;
          this.cb_ring3 = new double[other.cb_ring3.Length];
          Array.Copy( other.cb_ring3, this.cb_ring3, other.cb_ring3.Length );
-         this.cbSize_ring4 = other.cbSize_ring4;
          this.cb_ring4 = new double[other.cb_ring4.Length];
          Array.Copy( other.cb_ring4, this.cb_ring4, other.cb_ring4.Length );
-         this.cbSize_sigRing = other.cbSize_sigRing;
          this.cb_sigRing = new double[other.cb_sigRing.Length];
          Array.Copy( other.cb_sigRing, this.cb_sigRing, other.cb_sigRing.Length );
          this.cur_outKST = other.cur_outKST;
@@ -1256,16 +1244,16 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("KST", "peek", nameof(inReal));
          KstStream sp = this;
-         double prior = 0.0;
-         double roc = 0.0;
-         double kst = 0.0;
-         double sig = 0.0;
-         double rcma1 = 0.0;
-         double rcma2 = 0.0;
-         double rcma3 = 0.0;
-         double rcma4 = 0.0;
-         double cur_outKST = 0.0;
-         double cur_outKSTSignal = 0.0;
+         double prior;
+         double roc;
+         double kst;
+         double sig;
+         double rcma1;
+         double rcma2;
+         double rcma3;
+         double rcma4;
+         double cur_outKST;
+         double cur_outKSTSignal;
          int ring1_Idx = sp.ring1_Idx;
          int ring2_Idx = sp.ring2_Idx;
          int ring3_Idx = sp.ring3_Idx;
@@ -1284,16 +1272,16 @@ public partial class Core
          double pkVal2 = 0.0;
          int pkSlot3 = -1;
          double pkVal3 = 0.0;
-         int pkSlot4 = -1;
-         double pkVal4 = 0.0;
-         int pkSlot5 = -1;
-         double pkVal5 = 0.0;
-         int pkSlot6 = -1;
-         double pkVal6 = 0.0;
-         int pkSlot7 = -1;
-         double pkVal7 = 0.0;
-         int pkSlot8 = -1;
-         double pkVal8 = 0.0;
+         int pkSlot4;
+         double pkVal4;
+         int pkSlot5;
+         double pkVal5;
+         int pkSlot6;
+         double pkVal6;
+         int pkSlot7;
+         double pkVal7;
+         int pkSlot8;
+         double pkVal8;
          if( sp.ringCap_den1 == 0 ) {
             pkSlot0 = 0;
             pkVal0 = inReal;
@@ -1388,18 +1376,18 @@ public partial class Core
 
    private void KstStepImpl( KstStream sp, double inReal )
    {
-      double prior = 0.0;
-      double roc = 0.0;
-      double kst = 0.0;
-      double sig = 0.0;
-      double rcma1 = 0.0;
-      double rcma2 = 0.0;
-      double rcma3 = 0.0;
-      double rcma4 = 0.0;
-      int ringPosL_den1 = 0;
-      int ringPosL_den2 = 0;
-      int ringPosL_den3 = 0;
-      int ringPosL_den4 = 0;
+      double prior;
+      double roc;
+      double kst;
+      double sig;
+      double rcma1;
+      double rcma2;
+      double rcma3;
+      double rcma4;
+      int ringPosL_den1;
+      int ringPosL_den2;
+      int ringPosL_den3;
+      int ringPosL_den4;
       if( sp.ringCap_den1 == 0 ) {
          sp.ring_den1_inReal[0] = inReal;
       }
@@ -1497,42 +1485,42 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int inIdx = 0;
-      int lookbackTotal = 0;
-      int sigStart = 0;
-      int den1 = 0;
-      int den2 = 0;
-      int den3 = 0;
-      int den4 = 0;
+      int outIdx;
+      int inIdx;
+      int lookbackTotal;
+      int sigStart;
+      int den1;
+      int den2;
+      int den3;
+      int den4;
       double prior = 0;
       double roc = 0;
       double kst = 0;
       double sig = 0;
-      double total1 = 0;
-      double total2 = 0;
-      double total3 = 0;
-      double total4 = 0;
-      double sigTotal = 0;
+      double total1;
+      double total2;
+      double total3;
+      double total4;
+      double sigTotal;
       double rcma1 = 0;
       double rcma2 = 0;
       double rcma3 = 0;
       double rcma4 = 0;
       double[] ring1 = [];
       int ring1_Idx = 0;
-      int maxIdx_ring1 = (30)-1;
+      int maxIdx_ring1 = 0;
       double[] ring2 = [];
       int ring2_Idx = 0;
-      int maxIdx_ring2 = (30)-1;
+      int maxIdx_ring2 = 0;
       double[] ring3 = [];
       int ring3_Idx = 0;
-      int maxIdx_ring3 = (30)-1;
+      int maxIdx_ring3 = 0;
       double[] ring4 = [];
       int ring4_Idx = 0;
-      int maxIdx_ring4 = (30)-1;
+      int maxIdx_ring4 = 0;
       double[] sigRing = [];
       int sigRing_Idx = 0;
-      int maxIdx_sigRing = (30)-1;
+      int maxIdx_sigRing = 0;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -1861,15 +1849,10 @@ public partial class Core
       sp.ringPos_den4 = 0;
       sp.ringCap_den4 = cap_den4;
       sp.ring_den4_inReal = capRing_den4_inReal;
-      sp.cbSize_ring1 = capCb_ring1;
       sp.cb_ring1 = ring1;
-      sp.cbSize_ring2 = capCb_ring2;
       sp.cb_ring2 = ring2;
-      sp.cbSize_ring3 = capCb_ring3;
       sp.cb_ring3 = ring3;
-      sp.cbSize_ring4 = capCb_ring4;
       sp.cb_ring4 = ring4;
-      sp.cbSize_sigRing = capCb_sigRing;
       sp.cb_sigRing = sigRing;
       sp.cur_outKST = outKST[(outNBElement - 1) * outStride];
       sp.cur_outKSTSignal = outKSTSignal[(outNBElement - 1) * outStride];

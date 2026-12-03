@@ -62,12 +62,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::sqzmom`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -330,7 +324,7 @@ impl Core {
         i = 0;
         if i < stageLen {
             let _wn: usize = stageLen - i;
-            let _w0 = &inClose[(*outBegIdx + i) as usize..][.._wn];
+            let _w0 = &inClose[*outBegIdx + i..][.._wn];
             let _w1 = &mut tempDev[i..][.._wn];
             let _w2 = &tempKCM[i..][.._wn];
             for _wk in 0.._wn {
@@ -572,7 +566,6 @@ pub struct SqzmomStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct SqzmomStreamState {
     optInNbDev: f64,
     optInFactorWide: f64,
@@ -589,11 +582,6 @@ struct SqzmomStreamState {
     cur_outSqueeze: i32,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn sqzmom_step_impl(sp: &mut SqzmomStreamState, inHigh: f64, inLow: f64, inClose: f64, outMomentum: &mut f64, outSqueeze: &mut i32) -> Result<(), RetCode> {
         let mut band: f64 = 0.0_f64;
@@ -799,7 +787,7 @@ impl Core {
         // for( i = 0; i < stageLen; i += 1 )
         i = 0;
         while i < stageLen {
-            tempDev[i] = inClose[(*outBegIdx + i) as usize] - (tempDev[i] + tempKCM[i]) / 2.0;
+            tempDev[i] = inClose[*outBegIdx + i] - (tempDev[i] + tempKCM[i]) / 2.0;
             i += 1;
         }
         // The compression band: the simple mean of the true range, not an ATR.
@@ -961,6 +949,10 @@ impl Core {
     /// ```
     #[doc(alias = "TA_SQZMOM_Open")]
     pub fn sqzmom_open(&self, inHigh: &[f64], inLow: &[f64], inClose: &[f64], optInBBPeriod: i32, optInNbDev: f64, optInKCPeriod: i32, optInFactorWide: f64, optInFactorNormal: f64, optInFactorNarrow: f64) -> Result<(SqzmomStream, (f64, i32)), RetCode> {
+        if inHigh.len() > Self::INDEX_MAX + 1 {
+            return Err(RetCode::OutOfRangeEndIndex);
+        }
+        self.sqzmom_lookback(optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow)?;
         self.sqzmom_open_internal(inHigh, inLow, inClose, 0, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow)
     }
 
@@ -1038,11 +1030,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl SqzmomStream {
     /// Commit one closed bar.
     ///

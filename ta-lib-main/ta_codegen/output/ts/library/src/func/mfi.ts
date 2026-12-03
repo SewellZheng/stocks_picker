@@ -125,7 +125,7 @@ export function mfiImpl(
   let mflow_positive!: Float64Array;
   let mflow_negative!: Float64Array;
   let mflow_Idx = 0;
-  let maxIdx_mflow = (50) - 1;
+  let maxIdx_mflow = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -536,8 +536,6 @@ export class MfiStream {
   /** @internal */
   maxIdx_mflow: number = 0;
   /** @internal */
-  cbSize_mflow: number = 0;
-  /** @internal */
   cb_mflow_positive: Float64Array = new Float64Array(1);
   /** @internal */
   cb_mflow_negative: Float64Array = new Float64Array(1);
@@ -644,7 +642,6 @@ export class MfiStream {
      * Captured before prevValue/tempValue1 are repurposed below.
      */
     tempValue3 = Math.abs(tempValue1) + Math.abs(prevValue);
-    prevValue = tempValue1;
     tempValue1 *= inVolume;
     moneyFlow = (Math.abs(tempValue2) <= 0.00000000000001 * (tempValue3)) ? 0.0 : tempValue1;
     posFlow = (tempValue2 < 0.0) ? 0.0 : moneyFlow;
@@ -653,7 +650,6 @@ export class MfiStream {
     negSumMF += negFlow;
     nullRun = (moneyFlow === 0.0) ? nullRun + 1 : 0;
     if (nullRun >= sp.optInTimePeriod) {
-      nullRun = sp.optInTimePeriod;
       posSumMF = 0.0;
       negSumMF = 0.0;
     }
@@ -687,7 +683,6 @@ export class MfiStream {
     c.nullRun = this.nullRun;
     c.mflow_Idx = this.mflow_Idx;
     c.maxIdx_mflow = this.maxIdx_mflow;
-    c.cbSize_mflow = this.cbSize_mflow;
     c.cb_mflow_positive = this.cb_mflow_positive.slice();
     c.cb_mflow_negative = this.cb_mflow_negative.slice();
     c.cur_outReal = this.cur_outReal;
@@ -772,7 +767,7 @@ function mfiOpenImpl(
   let mflow_positive!: Float64Array;
   let mflow_negative!: Float64Array;
   let mflow_Idx = 0;
-  let maxIdx_mflow = (50) - 1;
+  let maxIdx_mflow = 0;
   const historyLen = inHigh.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -942,7 +937,6 @@ function mfiOpenImpl(
   sp.nullRun = nullRun;
   sp.mflow_Idx = mflow_Idx;
   sp.maxIdx_mflow = maxIdx_mflow;
-  sp.cbSize_mflow = capCb_mflow;
   sp.cb_mflow_positive = mflow_positive;
   sp.cb_mflow_negative = mflow_negative;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];

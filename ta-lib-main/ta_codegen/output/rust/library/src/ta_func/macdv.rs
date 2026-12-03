@@ -58,12 +58,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::macdv`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -283,11 +277,13 @@ impl Core {
         slowBeta = ((optInSlowPeriod - 1) as f64) / ((optInSlowPeriod + 1) as f64);
         slowK = 1.0 - slowBeta;
         if slowBeta < 0.5 {
+            guard_arm!();
             slowBeta = 1.0 - slowK;
         }
         fastBeta = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
         fastK = 1.0 - fastBeta;
         if fastBeta < 0.5 {
+            guard_arm!();
             fastBeta = 1.0 - fastK;
         }
         // A signal period of 1 disables signal-line smoothing: the signal IS the
@@ -297,6 +293,7 @@ impl Core {
         signalBeta = ((optInSignalPeriod - 1) as f64) / ((optInSignalPeriod + 1) as f64);
         signalK = 1.0 - signalBeta;
         if signalBeta < 0.5 {
+            guard_arm!();
             signalBeta = 1.0 - signalK;
         }
         // atr.c's Wilder coefficients: wAlpha derived FROM wBeta, never the
@@ -359,10 +356,12 @@ impl Core {
             prevSlow = inClose[0];
             prevFast = inClose[0];
             today = 1;
+            carry!(let prevFast_c = prevFast);
+            carry!(let prevSlow_c = prevSlow);
             while today <= lineIdx {
                 tempReal = inClose[{ let _v = today; today += 1; _v }];
-                prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-                prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+                prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+                prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             }
         } else {
             // Slow EMA.
@@ -373,9 +372,10 @@ impl Core {
                 tempReal += inClose[{ let _v = today; today += 1; _v }];
             }
             prevSlow = tempReal / (optInSlowPeriod as f64);
+            carry!(let prevSlow_c = prevSlow);
             while today <= lineIdx {
                 tempReal = inClose[{ let _v = today; today += 1; _v }];
-                prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+                prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             }
             // Fast EMA.
             today = lineIdx - lookbackFast;
@@ -385,9 +385,10 @@ impl Core {
                 tempReal += inClose[{ let _v = today; today += 1; _v }];
             }
             prevFast = tempReal / (optInFastPeriod as f64);
+            carry!(let prevFast_c = prevFast);
             while today <= lineIdx {
                 tempReal = inClose[{ let _v = today; today += 1; _v }];
-                prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
+                prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
             }
         }
         // Average True Range: the first True Range consumes a previous close.
@@ -414,6 +415,7 @@ impl Core {
             }
         }
         prevATR = periodTotal / (optInSlowPeriod as f64);
+        carry!(let prevATR_c = prevATR);
         if today <= lineIdx {
             let _wn: usize = lineIdx - today + 1;
             let _w0 = &inClose[today - 1..][.._wn];
@@ -429,7 +431,7 @@ impl Core {
                 greatest = c_max(val2, greatest);
                 val3 = (tempCY - tempLT).abs();
                 greatest = c_max(val3, greatest);
-                prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+                prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
                 today += 1;
             }
         }
@@ -458,6 +460,9 @@ impl Core {
             prevSignal = 0.0;
             prevSignal += lineValue;
             i = (optInSignalPeriod - 1) as usize;
+            carry!(let prevATR_c = prevATR);
+            carry!(let prevFast_c = prevFast);
+            carry!(let prevSlow_c = prevSlow);
             while { let _v = i; i = i.wrapping_sub(1); _v } > 0 {
                 tempLT = inLow[today];
                 tempHT = inHigh[today];
@@ -469,9 +474,9 @@ impl Core {
                 greatest = c_max(val2, greatest);
                 val3 = (tempCY - tempLT).abs();
                 greatest = c_max(val3, greatest);
-                prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
-                prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-                prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+                prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
+                prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+                prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
                 spread = prevFast - prevSlow;
                 bandScale = prevFast.abs();
                 if prevSlow.abs() > bandScale {
@@ -489,6 +494,10 @@ impl Core {
         }
         // Advance everything in lockstep through the unstable period of the
         // signal EMA, up to the first output bar.
+        carry!(let prevATR_c = prevATR);
+        carry!(let prevFast_c = prevFast);
+        carry!(let prevSlow_c = prevSlow);
+        carry!(let prevSignal_c = prevSignal);
         while today <= startIdx {
             tempLT = inLow[today];
             tempHT = inHigh[today];
@@ -500,9 +509,9 @@ impl Core {
             greatest = c_max(val2, greatest);
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
-            prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
-            prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-            prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
+            prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+            prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             spread = prevFast - prevSlow;
             bandScale = prevFast.abs();
             if prevSlow.abs() > bandScale {
@@ -515,8 +524,9 @@ impl Core {
             }
             if optInSignalPeriod == 1 {
                 prevSignal = lineValue;
+                carry!(prevSignal_c = prevSignal);
             } else {
-                prevSignal = fmadd!(signalBeta, prevSignal, signalK * lineValue);
+                prevSignal = fmadd!(signalBeta, prevSignal @ prevSignal_c, signalK * lineValue);
             }
             today += 1;
         }
@@ -525,6 +535,10 @@ impl Core {
         outMACDVSignal[0] = prevSignal;
         outMACDVHist[0] = lineValue - prevSignal;
         outIdx = 1;
+        carry!(let prevATR_c = prevATR);
+        carry!(let prevFast_c = prevFast);
+        carry!(let prevSlow_c = prevSlow);
+        carry!(let prevSignal_c = prevSignal);
         while today <= endIdx {
             tempLT = inLow[today];
             tempHT = inHigh[today];
@@ -536,9 +550,9 @@ impl Core {
             greatest = c_max(val2, greatest);
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
-            prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
-            prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-            prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
+            prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+            prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             spread = prevFast - prevSlow;
             bandScale = prevFast.abs();
             if prevSlow.abs() > bandScale {
@@ -551,8 +565,9 @@ impl Core {
             }
             if optInSignalPeriod == 1 {
                 prevSignal = lineValue;
+                carry!(prevSignal_c = prevSignal);
             } else {
-                prevSignal = fmadd!(signalBeta, prevSignal, signalK * lineValue);
+                prevSignal = fmadd!(signalBeta, prevSignal @ prevSignal_c, signalK * lineValue);
             }
             outMACDV[outIdx] = lineValue;
             outMACDVSignal[outIdx] = prevSignal;
@@ -742,7 +757,6 @@ pub struct MacdvStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct MacdvStreamState {
     optInSignalPeriod: i32,
     prevFast: f64,
@@ -764,11 +778,6 @@ struct MacdvStreamState {
     cur_outMACDVHist: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     #[inline(always)]
     fn macdv_step_impl(sp: &mut MacdvStreamState, inHigh: f64, inLow: f64, inClose: f64, outMACDV: &mut f64, outMACDVSignal: &mut f64, outMACDVHist: &mut f64) {
@@ -917,11 +926,13 @@ impl Core {
         slowBeta = ((optInSlowPeriod - 1) as f64) / ((optInSlowPeriod + 1) as f64);
         slowK = 1.0 - slowBeta;
         if slowBeta < 0.5 {
+            guard_arm!();
             slowBeta = 1.0 - slowK;
         }
         fastBeta = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
         fastK = 1.0 - fastBeta;
         if fastBeta < 0.5 {
+            guard_arm!();
             fastBeta = 1.0 - fastK;
         }
         // A signal period of 1 disables signal-line smoothing: the signal IS the
@@ -931,6 +942,7 @@ impl Core {
         signalBeta = ((optInSignalPeriod - 1) as f64) / ((optInSignalPeriod + 1) as f64);
         signalK = 1.0 - signalBeta;
         if signalBeta < 0.5 {
+            guard_arm!();
             signalBeta = 1.0 - signalK;
         }
         // atr.c's Wilder coefficients: wAlpha derived FROM wBeta, never the
@@ -990,10 +1002,12 @@ impl Core {
             prevSlow = inClose[0];
             prevFast = inClose[0];
             today = 1;
+            carry!(let prevFast_c = prevFast);
+            carry!(let prevSlow_c = prevSlow);
             while today <= lineIdx {
                 tempReal = inClose[{ let _v = today; today += 1; _v }];
-                prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-                prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+                prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+                prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             }
         } else {
             // Slow EMA.
@@ -1004,9 +1018,10 @@ impl Core {
                 tempReal += inClose[{ let _v = today; today += 1; _v }];
             }
             prevSlow = tempReal / (optInSlowPeriod as f64);
+            carry!(let prevSlow_c = prevSlow);
             while today <= lineIdx {
                 tempReal = inClose[{ let _v = today; today += 1; _v }];
-                prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+                prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             }
             // Fast EMA.
             today = lineIdx - lookbackFast;
@@ -1016,9 +1031,10 @@ impl Core {
                 tempReal += inClose[{ let _v = today; today += 1; _v }];
             }
             prevFast = tempReal / (optInFastPeriod as f64);
+            carry!(let prevFast_c = prevFast);
             while today <= lineIdx {
                 tempReal = inClose[{ let _v = today; today += 1; _v }];
-                prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
+                prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
             }
         }
         // Average True Range: the first True Range consumes a previous close.
@@ -1039,6 +1055,7 @@ impl Core {
             today += 1;
         }
         prevATR = periodTotal / (optInSlowPeriod as f64);
+        carry!(let prevATR_c = prevATR);
         while today <= lineIdx {
             tempLT = inLow[today];
             tempHT = inHigh[today];
@@ -1049,7 +1066,7 @@ impl Core {
             greatest = c_max(val2, greatest);
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
-            prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
             today += 1;
         }
         // Without price movement the line answers its neutral point, 0.0 (#570).
@@ -1077,6 +1094,9 @@ impl Core {
             prevSignal = 0.0;
             prevSignal += lineValue;
             i = (optInSignalPeriod - 1) as usize;
+            carry!(let prevATR_c = prevATR);
+            carry!(let prevFast_c = prevFast);
+            carry!(let prevSlow_c = prevSlow);
             while { let _v = i; i = i.wrapping_sub(1); _v } > 0 {
                 tempLT = inLow[today];
                 tempHT = inHigh[today];
@@ -1088,9 +1108,9 @@ impl Core {
                 greatest = c_max(val2, greatest);
                 val3 = (tempCY - tempLT).abs();
                 greatest = c_max(val3, greatest);
-                prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
-                prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-                prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+                prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
+                prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+                prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
                 spread = prevFast - prevSlow;
                 bandScale = prevFast.abs();
                 if prevSlow.abs() > bandScale {
@@ -1108,6 +1128,10 @@ impl Core {
         }
         // Advance everything in lockstep through the unstable period of the
         // signal EMA, up to the first output bar.
+        carry!(let prevATR_c = prevATR);
+        carry!(let prevFast_c = prevFast);
+        carry!(let prevSlow_c = prevSlow);
+        carry!(let prevSignal_c = prevSignal);
         while today <= startIdx {
             tempLT = inLow[today];
             tempHT = inHigh[today];
@@ -1119,9 +1143,9 @@ impl Core {
             greatest = c_max(val2, greatest);
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
-            prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
-            prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-            prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
+            prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+            prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             spread = prevFast - prevSlow;
             bandScale = prevFast.abs();
             if prevSlow.abs() > bandScale {
@@ -1134,8 +1158,9 @@ impl Core {
             }
             if optInSignalPeriod == 1 {
                 prevSignal = lineValue;
+                carry!(prevSignal_c = prevSignal);
             } else {
-                prevSignal = fmadd!(signalBeta, prevSignal, signalK * lineValue);
+                prevSignal = fmadd!(signalBeta, prevSignal @ prevSignal_c, signalK * lineValue);
             }
             today += 1;
         }
@@ -1144,6 +1169,10 @@ impl Core {
         outMACDVSignal[0] = prevSignal;
         outMACDVHist[0] = lineValue - prevSignal;
         outIdx = 1;
+        carry!(let prevATR_c = prevATR);
+        carry!(let prevFast_c = prevFast);
+        carry!(let prevSlow_c = prevSlow);
+        carry!(let prevSignal_c = prevSignal);
         while today <= endIdx {
             tempLT = inLow[today];
             tempHT = inHigh[today];
@@ -1155,9 +1184,9 @@ impl Core {
             greatest = c_max(val2, greatest);
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
-            prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
-            prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-            prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
+            prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+            prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             spread = prevFast - prevSlow;
             bandScale = prevFast.abs();
             if prevSlow.abs() > bandScale {
@@ -1170,8 +1199,9 @@ impl Core {
             }
             if optInSignalPeriod == 1 {
                 prevSignal = lineValue;
+                carry!(prevSignal_c = prevSignal);
             } else {
-                prevSignal = fmadd!(signalBeta, prevSignal, signalK * lineValue);
+                prevSignal = fmadd!(signalBeta, prevSignal @ prevSignal_c, signalK * lineValue);
             }
             outMACDV[outIdx * outStride] = lineValue;
             outMACDVSignal[outIdx * outStride] = prevSignal;
@@ -1341,11 +1371,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl MacdvStream {
     /// Commit one closed bar.
     ///

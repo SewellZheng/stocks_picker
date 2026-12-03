@@ -60,12 +60,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::swak_gauss`]: the number of leading input values consumed before
     /// the first output value can be produced.
@@ -212,7 +206,7 @@ impl Core {
         // x[i-1] or x[i-2] term. Its DC gain is 1, so the line sits on price.
         om = 1.0 - a2p;
         c0 = a2p * a2p;
-        a1 = 2.0 * om;
+        a1 = reload!(2.0 * om);
         a2 = -(om * om);
         today = startIdx - lookbackTotal;
         // Start in the steady state of a constant input equal to the first bar: a
@@ -389,7 +383,6 @@ pub struct SwakGaussStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct SwakGaussStreamState {
     c0: f64,
     a1: f64,
@@ -399,11 +392,6 @@ struct SwakGaussStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn swak_gauss_step_impl(sp: &mut SwakGaussStreamState, inReal: f64, outReal: &mut f64) {
         let mut y: f64 = 0.0_f64;
@@ -492,7 +480,7 @@ impl Core {
         // x[i-1] or x[i-2] term. Its DC gain is 1, so the line sits on price.
         om = 1.0 - a2p;
         c0 = a2p * a2p;
-        a1 = 2.0 * om;
+        a1 = reload!(2.0 * om);
         a2 = -(om * om);
         today = startIdx - lookbackTotal;
         // Start in the steady state of a constant input equal to the first bar: a
@@ -639,11 +627,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl SwakGaussStream {
     /// Commit one closed bar.
     ///

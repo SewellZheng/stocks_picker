@@ -107,38 +107,38 @@
                      MInteger outNBElement,
                      double outReal[] )
    {
-      double k1 = 0;
-      double beta1 = 0;
-      double k2 = 0;
-      double beta2 = 0;
-      double invPeriod = 0;
-      double prevGain = 0;
-      double prevLoss = 0;
-      double prevValue = 0;
-      double gainDelta = 0;
-      double tempValue1 = 0;
-      double tempValue2 = 0;
-      double rsiValue = 0;
-      double ema1 = 0;
-      double ema2 = 0;
-      double sum1 = 0;
-      double sum2 = 0;
-      double sumSignal = 0;
-      int lookbackTotal = 0;
-      int lookbackRSI = 0;
-      int lookbackEMA1 = 0;
-      int lookbackEMA2 = 0;
-      int skipRSI = 0;
-      int today = 0;
-      int i = 0;
-      int outIdx = 0;
-      int rsiBar = 0;
-      int nRsi = 0;
-      int n1 = 0;
-      int n2 = 0;
+      double k1;
+      double beta1;
+      double k2;
+      double beta2;
+      double invPeriod;
+      double prevGain;
+      double prevLoss;
+      double prevValue;
+      double gainDelta;
+      double tempValue1;
+      double tempValue2;
+      double rsiValue;
+      double ema1;
+      double ema2;
+      double sum1;
+      double sum2;
+      double sumSignal;
+      int lookbackTotal;
+      int lookbackRSI;
+      int lookbackEMA1;
+      int lookbackEMA2;
+      int skipRSI;
+      int today;
+      int i;
+      int outIdx;
+      int rsiBar;
+      int nRsi;
+      int n1;
+      int n2;
       double[] dsBuffer;
       int dsBuffer_Idx = 0;
-      int maxIdx_dsBuffer = (32)-1;
+      int maxIdx_dsBuffer;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -416,38 +416,38 @@
                      MInteger outNBElement,
                      double outReal[] )
    {
-      double k1 = 0;
-      double beta1 = 0;
-      double k2 = 0;
-      double beta2 = 0;
-      double invPeriod = 0;
-      double prevGain = 0;
-      double prevLoss = 0;
-      double prevValue = 0;
-      double gainDelta = 0;
-      double tempValue1 = 0;
-      double tempValue2 = 0;
-      double rsiValue = 0;
-      double ema1 = 0;
-      double ema2 = 0;
-      double sum1 = 0;
-      double sum2 = 0;
-      double sumSignal = 0;
-      int lookbackTotal = 0;
-      int lookbackRSI = 0;
-      int lookbackEMA1 = 0;
-      int lookbackEMA2 = 0;
-      int skipRSI = 0;
-      int today = 0;
-      int i = 0;
-      int outIdx = 0;
-      int rsiBar = 0;
-      int nRsi = 0;
-      int n1 = 0;
-      int n2 = 0;
+      double k1;
+      double beta1;
+      double k2;
+      double beta2;
+      double invPeriod;
+      double prevGain;
+      double prevLoss;
+      double prevValue;
+      double gainDelta;
+      double tempValue1;
+      double tempValue2;
+      double rsiValue;
+      double ema1;
+      double ema2;
+      double sum1;
+      double sum2;
+      double sumSignal;
+      int lookbackTotal;
+      int lookbackRSI;
+      int lookbackEMA1;
+      int lookbackEMA2;
+      int skipRSI;
+      int today;
+      int i;
+      int outIdx;
+      int rsiBar;
+      int nRsi;
+      int n1;
+      int n2;
       double[] dsBuffer;
       int dsBuffer_Idx = 0;
-      int maxIdx_dsBuffer = (32)-1;
+      int maxIdx_dsBuffer;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -869,7 +869,6 @@
       private double sumSignal;
       private int dsBuffer_Idx;
       private int maxIdx_dsBuffer;
-      private int cbSize_dsBuffer;
       private double[] cb_dsBuffer;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -930,7 +929,6 @@
          this.sumSignal = other.sumSignal;
          this.dsBuffer_Idx = other.dsBuffer_Idx;
          this.maxIdx_dsBuffer = other.maxIdx_dsBuffer;
-         this.cbSize_dsBuffer = other.cbSize_dsBuffer;
          this.cb_dsBuffer = other.cb_dsBuffer.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -977,11 +975,11 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("DOSC peek", "inReal");
          DoscStream sp = this;
-         double gainDelta = 0.0;
-         double tempValue1 = 0.0;
-         double tempValue2 = 0.0;
-         double rsiValue = 0.0;
-         double cur_outReal = 0.0;
+         double gainDelta;
+         double tempValue1;
+         double tempValue2;
+         double rsiValue;
+         double cur_outReal;
          double ema1 = sp.ema1;
          double ema2 = sp.ema2;
          double prevGain = sp.prevGain;
@@ -990,7 +988,6 @@
          double sumSignal = sp.sumSignal;
          tempValue1 = inReal;
          tempValue2 = tempValue1 - prevValue;
-         prevValue = tempValue1;
          prevLoss *= (double)(sp.optInTimePeriod - 1);
          prevGain *= (double)(sp.optInTimePeriod - 1);
          gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
@@ -1039,10 +1036,10 @@
    }
    private void doscStepImpl( DoscStream sp, double inReal )
    {
-      double gainDelta = 0.0;
-      double tempValue1 = 0.0;
-      double tempValue2 = 0.0;
-      double rsiValue = 0.0;
+      double gainDelta;
+      double tempValue1;
+      double tempValue2;
+      double rsiValue;
       tempValue1 = inReal;
       tempValue2 = tempValue1 - sp.prevValue;
       sp.prevValue = tempValue1;
@@ -1072,38 +1069,38 @@
    }
    private RetCode doscOpenImpl( DoscStream sp, double inReal[], int startIdx, int optInTimePeriod, int optInFirstPeriod, int optInSecondPeriod, int optInSignalPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double k1 = 0;
-      double beta1 = 0;
-      double k2 = 0;
-      double beta2 = 0;
-      double invPeriod = 0;
-      double prevGain = 0;
-      double prevLoss = 0;
-      double prevValue = 0;
+      double k1;
+      double beta1;
+      double k2;
+      double beta2;
+      double invPeriod;
+      double prevGain;
+      double prevLoss;
+      double prevValue;
       double gainDelta = 0;
-      double tempValue1 = 0;
+      double tempValue1;
       double tempValue2 = 0;
-      double rsiValue = 0;
-      double ema1 = 0;
-      double ema2 = 0;
-      double sum1 = 0;
-      double sum2 = 0;
-      double sumSignal = 0;
-      int lookbackTotal = 0;
-      int lookbackRSI = 0;
-      int lookbackEMA1 = 0;
-      int lookbackEMA2 = 0;
-      int skipRSI = 0;
-      int today = 0;
-      int i = 0;
-      int outIdx = 0;
-      int rsiBar = 0;
-      int nRsi = 0;
+      double rsiValue;
+      double ema1;
+      double ema2;
+      double sum1;
+      double sum2;
+      double sumSignal;
+      int lookbackTotal;
+      int lookbackRSI;
+      int lookbackEMA1;
+      int lookbackEMA2;
+      int skipRSI;
+      int today;
+      int i;
+      int outIdx;
+      int rsiBar;
+      int nRsi;
       int n1 = 0;
       int n2 = 0;
       double[] dsBuffer;
       int dsBuffer_Idx = 0;
-      int maxIdx_dsBuffer = (32)-1;
+      int maxIdx_dsBuffer = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -1394,7 +1391,6 @@
       sp.sumSignal = sumSignal;
       sp.dsBuffer_Idx = dsBuffer_Idx;
       sp.maxIdx_dsBuffer = maxIdx_dsBuffer;
-      sp.cbSize_dsBuffer = capCb_dsBuffer;
       sp.cb_dsBuffer = dsBuffer;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
@@ -1466,7 +1462,7 @@
       requireHistory("DOSC openAndFill", inReal.length);
       int guardOutLen = openFillCount("DOSC openAndFill", inReal.length, doscLookback(optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod));
       requireLength("DOSC openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("DOSC openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

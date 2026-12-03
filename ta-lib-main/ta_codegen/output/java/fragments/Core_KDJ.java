@@ -10,7 +10,6 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  090426 MF,CC  First version (issue #365).
- *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
  */
 
    /**
@@ -24,14 +23,14 @@
     *        range (default 9; range 1..100000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowK_Period Smoothing period turning the raw stochastic into
-    *        K (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+    *        K (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowK_MAType MA type used to smooth into K (default 13 = RMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
     *        16=SSF; {@code MAType.DEFAULT} selects the default).
     * @param optInSlowD_Period Smoothing period for the D signal line (default
-    *        3; range 1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        3; range 1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInSlowD_MAType MA type used for the D line (default 13 = RMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -53,7 +52,7 @@
       }
       if( optInSlowK_Period == Integer.MIN_VALUE ) {
          optInSlowK_Period = 3;
-      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 100000 ) {
+      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 10000 ) {
          return -1;
       }
       if( optInSlowK_MAType == MAType.DEFAULT ) {
@@ -61,7 +60,7 @@
       }
       if( optInSlowD_Period == Integer.MIN_VALUE ) {
          optInSlowD_Period = 3;
-      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 100000 ) {
+      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 10000 ) {
          return -1;
       }
       if( optInSlowD_MAType == MAType.DEFAULT ) {
@@ -80,14 +79,14 @@
     *        range (default 9; range 1..100000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowK_Period Smoothing period turning the raw stochastic into
-    *        K (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+    *        K (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowK_MAType MA type used to smooth into K (default 13 = RMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
     *        16=SSF; {@code MAType.DEFAULT} selects the default).
     * @param optInSlowD_Period Smoothing period for the D signal line (default
-    *        3; range 1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        3; range 1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInSlowD_MAType MA type used for the D line (default 13 = RMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -123,8 +122,8 @@
                     double outJ[] )
    {
       RetCode retCode;
-      int i = 0;
-      int lookbackTotal = 0;
+      int i;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -138,7 +137,7 @@
       }
       if( optInSlowK_Period == Integer.MIN_VALUE ) {
          optInSlowK_Period = 3;
-      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 100000 ) {
+      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSlowK_MAType == MAType.DEFAULT ) {
@@ -146,7 +145,7 @@
       }
       if( optInSlowD_Period == Integer.MIN_VALUE ) {
          optInSlowD_Period = 3;
-      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 100000 ) {
+      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSlowD_MAType == MAType.DEFAULT ) {
@@ -156,9 +155,6 @@
          return RetCode.BAD_PARAM ;
       }
       lookbackTotal = kdjLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
-      if( lookbackTotal < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       /* Nothing to produce: the range ends before the lookback. Answering here
        * keeps the sub-call out of the phantom-I/O sweep's zero-length range, where
        * its own argument check would reject before any array is touched.
@@ -172,7 +168,7 @@
       outBegIdx.value = _xr0.begIdx();
       outNBElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
-      if( (int)outNBElement.value == 0 ) {
+      if( outNBElement.value == 0 ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return retCode ;
@@ -180,7 +176,7 @@
       /* Keep this one Sub expression: spelling it as an Add of a negated term
        * would arm the multiply-add fusion and move the last bits of J.
        */
-      for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+      for( i = 0; i < outNBElement.value; i += 1 ) {
          outJ[i] = 3.0 * outK[i] - 2.0 * outD[i];
       }
       return RetCode.SUCCESS ;
@@ -202,8 +198,8 @@
                     double outJ[] )
    {
       RetCode retCode;
-      int i = 0;
-      int lookbackTotal = 0;
+      int i;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -217,7 +213,7 @@
       }
       if( optInSlowK_Period == Integer.MIN_VALUE ) {
          optInSlowK_Period = 3;
-      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 100000 ) {
+      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSlowK_MAType == MAType.DEFAULT ) {
@@ -225,7 +221,7 @@
       }
       if( optInSlowD_Period == Integer.MIN_VALUE ) {
          optInSlowD_Period = 3;
-      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 100000 ) {
+      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSlowD_MAType == MAType.DEFAULT ) {
@@ -235,9 +231,6 @@
          return RetCode.BAD_PARAM ;
       }
       lookbackTotal = kdjLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
-      if( lookbackTotal < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       if( lookbackTotal > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
@@ -247,12 +240,12 @@
       outBegIdx.value = _xr0.begIdx();
       outNBElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
-      if( (int)outNBElement.value == 0 ) {
+      if( outNBElement.value == 0 ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return retCode ;
       }
-      for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+      for( i = 0; i < outNBElement.value; i += 1 ) {
          outJ[i] = 3.0 * outK[i] - 2.0 * outD[i];
       }
       return RetCode.SUCCESS ;
@@ -291,14 +284,14 @@
     *        range (default 9; range 1..100000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowK_Period Smoothing period turning the raw stochastic into
-    *        K (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+    *        K (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowK_MAType MA type used to smooth into K (default 13 = RMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
     *        16=SSF; {@code MAType.DEFAULT} selects the default).
     * @param optInSlowD_Period Smoothing period for the D signal line (default
-    *        3; range 1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        3; range 1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInSlowD_MAType MA type used for the D line (default 13 = RMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -401,14 +394,14 @@
     *        range (default 9; range 1..100000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowK_Period Smoothing period turning the raw stochastic into
-    *        K (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+    *        K (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowK_MAType MA type used to smooth into K (default 13 = RMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
     *        16=SSF; {@code MAType.DEFAULT} selects the default).
     * @param optInSlowD_Period Smoothing period for the D signal line (default
-    *        3; range 1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        3; range 1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInSlowD_MAType MA type used for the D line (default 13 = RMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -690,8 +683,8 @@
    private RetCode kdjOpenImpl( KdjStream sp, double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastK_Period, int optInSlowK_Period, MAType optInSlowK_MAType, int optInSlowD_Period, MAType optInSlowD_MAType, MInteger outBegIdx, MInteger outNBElement, double outK[], double outD[], double outJ[], int outStride )
    {
       RetCode retCode;
-      int i = 0;
-      int lookbackTotal = 0;
+      int i;
+      int lookbackTotal;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -707,7 +700,7 @@
       }
       if( optInSlowK_Period == Integer.MIN_VALUE ) {
          optInSlowK_Period = 3;
-      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 100000 ) {
+      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSlowK_MAType == MAType.DEFAULT ) {
@@ -715,7 +708,7 @@
       }
       if( optInSlowD_Period == Integer.MIN_VALUE ) {
          optInSlowD_Period = 3;
-      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 100000 ) {
+      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSlowD_MAType == MAType.DEFAULT ) {
@@ -733,9 +726,6 @@
       double[] sc_outD = outStride == 1 ? outD : new double[historyLen];
       double[] sc_outJ = outStride == 1 ? outJ : new double[historyLen];
       lookbackTotal = kdjLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
-      if( lookbackTotal < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       /* Nothing to produce: the range ends before the lookback. Answering here
        * keeps the sub-call out of the phantom-I/O sweep's zero-length range, where
        * its own argument check would reject before any array is touched.
@@ -749,7 +739,7 @@
        * sub-call's own startIdx (the seeding point). */
       StochStream sub0 = stochOpenAndFillInternal(inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, sc_outK, sc_outD);
       retCode = RetCode.SUCCESS;
-      if( (int)outNBElement.value == 0 ) {
+      if( outNBElement.value == 0 ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
@@ -757,7 +747,7 @@
       /* Keep this one Sub expression: spelling it as an Add of a negated term
        * would arm the multiply-add fusion and move the last bits of J.
        */
-      for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+      for( i = 0; i < outNBElement.value; i += 1 ) {
          sc_outJ[i] = 3.0 * sc_outK[i] - 2.0 * sc_outD[i];
       }
       /* Capture the live producer state + sub handles. */
@@ -858,7 +848,7 @@
       requireLength("KDJ openAndFill", "outK", outK, guardOutLen);
       requireLength("KDJ openAndFill", "outD", outD, guardOutLen);
       requireLength("KDJ openAndFill", "outJ", outJ, guardOutLen);
-      if( (Object)outK == (Object)inHigh || (Object)outK == (Object)inLow || (Object)outK == (Object)inClose || (Object)outD == (Object)inHigh || (Object)outD == (Object)inLow || (Object)outD == (Object)inClose || (Object)outJ == (Object)inHigh || (Object)outJ == (Object)inLow || (Object)outJ == (Object)inClose || (Object)outK == (Object)outD || (Object)outK == (Object)outJ || (Object)outD == (Object)outJ ) {
+      if( outK == inHigh || outK == inLow || outK == inClose || outK == outD || outK == outJ || outD == inHigh || outD == inLow || outD == inClose || outD == outJ || outJ == inHigh || outJ == inLow || outJ == inClose ) {
          throw streamFailure("KDJ openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

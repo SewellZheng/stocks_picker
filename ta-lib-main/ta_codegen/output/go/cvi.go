@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) cviLookback(optInTimePeriod, optInROCPeriod int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 10
@@ -65,7 +69,6 @@ func (c *Core) cviImpl(startIdx, endIdx int32, inHigh, inLow []float64, optInTim
 	var local_emaRing [32]float64
 	var emaRing_Idx int32
 	var maxIdx_emaRing int32
-	maxIdx_emaRing = 31
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -295,7 +298,6 @@ type CVIStream struct {
 	emaBeta         float64
 	emaRing_Idx     int32
 	maxIdx_emaRing  int32
-	cbSize_emaRing  int32
 	cb_emaRing      []float64
 	cur_outReal     float64
 	outRangeBegIdx  int
@@ -363,10 +365,6 @@ func (sp *CVIStream) Peek(inHigh, inLow float64) (float64, error) {
 	tempReal = inHigh - inLow
 	prevEMA = math.FMA(sp.emaBeta, prevEMA, float64(sp.optInK_1*tempReal))
 	laggedEMA = sp.cb_emaRing[emaRing_Idx]
-	emaRing_Idx = emaRing_Idx + 1
-	if emaRing_Idx > sp.maxIdx_emaRing {
-		emaRing_Idx = 0
-	}
 	if laggedEMA != 0.0 {
 		cur_outReal = float64(100.0 * ((prevEMA - laggedEMA) / laggedEMA))
 	} else {
@@ -401,7 +399,6 @@ func (c *Core) cviOpenImpl(sp *CVIStream, inHigh, inLow []float64, startIdx, opt
 	var emaRing []float64
 	var emaRing_Idx int32
 	var maxIdx_emaRing int32
-	maxIdx_emaRing = 31
 	if len(inHigh) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -510,7 +507,6 @@ func (c *Core) cviOpenImpl(sp *CVIStream, inHigh, inLow []float64, startIdx, opt
 	sp.emaBeta = emaBeta
 	sp.emaRing_Idx = emaRing_Idx
 	sp.maxIdx_emaRing = maxIdx_emaRing
-	sp.cbSize_emaRing = capCb_emaRing
 	sp.cb_emaRing = emaRing
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success

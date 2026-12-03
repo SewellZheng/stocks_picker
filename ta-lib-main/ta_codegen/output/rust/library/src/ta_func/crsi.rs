@@ -57,12 +57,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::crsi`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -234,8 +228,8 @@ impl Core {
         offsetRSI = rsiNb - *outNBElement;
         offsetStreak = streakNb - *outNBElement;
         i = 0;
-        if i < ((*outNBElement as usize) as usize) {
-            let _wn: usize = ((*outNBElement as usize) as usize) - i;
+        if i < *outNBElement {
+            let _wn: usize = *outNBElement - i;
             let _w0 = &mut outReal[i..][.._wn];
             let _w1 = &tempRSI[i + offsetRSI..][.._wn];
             let _w2 = &tempStreakRSI[i + offsetStreak..][.._wn];
@@ -384,7 +378,6 @@ pub struct CrsiStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct CrsiStreamState {
     prevClose: f64,
     streak: f64,
@@ -395,11 +388,6 @@ struct CrsiStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn crsi_step_impl(sp: &mut CrsiStreamState, inReal: f64, outReal: &mut f64) -> Result<(), RetCode> {
         let mut close: f64 = 0.0_f64;
@@ -530,9 +518,9 @@ impl Core {
         let sub3 = self.percentrank_open_and_fill_internal(&tempStreak[..((rocNb - 1) as usize) + 1], 0 as usize, optInRankPeriod, outBegIdx, outNBElement, &mut sc_outReal[..])?;
         offsetRSI = rsiNb - *outNBElement;
         offsetStreak = streakNb - *outNBElement;
-        // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+        // for( i = 0; i < (*outNBElement); i += 1 )
         i = 0;
-        while i < ((*outNBElement as usize) as usize) {
+        while i < *outNBElement {
             sc_outReal[i] = (tempRSI[i + offsetRSI] + tempStreakRSI[i + offsetStreak] + sc_outReal[i]) / 3.0;
             i += 1;
         }
@@ -659,11 +647,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl CrsiStream {
     /// Commit one closed bar.
     ///

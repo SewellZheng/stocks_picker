@@ -35,6 +35,10 @@
 
 package talib
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) wmaLookback(optInTimePeriod int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 30
@@ -391,7 +395,7 @@ func (sp *WMAStream) Peek(inReal float64) (float64, error) {
 	barsSinceReseed := sp.barsSinceReseed
 	var cur_outReal float64
 	periodSum := sp.periodSum
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	if sp.optInTimePeriod == 1 {
 		cur_outReal = inReal
@@ -403,7 +407,6 @@ func (sp *WMAStream) Peek(inReal float64) (float64, error) {
 	periodSum += float64(tempReal * float64(sp.optInTimePeriod))
 	barsSinceReseed -= 1
 	if barsSinceReseed <= 0 {
-		barsSinceReseed = 8 * sp.optInTimePeriod
 		periodSum = 0.0
 		rw = 1
 		lookbackWin = sp.lookbackWin
@@ -722,7 +725,7 @@ func wmaPeekTape(sp *WMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 	barsSinceReseed := sp.barsSinceReseed
 	var cur_outReal float64
 	periodSum := sp.periodSum
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	pkSlot0 = tapeBase & tapeMask
 	pkVal0 = inReal
@@ -730,7 +733,6 @@ func wmaPeekTape(sp *WMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 	periodSum += float64(tempReal * float64(sp.optInTimePeriod))
 	barsSinceReseed -= 1
 	if barsSinceReseed <= 0 {
-		barsSinceReseed = 8 * sp.optInTimePeriod
 		periodSum = 0.0
 		rw = 1
 		lookbackWin = sp.lookbackWin

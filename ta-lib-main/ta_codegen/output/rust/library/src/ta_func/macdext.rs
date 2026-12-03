@@ -56,33 +56,26 @@
  *  070526 MF,CC  Speed optimization: delegate to the single-pass MACD
  *                when all three MA types are EMA (bit-exact).
  *  100226 MF,CC  #497. The consistency exit leaves the range untouched.
- *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
  */
 
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::macdext`]: the number of leading input values consumed before
     /// the first output value can be produced.
     ///
     /// # Arguments
     ///
-    /// * `optInFastPeriod` — Period of the fast MA (default 12, range 2..=100000)
+    /// * `optInFastPeriod` — Period of the fast MA (default 12, range 2..=10000)
     /// * `optInFastMAType` — MA type for the fast MA (default 0 = SMA, values: 0=SMA, 1=EMA,
     ///   2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT,
     ///   12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the default)
-    /// * `optInSlowPeriod` — Period of the slow MA (default 26, range 2..=100000)
+    /// * `optInSlowPeriod` — Period of the slow MA (default 26, range 2..=10000)
     /// * `optInSlowMAType` — MA type for the slow MA (default 0 = SMA, values: 0=SMA, 1=EMA,
     ///   2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT,
     ///   12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the default)
-    /// * `optInSignalPeriod` — Period of the signal-line MA (default 9, range 1..=100000)
+    /// * `optInSignalPeriod` — Period of the signal-line MA (default 9, range 1..=10000)
     /// * `optInSignalMAType` — MA type for the signal line (default 0 = SMA, values: 0=SMA,
     ///   1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
     ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the
@@ -97,7 +90,7 @@ impl Core {
     pub fn macdext_lookback(&self, mut optInFastPeriod: i32, mut optInFastMAType: MAType, mut optInSlowPeriod: i32, mut optInSlowMAType: MAType, mut optInSignalPeriod: i32, mut optInSignalMAType: MAType) -> Result<usize, RetCode> {
         if optInFastPeriod == i32::MIN {
             optInFastPeriod = 12;
-        } else if optInFastPeriod < 2 || optInFastPeriod > 100000 {
+        } else if optInFastPeriod < 2 || optInFastPeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInFastMAType == MAType::DEFAULT {
@@ -105,7 +98,7 @@ impl Core {
         }
         if optInSlowPeriod == i32::MIN {
             optInSlowPeriod = 26;
-        } else if optInSlowPeriod < 2 || optInSlowPeriod > 100000 {
+        } else if optInSlowPeriod < 2 || optInSlowPeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInSlowMAType == MAType::DEFAULT {
@@ -113,7 +106,7 @@ impl Core {
         }
         if optInSignalPeriod == i32::MIN {
             optInSignalPeriod = 9;
-        } else if optInSignalPeriod < 1 || optInSignalPeriod > 100000 {
+        } else if optInSignalPeriod < 1 || optInSignalPeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInSignalMAType == MAType::DEFAULT {
@@ -121,15 +114,14 @@ impl Core {
         }
         let mut tempInteger: usize = 0_usize;
         let mut lookbackLargest: usize = 0_usize;
-        // Below 0 a callee lookback rejected its parameters: an MA type whose period
-        // range is narrower than this function's (SSF).
+        // Find the MA with the largest lookback
         lookbackLargest = self.ma_lookback(optInFastPeriod, optInFastMAType)?;
         tempInteger = self.ma_lookback(optInSlowPeriod, optInSlowMAType)?;
         if tempInteger > lookbackLargest {
             lookbackLargest = tempInteger;
         }
-        tempInteger = self.ma_lookback(optInSignalPeriod, optInSignalMAType)?;
-        return Ok(lookbackLargest + tempInteger);
+        // Add to the largest MA lookback the signal line lookback
+        return Ok((lookbackLargest + self.ma_lookback(optInSignalPeriod, optInSignalMAType)?) as usize);
     }
     /// Display shift of one output of [`Core::macdext`]: how many bars ahead (positive) or behind
     /// (negative) of the bar that computed it a chart draws that output. The values are never
@@ -139,15 +131,15 @@ impl Core {
     ///
     /// # Arguments
     ///
-    /// * `optInFastPeriod` — Period of the fast MA (default 12, range 2..=100000)
+    /// * `optInFastPeriod` — Period of the fast MA (default 12, range 2..=10000)
     /// * `optInFastMAType` — MA type for the fast MA (default 0 = SMA, values: 0=SMA, 1=EMA,
     ///   2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT,
     ///   12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the default)
-    /// * `optInSlowPeriod` — Period of the slow MA (default 26, range 2..=100000)
+    /// * `optInSlowPeriod` — Period of the slow MA (default 26, range 2..=10000)
     /// * `optInSlowMAType` — MA type for the slow MA (default 0 = SMA, values: 0=SMA, 1=EMA,
     ///   2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT,
     ///   12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the default)
-    /// * `optInSignalPeriod` — Period of the signal-line MA (default 9, range 1..=100000)
+    /// * `optInSignalPeriod` — Period of the signal-line MA (default 9, range 1..=10000)
     /// * `optInSignalMAType` — MA type for the signal line (default 0 = SMA, values: 0=SMA,
     ///   1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
     ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the
@@ -194,7 +186,7 @@ impl Core {
         }
         if optInFastPeriod == i32::MIN {
             optInFastPeriod = 12;
-        } else if optInFastPeriod < 2 || optInFastPeriod > 100000 {
+        } else if optInFastPeriod < 2 || optInFastPeriod > 10000 {
             return RetCode::BadParam;
         }
         if optInFastMAType == MAType::DEFAULT {
@@ -202,7 +194,7 @@ impl Core {
         }
         if optInSlowPeriod == i32::MIN {
             optInSlowPeriod = 26;
-        } else if optInSlowPeriod < 2 || optInSlowPeriod > 100000 {
+        } else if optInSlowPeriod < 2 || optInSlowPeriod > 10000 {
             return RetCode::BadParam;
         }
         if optInSlowMAType == MAType::DEFAULT {
@@ -210,7 +202,7 @@ impl Core {
         }
         if optInSignalPeriod == i32::MIN {
             optInSignalPeriod = 9;
-        } else if optInSignalPeriod < 1 || optInSignalPeriod > 100000 {
+        } else if optInSignalPeriod < 1 || optInSignalPeriod > 10000 {
             return RetCode::BadParam;
         }
         if optInSignalMAType == MAType::DEFAULT {
@@ -359,15 +351,15 @@ impl Core {
     /// * `startIdx` — Start index of the requested calculation range.
     /// * `endIdx` — End index of the requested calculation range (inclusive).
     /// * `inReal` — Source series.
-    /// * `optInFastPeriod` — Period of the fast MA (default 12, range 2..=100000)
+    /// * `optInFastPeriod` — Period of the fast MA (default 12, range 2..=10000)
     /// * `optInFastMAType` — MA type for the fast MA (default 0 = SMA, values: 0=SMA, 1=EMA,
     ///   2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT,
     ///   12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the default)
-    /// * `optInSlowPeriod` — Period of the slow MA (default 26, range 2..=100000)
+    /// * `optInSlowPeriod` — Period of the slow MA (default 26, range 2..=10000)
     /// * `optInSlowMAType` — MA type for the slow MA (default 0 = SMA, values: 0=SMA, 1=EMA,
     ///   2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT,
     ///   12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the default)
-    /// * `optInSignalPeriod` — Period of the signal-line MA (default 9, range 1..=100000)
+    /// * `optInSignalPeriod` — Period of the signal-line MA (default 9, range 1..=10000)
     /// * `optInSignalMAType` — MA type for the signal line (default 0 = SMA, values: 0=SMA,
     ///   1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
     ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the
@@ -507,7 +499,6 @@ pub struct MacdextStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct MacdextStreamState {
     sub0: MaStream,
     sub1: MaStream,
@@ -517,11 +508,6 @@ struct MacdextStreamState {
     cur_outMACDHist: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn macdext_step_impl(sp: &mut MacdextStreamState, inReal: f64, outMACD: &mut f64, outMACDSignal: &mut f64, outMACDHist: &mut f64) -> Result<(), RetCode> {
         let mut cur_slowMABuffer: f64 = 0.0_f64;
@@ -553,7 +539,7 @@ impl Core {
         }
         if optInFastPeriod == i32::MIN {
             optInFastPeriod = 12;
-        } else if optInFastPeriod < 2 || optInFastPeriod > 100000 {
+        } else if optInFastPeriod < 2 || optInFastPeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInFastMAType == MAType::DEFAULT {
@@ -561,7 +547,7 @@ impl Core {
         }
         if optInSlowPeriod == i32::MIN {
             optInSlowPeriod = 26;
-        } else if optInSlowPeriod < 2 || optInSlowPeriod > 100000 {
+        } else if optInSlowPeriod < 2 || optInSlowPeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInSlowMAType == MAType::DEFAULT {
@@ -569,7 +555,7 @@ impl Core {
         }
         if optInSignalPeriod == i32::MIN {
             optInSignalPeriod = 9;
-        } else if optInSignalPeriod < 1 || optInSignalPeriod > 100000 {
+        } else if optInSignalPeriod < 1 || optInSignalPeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInSignalMAType == MAType::DEFAULT {
@@ -868,11 +854,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl MacdextStream {
     /// Commit one closed bar.
     ///

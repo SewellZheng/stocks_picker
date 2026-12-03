@@ -38,8 +38,6 @@ using System;
 
 /* Using alma_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -137,26 +135,24 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double sum = 0;
-      double s = 0;
-      double twoSSq = 0;
-      double d = 0;
-      double norm = 0;
-      double wj = 0;
-      double s0 = 0;
-      double s1 = 0;
-      double s2 = 0;
-      double s3 = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int j = 0;
-      int w = 0;
-      int m = 0;
-      int b = 0;
+      double sum;
+      double s;
+      double twoSSq;
+      double d;
+      double norm;
+      double wj;
+      double s0;
+      double s1;
+      double s2;
+      double s3;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int j;
+      int w;
+      int m;
+      int b;
       double[] weights;
-      int weights_Idx = 0;
-      int maxIdx_weights = (30)-1;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -196,15 +192,13 @@ public partial class Core
          outBegIdx = startIdx;
          outNBElement = endIdx - startIdx + 1;
          i = startIdx;
-         for( outIdx = 0; outIdx < (int)outNBElement; outIdx += 1 ) {
+         for( outIdx = 0; outIdx < outNBElement; outIdx += 1 ) {
             outReal[outIdx] = inReal[i++];
          }
          return RetCode.Success ;
       }
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       weights = new double[optInTimePeriod];
-      maxIdx_weights = (optInTimePeriod)-1;
-      weights_Idx = 0;
       /* The expression order is the spec: it is what makes the output bitwise
        * equal to Tulip's beta/alma.c. Keep the floor in binary64 and (j-m) squared
        * in double (an int square overflows at large periods).
@@ -277,26 +271,24 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double sum = 0;
-      double s = 0;
-      double twoSSq = 0;
-      double d = 0;
-      double norm = 0;
-      double wj = 0;
-      double s0 = 0;
-      double s1 = 0;
-      double s2 = 0;
-      double s3 = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int j = 0;
-      int w = 0;
-      int m = 0;
-      int b = 0;
+      double sum;
+      double s;
+      double twoSSq;
+      double d;
+      double norm;
+      double wj;
+      double s0;
+      double s1;
+      double s2;
+      double s3;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int j;
+      int w;
+      int m;
+      int b;
       double[] weights;
-      int weights_Idx = 0;
-      int maxIdx_weights = (30)-1;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -334,15 +326,13 @@ public partial class Core
          outBegIdx = startIdx;
          outNBElement = endIdx - startIdx + 1;
          i = startIdx;
-         for( outIdx = 0; outIdx < (int)outNBElement; outIdx += 1 ) {
+         for( outIdx = 0; outIdx < outNBElement; outIdx += 1 ) {
             outReal[outIdx] = (double)inReal[i++];
          }
          return RetCode.Success ;
       }
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       weights = new double[optInTimePeriod];
-      maxIdx_weights = (optInTimePeriod)-1;
-      weights_Idx = 0;
       m = (int)Math.Floor(optInOffset * (double)lookbackTotal);
       s = (double)optInTimePeriod / optInSigma;
       twoSSq = 2.0 * s * s;
@@ -621,7 +611,6 @@ public partial class Core
       internal int winPos_j;
       internal int winCap_j;
       internal double[] win_j_inReal = [];
-      internal int cbSize_weights;
       internal double[] cb_weights = [];
       internal double cur_outReal;
       internal int outRangeBegIdx;
@@ -675,7 +664,6 @@ public partial class Core
          this.winCap_j = other.winCap_j;
          this.win_j_inReal = new double[other.win_j_inReal.Length];
          Array.Copy( other.win_j_inReal, this.win_j_inReal, other.win_j_inReal.Length );
-         this.cbSize_weights = other.cbSize_weights;
          this.cb_weights = new double[other.cb_weights.Length];
          Array.Copy( other.cb_weights, this.cb_weights, other.cb_weights.Length );
          this.cur_outReal = other.cur_outReal;
@@ -727,12 +715,13 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("ALMA", "peek", nameof(inReal));
          AlmaStream sp = this;
-         double sum = 0.0;
-         int j = 0;
-         int w = 0;
-         double cur_outReal = 0.0;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         double sum;
+         int j;
+         int w;
+         double cur_outReal;
+         int pkSlot0;
+         double pkVal0;
+         int pkIdx0;
          if( sp.optInTimePeriod == 1 ) {
             cur_outReal = inReal;
             return cur_outReal ;
@@ -742,7 +731,8 @@ public partial class Core
          sum = 0.0;
          w = 0;
          for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
-            sum += sp.cb_weights[w] * ((((sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j) != pkSlot0) ? sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j] : pkVal0);
+            pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
+            sum += sp.cb_weights[w] * ((pkIdx0 != pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0);
             w += 1;
          }
          cur_outReal = sum;
@@ -768,9 +758,9 @@ public partial class Core
 
    private void AlmaStepImpl( AlmaStream sp, double inReal )
    {
-      double sum = 0.0;
-      int j = 0;
-      int w = 0;
+      double sum;
+      int j;
+      int w;
       if( sp.optInTimePeriod == 1 ) {
          sp.cur_outReal = inReal;
          return ;
@@ -794,19 +784,19 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       double sum = 0;
-      double s = 0;
-      double twoSSq = 0;
+      double s;
+      double twoSSq;
       double d = 0;
-      double norm = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int j = 0;
+      double norm;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int j;
       int w = 0;
-      int m = 0;
+      int m;
       double[] weights = [];
       int weights_Idx = 0;
-      int maxIdx_weights = (30)-1;
+      int maxIdx_weights = 0;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -847,7 +837,6 @@ public partial class Core
          sp.winPos_j = 0;
          sp.winCap_j = 1;
          sp.win_j_inReal = new double[1];
-         sp.cbSize_weights = 0;
          sp.cb_weights = new double[1];
          outBegIdx = fillLb;
          outNBElement = historyLen - fillLb;
@@ -929,7 +918,6 @@ public partial class Core
       sp.winPos_j = 0;
       sp.winCap_j = cap_j;
       sp.win_j_inReal = capWin_j_inReal;
-      sp.cbSize_weights = capCb_weights;
       sp.cb_weights = weights;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
       return RetCode.Success;
@@ -1046,9 +1034,9 @@ public partial class Core
 
    private double AlmaStepTape( AlmaStream sp, ReadOnlySpan<double> tape, int tapeBase, int tapeMask, double inReal )
    {
-      double sum = 0.0;
-      int j = 0;
-      int w = 0;
+      double sum;
+      int j;
+      int w;
       sum = 0.0;
       w = 0;
       for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
@@ -1062,12 +1050,12 @@ public partial class Core
 
    private double AlmaPeekTape( AlmaStream sp, ReadOnlySpan<double> tape, int tapeBase, int tapeMask, double inReal )
    {
-      double sum = 0.0;
-      int j = 0;
-      int w = 0;
-      double cur_outReal = 0.0;
-      int pkSlot0 = -1;
-      double pkVal0 = 0.0;
+      double sum;
+      int j;
+      int w;
+      double cur_outReal;
+      int pkSlot0;
+      double pkVal0;
       pkSlot0 = tapeBase & tapeMask;
       pkVal0 = inReal;
       sum = 0.0;

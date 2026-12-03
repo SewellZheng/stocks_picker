@@ -32,7 +32,6 @@
  *                by var.c's scale-relative reseed floor; the square root is
  *                unconditional. Bands no longer collapse on a fine tick.
  *  092226 MF,CC  #434 the SMA path's variance step follows var.c.
- *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
  */
 
    /**
@@ -43,7 +42,7 @@
     * output.
     *
     * @param optInTimePeriod Periods for the MA and standard deviation (default
-    *        20; range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInNbDevUp Standard-deviation multiplier for the upper band
     *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
     * @param optInNbDevDn Standard-deviation multiplier for the lower band
@@ -61,7 +60,7 @@
       }
       if( optInTimePeriod == Integer.MIN_VALUE ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
          return -1;
       }
       if( optInNbDevUp == REAL_DEFAULT ) {
@@ -91,13 +90,7 @@
        * Open is tied to lookback+1. The middle band still begins at the MA's earlier
        * begIdx internally and is realigned to this later bar in bbands() below.
        */
-      /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-       * range is narrower than this function's (SSF).
-       */
       maLookback = maLookback(optInTimePeriod, optInMAType);
-      if( maLookback < 0 ) {
-         return -1 ;
-      }
       stddevLookback = stddevLookback(optInTimePeriod, 1.0);
       return (maLookback > stddevLookback) ? maLookback : stddevLookback ;
 
@@ -109,7 +102,7 @@
     * 0.
     *
     * @param optInTimePeriod Periods for the MA and standard deviation (default
-    *        20; range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInNbDevUp Standard-deviation multiplier for the upper band
     *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
     * @param optInNbDevDn Standard-deviation multiplier for the lower band
@@ -146,11 +139,11 @@
                        double outRealLowerBand[] )
    {
       RetCode retCode;
-      int i = 0;
-      int maBegIdx = 0;
-      int shiftIdx = 0;
-      double tempReal = 0;
-      double tempReal2 = 0;
+      int i;
+      int maBegIdx;
+      int shiftIdx;
+      double tempReal;
+      double tempReal2;
       double[] tempBuffer1;
       double[] tempBuffer2;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
@@ -161,7 +154,7 @@
       }
       if( optInTimePeriod == Integer.MIN_VALUE ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInNbDevUp == REAL_DEFAULT ) {
@@ -347,14 +340,14 @@
          }
          /* Now do a tight loop to calculate the upper/lower band at the same time. */
          if( optInNbDevUp == optInNbDevDn ) {
-            for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+            for( i = 0; i < outNBElement.value; i += 1 ) {
                tempReal = tempBuffer2[i] * optInNbDevUp;
                tempReal2 = outRealMiddleBand[i];
                outRealUpperBand[i] = tempReal2 + tempReal;
                outRealLowerBand[i] = tempReal2 - tempReal;
             }
          } else {
-            for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+            for( i = 0; i < outNBElement.value; i += 1 ) {
                tempReal = tempBuffer2[i];
                tempReal2 = outRealMiddleBand[i];
                outRealUpperBand[i] = Math.fma(tempReal, optInNbDevUp, tempReal2);
@@ -395,14 +388,14 @@
       outBegIdx.value = _xr0.begIdx();
       outNBElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
-      if( (int)outNBElement.value == 0 ) {
+      if( outNBElement.value == 0 ) {
          outNBElement.value = 0;
          return retCode ;
       }
       /* Remember where the moving average begins, to realign it below. */
-      maBegIdx = (int)outBegIdx.value;
+      maBegIdx = outBegIdx.value;
       /* Calculate the Standard Deviation into tempBuffer2. */
-      OutRange _xr1 = stddev((int)outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2);
+      OutRange _xr1 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2);
       outBegIdx.value = _xr1.begIdx();
       outNBElement.value = _xr1.count();
       retCode = RetCode.SUCCESS;
@@ -415,22 +408,22 @@
        * the standard deviation produced no output (an empty range leaves *outBegIdx
        * at 0), which the unconditional copy below then handles as a zero-length move.
        */
-      if( (int)outBegIdx.value > maBegIdx ) {
-         shiftIdx = (int)outBegIdx.value - maBegIdx;
+      if( outBegIdx.value > maBegIdx ) {
+         shiftIdx = outBegIdx.value - maBegIdx;
       } else {
          shiftIdx = 0;
       }
       System.arraycopy(tempBuffer1, shiftIdx, outRealMiddleBand, 0, outNBElement.value * 1);
       /* Now do a tight loop to calculate the upper/lower band at the same time. */
       if( optInNbDevUp == optInNbDevDn ) {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             tempReal = tempBuffer2[i] * optInNbDevUp;
             tempReal2 = outRealMiddleBand[i];
             outRealUpperBand[i] = tempReal2 + tempReal;
             outRealLowerBand[i] = tempReal2 - tempReal;
          }
       } else {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             tempReal2 = outRealMiddleBand[i];
             outRealUpperBand[i] = Math.fma(tempBuffer2[i], optInNbDevUp, tempReal2);
             outRealLowerBand[i] = tempReal2 - tempBuffer2[i] * optInNbDevDn;
@@ -452,11 +445,11 @@
                        double outRealLowerBand[] )
    {
       RetCode retCode;
-      int i = 0;
-      int maBegIdx = 0;
-      int shiftIdx = 0;
-      double tempReal = 0;
-      double tempReal2 = 0;
+      int i;
+      int maBegIdx;
+      int shiftIdx;
+      double tempReal;
+      double tempReal2;
       double[] tempBuffer1;
       double[] tempBuffer2;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
@@ -467,7 +460,7 @@
       }
       if( optInTimePeriod == Integer.MIN_VALUE ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInNbDevUp == REAL_DEFAULT ) {
@@ -612,14 +605,14 @@
             System.arraycopy(tempBuffer1, 0, outRealMiddleBand, 0, outNBElement.value * 1);
          }
          if( optInNbDevUp == optInNbDevDn ) {
-            for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+            for( i = 0; i < outNBElement.value; i += 1 ) {
                tempReal = tempBuffer2[i] * optInNbDevUp;
                tempReal2 = outRealMiddleBand[i];
                outRealUpperBand[i] = tempReal2 + tempReal;
                outRealLowerBand[i] = tempReal2 - tempReal;
             }
          } else {
-            for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+            for( i = 0; i < outNBElement.value; i += 1 ) {
                tempReal = tempBuffer2[i];
                tempReal2 = outRealMiddleBand[i];
                outRealUpperBand[i] = Math.fma(tempReal, optInNbDevUp, tempReal2);
@@ -639,30 +632,30 @@
       outBegIdx.value = _xr0.begIdx();
       outNBElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
-      if( (int)outNBElement.value == 0 ) {
+      if( outNBElement.value == 0 ) {
          outNBElement.value = 0;
          return retCode ;
       }
-      maBegIdx = (int)outBegIdx.value;
-      OutRange _xr1 = stddev((int)outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2);
+      maBegIdx = outBegIdx.value;
+      OutRange _xr1 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2);
       outBegIdx.value = _xr1.begIdx();
       outNBElement.value = _xr1.count();
       retCode = RetCode.SUCCESS;
-      if( (int)outBegIdx.value > maBegIdx ) {
-         shiftIdx = (int)outBegIdx.value - maBegIdx;
+      if( outBegIdx.value > maBegIdx ) {
+         shiftIdx = outBegIdx.value - maBegIdx;
       } else {
          shiftIdx = 0;
       }
       System.arraycopy(tempBuffer1, shiftIdx, outRealMiddleBand, 0, outNBElement.value * 1);
       if( optInNbDevUp == optInNbDevDn ) {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             tempReal = tempBuffer2[i] * optInNbDevUp;
             tempReal2 = outRealMiddleBand[i];
             outRealUpperBand[i] = tempReal2 + tempReal;
             outRealLowerBand[i] = tempReal2 - tempReal;
          }
       } else {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             tempReal2 = outRealMiddleBand[i];
             outRealUpperBand[i] = Math.fma(tempBuffer2[i], optInNbDevUp, tempReal2);
             outRealLowerBand[i] = tempReal2 - tempBuffer2[i] * optInNbDevDn;
@@ -686,7 +679,7 @@
     * @param endIdx Last bar of the requested range (inclusive).
     * @param inReal Input data series.
     * @param optInTimePeriod Periods for the MA and standard deviation (default
-    *        20; range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInNbDevUp Standard-deviation multiplier for the upper band
     *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
     * @param optInNbDevDn Standard-deviation multiplier for the lower band
@@ -768,7 +761,7 @@
     * @param endIdx Last bar of the requested range (inclusive).
     * @param inReal Input data series.
     * @param optInTimePeriod Periods for the MA and standard deviation (default
-    *        20; range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInNbDevUp Standard-deviation multiplier for the upper band
     *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
     * @param optInNbDevDn Standard-deviation multiplier for the lower band
@@ -1065,9 +1058,9 @@
    private RetCode bbandsOpenImpl( BbandsStream sp, double inReal[], int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[], int outStride )
    {
       RetCode retCode;
-      int i = 0;
-      int maBegIdx = 0;
-      int shiftIdx = 0;
+      int i;
+      int maBegIdx;
+      int shiftIdx;
       double tempReal = 0;
       double tempReal2 = 0;
       double[] tempBuffer1;
@@ -1079,7 +1072,7 @@
       }
       if( optInTimePeriod == Integer.MIN_VALUE ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInNbDevUp == REAL_DEFAULT ) {
@@ -1139,17 +1132,17 @@
        * sub-call's own startIdx (the seeding point). */
       MaStream sub0 = maOpenAndFillInternal(inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, tempBuffer1);
       retCode = RetCode.SUCCESS;
-      if( (int)outNBElement.value == 0 ) {
+      if( outNBElement.value == 0 ) {
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
       }
       lagNb0 = outNBElement.value;
       /* Remember where the moving average begins, to realign it below. */
-      maBegIdx = (int)outBegIdx.value;
+      maBegIdx = outBegIdx.value;
       /* Calculate the Standard Deviation into tempBuffer2. */
       /* Sub-stream 1: stddev over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
-      StddevStream sub1 = stddevOpenAndFillInternal(inReal, (int)outBegIdx.value, optInTimePeriod, 1.0, outBegIdx, outNBElement, tempBuffer2);
+      StddevStream sub1 = stddevOpenAndFillInternal(inReal, outBegIdx.value, optInTimePeriod, 1.0, outBegIdx, outNBElement, tempBuffer2);
       retCode = RetCode.SUCCESS;
       /* When the standard deviation (lookback optInTimePeriod-1) clamps to a later
        * begIdx than the moving average did - as with TA_MAType_MAMA (constant
@@ -1160,8 +1153,8 @@
        * the standard deviation produced no output (an empty range leaves *outBegIdx
        * at 0), which the unconditional copy below then handles as a zero-length move.
        */
-      if( (int)outBegIdx.value > maBegIdx ) {
-         shiftIdx = (int)outBegIdx.value - maBegIdx;
+      if( outBegIdx.value > maBegIdx ) {
+         shiftIdx = outBegIdx.value - maBegIdx;
       } else {
          shiftIdx = 0;
       }
@@ -1174,14 +1167,14 @@
       System.arraycopy(tempBuffer1, shiftIdx, sc_outRealMiddleBand, 0, outNBElement.value * 1);
       /* Now do a tight loop to calculate the upper/lower band at the same time. */
       if( optInNbDevUp == optInNbDevDn ) {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             tempReal = tempBuffer2[i] * optInNbDevUp;
             tempReal2 = sc_outRealMiddleBand[i];
             sc_outRealUpperBand[i] = tempReal2 + tempReal;
             sc_outRealLowerBand[i] = tempReal2 - tempReal;
          }
       } else {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             tempReal2 = sc_outRealMiddleBand[i];
             sc_outRealUpperBand[i] = Math.fma(tempBuffer2[i], optInNbDevUp, tempReal2);
             sc_outRealLowerBand[i] = tempReal2 - tempBuffer2[i] * optInNbDevDn;
@@ -1276,7 +1269,7 @@
       requireLength("BBANDS openAndFill", "outRealUpperBand", outRealUpperBand, guardOutLen);
       requireLength("BBANDS openAndFill", "outRealMiddleBand", outRealMiddleBand, guardOutLen);
       requireLength("BBANDS openAndFill", "outRealLowerBand", outRealLowerBand, guardOutLen);
-      if( (Object)outRealUpperBand == (Object)inReal || (Object)outRealMiddleBand == (Object)inReal || (Object)outRealLowerBand == (Object)inReal || (Object)outRealUpperBand == (Object)outRealMiddleBand || (Object)outRealUpperBand == (Object)outRealLowerBand || (Object)outRealMiddleBand == (Object)outRealLowerBand ) {
+      if( outRealUpperBand == inReal || outRealUpperBand == outRealMiddleBand || outRealUpperBand == outRealLowerBand || outRealMiddleBand == inReal || outRealMiddleBand == outRealLowerBand || outRealLowerBand == inReal ) {
          throw streamFailure("BBANDS openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

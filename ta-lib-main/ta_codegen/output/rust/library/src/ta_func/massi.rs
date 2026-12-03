@@ -58,12 +58,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::massi`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -250,6 +244,7 @@ impl Core {
         emaBeta = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
         optInK_1 = 1.0 - emaBeta;
         if emaBeta < 0.5 {
+            guard_arm!();
             emaBeta = 1.0 - (optInK_1 as f64);
         }
         ema1 = 0.0;
@@ -262,18 +257,22 @@ impl Core {
         // bar 0, the second on the first one's value where the default seeds it.
         if self.ema_variation == EMAVariation::FirstBarSeed {
             today = 0;
+            carry!(let ema1_c = ema1);
+            carry!(let ema2_c = ema2);
             while today <= startIdx {
                 hl = inHigh[today] - inLow[today];
                 if today == 0 {
                     ema1 = hl;
+                    carry!(ema1_c = ema1);
                 } else {
-                    ema1 = fmadd!(emaBeta, ema1, (optInK_1 as f64) * hl);
+                    ema1 = fmadd!(emaBeta, ema1 @ ema1_c, (optInK_1 as f64) * hl);
                 }
                 if today >= startIdx - lookbackTotal + lookbackEma {
                     if today == startIdx - lookbackTotal + lookbackEma {
                         ema2 = ema1;
+                        carry!(ema2_c = ema2);
                     } else {
-                        ema2 = fmadd!(emaBeta, ema2, (optInK_1 as f64) * ema1);
+                        ema2 = fmadd!(emaBeta, ema2 @ ema2_c, (optInK_1 as f64) * ema1);
                     }
                 }
                 if today >= startIdx - lookbackTotal + lookbackEma2 {
@@ -298,15 +297,18 @@ impl Core {
             nBar = 0;
             // Runs through startIdx inclusive: that last pass fills the summation
             // window and so produces the first output.
+            carry!(let ema1_c = ema1);
+            carry!(let ema2_c = ema2);
             while today <= startIdx {
                 hl = inHigh[today] - inLow[today];
                 if nBar < (optInFastPeriod as usize) {
                     sum1 = sum1 + hl;
                     if nBar == ((optInFastPeriod - 1) as usize) {
                         ema1 = sum1 / (optInFastPeriod as f64);
+                        carry!(ema1_c = ema1);
                     }
                 } else {
-                    ema1 = fmadd!(emaBeta, ema1, (optInK_1 as f64) * hl);
+                    ema1 = fmadd!(emaBeta, ema1 @ ema1_c, (optInK_1 as f64) * hl);
                 }
                 // The stage counter is compared BEFORE it is subtracted, never after.
                 // `n2 = nBar - lookbackEma; if( n2 >= 0 )` is correct in C and broken
@@ -318,9 +320,10 @@ impl Core {
                         sum2 = sum2 + ema1;
                         if n2 == ((optInFastPeriod - 1) as usize) {
                             ema2 = sum2 / (optInFastPeriod as f64);
+                            carry!(ema2_c = ema2);
                         }
                     } else {
-                        ema2 = fmadd!(emaBeta, ema2, (optInK_1 as f64) * ema1);
+                        ema2 = fmadd!(emaBeta, ema2 @ ema2_c, (optInK_1 as f64) * ema1);
                     }
                 }
                 if nBar >= lookbackEma2 {
@@ -355,10 +358,12 @@ impl Core {
         // cursor, so no bar is written under a read still owed to it.
         outReal[0] = tempReal;
         outIdx = 1;
+        carry!(let ema1_c = ema1);
+        carry!(let ema2_c = ema2);
         while today <= endIdx {
             hl = inHigh[today] - inLow[today];
-            ema1 = fmadd!(emaBeta, ema1, (optInK_1 as f64) * hl);
-            ema2 = fmadd!(emaBeta, ema2, (optInK_1 as f64) * ema1);
+            ema1 = fmadd!(emaBeta, ema1 @ ema1_c, (optInK_1 as f64) * hl);
+            ema2 = fmadd!(emaBeta, ema2 @ ema2_c, (optInK_1 as f64) * ema1);
             if ema2 == 0.0 {
                 ratio = 1.0;
             } else {
@@ -528,7 +533,6 @@ pub struct MassiStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct MassiStreamState {
     optInK_1: f64,
     emaBeta: f64,
@@ -541,11 +545,6 @@ struct MassiStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn massi_step_impl(sp: &mut MassiStreamState, inHigh: f64, inLow: f64, outReal: &mut f64) {
         let mut hl: f64 = 0.0_f64;
@@ -667,6 +666,7 @@ impl Core {
         emaBeta = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
         optInK_1 = 1.0 - emaBeta;
         if emaBeta < 0.5 {
+            guard_arm!();
             emaBeta = 1.0 - (optInK_1 as f64);
         }
         ema1 = 0.0;
@@ -679,18 +679,22 @@ impl Core {
         // bar 0, the second on the first one's value where the default seeds it.
         if self.ema_variation == EMAVariation::FirstBarSeed {
             today = 0;
+            carry!(let ema1_c = ema1);
+            carry!(let ema2_c = ema2);
             while today <= startIdx {
                 hl = inHigh[today] - inLow[today];
                 if today == 0 {
                     ema1 = hl;
+                    carry!(ema1_c = ema1);
                 } else {
-                    ema1 = fmadd!(emaBeta, ema1, (optInK_1 as f64) * hl);
+                    ema1 = fmadd!(emaBeta, ema1 @ ema1_c, (optInK_1 as f64) * hl);
                 }
                 if today >= startIdx - lookbackTotal + lookbackEma {
                     if today == startIdx - lookbackTotal + lookbackEma {
                         ema2 = ema1;
+                        carry!(ema2_c = ema2);
                     } else {
-                        ema2 = fmadd!(emaBeta, ema2, (optInK_1 as f64) * ema1);
+                        ema2 = fmadd!(emaBeta, ema2 @ ema2_c, (optInK_1 as f64) * ema1);
                     }
                 }
                 if today >= startIdx - lookbackTotal + lookbackEma2 {
@@ -715,15 +719,18 @@ impl Core {
             nBar = 0;
             // Runs through startIdx inclusive: that last pass fills the summation
             // window and so produces the first output.
+            carry!(let ema1_c = ema1);
+            carry!(let ema2_c = ema2);
             while today <= startIdx {
                 hl = inHigh[today] - inLow[today];
                 if nBar < (optInFastPeriod as usize) {
                     sum1 = sum1 + hl;
                     if nBar == ((optInFastPeriod - 1) as usize) {
                         ema1 = sum1 / (optInFastPeriod as f64);
+                        carry!(ema1_c = ema1);
                     }
                 } else {
-                    ema1 = fmadd!(emaBeta, ema1, (optInK_1 as f64) * hl);
+                    ema1 = fmadd!(emaBeta, ema1 @ ema1_c, (optInK_1 as f64) * hl);
                 }
                 // The stage counter is compared BEFORE it is subtracted, never after.
                 // `n2 = nBar - lookbackEma; if( n2 >= 0 )` is correct in C and broken
@@ -735,9 +742,10 @@ impl Core {
                         sum2 = sum2 + ema1;
                         if n2 == ((optInFastPeriod - 1) as usize) {
                             ema2 = sum2 / (optInFastPeriod as f64);
+                            carry!(ema2_c = ema2);
                         }
                     } else {
-                        ema2 = fmadd!(emaBeta, ema2, (optInK_1 as f64) * ema1);
+                        ema2 = fmadd!(emaBeta, ema2 @ ema2_c, (optInK_1 as f64) * ema1);
                     }
                 }
                 if nBar >= lookbackEma2 {
@@ -772,10 +780,12 @@ impl Core {
         // cursor, so no bar is written under a read still owed to it.
         outReal[0] = tempReal;
         outIdx = 1;
+        carry!(let ema1_c = ema1);
+        carry!(let ema2_c = ema2);
         while today <= endIdx {
             hl = inHigh[today] - inLow[today];
-            ema1 = fmadd!(emaBeta, ema1, (optInK_1 as f64) * hl);
-            ema2 = fmadd!(emaBeta, ema2, (optInK_1 as f64) * ema1);
+            ema1 = fmadd!(emaBeta, ema1 @ ema1_c, (optInK_1 as f64) * hl);
+            ema2 = fmadd!(emaBeta, ema2 @ ema2_c, (optInK_1 as f64) * ema1);
             if ema2 == 0.0 {
                 ratio = 1.0;
             } else {
@@ -922,11 +932,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl MassiStream {
     /// Commit one closed bar.
     ///

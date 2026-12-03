@@ -49,8 +49,8 @@
                      MInteger outNBElement,
                      double outReal[] )
    {
-      int outIdx = 0;
-      int i = 0;
+      int outIdx;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -72,8 +72,8 @@
                      MInteger outNBElement,
                      double outReal[] )
    {
-      int outIdx = 0;
-      int i = 0;
+      int outIdx;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -299,7 +299,7 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("ATAN peek", "inReal");
          AtanStream sp = this;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          cur_outReal = Math.atan(inReal);
          return cur_outReal;
       }
@@ -336,8 +336,8 @@
    }
    private RetCode atanOpenImpl( AtanStream sp, double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int outIdx = 0;
-      int i = 0;
+      int outIdx;
+      int i;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -423,7 +423,7 @@
       requireHistory("ATAN openAndFill", inReal.length);
       int guardOutLen = openFillCount("ATAN openAndFill", inReal.length, atanLookback());
       requireLength("ATAN openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("ATAN openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

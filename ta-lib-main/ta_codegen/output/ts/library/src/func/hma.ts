@@ -139,7 +139,7 @@ export function hmaImpl(
   let rw = 0;
   let dRing!: Float64Array;
   let dRing_Idx = 0;
-  let maxIdx_dRing = (50) - 1;
+  let maxIdx_dRing = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -771,8 +771,6 @@ export class HmaStream {
   /** @internal */
   win_jHalf_inReal: Float64Array = new Float64Array(1);
   /** @internal */
-  cbSize_dRing: number = 0;
-  /** @internal */
   cb_dRing: Float64Array = new Float64Array(1);
   /** @internal */
   outRangeBegIdx: number = 0;
@@ -863,6 +861,7 @@ export class HmaStream {
       let trailingFull = sp.trailingFull;
       let pkSlot0 = -1;
       let pkVal0 = 0;
+      let pkIdx0 = 0;
       pkSlot0 = sp.winPos_jFull;
       pkVal0 = inReal;
       tempReal = inReal;
@@ -871,18 +870,17 @@ export class HmaStream {
       periodSumFull += tempReal * sp.optInTimePeriod;
       barsSinceReseedFull -= 1;
       if (barsSinceReseedFull <= 0) {
-        barsSinceReseedFull = ((8 * sp.optInTimePeriod) | 0);
         periodSubFull = 0.0;
         periodSumFull = 0.0;
         rw = 1.0;
         for (jFull = sp.lookbackFull; jFull >= 0; jFull -= 1) {
-          tempReal2 = (((sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull) ? sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull : sp.winPos_jFull + sp.winCap_jFull - jFull) !== pkSlot0) ? sp.win_jFull_inReal[(sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull) ? sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull : sp.winPos_jFull + sp.winCap_jFull - jFull] : pkVal0;
+          pkIdx0 = (sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull) ? sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull : sp.winPos_jFull + sp.winCap_jFull - jFull;
+          tempReal2 = (pkIdx0 !== pkSlot0) ? sp.win_jFull_inReal[pkIdx0] : pkVal0;
           periodSubFull += tempReal2;
           periodSumFull += tempReal2 * rw;
           rw += 1;
         }
       }
-      trailingFull = sp.ring_trailingIdxFull_inReal[sp.ringPos_trailingIdxFull];
       fullOut = periodSumFull / sp.dividerFull;
       periodSumFull -= periodSubFull;
       cur_outReal = 2.0 * tempReal - fullOut;
@@ -910,6 +908,8 @@ export class HmaStream {
       let pkVal0 = 0;
       let pkSlot1 = -1;
       let pkVal1 = 0;
+      let pkIdx0 = 0;
+      let pkIdx1 = 0;
       pkSlot0 = sp.winPos_jFull;
       pkVal0 = inReal;
       pkSlot1 = sp.winPos_jHalf;
@@ -921,12 +921,12 @@ export class HmaStream {
       periodSumFull += tempReal * sp.optInTimePeriod;
       barsSinceReseedFull -= 1;
       if (barsSinceReseedFull <= 0) {
-        barsSinceReseedFull = ((8 * sp.optInTimePeriod) | 0);
         periodSubFull = 0.0;
         periodSumFull = 0.0;
         rw = 1.0;
         for (jFull = sp.lookbackFull; jFull >= 0; jFull -= 1) {
-          tempReal2 = (((sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull) ? sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull : sp.winPos_jFull + sp.winCap_jFull - jFull) !== pkSlot0) ? sp.win_jFull_inReal[(sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull) ? sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull : sp.winPos_jFull + sp.winCap_jFull - jFull] : pkVal0;
+          pkIdx0 = (sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull) ? sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull : sp.winPos_jFull + sp.winCap_jFull - jFull;
+          tempReal2 = (pkIdx0 !== pkSlot0) ? sp.win_jFull_inReal[pkIdx0] : pkVal0;
           periodSubFull += tempReal2;
           periodSumFull += tempReal2 * rw;
           rw += 1;
@@ -940,12 +940,12 @@ export class HmaStream {
       periodSumHalf += tempReal * sp.halfPeriod;
       barsSinceReseedHalf -= 1;
       if (barsSinceReseedHalf <= 0) {
-        barsSinceReseedHalf = ((8 * sp.halfPeriod) | 0);
         subHalf = 0.0;
         periodSumHalf = 0.0;
         rw = 1.0;
         for (jHalf = sp.lookbackHalf; jHalf >= 0; jHalf -= 1) {
-          tempReal2 = (((sp.winPos_jHalf + sp.winCap_jHalf - jHalf >= sp.winCap_jHalf) ? sp.winPos_jHalf + sp.winCap_jHalf - jHalf - sp.winCap_jHalf : sp.winPos_jHalf + sp.winCap_jHalf - jHalf) !== pkSlot1) ? sp.win_jHalf_inReal[(sp.winPos_jHalf + sp.winCap_jHalf - jHalf >= sp.winCap_jHalf) ? sp.winPos_jHalf + sp.winCap_jHalf - jHalf - sp.winCap_jHalf : sp.winPos_jHalf + sp.winCap_jHalf - jHalf] : pkVal1;
+          pkIdx1 = (sp.winPos_jHalf + sp.winCap_jHalf - jHalf >= sp.winCap_jHalf) ? sp.winPos_jHalf + sp.winCap_jHalf - jHalf - sp.winCap_jHalf : sp.winPos_jHalf + sp.winCap_jHalf - jHalf;
+          tempReal2 = (pkIdx1 !== pkSlot1) ? sp.win_jHalf_inReal[pkIdx1] : pkVal1;
           subHalf += tempReal2;
           periodSumHalf += tempReal2 * rw;
           rw += 1;
@@ -963,7 +963,6 @@ export class HmaStream {
        */
       barsSinceReseedSqrt -= 1;
       if (barsSinceReseedSqrt <= 0) {
-        barsSinceReseedSqrt = ((8 * sp.sqrtPeriod) | 0);
         periodSumSqrt = 0.0;
         rw = 1.0;
         ringWalk = dRing_Idx;
@@ -977,10 +976,6 @@ export class HmaStream {
           rw += 1;
         }
         periodSumSqrt += diffReal * sp.sqrtPeriod;
-      }
-      dRing_Idx = dRing_Idx + 1;
-      if (dRing_Idx > sp.maxIdx_dRing) {
-        dRing_Idx = 0;
       }
       cur_outReal = periodSumSqrt / sp.dividerSqrt;
     }
@@ -1034,7 +1029,6 @@ export class HmaStream {
     c.winPos_jHalf = this.winPos_jHalf;
     c.winCap_jHalf = this.winCap_jHalf;
     c.win_jHalf_inReal = this.win_jHalf_inReal.slice();
-    c.cbSize_dRing = this.cbSize_dRing;
     c.cb_dRing = this.cb_dRing.slice();
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
@@ -1265,7 +1259,6 @@ function hmaOpenImpl(
     sp.winPos_jHalf = 0;
     sp.winCap_jHalf = 1;
     sp.win_jHalf_inReal = new Float64Array(1);
-    sp.cbSize_dRing = 0;
     sp.cb_dRing = new Float64Array(1);
     outBegIdx.value = fillLb;
     outNBElement.value = historyLen - fillLb;
@@ -1312,7 +1305,7 @@ function hmaOpenImpl(
     let w = 0;
     let rw = 0;
     let dRing_Idx = 0;
-    let maxIdx_dRing = (50) - 1;
+    let maxIdx_dRing = 0;
     /* Keep the weights double: they stay exact (never above the period), and
      * an integer weight slows the Rust loop.
      */
@@ -1499,7 +1492,7 @@ function hmaOpenImpl(
     let rw = 0;
     let dRing!: Float64Array;
     let dRing_Idx = 0;
-    let maxIdx_dRing = (50) - 1;
+    let maxIdx_dRing = 0;
     /* Keep the weights double: they stay exact (never above the period), and
      * an integer weight slows the Rust loop.
      */
@@ -1816,7 +1809,6 @@ function hmaOpenImpl(
     sp.winPos_jHalf = 0;
     sp.winCap_jHalf = cap_jHalf;
     sp.win_jHalf_inReal = capWin_jHalf_inReal;
-    sp.cbSize_dRing = capCb_dRing;
     sp.cb_dRing = dRing;
     sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
     return RetCode.SUCCESS;
@@ -2129,7 +2121,6 @@ export function hmaPeekTape(sp: HmaStream, tape: Float64Array, tapeBase: number,
     periodSumFull += tempReal * sp.optInTimePeriod;
     barsSinceReseedFull -= 1;
     if (barsSinceReseedFull <= 0) {
-      barsSinceReseedFull = ((8 * sp.optInTimePeriod) | 0);
       periodSubFull = 0.0;
       periodSumFull = 0.0;
       rw = 1.0;
@@ -2140,7 +2131,6 @@ export function hmaPeekTape(sp: HmaStream, tape: Float64Array, tapeBase: number,
         rw += 1;
       }
     }
-    trailingFull = tape[(tapeBase - sp.ringCap_trailingIdxFull) & tapeMask];
     fullOut = periodSumFull / sp.dividerFull;
     periodSumFull -= periodSubFull;
     cur_outReal = 2.0 * tempReal - fullOut;
@@ -2175,7 +2165,6 @@ export function hmaPeekTape(sp: HmaStream, tape: Float64Array, tapeBase: number,
     periodSumFull += tempReal * sp.optInTimePeriod;
     barsSinceReseedFull -= 1;
     if (barsSinceReseedFull <= 0) {
-      barsSinceReseedFull = ((8 * sp.optInTimePeriod) | 0);
       periodSubFull = 0.0;
       periodSumFull = 0.0;
       rw = 1.0;
@@ -2194,7 +2183,6 @@ export function hmaPeekTape(sp: HmaStream, tape: Float64Array, tapeBase: number,
     periodSumHalf += tempReal * sp.halfPeriod;
     barsSinceReseedHalf -= 1;
     if (barsSinceReseedHalf <= 0) {
-      barsSinceReseedHalf = ((8 * sp.halfPeriod) | 0);
       subHalf = 0.0;
       periodSumHalf = 0.0;
       rw = 1.0;
@@ -2217,7 +2205,6 @@ export function hmaPeekTape(sp: HmaStream, tape: Float64Array, tapeBase: number,
      */
     barsSinceReseedSqrt -= 1;
     if (barsSinceReseedSqrt <= 0) {
-      barsSinceReseedSqrt = ((8 * sp.sqrtPeriod) | 0);
       periodSumSqrt = 0.0;
       rw = 1.0;
       ringWalk = dRing_Idx;
@@ -2231,10 +2218,6 @@ export function hmaPeekTape(sp: HmaStream, tape: Float64Array, tapeBase: number,
         rw += 1;
       }
       periodSumSqrt += diffReal * sp.sqrtPeriod;
-    }
-    dRing_Idx = dRing_Idx + 1;
-    if (dRing_Idx > sp.maxIdx_dRing) {
-      dRing_Idx = 0;
     }
     cur_outReal = periodSumSqrt / sp.dividerSqrt;
   }

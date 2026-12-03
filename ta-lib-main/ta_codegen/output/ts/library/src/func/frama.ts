@@ -107,7 +107,7 @@ export function framaImpl(
   let slot_oldHigh!: Float64Array;
   let slot_oldLow!: Float64Array;
   let slot_Idx = 0;
-  let maxIdx_slot = (32) - 1;
+  let maxIdx_slot = 0;
   let tmpHigh = 0;
   let tmpLow = 0;
   let preHigh = 0;
@@ -558,8 +558,6 @@ export class FramaStream {
   /** @internal */
   maxIdx_slot: number = 0;
   /** @internal */
-  cbSize_slot: number = 0;
-  /** @internal */
   cb_slot_sufHigh: Float64Array = new Float64Array(1);
   /** @internal */
   cb_slot_sufLow: Float64Array = new Float64Array(1);
@@ -727,7 +725,6 @@ export class FramaStream {
     c.lastSlot = this.lastSlot;
     c.slot_Idx = this.slot_Idx;
     c.maxIdx_slot = this.maxIdx_slot;
-    c.cbSize_slot = this.cbSize_slot;
     c.cb_slot_sufHigh = this.cb_slot_sufHigh.slice();
     c.cb_slot_sufLow = this.cb_slot_sufLow.slice();
     c.cb_slot_oldHigh = this.cb_slot_oldHigh.slice();
@@ -836,7 +833,7 @@ function framaOpenImpl(
   let slot_oldHigh!: Float64Array;
   let slot_oldLow!: Float64Array;
   let slot_Idx = 0;
-  let maxIdx_slot = (32) - 1;
+  let maxIdx_slot = 0;
   let tmpHigh = 0;
   let tmpLow = 0;
   let preHigh = 0;
@@ -1061,7 +1058,6 @@ function framaOpenImpl(
   sp.lastSlot = lastSlot;
   sp.slot_Idx = slot_Idx;
   sp.maxIdx_slot = maxIdx_slot;
-  sp.cbSize_slot = capCb_slot;
   sp.cb_slot_sufHigh = slot_sufHigh;
   sp.cb_slot_sufLow = slot_sufLow;
   sp.cb_slot_oldHigh = slot_oldHigh;
@@ -1135,6 +1131,9 @@ export function framaOpenPositional(
   requireArgument('FRAMA open', 'prices.high', inHigh);
   requireHistory('FRAMA open', 'prices.high', inHigh.length);
   requireArgument('FRAMA open', 'prices.low', inLow);
+  if (framaLookbackPositional(optInTimePeriod, core) < 0) {
+    throw rejectedParams('FRAMA open', PARAM_RANGES, optInTimePeriod);
+  }
   requireHistoryLength('FRAMA open', 'prices.low', inLow.length, inHigh.length);
   return framaOpenInternal(core, float64(inHigh), float64(inLow), 0, optInTimePeriod);
 }

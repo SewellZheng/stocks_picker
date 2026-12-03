@@ -65,19 +65,19 @@
                        MInteger outNBElement,
                        double outReal[] )
    {
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      double highest = 0;
-      double lowest = 0;
-      double sumTR = 0;
-      double logPeriod = 0;
-      double tempHT = 0;
-      double tempLT = 0;
-      double prevClose = 0;
-      double trueHigh = 0;
-      double trueLow = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int i;
+      double highest;
+      double lowest;
+      double sumTR;
+      double logPeriod;
+      double tempHT;
+      double tempLT;
+      double prevClose;
+      double trueHigh;
+      double trueLow;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -164,19 +164,19 @@
                        MInteger outNBElement,
                        double outReal[] )
    {
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      double highest = 0;
-      double lowest = 0;
-      double sumTR = 0;
-      double logPeriod = 0;
-      double tempHT = 0;
-      double tempLT = 0;
-      double prevClose = 0;
-      double trueHigh = 0;
-      double trueLow = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int i;
+      double highest;
+      double lowest;
+      double sumTR;
+      double logPeriod;
+      double tempHT;
+      double tempLT;
+      double prevClose;
+      double trueHigh;
+      double trueLow;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -509,27 +509,25 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CHOPTR peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          ChoptrStream sp = this;
-         int i = 0;
-         double highest = 0.0;
-         double lowest = 0.0;
-         double sumTR = 0.0;
-         double tempHT = 0.0;
-         double tempLT = 0.0;
-         double prevClose = 0.0;
-         double trueHigh = 0.0;
-         double trueLow = 0.0;
-         double cur_outReal = 0.0;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         int pkSlot1 = -1;
-         double pkVal1 = 0.0;
-         int pkSlot2 = -1;
-         double pkVal2 = 0.0;
+         int i;
+         double highest;
+         double lowest;
+         double sumTR;
+         double tempHT;
+         double tempLT;
+         double prevClose;
+         double trueHigh;
+         double trueLow;
+         double cur_outReal;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
+         double pkVal2;
+         int pkIdx0;
+         int pkIdx1;
          pkSlot0 = sp.winPos_i;
          pkVal0 = inHigh;
-         pkSlot1 = sp.winPos_i;
          pkVal1 = inLow;
-         pkSlot2 = sp.winPos_i;
          pkVal2 = inClose;
          /* Re-summed oldest to newest every bar, never a running total: a
           * running total leaves a residue on a window of zero true ranges, which
@@ -541,8 +539,9 @@
          prevClose = 0.0;
          for( i = sp.optInTimePeriod; i >= 0; i -= 1 ) {
             if( i < sp.optInTimePeriod ) {
-               tempHT = (((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) != pkSlot0) ? sp.win_i_inHigh[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal0;
-               tempLT = (((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) != pkSlot1) ? sp.win_i_inLow[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal1;
+               pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+               tempHT = (pkIdx0 != pkSlot0) ? sp.win_i_inHigh[pkIdx0] : pkVal0;
+               tempLT = (pkIdx0 != pkSlot0) ? sp.win_i_inLow[pkIdx0] : pkVal1;
                trueHigh = tempHT;
                if( prevClose > trueHigh ) {
                   trueHigh = prevClose;
@@ -559,7 +558,8 @@
                   lowest = trueLow;
                }
             }
-            prevClose = (((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) != pkSlot2) ? sp.win_i_inClose[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal2;
+            pkIdx1 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+            prevClose = (pkIdx1 != pkSlot0) ? sp.win_i_inClose[pkIdx1] : pkVal2;
          }
          /* The seeds are the raw extrema of today's bar, which its own true
           * high and low always enclose, so they never outrun the true box.
@@ -606,15 +606,15 @@
    }
    private void choptrStepImpl( ChoptrStream sp, double inHigh, double inLow, double inClose )
    {
-      int i = 0;
-      double highest = 0.0;
-      double lowest = 0.0;
-      double sumTR = 0.0;
-      double tempHT = 0.0;
-      double tempLT = 0.0;
-      double prevClose = 0.0;
-      double trueHigh = 0.0;
-      double trueLow = 0.0;
+      int i;
+      double highest;
+      double lowest;
+      double sumTR;
+      double tempHT;
+      double tempLT;
+      double prevClose;
+      double trueHigh;
+      double trueLow;
       sp.win_i_inHigh[sp.winPos_i] = inHigh;
       sp.win_i_inLow[sp.winPos_i] = inLow;
       sp.win_i_inClose[sp.winPos_i] = inClose;
@@ -669,14 +669,14 @@
    }
    private RetCode choptrOpenImpl( ChoptrStream sp, double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
       int i = 0;
       double highest = 0;
       double lowest = 0;
       double sumTR = 0;
-      double logPeriod = 0;
+      double logPeriod;
       double tempHT = 0;
       double tempLT = 0;
       double prevClose = 0;
@@ -859,7 +859,7 @@
       requireHistoryLength("CHOPTR openAndFill", "inLow", inLow.length, inHigh.length);
       requireHistoryLength("CHOPTR openAndFill", "inClose", inClose.length, inHigh.length);
       requireLength("CHOPTR openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+      if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
          throw streamFailure("CHOPTR openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

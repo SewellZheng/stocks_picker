@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) mfiLookback(optInTimePeriod int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 14
@@ -68,7 +72,6 @@ func (c *Core) mfiImpl(startIdx, endIdx int32, inHigh, inLow, inClose, inVolume 
 	var local_mflow_negative [50]float64
 	var mflow_Idx int32
 	var maxIdx_mflow int32
-	maxIdx_mflow = 49
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -363,7 +366,6 @@ type MFIStream struct {
 	nullRun           int32
 	mflow_Idx         int32
 	maxIdx_mflow      int32
-	cbSize_mflow      int32
 	cb_mflow_positive []float64
 	cb_mflow_negative []float64
 	cur_outReal       float64
@@ -483,7 +485,6 @@ func (sp *MFIStream) Peek(inHigh, inLow, inClose, inVolume float64) (float64, er
 	tempValue1 = (inHigh + inLow + inClose) / 3.0
 	tempValue2 = tempValue1 - prevValue
 	tempValue3 = math.Abs(tempValue1) + math.Abs(prevValue)
-	prevValue = tempValue1
 	tempValue1 = float64(tempValue1 * inVolume)
 	var _T0 float64
 	if isZeroScaled(tempValue2, tempValue3) {
@@ -504,7 +505,6 @@ func (sp *MFIStream) Peek(inHigh, inLow, inClose, inVolume float64) (float64, er
 	}
 	nullRun = _T1
 	if nullRun >= sp.optInTimePeriod {
-		nullRun = sp.optInTimePeriod
 		posSumMF = 0.0
 		negSumMF = 0.0
 	}
@@ -558,7 +558,6 @@ func (c *Core) mfiOpenImpl(sp *MFIStream, inHigh, inLow, inClose, inVolume []flo
 	var mflow_negative []float64
 	var mflow_Idx int32
 	var maxIdx_mflow int32
-	maxIdx_mflow = 49
 	if len(inHigh) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -725,7 +724,6 @@ func (c *Core) mfiOpenImpl(sp *MFIStream, inHigh, inLow, inClose, inVolume []flo
 	sp.nullRun = nullRun
 	sp.mflow_Idx = mflow_Idx
 	sp.maxIdx_mflow = maxIdx_mflow
-	sp.cbSize_mflow = capCb_mflow
 	sp.cb_mflow_positive = mflow_positive
 	sp.cb_mflow_negative = mflow_negative
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]

@@ -125,11 +125,11 @@ export function ckspImpl(
 ): RetCode {
   let hhBuf!: Float64Array;
   let hhBuf_Idx = 0;
-  let maxIdx_hhBuf = (30) - 1;
+  let maxIdx_hhBuf = 0;
   let llBuf!: Float64Array;
   let hsBuf!: Float64Array;
   let hsBuf_Idx = 0;
-  let maxIdx_hsBuf = (30) - 1;
+  let maxIdx_hsBuf = 0;
   let lsBuf!: Float64Array;
   let i = 0;
   let ip = 0;
@@ -174,7 +174,7 @@ export function ckspImpl(
   }
   if (optInMultiplier === Core.REAL_DEFAULT) {
     optInMultiplier = 1.0;
-  } else if (!(optInMultiplier >= 0e0 && optInMultiplier <= Core.REAL_MAX)) {
+  } else if ((optInMultiplier = +optInMultiplier, !(optInMultiplier >= 0e0 && optInMultiplier <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if (optInStopPeriod === Core.INTEGER_DEFAULT) {
@@ -945,19 +945,11 @@ export class CkspStream {
   /** @internal */
   lag1_inClose: number = 0;
   /** @internal */
-  cbSize_hhBuf: number = 0;
-  /** @internal */
   cb_hhBuf: Float64Array = new Float64Array(1);
-  /** @internal */
-  cbSize_llBuf: number = 0;
   /** @internal */
   cb_llBuf: Float64Array = new Float64Array(1);
   /** @internal */
-  cbSize_hsBuf: number = 0;
-  /** @internal */
   cb_hsBuf: Float64Array = new Float64Array(1);
-  /** @internal */
-  cbSize_lsBuf: number = 0;
   /** @internal */
   cb_lsBuf: Float64Array = new Float64Array(1);
   /** @internal */
@@ -1104,8 +1096,6 @@ export class CkspStream {
       highest = tempHT;
       lowest = tempLT;
     }
-    hhPre = highest;
-    llPre = lowest;
     if (hhBuf_Idx < sp.lastP) {
       tempReal = sp.cb_hhBuf[hhBuf_Idx + 1];
       if (tempReal > highest) {
@@ -1115,10 +1105,6 @@ export class CkspStream {
       if (tempReal < lowest) {
         lowest = tempReal;
       }
-    }
-    hhBuf_Idx = hhBuf_Idx + 1;
-    if (hhBuf_Idx > sp.maxIdx_hhBuf) {
-      hhBuf_Idx = 0;
     }
     band = sp.optInMultiplier * prevATR;
     highStop = highest - band;
@@ -1135,8 +1121,6 @@ export class CkspStream {
       highest = highStop;
       lowest = lowStop;
     }
-    hsPre = highest;
-    lsPre = lowest;
     if (hsBuf_Idx < sp.lastQ) {
       tempReal = sp.cb_hsBuf[hsBuf_Idx + 1];
       if (tempReal > highest) {
@@ -1146,10 +1130,6 @@ export class CkspStream {
       if (tempReal < lowest) {
         lowest = tempReal;
       }
-    }
-    hsBuf_Idx = hsBuf_Idx + 1;
-    if (hsBuf_Idx > sp.maxIdx_hsBuf) {
-      hsBuf_Idx = 0;
     }
     cur_outHighStop = highest;
     cur_outLowStop = lowest;
@@ -1211,13 +1191,9 @@ export class CkspStream {
     c.lsBuf_Idx = this.lsBuf_Idx;
     c.maxIdx_lsBuf = this.maxIdx_lsBuf;
     c.lag1_inClose = this.lag1_inClose;
-    c.cbSize_hhBuf = this.cbSize_hhBuf;
     c.cb_hhBuf = this.cb_hhBuf.slice();
-    c.cbSize_llBuf = this.cbSize_llBuf;
     c.cb_llBuf = this.cb_llBuf.slice();
-    c.cbSize_hsBuf = this.cbSize_hsBuf;
     c.cb_hsBuf = this.cb_hsBuf.slice();
-    c.cbSize_lsBuf = this.cbSize_lsBuf;
     c.cb_lsBuf = this.cb_lsBuf.slice();
     c.cur_outHighStop = this.cur_outHighStop;
     c.cur_outLowStop = this.cur_outLowStop;
@@ -1397,16 +1373,16 @@ function ckspOpenImpl(
   const core = sp.core;
   let hhBuf!: Float64Array;
   let hhBuf_Idx = 0;
-  let maxIdx_hhBuf = (30) - 1;
+  let maxIdx_hhBuf = 0;
   let llBuf!: Float64Array;
   let llBuf_Idx = 0;
-  let maxIdx_llBuf = (30) - 1;
+  let maxIdx_llBuf = 0;
   let hsBuf!: Float64Array;
   let hsBuf_Idx = 0;
-  let maxIdx_hsBuf = (30) - 1;
+  let maxIdx_hsBuf = 0;
   let lsBuf!: Float64Array;
   let lsBuf_Idx = 0;
-  let maxIdx_lsBuf = (30) - 1;
+  let maxIdx_lsBuf = 0;
   let i = 0;
   let ip = 0;
   let iq = 0;
@@ -1920,13 +1896,9 @@ function ckspOpenImpl(
   sp.lsBuf_Idx = lsBuf_Idx;
   sp.maxIdx_lsBuf = maxIdx_lsBuf;
   sp.lag1_inClose = inClose[historyLen - 1];
-  sp.cbSize_hhBuf = capCb_hhBuf;
   sp.cb_hhBuf = hhBuf;
-  sp.cbSize_llBuf = capCb_llBuf;
   sp.cb_llBuf = llBuf;
-  sp.cbSize_hsBuf = capCb_hsBuf;
   sp.cb_hsBuf = hsBuf;
-  sp.cbSize_lsBuf = capCb_lsBuf;
   sp.cb_lsBuf = lsBuf;
   sp.cur_outHighStop = outHighStop[(outNBElement.value - 1) * outStride];
   sp.cur_outLowStop = outLowStop[(outNBElement.value - 1) * outStride];

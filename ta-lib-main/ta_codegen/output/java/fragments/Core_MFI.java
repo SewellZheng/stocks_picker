@@ -83,25 +83,25 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double posSumMF = 0;
-      double negSumMF = 0;
-      double prevValue = 0;
-      double tempValue1 = 0;
-      double tempValue2 = 0;
-      double tempValue3 = 0;
-      double moneyFlow = 0;
-      double posFlow = 0;
-      double negFlow = 0;
-      double posClamped = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int today = 0;
-      int nullRun = 0;
+      double posSumMF;
+      double negSumMF;
+      double prevValue;
+      double tempValue1;
+      double tempValue2;
+      double tempValue3;
+      double moneyFlow;
+      double posFlow;
+      double negFlow;
+      double posClamped;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int today;
+      int nullRun;
       double[] mflow_positive;
       double[] mflow_negative;
       int mflow_Idx = 0;
-      int maxIdx_mflow = (50)-1;
+      int maxIdx_mflow;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -260,25 +260,25 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double posSumMF = 0;
-      double negSumMF = 0;
-      double prevValue = 0;
-      double tempValue1 = 0;
-      double tempValue2 = 0;
-      double tempValue3 = 0;
-      double moneyFlow = 0;
-      double posFlow = 0;
-      double negFlow = 0;
-      double posClamped = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int today = 0;
-      int nullRun = 0;
+      double posSumMF;
+      double negSumMF;
+      double prevValue;
+      double tempValue1;
+      double tempValue2;
+      double tempValue3;
+      double moneyFlow;
+      double posFlow;
+      double negFlow;
+      double posClamped;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int today;
+      int nullRun;
       double[] mflow_positive;
       double[] mflow_negative;
       int mflow_Idx = 0;
-      int maxIdx_mflow = (50)-1;
+      int maxIdx_mflow;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -545,7 +545,6 @@
       private int nullRun;
       private int mflow_Idx;
       private int maxIdx_mflow;
-      private int cbSize_mflow;
       private double[] cb_mflow_positive;
       private double[] cb_mflow_negative;
       private double cur_outReal;
@@ -597,7 +596,6 @@
          this.nullRun = other.nullRun;
          this.mflow_Idx = other.mflow_Idx;
          this.maxIdx_mflow = other.maxIdx_mflow;
-         this.cbSize_mflow = other.cbSize_mflow;
          this.cb_mflow_positive = other.cb_mflow_positive.clone();
          this.cb_mflow_negative = other.cb_mflow_negative.clone();
          this.cur_outReal = other.cur_outReal;
@@ -645,14 +643,14 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("MFI peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : !Double.isFinite(inClose) ? "inClose" : "inVolume");
          MfiStream sp = this;
-         double tempValue1 = 0.0;
-         double tempValue2 = 0.0;
-         double tempValue3 = 0.0;
-         double moneyFlow = 0.0;
-         double posFlow = 0.0;
-         double negFlow = 0.0;
-         double posClamped = 0.0;
-         double cur_outReal = 0.0;
+         double tempValue1;
+         double tempValue2;
+         double tempValue3;
+         double moneyFlow;
+         double posFlow;
+         double negFlow;
+         double posClamped;
+         double cur_outReal;
          double negSumMF = sp.negSumMF;
          int nullRun = sp.nullRun;
          double posSumMF = sp.posSumMF;
@@ -665,7 +663,6 @@
           * Captured before prevValue/tempValue1 are repurposed below.
           */
          tempValue3 = Math.abs(tempValue1) + Math.abs(prevValue);
-         prevValue = tempValue1;
          tempValue1 *= inVolume;
          moneyFlow = (Math.abs(tempValue2) <= 0.00000000000001 * (tempValue3)) ? 0.0 : tempValue1;
          posFlow = (tempValue2 < 0.0) ? 0.0 : moneyFlow;
@@ -674,7 +671,6 @@
          negSumMF += negFlow;
          nullRun = (moneyFlow == 0.0) ? nullRun + 1 : 0;
          if( nullRun >= sp.optInTimePeriod ) {
-            nullRun = sp.optInTimePeriod;
             posSumMF = 0.0;
             negSumMF = 0.0;
          }
@@ -716,13 +712,13 @@
    }
    private void mfiStepImpl( MfiStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
-      double tempValue1 = 0.0;
-      double tempValue2 = 0.0;
-      double tempValue3 = 0.0;
-      double moneyFlow = 0.0;
-      double posFlow = 0.0;
-      double negFlow = 0.0;
-      double posClamped = 0.0;
+      double tempValue1;
+      double tempValue2;
+      double tempValue3;
+      double moneyFlow;
+      double posFlow;
+      double negFlow;
+      double posClamped;
       sp.posSumMF -= sp.cb_mflow_positive[sp.mflow_Idx];
       sp.negSumMF -= sp.cb_mflow_negative[sp.mflow_Idx];
       tempValue1 = (inHigh + inLow + inClose) / 3.0;
@@ -760,25 +756,25 @@
    }
    private RetCode mfiOpenImpl( MfiStream sp, double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double posSumMF = 0;
-      double negSumMF = 0;
-      double prevValue = 0;
-      double tempValue1 = 0;
+      double posSumMF;
+      double negSumMF;
+      double prevValue;
+      double tempValue1;
       double tempValue2 = 0;
       double tempValue3 = 0;
       double moneyFlow = 0;
       double posFlow = 0;
       double negFlow = 0;
-      double posClamped = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int today = 0;
-      int nullRun = 0;
+      double posClamped;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int today;
+      int nullRun;
       double[] mflow_positive;
       double[] mflow_negative;
       int mflow_Idx = 0;
-      int maxIdx_mflow = (50)-1;
+      int maxIdx_mflow = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -943,7 +939,6 @@
       sp.nullRun = nullRun;
       sp.mflow_Idx = mflow_Idx;
       sp.maxIdx_mflow = maxIdx_mflow;
-      sp.cbSize_mflow = capCb_mflow;
       sp.cb_mflow_positive = mflow_positive;
       sp.cb_mflow_negative = mflow_negative;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
@@ -1028,7 +1023,7 @@
       requireHistoryLength("MFI openAndFill", "inClose", inClose.length, inHigh.length);
       requireHistoryLength("MFI openAndFill", "inVolume", inVolume.length, inHigh.length);
       requireLength("MFI openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose || (Object)outReal == (Object)inVolume ) {
+      if( outReal == inHigh || outReal == inLow || outReal == inClose || outReal == inVolume ) {
          throw streamFailure("MFI openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

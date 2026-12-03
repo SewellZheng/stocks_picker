@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) ckspLookback(optInTimePeriod int32, optInMultiplier float64, optInStopPeriod int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 10
@@ -65,14 +69,12 @@ func (c *Core) ckspImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64
 	var local_hhBuf [30]float64
 	var hhBuf_Idx int32
 	var maxIdx_hhBuf int32
-	maxIdx_hhBuf = 29
 	var llBuf []float64
 	var local_llBuf [30]float64
 	var hsBuf []float64
 	var local_hsBuf [30]float64
 	var hsBuf_Idx int32
 	var maxIdx_hsBuf int32
-	maxIdx_hsBuf = 29
 	var lsBuf []float64
 	var local_lsBuf [30]float64
 	var i int32
@@ -623,13 +625,9 @@ type CKSPStream struct {
 	lsBuf_Idx       int32
 	maxIdx_lsBuf    int32
 	lag1_inClose    float64
-	cbSize_hhBuf    int32
 	cb_hhBuf        []float64
-	cbSize_llBuf    int32
 	cb_llBuf        []float64
-	cbSize_hsBuf    int32
 	cb_hsBuf        []float64
-	cbSize_lsBuf    int32
 	cb_lsBuf        []float64
 	cur_outHighStop float64
 	cur_outLowStop  float64
@@ -837,17 +835,11 @@ func (sp *CKSPStream) Peek(inHigh, inLow, inClose float64) (float64, float64, er
 		highest = tempHT
 		lowest = tempLT
 	}
-	hhPre = highest
-	llPre = lowest
 	if hhBuf_Idx < sp.lastP {
 		tempReal = sp.cb_hhBuf[hhBuf_Idx+1]
 		highest = selF(tempReal > highest, tempReal, highest)
 		tempReal = sp.cb_llBuf[hhBuf_Idx+1]
 		lowest = selF(tempReal < lowest, tempReal, lowest)
-	}
-	hhBuf_Idx = hhBuf_Idx + 1
-	if hhBuf_Idx > sp.maxIdx_hhBuf {
-		hhBuf_Idx = 0
 	}
 	band = float64(sp.optInMultiplier * prevATR)
 	highStop = highest - band
@@ -860,17 +852,11 @@ func (sp *CKSPStream) Peek(inHigh, inLow, inClose float64) (float64, float64, er
 		highest = highStop
 		lowest = lowStop
 	}
-	hsPre = highest
-	lsPre = lowest
 	if hsBuf_Idx < sp.lastQ {
 		tempReal = sp.cb_hsBuf[hsBuf_Idx+1]
 		highest = selF(tempReal > highest, tempReal, highest)
 		tempReal = sp.cb_lsBuf[hsBuf_Idx+1]
 		lowest = selF(tempReal < lowest, tempReal, lowest)
-	}
-	hsBuf_Idx = hsBuf_Idx + 1
-	if hsBuf_Idx > sp.maxIdx_hsBuf {
-		hsBuf_Idx = 0
 	}
 	cur_outHighStop = highest
 	cur_outLowStop = lowest
@@ -898,19 +884,15 @@ func (c *Core) ckspOpenImpl(sp *CKSPStream, inHigh, inLow, inClose []float64, st
 	var hhBuf []float64
 	var hhBuf_Idx int32
 	var maxIdx_hhBuf int32
-	maxIdx_hhBuf = 29
 	var llBuf []float64
 	var llBuf_Idx int32
 	var maxIdx_llBuf int32
-	maxIdx_llBuf = 29
 	var hsBuf []float64
 	var hsBuf_Idx int32
 	var maxIdx_hsBuf int32
-	maxIdx_hsBuf = 29
 	var lsBuf []float64
 	var lsBuf_Idx int32
 	var maxIdx_lsBuf int32
-	maxIdx_lsBuf = 29
 	var i int32
 	var ip int32
 	var iq int32
@@ -1311,13 +1293,9 @@ func (c *Core) ckspOpenImpl(sp *CKSPStream, inHigh, inLow, inClose []float64, st
 	sp.lsBuf_Idx = lsBuf_Idx
 	sp.maxIdx_lsBuf = maxIdx_lsBuf
 	sp.lag1_inClose = inClose[historyLen-1]
-	sp.cbSize_hhBuf = capCb_hhBuf
 	sp.cb_hhBuf = hhBuf
-	sp.cbSize_llBuf = capCb_llBuf
 	sp.cb_llBuf = llBuf
-	sp.cbSize_hsBuf = capCb_hsBuf
 	sp.cb_hsBuf = hsBuf
-	sp.cbSize_lsBuf = capCb_lsBuf
 	sp.cb_lsBuf = lsBuf
 	sp.cur_outHighStop = outHighStop[(*outNBElement-1)*outStride]
 	sp.cur_outLowStop = outLowStop[(*outNBElement-1)*outStride]

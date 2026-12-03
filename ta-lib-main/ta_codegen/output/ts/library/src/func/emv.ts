@@ -112,7 +112,7 @@ export function emvImpl(
   let i = 0;
   let rawBuffer!: Float64Array;
   let rawBuffer_Idx = 0;
-  let maxIdx_rawBuffer = (50) - 1;
+  let maxIdx_rawBuffer = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -126,7 +126,7 @@ export function emvImpl(
   }
   if (optInVolumeDivisor === Core.REAL_DEFAULT) {
     optInVolumeDivisor = 10000.0;
-  } else if (!(optInVolumeDivisor >= 1e0 && optInVolumeDivisor <= Core.REAL_MAX)) {
+  } else if ((optInVolumeDivisor = +optInVolumeDivisor, !(optInVolumeDivisor >= 1e0 && optInVolumeDivisor <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   /* The one-bar values are kept in a ring rather than recomputed at the
@@ -476,8 +476,6 @@ export class EmvStream {
   /** @internal */
   maxIdx_rawBuffer: number = 0;
   /** @internal */
-  cbSize_rawBuffer: number = 0;
-  /** @internal */
   cb_rawBuffer: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
@@ -579,7 +577,6 @@ export class EmvStream {
         raw = (mid - prevMid) / boxRatio;
       }
     }
-    prevMid = mid;
     pkSlot0 = rawBuffer_Idx;
     pkVal0 = raw;
     periodTotal += raw;
@@ -612,7 +609,6 @@ export class EmvStream {
     c.prevMid = this.prevMid;
     c.rawBuffer_Idx = this.rawBuffer_Idx;
     c.maxIdx_rawBuffer = this.maxIdx_rawBuffer;
-    c.cbSize_rawBuffer = this.cbSize_rawBuffer;
     c.cb_rawBuffer = this.cb_rawBuffer.slice();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -674,7 +670,7 @@ function emvOpenImpl(
   let i = 0;
   let rawBuffer!: Float64Array;
   let rawBuffer_Idx = 0;
-  let maxIdx_rawBuffer = (50) - 1;
+  let maxIdx_rawBuffer = 0;
   const historyLen = inHigh.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -784,7 +780,6 @@ function emvOpenImpl(
   sp.prevMid = prevMid;
   sp.rawBuffer_Idx = rawBuffer_Idx;
   sp.maxIdx_rawBuffer = maxIdx_rawBuffer;
-  sp.cbSize_rawBuffer = capCb_rawBuffer;
   sp.cb_rawBuffer = rawBuffer;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;

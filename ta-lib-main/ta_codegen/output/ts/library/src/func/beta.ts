@@ -806,7 +806,7 @@ export class BetaStream {
     let barsSinceReseed = sp.barsSinceReseed;
     let cur_outReal = 0;
     let i = sp.i;
-    let j = sp.j;
+    let j = 0;
     let last_price_x = sp.last_price_x;
     let last_price_y = sp.last_price_y;
     let shift_x = sp.shift_x;
@@ -816,12 +816,10 @@ export class BetaStream {
     let trailing_last_price_y = sp.trailing_last_price_y;
     let pkSlot0 = -1;
     let pkVal0 = 0;
-    let pkSlot1 = -1;
     let pkVal1 = 0;
     let pkIdx0 = 0;
     pkSlot0 = i & sp.xMask;
     pkVal0 = inReal0;
-    pkSlot1 = i & sp.xMask;
     pkVal1 = inReal1;
     tmp_real = ((i & sp.xMask) !== pkSlot0) ? sp.x_inReal0[i & sp.xMask] : pkVal0;
     if (last_price_x !== 0.0) {
@@ -829,15 +827,13 @@ export class BetaStream {
     } else {
       x = -shift_x;
     }
-    last_price_x = tmp_real;
     pkIdx0 = i++ & sp.xMask;
-    tmp_real = (pkIdx0 !== pkSlot1) ? sp.x_inReal1[pkIdx0] : pkVal1;
+    tmp_real = (pkIdx0 !== pkSlot0) ? sp.x_inReal1[pkIdx0] : pkVal1;
     if (last_price_y !== 0.0) {
       y = (tmp_real - last_price_y) / last_price_y - shift_y;
     } else {
       y = -shift_y;
     }
-    last_price_y = tmp_real;
     S_xx += x * x;
     S_yy += y * y;
     S_xy += x * y;
@@ -892,7 +888,6 @@ export class BetaStream {
      */
     barsSinceReseed -= 1;
     if (denom < 1e-6 * denom_scale || sp.leaving_xx > 1000.0 * S_xx || sp.leaving_yy > 1000.0 * S_yy || barsSinceReseed <= 0) {
-      barsSinceReseed = ((32 * sp.optInTimePeriod) | 0);
       windowStart = trailingIdx;
       /* Walk the window forward from the price the trailing cursor already
        * carries. A return needs its predecessor, and reading inReal[j-1]
@@ -911,9 +906,9 @@ export class BetaStream {
         }
         prev_x = ((j & sp.xMask) !== pkSlot0) ? sp.x_inReal0[j & sp.xMask] : pkVal0;
         if (prev_y !== 0.0) {
-          shift_y += ((((j & sp.xMask) !== pkSlot1) ? sp.x_inReal1[j & sp.xMask] : pkVal1) - prev_y) / prev_y;
+          shift_y += ((((j & sp.xMask) !== pkSlot0) ? sp.x_inReal1[j & sp.xMask] : pkVal1) - prev_y) / prev_y;
         }
-        prev_y = ((j & sp.xMask) !== pkSlot1) ? sp.x_inReal1[j & sp.xMask] : pkVal1;
+        prev_y = ((j & sp.xMask) !== pkSlot0) ? sp.x_inReal1[j & sp.xMask] : pkVal1;
       }
       shift_x = tmp_real / sp.n;
       shift_y = shift_y / sp.n;
@@ -932,11 +927,11 @@ export class BetaStream {
         }
         prev_x = ((j & sp.xMask) !== pkSlot0) ? sp.x_inReal0[j & sp.xMask] : pkVal0;
         if (prev_y !== 0.0) {
-          y = ((((j & sp.xMask) !== pkSlot1) ? sp.x_inReal1[j & sp.xMask] : pkVal1) - prev_y) / prev_y - shift_y;
+          y = ((((j & sp.xMask) !== pkSlot0) ? sp.x_inReal1[j & sp.xMask] : pkVal1) - prev_y) / prev_y - shift_y;
         } else {
           y = -shift_y;
         }
-        prev_y = ((j & sp.xMask) !== pkSlot1) ? sp.x_inReal1[j & sp.xMask] : pkVal1;
+        prev_y = ((j & sp.xMask) !== pkSlot0) ? sp.x_inReal1[j & sp.xMask] : pkVal1;
         S_xx += x * x;
         S_yy += y * y;
         S_xy += x * y;
@@ -960,21 +955,7 @@ export class BetaStream {
     /* Always read the trailing before writing the output because the input and output
      * buffer can be the same.
      */
-    tmp_real = ((trailingIdx & sp.xMask) !== pkSlot0) ? sp.x_inReal0[trailingIdx & sp.xMask] : pkVal0;
-    if (trailing_last_price_x !== 0.0) {
-      x = (tmp_real - trailing_last_price_x) / trailing_last_price_x - shift_x;
-    } else {
-      x = -shift_x;
-    }
-    trailing_last_price_x = tmp_real;
-    tmp_real = ((trailingIdx & sp.xMask) !== pkSlot1) ? sp.x_inReal1[trailingIdx & sp.xMask] : pkVal1;
     trailingIdx += 1;
-    if (trailing_last_price_y !== 0.0) {
-      y = (tmp_real - trailing_last_price_y) / trailing_last_price_y - shift_y;
-    } else {
-      y = -shift_y;
-    }
-    trailing_last_price_y = tmp_real;
     /* Write the output.
      *
      * The denominator is tested against ITS OWN scale, not a fixed band: it

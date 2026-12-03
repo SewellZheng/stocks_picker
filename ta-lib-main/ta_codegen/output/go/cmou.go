@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) cmouLookback(optInTimePeriod int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 14
@@ -375,7 +379,6 @@ func (sp *CMOUStream) Peek(inReal float64) (float64, error) {
 	upSum := sp.upSum
 	tempReal = inReal
 	diff = tempReal - prevValue
-	prevValue = tempReal
 	_e3 := math.Abs(diff)
 	up = float64((diff + _e3) * 0.5)
 	upSum += up
@@ -383,9 +386,6 @@ func (sp *CMOUStream) Peek(inReal float64) (float64, error) {
 	live = b2i(!(_e3 <= 0.0))
 	nullRun = (nullRun + 1) & (live - 1)
 	if nullRun >= sp.optInTimePeriod {
-		nullRun = sp.optInTimePeriod
-		upSum = 0.0
-		downSum = 0.0
 		cur_outReal = 0.0
 	} else {
 		sum = upSum + downSum

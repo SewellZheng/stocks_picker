@@ -631,19 +631,17 @@ export class DonchianStream {
     let cur_outRealUpperBand = 0;
     let highest = sp.highest;
     let highestIdx = sp.highestIdx;
-    let i = sp.i;
+    let i = 0;
     let lowest = sp.lowest;
     let lowestIdx = sp.lowestIdx;
     let pkSlot0 = -1;
     let pkVal0 = 0;
-    let pkSlot1 = -1;
     let pkVal1 = 0;
     pkSlot0 = sp.today & sp.xMask;
     pkVal0 = inHigh;
-    pkSlot1 = sp.today & sp.xMask;
     pkVal1 = inLow;
     tmpHigh = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inHigh[sp.today & sp.xMask] : pkVal0;
-    tmpLow = ((sp.today & sp.xMask) !== pkSlot1) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
+    tmpLow = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
     if (highestIdx < sp.trailingIdx) {
       highestIdx = sp.trailingIdx;
       highest = ((highestIdx & sp.xMask) !== pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
@@ -656,22 +654,20 @@ export class DonchianStream {
         }
       }
     } else if (tmpHigh >= highest) {
-      highestIdx = sp.today;
       highest = tmpHigh;
     }
     if (lowestIdx < sp.trailingIdx) {
       lowestIdx = sp.trailingIdx;
-      lowest = ((lowestIdx & sp.xMask) !== pkSlot1) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
+      lowest = ((lowestIdx & sp.xMask) !== pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
       i = lowestIdx;
       while (++i <= sp.today) {
-        tmpLow = ((i & sp.xMask) !== pkSlot1) ? sp.x_inLow[i & sp.xMask] : pkVal1;
+        tmpLow = ((i & sp.xMask) !== pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
         if (tmpLow < lowest) {
           lowestIdx = i;
           lowest = tmpLow;
         }
       }
     } else if (tmpLow <= lowest) {
-      lowestIdx = sp.today;
       lowest = tmpLow;
     }
     cur_outRealUpperBand = highest;

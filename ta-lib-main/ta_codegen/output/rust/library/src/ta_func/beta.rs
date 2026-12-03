@@ -68,12 +68,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::beta`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -618,7 +612,6 @@ pub struct BetaStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct BetaStreamState {
     optInTimePeriod: i32,
     S_xx: f64,
@@ -645,11 +638,6 @@ struct BetaStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn beta_step_impl(sp: &mut BetaStreamState, inReal0: f64, inReal1: f64, outReal: &mut f64) {
         let mut tmp_real: f64 = 0.0_f64;
@@ -1354,11 +1342,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl BetaStream {
     /// Commit one closed bar.
     ///
@@ -1439,12 +1422,10 @@ impl BetaStream {
             let trailing_last_price_y = sp.trailing_last_price_y;
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
-            let mut pkSlot1: usize = usize::MAX;
             let mut pkVal1: f64 = 0.0_f64;
             let mut pkIdx0: usize = 0;
             pkSlot0 = (i & sp.xMask) as usize;
             pkVal0 = inReal0;
-            pkSlot1 = (i & sp.xMask) as usize;
             pkVal1 = inReal1;
             tmp_real = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inReal0[(i & sp.xMask) as usize] } else { pkVal0 };
             if last_price_x != 0.0 {
@@ -1453,7 +1434,7 @@ impl BetaStream {
                 x = -shift_x;
             }
             pkIdx0 = ((({ let _v = i; i += 1; _v }) as i32) & sp.xMask) as usize;
-            tmp_real = if (pkIdx0 as usize) != pkSlot1 { sp.x_inReal1[pkIdx0 as usize] } else { pkVal1 };
+            tmp_real = if pkIdx0 != pkSlot0 { sp.x_inReal1[pkIdx0 as usize] } else { pkVal1 };
             if last_price_y != 0.0 {
                 y = (tmp_real - last_price_y) / last_price_y - shift_y;
             } else {
@@ -1533,11 +1514,11 @@ impl BetaStream {
                     }
                     prev_x = if ((j & sp.xMask) as usize) != pkSlot0 { sp.x_inReal0[(j & sp.xMask) as usize] } else { pkVal0 };
                     if prev_y != 0.0 {
-                        shift_y += ((if ((j & sp.xMask) as usize) != pkSlot1 { sp.x_inReal1[(j & sp.xMask) as usize] } else { pkVal1 }) - prev_y) / prev_y;
+                        shift_y += ((if ((j & sp.xMask) as usize) != pkSlot0 { sp.x_inReal1[(j & sp.xMask) as usize] } else { pkVal1 }) - prev_y) / prev_y;
                     } else {
                         cold_arm();
                     }
-                    prev_y = if ((j & sp.xMask) as usize) != pkSlot1 { sp.x_inReal1[(j & sp.xMask) as usize] } else { pkVal1 };
+                    prev_y = if ((j & sp.xMask) as usize) != pkSlot0 { sp.x_inReal1[(j & sp.xMask) as usize] } else { pkVal1 };
                     j += 1;
                 }
                 shift_x = tmp_real / sp.n;
@@ -1558,11 +1539,11 @@ impl BetaStream {
                     }
                     prev_x = if ((j & sp.xMask) as usize) != pkSlot0 { sp.x_inReal0[(j & sp.xMask) as usize] } else { pkVal0 };
                     if prev_y != 0.0 {
-                        y = ((if ((j & sp.xMask) as usize) != pkSlot1 { sp.x_inReal1[(j & sp.xMask) as usize] } else { pkVal1 }) - prev_y) / prev_y - shift_y;
+                        y = ((if ((j & sp.xMask) as usize) != pkSlot0 { sp.x_inReal1[(j & sp.xMask) as usize] } else { pkVal1 }) - prev_y) / prev_y - shift_y;
                     } else {
                         y = -shift_y;
                     }
-                    prev_y = if ((j & sp.xMask) as usize) != pkSlot1 { sp.x_inReal1[(j & sp.xMask) as usize] } else { pkVal1 };
+                    prev_y = if ((j & sp.xMask) as usize) != pkSlot0 { sp.x_inReal1[(j & sp.xMask) as usize] } else { pkVal1 };
                     S_xx += x * x;
                     S_xy += x * y;
                     S_x += x;

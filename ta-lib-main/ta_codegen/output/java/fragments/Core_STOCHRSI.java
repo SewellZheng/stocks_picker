@@ -14,7 +14,6 @@
  *  101103 PP   Initial creation of code.
  *  112603 MF   Add independent control to the RSI period.
  *  020605 AA   Fix #1117656. NULL pointer assignement.
- *  112426 MF,CC A callee lookback that rejected its MA type is refused (#609).
  */
 
    /**
@@ -30,7 +29,7 @@
     *        (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInFastD_Period Smoothing period for %D (default 3; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInFastD_MAType MA type used to smooth %D (default 0 = SMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -54,22 +53,14 @@
       }
       if( optInFastD_Period == Integer.MIN_VALUE ) {
          optInFastD_Period = 3;
-      } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+      } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
          return -1;
       }
       if( optInFastD_MAType == MAType.DEFAULT ) {
          optInFastD_MAType = MAType.SMA;
       }
       int retValue;
-      int stochfLookback;
-      /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-       * range is narrower than this function's (SSF).
-       */
-      stochfLookback = stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType);
-      if( stochfLookback < 0 ) {
-         return -1 ;
-      }
-      retValue = rsiLookback(optInTimePeriod) + stochfLookback;
+      retValue = rsiLookback(optInTimePeriod) + stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType);
       return retValue ;
 
    }
@@ -85,7 +76,7 @@
     *        (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInFastD_Period Smoothing period for %D (default 3; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInFastD_MAType MA type used to smooth %D (default 0 = SMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -118,9 +109,9 @@
    {
       double[] tempRSIBuffer;
       RetCode retCode;
-      int lookbackTotal = 0;
-      int lookbackSTOCHF = 0;
-      int tempArraySize = 0;
+      int lookbackTotal;
+      int lookbackSTOCHF;
+      int tempArraySize;
       MInteger outBegIdx1 = new MInteger();
       MInteger outBegIdx2 = new MInteger();
       MInteger outNbElement1 = new MInteger();
@@ -142,7 +133,7 @@
       }
       if( optInFastD_Period == Integer.MIN_VALUE ) {
          optInFastD_Period = 3;
-      } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+      } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInFastD_MAType == MAType.DEFAULT ) {
@@ -175,13 +166,10 @@
        * the unsmoothed stoch RSI. If you do not care about the smoothing of
        * the StochRSI, just leave optInFastD_Period to 1 and ignore outFastD.
        */
-      /* Adjust startIdx to account for the lookback period. */
-      lookbackSTOCHF = stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType);
-      if( lookbackSTOCHF < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       outBegIdx.value = 0;
       outNBElement.value = 0;
+      /* Adjust startIdx to account for the lookback period. */
+      lookbackSTOCHF = stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType);
       lookbackTotal = rsiLookback(optInTimePeriod) + lookbackSTOCHF;
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
@@ -208,7 +196,7 @@
       outBegIdx2.value = _xr1.begIdx();
       outNBElement.value = _xr1.count();
       retCode = RetCode.SUCCESS;
-      if( (int)outNBElement.value == 0 ) {
+      if( outNBElement.value == 0 ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return retCode ;
@@ -229,9 +217,9 @@
    {
       double[] tempRSIBuffer;
       RetCode retCode;
-      int lookbackTotal = 0;
-      int lookbackSTOCHF = 0;
-      int tempArraySize = 0;
+      int lookbackTotal;
+      int lookbackSTOCHF;
+      int tempArraySize;
       MInteger outBegIdx1 = new MInteger();
       MInteger outBegIdx2 = new MInteger();
       MInteger outNbElement1 = new MInteger();
@@ -253,7 +241,7 @@
       }
       if( optInFastD_Period == Integer.MIN_VALUE ) {
          optInFastD_Period = 3;
-      } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+      } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInFastD_MAType == MAType.DEFAULT ) {
@@ -262,12 +250,9 @@
       if( outFastK == outFastD ) {
          return RetCode.BAD_PARAM ;
       }
-      lookbackSTOCHF = stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType);
-      if( lookbackSTOCHF < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       outBegIdx.value = 0;
       outNBElement.value = 0;
+      lookbackSTOCHF = stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType);
       lookbackTotal = rsiLookback(optInTimePeriod) + lookbackSTOCHF;
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
@@ -293,7 +278,7 @@
       outBegIdx2.value = _xr1.begIdx();
       outNBElement.value = _xr1.count();
       retCode = RetCode.SUCCESS;
-      if( (int)outNBElement.value == 0 ) {
+      if( outNBElement.value == 0 ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return retCode ;
@@ -327,7 +312,7 @@
     *        (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInFastD_Period Smoothing period for %D (default 3; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInFastD_MAType MA type used to smooth %D (default 0 = SMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -412,7 +397,7 @@
     *        (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInFastD_Period Smoothing period for %D (default 3; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInFastD_MAType MA type used to smooth %D (default 0 = SMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -674,9 +659,9 @@
    {
       double[] tempRSIBuffer;
       RetCode retCode;
-      int lookbackTotal = 0;
-      int lookbackSTOCHF = 0;
-      int tempArraySize = 0;
+      int lookbackTotal;
+      int lookbackSTOCHF;
+      int tempArraySize;
       MInteger outBegIdx1 = new MInteger();
       MInteger outBegIdx2 = new MInteger();
       MInteger outNbElement1 = new MInteger();
@@ -697,7 +682,7 @@
       }
       if( optInFastD_Period == Integer.MIN_VALUE ) {
          optInFastD_Period = 3;
-      } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+      } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInFastD_MAType == MAType.DEFAULT ) {
@@ -737,13 +722,10 @@
        * the unsmoothed stoch RSI. If you do not care about the smoothing of
        * the StochRSI, just leave optInFastD_Period to 1 and ignore outFastD.
        */
-      /* Adjust startIdx to account for the lookback period. */
-      lookbackSTOCHF = stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType);
-      if( lookbackSTOCHF < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       outBegIdx.value = 0;
       outNBElement.value = 0;
+      /* Adjust startIdx to account for the lookback period. */
+      lookbackSTOCHF = stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType);
       lookbackTotal = rsiLookback(optInTimePeriod) + lookbackSTOCHF;
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
@@ -770,7 +752,7 @@
        * sub-call's own startIdx (the seeding point). */
       StochfStream sub1 = stochfOpenAndFillInternal(java.util.Arrays.copyOfRange(tempRSIBuffer, 0, (tempArraySize - 1) + 1), java.util.Arrays.copyOfRange(tempRSIBuffer, 0, (tempArraySize - 1) + 1), java.util.Arrays.copyOfRange(tempRSIBuffer, 0, (tempArraySize - 1) + 1), 0, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx2, outNBElement, sc_outFastK, sc_outFastD);
       retCode = RetCode.SUCCESS;
-      if( (int)outNBElement.value == 0 ) {
+      if( outNBElement.value == 0 ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
@@ -860,7 +842,7 @@
       int guardOutLen = openFillCount("STOCHRSI openAndFill", inReal.length, stochrsiLookback(optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType));
       requireLength("STOCHRSI openAndFill", "outFastK", outFastK, guardOutLen);
       requireLength("STOCHRSI openAndFill", "outFastD", outFastD, guardOutLen);
-      if( (Object)outFastK == (Object)inReal || (Object)outFastD == (Object)inReal || (Object)outFastK == (Object)outFastD ) {
+      if( outFastK == inReal || outFastK == outFastD || outFastD == inReal ) {
          throw streamFailure("STOCHRSI openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

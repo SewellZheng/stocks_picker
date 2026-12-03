@@ -24,7 +24,6 @@
  *  090626 MF,CC Fix #390. Divide by the range, scale after: the hoisted
  *               `(highest-lowest)/100.0` underflowed to 0.0 on a denormal
  *               range that the guard still called "not flat".
- *  112426 MF,CC A callee lookback that rejected its MA type is refused (#609).
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
@@ -39,14 +38,14 @@
     *        (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowK_Period Smoothing period turning FastK into SlowK
-    *        (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+    *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowK_MAType MA type used to smooth into SlowK (default 0 =
     *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
     *        16=SSF; {@code MAType.DEFAULT} selects the default).
     * @param optInSlowD_Period Smoothing period for the SlowD signal line
-    *        (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+    *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowD_MAType MA type used for the SlowD line (default 0 = SMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
@@ -69,7 +68,7 @@
       }
       if( optInSlowK_Period == Integer.MIN_VALUE ) {
          optInSlowK_Period = 3;
-      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 100000 ) {
+      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 10000 ) {
          return -1;
       }
       if( optInSlowK_MAType == MAType.DEFAULT ) {
@@ -77,29 +76,19 @@
       }
       if( optInSlowD_Period == Integer.MIN_VALUE ) {
          optInSlowD_Period = 3;
-      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 100000 ) {
+      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 10000 ) {
          return -1;
       }
       if( optInSlowD_MAType == MAType.DEFAULT ) {
          optInSlowD_MAType = MAType.SMA;
       }
       int retValue;
-      int maLookback;
       /* Account for the initial data needed for Fast-K. */
       retValue = optInFastK_Period - 1;
-      /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-       * range is narrower than this function's (SSF).
-       */
-      maLookback = maLookback(optInSlowK_Period, optInSlowK_MAType);
-      if( maLookback < 0 ) {
-         return -1 ;
-      }
-      retValue += maLookback;
-      maLookback = maLookback(optInSlowD_Period, optInSlowD_MAType);
-      if( maLookback < 0 ) {
-         return -1 ;
-      }
-      retValue += maLookback;
+      /* Add the smoothing being done for %K slow */
+      retValue += maLookback(optInSlowK_Period, optInSlowK_MAType);
+      /* Add the smoothing being done for %D slow. */
+      retValue += maLookback(optInSlowD_Period, optInSlowD_MAType);
       return retValue ;
 
    }
@@ -113,14 +102,14 @@
     *        (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowK_Period Smoothing period turning FastK into SlowK
-    *        (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+    *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowK_MAType MA type used to smooth into SlowK (default 0 =
     *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
     *        16=SSF; {@code MAType.DEFAULT} selects the default).
     * @param optInSlowD_Period Smoothing period for the SlowD signal line
-    *        (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+    *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowD_MAType MA type used for the SlowD line (default 0 = SMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
@@ -156,22 +145,22 @@
                       double outSlowD[] )
    {
       RetCode retCode;
-      double lowest = 0;
-      double highest = 0;
-      double tmp = 0;
+      double lowest;
+      double highest;
+      double tmp;
       double[] tempBuffer;
-      int outIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int lookbackTotal = 0;
-      int lookbackK = 0;
-      int lookbackKSlow = 0;
-      int lookbackDSlow = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int slowKIdx = 0;
-      int bufferIsAllocated = 0;
+      int outIdx;
+      int lowestIdx;
+      int highestIdx;
+      int lookbackTotal;
+      int lookbackK;
+      int lookbackKSlow;
+      int lookbackDSlow;
+      int trailingIdx;
+      int today;
+      int i;
+      int slowKIdx;
+      int bufferIsAllocated;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -185,7 +174,7 @@
       }
       if( optInSlowK_Period == Integer.MIN_VALUE ) {
          optInSlowK_Period = 3;
-      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 100000 ) {
+      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSlowK_MAType == MAType.DEFAULT ) {
@@ -193,7 +182,7 @@
       }
       if( optInSlowD_Period == Integer.MIN_VALUE ) {
          optInSlowD_Period = 3;
-      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 100000 ) {
+      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSlowD_MAType == MAType.DEFAULT ) {
@@ -236,13 +225,7 @@
       /* Identify the lookback needed. */
       lookbackK = optInFastK_Period - 1;
       lookbackKSlow = maLookback(optInSlowK_Period, optInSlowK_MAType);
-      if( lookbackKSlow < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       lookbackDSlow = maLookback(optInSlowD_Period, optInSlowD_MAType);
-      if( lookbackDSlow < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       lookbackTotal = lookbackK + lookbackDSlow + lookbackKSlow;
       /* Move up the start index if there is not
        * enough initial data.
@@ -370,7 +353,7 @@
       outBegIdx.value = _xr0.begIdx();
       outNBElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
-      if( (int)outNBElement.value == 0 ) {
+      if( outNBElement.value == 0 ) {
          /* Something wrong happen? No further data? */
          outBegIdx.value = 0;
          outNBElement.value = 0;
@@ -379,7 +362,7 @@
       /* Calculate the %D which is simply a moving average of
        * the already smoothed %K.
        */
-      OutRange _xr1 = ma(0, (int)outNBElement.value - 1, tempBuffer, optInSlowD_Period, optInSlowD_MAType, outSlowD);
+      OutRange _xr1 = ma(0, outNBElement.value - 1, tempBuffer, optInSlowD_Period, optInSlowD_MAType, outSlowD);
       outBegIdx.value = _xr1.begIdx();
       outNBElement.value = _xr1.count();
       retCode = RetCode.SUCCESS;
@@ -391,7 +374,7 @@
       /* memmove, not memcpy: tempBuffer aliases outSlowK when the caller buffer is
        * reused as scratch, so source and destination overlap (issue #94).
        */
-      System.arraycopy(tempBuffer, lookbackDSlow, outSlowK, 0, (int)outNBElement.value * 1);
+      System.arraycopy(tempBuffer, lookbackDSlow, outSlowK, 0, outNBElement.value * 1);
       /* Note: Keep the outBegIdx relative to the
        *       caller input before returning.
        */
@@ -414,22 +397,22 @@
                       double outSlowD[] )
    {
       RetCode retCode;
-      double lowest = 0;
-      double highest = 0;
-      double tmp = 0;
+      double lowest;
+      double highest;
+      double tmp;
       double[] tempBuffer;
-      int outIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int lookbackTotal = 0;
-      int lookbackK = 0;
-      int lookbackKSlow = 0;
-      int lookbackDSlow = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int slowKIdx = 0;
-      int bufferIsAllocated = 0;
+      int outIdx;
+      int lowestIdx;
+      int highestIdx;
+      int lookbackTotal;
+      int lookbackK;
+      int lookbackKSlow;
+      int lookbackDSlow;
+      int trailingIdx;
+      int today;
+      int i;
+      int slowKIdx;
+      int bufferIsAllocated;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -443,7 +426,7 @@
       }
       if( optInSlowK_Period == Integer.MIN_VALUE ) {
          optInSlowK_Period = 3;
-      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 100000 ) {
+      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSlowK_MAType == MAType.DEFAULT ) {
@@ -451,7 +434,7 @@
       }
       if( optInSlowD_Period == Integer.MIN_VALUE ) {
          optInSlowD_Period = 3;
-      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 100000 ) {
+      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSlowD_MAType == MAType.DEFAULT ) {
@@ -463,13 +446,7 @@
       i = 0;
       lookbackK = optInFastK_Period - 1;
       lookbackKSlow = maLookback(optInSlowK_Period, optInSlowK_MAType);
-      if( lookbackKSlow < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       lookbackDSlow = maLookback(optInSlowD_Period, optInSlowD_MAType);
-      if( lookbackDSlow < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       lookbackTotal = lookbackK + lookbackDSlow + lookbackKSlow;
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
@@ -544,16 +521,16 @@
       outBegIdx.value = _xr0.begIdx();
       outNBElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
-      if( (int)outNBElement.value == 0 ) {
+      if( outNBElement.value == 0 ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return retCode ;
       }
-      OutRange _xr1 = ma(0, (int)outNBElement.value - 1, tempBuffer, optInSlowD_Period, optInSlowD_MAType, outSlowD);
+      OutRange _xr1 = ma(0, outNBElement.value - 1, tempBuffer, optInSlowD_Period, optInSlowD_MAType, outSlowD);
       outBegIdx.value = _xr1.begIdx();
       outNBElement.value = _xr1.count();
       retCode = RetCode.SUCCESS;
-      System.arraycopy(tempBuffer, lookbackDSlow, outSlowK, 0, (int)outNBElement.value * 1);
+      System.arraycopy(tempBuffer, lookbackDSlow, outSlowK, 0, outNBElement.value * 1);
       outBegIdx.value = startIdx;
       return RetCode.SUCCESS ;
    }
@@ -583,14 +560,14 @@
     *        (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowK_Period Smoothing period turning FastK into SlowK
-    *        (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+    *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowK_MAType MA type used to smooth into SlowK (default 0 =
     *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
     *        16=SSF; {@code MAType.DEFAULT} selects the default).
     * @param optInSlowD_Period Smoothing period for the SlowD signal line
-    *        (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+    *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowD_MAType MA type used for the SlowD line (default 0 = SMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
@@ -680,14 +657,14 @@
     *        (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowK_Period Smoothing period turning FastK into SlowK
-    *        (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+    *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowK_MAType MA type used to smooth into SlowK (default 0 =
     *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
     *        16=SSF; {@code MAType.DEFAULT} selects the default).
     * @param optInSlowD_Period Smoothing period for the SlowD signal line
-    *        (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+    *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowD_MAType MA type used for the SlowD line (default 0 = SMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
@@ -897,39 +874,34 @@
          double cur_tempBuffer = 0.0;
          double cur_outSlowD = 0.0;
          double cur_outSlowK = 0.0;
-         double tmp = 0.0;
+         double tmp;
          double highest = sp.highest;
          int highestIdx = sp.highestIdx;
-         int i = sp.i;
+         int i;
          double lowest = sp.lowest;
          int lowestIdx = sp.lowestIdx;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         int pkSlot1 = -1;
-         double pkVal1 = 0.0;
-         int pkSlot2 = -1;
-         double pkVal2 = 0.0;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
+         double pkVal2;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inHigh;
-         pkSlot1 = sp.today & sp.xMask;
          pkVal1 = inLow;
-         pkSlot2 = sp.today & sp.xMask;
          pkVal2 = inClose;
          /* Set the lowest low */
-         tmp = ((sp.today & sp.xMask) != pkSlot1) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
+         tmp = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
          if( lowestIdx < sp.trailingIdx ) {
             lowestIdx = sp.trailingIdx;
-            lowest = ((lowestIdx & sp.xMask) != pkSlot1) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
+            lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
             i = lowestIdx;
             while( ++i <= sp.today ) {
-               tmp = ((i & sp.xMask) != pkSlot1) ? sp.x_inLow[i & sp.xMask] : pkVal1;
+               tmp = ((i & sp.xMask) != pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
                if( tmp < lowest ) {
                   lowestIdx = i;
                   lowest = tmp;
                }
             }
          } else if( tmp <= lowest ) {
-            lowestIdx = sp.today;
             lowest = tmp;
          }
          /* Set the highest high */
@@ -946,7 +918,6 @@
                }
             }
          } else if( tmp >= highest ) {
-            highestIdx = sp.today;
             highest = tmp;
          }
          /* Divide by the range itself and scale after: the guard has to test the
@@ -960,7 +931,7 @@
           * [0,100] noise (issue #107 / STOCHRSI).
           */
          if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
-            cur_tempBuffer = ((((sp.today & sp.xMask) != pkSlot2) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2) - lowest) / (highest - lowest) * 100.0;
+            cur_tempBuffer = ((((sp.today & sp.xMask) != pkSlot0) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2) - lowest) / (highest - lowest) * 100.0;
          } else {
             cur_tempBuffer = 0.0;
          }
@@ -1090,22 +1061,22 @@
    private RetCode stochOpenImpl( StochStream sp, double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastK_Period, int optInSlowK_Period, MAType optInSlowK_MAType, int optInSlowD_Period, MAType optInSlowD_MAType, MInteger outBegIdx, MInteger outNBElement, double outSlowK[], double outSlowD[], int outStride )
    {
       RetCode retCode;
-      double lowest = 0;
-      double highest = 0;
+      double lowest;
+      double highest;
       double tmp = 0;
       double[] tempBuffer;
-      int outIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int lookbackTotal = 0;
-      int lookbackK = 0;
-      int lookbackKSlow = 0;
-      int lookbackDSlow = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int slowKIdx = 0;
-      int bufferIsAllocated = 0;
+      int outIdx;
+      int lowestIdx;
+      int highestIdx;
+      int lookbackTotal;
+      int lookbackK;
+      int lookbackKSlow;
+      int lookbackDSlow;
+      int trailingIdx;
+      int today;
+      int i;
+      int slowKIdx;
+      int bufferIsAllocated;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -1121,7 +1092,7 @@
       }
       if( optInSlowK_Period == Integer.MIN_VALUE ) {
          optInSlowK_Period = 3;
-      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 100000 ) {
+      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSlowK_MAType == MAType.DEFAULT ) {
@@ -1129,7 +1100,7 @@
       }
       if( optInSlowD_Period == Integer.MIN_VALUE ) {
          optInSlowD_Period = 3;
-      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 100000 ) {
+      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSlowD_MAType == MAType.DEFAULT ) {
@@ -1179,13 +1150,7 @@
       /* Identify the lookback needed. */
       lookbackK = optInFastK_Period - 1;
       lookbackKSlow = maLookback(optInSlowK_Period, optInSlowK_MAType);
-      if( lookbackKSlow < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       lookbackDSlow = maLookback(optInSlowD_Period, optInSlowD_MAType);
-      if( lookbackDSlow < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       lookbackTotal = lookbackK + lookbackDSlow + lookbackKSlow;
       /* Move up the start index if there is not
        * enough initial data.
@@ -1316,7 +1281,7 @@
       outBegIdx.value = _xr0.begIdx();
       outNBElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
-      if( (int)outNBElement.value == 0 ) {
+      if( outNBElement.value == 0 ) {
          /* Something wrong happen? No further data? */
          outBegIdx.value = 0;
          outNBElement.value = 0;
@@ -1327,7 +1292,7 @@
        */
       /* Sub-stream 1: ma over `tempBuffer`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
-      MaStream sub1 = maOpenAndFillInternal(java.util.Arrays.copyOfRange(tempBuffer, 0, ((int)outNBElement.value - 1) + 1), 0, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, sc_outSlowD);
+      MaStream sub1 = maOpenAndFillInternal(java.util.Arrays.copyOfRange(tempBuffer, 0, (outNBElement.value - 1) + 1), 0, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, sc_outSlowD);
       retCode = RetCode.SUCCESS;
       /* Copy tempBuffer into the caller buffer.
        * (Calculation could not be done directly in the
@@ -1337,7 +1302,7 @@
       /* memmove, not memcpy: tempBuffer aliases outSlowK when the caller buffer is
        * reused as scratch, so source and destination overlap (issue #94).
        */
-      System.arraycopy(tempBuffer, lookbackDSlow, sc_outSlowK, 0, (int)outNBElement.value * 1);
+      System.arraycopy(tempBuffer, lookbackDSlow, sc_outSlowK, 0, outNBElement.value * 1);
       /* Note: Keep the outBegIdx relative to the
        *       caller input before returning.
        */
@@ -1466,7 +1431,7 @@
       requireHistoryLength("STOCH openAndFill", "inClose", inClose.length, inHigh.length);
       requireLength("STOCH openAndFill", "outSlowK", outSlowK, guardOutLen);
       requireLength("STOCH openAndFill", "outSlowD", outSlowD, guardOutLen);
-      if( (Object)outSlowK == (Object)inHigh || (Object)outSlowK == (Object)inLow || (Object)outSlowK == (Object)inClose || (Object)outSlowD == (Object)inHigh || (Object)outSlowD == (Object)inLow || (Object)outSlowD == (Object)inClose || (Object)outSlowK == (Object)outSlowD ) {
+      if( outSlowK == inHigh || outSlowK == inLow || outSlowK == inClose || outSlowK == outSlowD || outSlowD == inHigh || outSlowD == inLow || outSlowD == inClose ) {
          throw streamFailure("STOCH openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

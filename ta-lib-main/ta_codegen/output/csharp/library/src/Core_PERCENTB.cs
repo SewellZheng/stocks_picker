@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -54,7 +52,6 @@ public partial class Core
     *  MMDDYY BY     Description
     *  -------------------------------------------------------------------
     *  092526 MF,CC  First version (issue #449).
-    *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
     */
    /// <summary>
    /// Number of leading input bars <c>Percentb</c> consumes before it can
@@ -65,7 +62,7 @@ public partial class Core
    /// series is requested. Feed at least <c>lookback + 1</c> bars to get any
    /// output.
    /// </remarks>
-   /// <param name="optInTimePeriod">Periods for the MA and standard deviation (default 20; range 2..100000;
+   /// <param name="optInTimePeriod">Periods for the MA and standard deviation (default 20; range 2..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInNbDevUp">Standard-deviation multiplier for the upper band (default 2;
    /// <see cref="Core.RealDefault"/> selects the default).</param>
@@ -81,7 +78,7 @@ public partial class Core
    {
       if( optInTimePeriod == int.MinValue ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
          return -1;
       }
       if( optInNbDevUp == RealDefault ) {
@@ -109,7 +106,7 @@ public partial class Core
    /// <remarks>
    /// Every output of this function is drawn at its own bar, so the answer is 0.
    /// </remarks>
-   /// <param name="optInTimePeriod">Periods for the MA and standard deviation (default 20; range 2..100000;
+   /// <param name="optInTimePeriod">Periods for the MA and standard deviation (default 20; range 2..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInNbDevUp">Standard-deviation multiplier for the upper band (default 2;
    /// <see cref="Core.RealDefault"/> selects the default).</param>
@@ -146,20 +143,18 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
-      int i = 0;
+      int i;
       int maBegIdx = 0;
       int maNbElement = 0;
-      int xBegIdx = 0;
       int xNbElement = 0;
-      int offsetMA = 0;
-      int offsetX = 0;
-      double middle = 0;
-      double deviation = 0;
-      double tempReal = 0;
-      double upper = 0;
-      double lower = 0;
-      double den = 0;
+      int offsetMA;
+      int offsetX;
+      double middle;
+      double deviation;
+      double tempReal;
+      double upper;
+      double lower;
+      double den;
       Span<double> tempMA;
       Span<double> tempX;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
@@ -170,7 +165,7 @@ public partial class Core
       }
       if( optInTimePeriod == int.MinValue ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInNbDevUp == RealDefault ) {
@@ -369,22 +364,18 @@ public partial class Core
       OutRange _xr2 = Ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempMA);
       maBegIdx = _xr2.BegIdx;
       maNbElement = _xr2.Count;
-      retCode = RetCode.Success;
       OutRange _xr3 = Ma(maBegIdx, endIdx, inReal, 1, optInMAType, tempX);
-      xBegIdx = _xr3.BegIdx;
       xNbElement = _xr3.Count;
-      retCode = RetCode.Success;
       /* From the moving average's begIdx, as TA_BBANDS enters its deviation:
        * the variance's shift and reseed schedule are anchored on its start.
        */
       OutRange _xr4 = Var(maBegIdx, endIdx, inReal, optInTimePeriod, 1.0, outReal);
       outBegIdx = _xr4.BegIdx;
       outNBElement = _xr4.Count;
-      retCode = RetCode.Success;
       offsetMA = maNbElement - outNBElement;
       offsetX = xNbElement - outNBElement;
       if( optInNbDevUp == optInNbDevDn ) {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             middle = tempMA[i + offsetMA];
             double _ld5 = outReal[i];
             tempReal = Math.Sqrt(_ld5) * optInNbDevUp;
@@ -397,7 +388,7 @@ public partial class Core
             }
          }
       } else {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             middle = tempMA[i + offsetMA];
             double _ld6 = outReal[i];
             deviation = Math.Sqrt(_ld6);
@@ -427,20 +418,18 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
-      int i = 0;
+      int i;
       int maBegIdx = 0;
       int maNbElement = 0;
-      int xBegIdx = 0;
       int xNbElement = 0;
-      int offsetMA = 0;
-      int offsetX = 0;
-      double middle = 0;
-      double deviation = 0;
-      double tempReal = 0;
-      double upper = 0;
-      double lower = 0;
-      double den = 0;
+      int offsetMA;
+      int offsetX;
+      double middle;
+      double deviation;
+      double tempReal;
+      double upper;
+      double lower;
+      double den;
       Span<double> tempMA;
       Span<double> tempX;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
@@ -451,7 +440,7 @@ public partial class Core
       }
       if( optInTimePeriod == int.MinValue ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInNbDevUp == RealDefault ) {
@@ -633,19 +622,15 @@ public partial class Core
       OutRange _xr2 = Ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempMA);
       maBegIdx = _xr2.BegIdx;
       maNbElement = _xr2.Count;
-      retCode = RetCode.Success;
       OutRange _xr3 = Ma(maBegIdx, endIdx, inReal, 1, optInMAType, tempX);
-      xBegIdx = _xr3.BegIdx;
       xNbElement = _xr3.Count;
-      retCode = RetCode.Success;
       OutRange _xr4 = Var(maBegIdx, endIdx, inReal, optInTimePeriod, 1.0, outReal);
       outBegIdx = _xr4.BegIdx;
       outNBElement = _xr4.Count;
-      retCode = RetCode.Success;
       offsetMA = maNbElement - outNBElement;
       offsetX = xNbElement - outNBElement;
       if( optInNbDevUp == optInNbDevDn ) {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             middle = tempMA[i + offsetMA];
             double _ld5 = outReal[i];
             tempReal = Math.Sqrt(_ld5) * optInNbDevUp;
@@ -658,7 +643,7 @@ public partial class Core
             }
          }
       } else {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             middle = tempMA[i + offsetMA];
             double _ld6 = outReal[i];
             deviation = Math.Sqrt(_ld6);
@@ -708,7 +693,7 @@ public partial class Core
    /// <param name="startIdx">First bar of the requested range (inclusive).</param>
    /// <param name="endIdx">Last bar of the requested range (inclusive).</param>
    /// <param name="inReal">Input data series.</param>
-   /// <param name="optInTimePeriod">Periods for the MA and standard deviation (default 20; range 2..100000;
+   /// <param name="optInTimePeriod">Periods for the MA and standard deviation (default 20; range 2..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInNbDevUp">Standard-deviation multiplier for the upper band (default 2;
    /// <see cref="Core.RealDefault"/> selects the default).</param>
@@ -807,7 +792,7 @@ public partial class Core
    /// <param name="startIdx">First bar of the requested range (inclusive).</param>
    /// <param name="endIdx">Last bar of the requested range (inclusive).</param>
    /// <param name="inReal">Input data series.</param>
-   /// <param name="optInTimePeriod">Periods for the MA and standard deviation (default 20; range 2..100000;
+   /// <param name="optInTimePeriod">Periods for the MA and standard deviation (default 20; range 2..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInNbDevUp">Standard-deviation multiplier for the upper band (default 2;
    /// <see cref="Core.RealDefault"/> selects the default).</param>
@@ -1094,15 +1079,14 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
-      int i = 0;
-      int lookbackTotal = 0;
-      int firstIdx = 0;
-      int today = 0;
-      int outIdx = 0;
+      int i;
+      int lookbackTotal;
+      int firstIdx;
+      int today;
+      int outIdx;
       int maBegIdx = 0;
       int maNbElement = 0;
-      int offset = 0;
+      int offset;
       double middle = 0;
       double deviation = 0;
       double tempReal = 0;
@@ -1118,7 +1102,7 @@ public partial class Core
       }
       if( optInTimePeriod == int.MinValue ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInNbDevUp == RealDefault ) {
@@ -1147,9 +1131,6 @@ public partial class Core
       Span<double> sc_outReal = outStride == 1 ? outReal : new double[historyLen];
       int lagNb0 = 0;
       lookbackTotal = PercentbLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
-      if( lookbackTotal < 0 ) {
-         return RetCode.BadParam ;
-      }
       firstIdx = startIdx;
       if( firstIdx < lookbackTotal ) {
          firstIdx = lookbackTotal;
@@ -1171,29 +1152,27 @@ public partial class Core
       /* Sub-stream 0: ma over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       MaStream sub0 = MaOpenAndFillInternal(inReal, startIdx, optInTimePeriod, optInMAType, out maBegIdx, out maNbElement, tempMA);
-      retCode = RetCode.Success;
       /* Sub-stream 1: var over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       VarStream sub1 = VarOpenAndFillInternal(inReal, maBegIdx, optInTimePeriod, 1.0, out outBegIdx, out outNBElement, sc_outReal);
-      retCode = RetCode.Success;
       offset = maNbElement - outNBElement;
       if( optInNbDevUp == optInNbDevDn ) {
-         if( (int)outNBElement < 1 ) {
+         if( outNBElement < 1 ) {
             return RetCode.InsufficientHistory;
          }
-         if( lagNb0 - (int)outNBElement != 0 ) {
+         if( lagNb0 - outNBElement != 0 ) {
             return RetCode.InternalError;
          }
       } else {
-         if( (int)outNBElement < 1 ) {
+         if( outNBElement < 1 ) {
             return RetCode.InsufficientHistory;
          }
-         if( lagNb0 - (int)outNBElement != 0 ) {
+         if( lagNb0 - outNBElement != 0 ) {
             return RetCode.InternalError;
          }
       }
       if( optInNbDevUp == optInNbDevDn ) {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             middle = tempMA[i + offset];
             double _ld0 = sc_outReal[i];
             tempReal = Math.Sqrt(_ld0) * optInNbDevUp;
@@ -1206,7 +1185,7 @@ public partial class Core
             }
          }
       } else {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             middle = tempMA[i + offset];
             double _ld1 = sc_outReal[i];
             deviation = Math.Sqrt(_ld1);

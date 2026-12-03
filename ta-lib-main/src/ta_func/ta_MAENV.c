@@ -60,7 +60,7 @@ TA_LIB_API int TA_MAENV_Lookback( int optInTimePeriod, double optInPercentUp, do
 {
    if( (int)optInTimePeriod == TA_INTEGER_DEFAULT )
       optInTimePeriod = 20;
-   else if( (int)optInTimePeriod < 1 || (int)optInTimePeriod > 100000 )
+   else if( (int)optInTimePeriod < 1 || (int)optInTimePeriod > 10000 )
       return -1;
    if( optInPercentUp == TA_REAL_DEFAULT )
       optInPercentUp = 10;
@@ -112,7 +112,7 @@ TA_LIB_API TA_RetCode TA_MAENV( int    startIdx,
 
    if( (int)optInTimePeriod == TA_INTEGER_DEFAULT )
       optInTimePeriod = 20;
-   else if( (int)optInTimePeriod < 1 || (int)optInTimePeriod > 100000 )
+   else if( (int)optInTimePeriod < 1 || (int)optInTimePeriod > 10000 )
       return TA_BAD_PARAM;
    if( optInPercentUp == TA_REAL_DEFAULT )
       optInPercentUp = 10;
@@ -153,7 +153,7 @@ TA_LIB_API TA_RetCode TA_MAENV( int    startIdx,
    }
    upFactor = 1.0 + optInPercentUp / 100.0;
    dnFactor = 1.0 - optInPercentDn / 100.0;
-   for( i = 0; i < (int)*outNBElement; i += 1 )
+   for( i = 0; i < *outNBElement; i += 1 )
    {
       middle = outRealMiddleBand[i];
       outRealUpperBand[i] = middle * upFactor;
@@ -188,7 +188,7 @@ TA_RetCode TA_S_MAENV( int    startIdx,
 
    if( (int)optInTimePeriod == TA_INTEGER_DEFAULT )
       optInTimePeriod = 20;
-   else if( (int)optInTimePeriod < 1 || (int)optInTimePeriod > 100000 )
+   else if( (int)optInTimePeriod < 1 || (int)optInTimePeriod > 10000 )
       return TA_BAD_PARAM;
    if( optInPercentUp == TA_REAL_DEFAULT )
       optInPercentUp = 10;
@@ -229,7 +229,7 @@ TA_RetCode TA_S_MAENV( int    startIdx,
    }
    upFactor = 1.0 + optInPercentUp / 100.0;
    dnFactor = 1.0 - optInPercentDn / 100.0;
-   for( i = 0; i < (int)*outNBElement; i += 1 )
+   for( i = 0; i < *outNBElement; i += 1 )
    {
       middle = outRealMiddleBand[i];
       outRealUpperBand[i] = middle * upFactor;
@@ -354,7 +354,7 @@ static TA_OPEN_INLINE TA_RetCode TA_MAENV_OpenBody( struct TA_MAENV_Stream **str
       }
       upFactor = 1.0 + optInPercentUp / 100.0;
       dnFactor = 1.0 - optInPercentDn / 100.0;
-      for( i = 0; i < (int)dummyNBElement; i += 1 )
+      for( i = 0; i < dummyNBElement; i += 1 )
       {
          middle = sc_outRealMiddleBand[i];
          sc_outRealUpperBand[i] = middle * upFactor;
@@ -419,7 +419,7 @@ static TA_RetCode TA_MAENV_OpenImpl( struct TA_MAENV_Stream **stream, const doub
    if( !inReal || !outRealUpperBand || !outRealMiddleBand || !outRealLowerBand ) return TA_BAD_PARAM;
    if( (int)optInTimePeriod == TA_INTEGER_DEFAULT )
       optInTimePeriod = 20;
-   else if( (int)optInTimePeriod < 1 || (int)optInTimePeriod > 100000 )
+   else if( (int)optInTimePeriod < 1 || (int)optInTimePeriod > 10000 )
       return TA_BAD_PARAM;
    if( optInPercentUp == TA_REAL_DEFAULT )
       optInPercentUp = 10;

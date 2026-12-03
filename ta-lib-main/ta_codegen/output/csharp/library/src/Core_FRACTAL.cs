@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -138,16 +136,16 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      double pivotHigh = 0;
-      double pivotLow = 0;
-      double otherHigh = 0;
-      double otherLow = 0;
-      double tempHigh = 0;
-      double tempLow = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int i;
+      double pivotHigh;
+      double pivotLow;
+      double otherHigh;
+      double otherLow;
+      double tempHigh;
+      double tempLow;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -234,16 +232,16 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      double pivotHigh = 0;
-      double pivotLow = 0;
-      double otherHigh = 0;
-      double otherLow = 0;
-      double tempHigh = 0;
-      double tempLow = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int i;
+      double pivotHigh;
+      double pivotLow;
+      double otherHigh;
+      double otherLow;
+      double tempHigh;
+      double tempLow;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -678,30 +676,30 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("FRACTAL", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
          FractalStream sp = this;
-         int i = 0;
-         double pivotHigh = 0.0;
-         double pivotLow = 0.0;
-         double otherHigh = 0.0;
-         double otherLow = 0.0;
-         double tempHigh = 0.0;
-         double tempLow = 0.0;
-         int cur_outSwingHigh = 0;
-         int cur_outSwingLow = 0;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         int pkSlot1 = -1;
-         double pkVal1 = 0.0;
+         int i;
+         double pivotHigh;
+         double pivotLow;
+         double otherHigh;
+         double otherLow;
+         double tempHigh;
+         double tempLow;
+         int cur_outSwingHigh;
+         int cur_outSwingLow;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
+         int pkIdx0;
          pkSlot0 = sp.winPos_i;
          pkVal0 = inHigh;
-         pkSlot1 = sp.winPos_i;
          pkVal1 = inLow;
          pivotHigh = 0.0;
          pivotLow = 0.0;
          otherHigh = 0.0;
          otherLow = 0.0;
          for( i = sp.optInLeftBars + sp.optInRightBars; i >= 0; i -= 1 ) {
-            tempHigh = (((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) != pkSlot0) ? sp.win_i_inHigh[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal0;
-            tempLow = (((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) != pkSlot1) ? sp.win_i_inLow[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal1;
+            pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+            tempHigh = (pkIdx0 != pkSlot0) ? sp.win_i_inHigh[pkIdx0] : pkVal0;
+            tempLow = (pkIdx0 != pkSlot0) ? sp.win_i_inLow[pkIdx0] : pkVal1;
             if( i == sp.optInRightBars ) {
                pivotHigh = tempHigh;
                pivotLow = tempLow;
@@ -748,13 +746,13 @@ public partial class Core
 
    private void FractalStepImpl( FractalStream sp, double inHigh, double inLow )
    {
-      int i = 0;
-      double pivotHigh = 0.0;
-      double pivotLow = 0.0;
-      double otherHigh = 0.0;
-      double otherLow = 0.0;
-      double tempHigh = 0.0;
-      double tempLow = 0.0;
+      int i;
+      double pivotHigh;
+      double pivotLow;
+      double otherHigh;
+      double otherLow;
+      double tempHigh;
+      double tempLow;
       sp.win_i_inHigh[sp.winPos_i] = inHigh;
       sp.win_i_inLow[sp.winPos_i] = inLow;
       pivotHigh = 0.0;
@@ -798,9 +796,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
       int i = 0;
       double pivotHigh = 0;
       double pivotLow = 0;

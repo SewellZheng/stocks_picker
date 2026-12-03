@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) doscLookback(optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 14
@@ -95,7 +99,6 @@ func (c *Core) doscImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 	var local_dsBuffer [32]float64
 	var dsBuffer_Idx int32
 	var maxIdx_dsBuffer int32
-	maxIdx_dsBuffer = 31
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -491,7 +494,6 @@ type DOSCStream struct {
 	sumSignal         float64
 	dsBuffer_Idx      int32
 	maxIdx_dsBuffer   int32
-	cbSize_dsBuffer   int32
 	cb_dsBuffer       []float64
 	cur_outReal       float64
 	outRangeBegIdx    int
@@ -578,7 +580,6 @@ func (sp *DOSCStream) Peek(inReal float64) (float64, error) {
 	sumSignal := sp.sumSignal
 	tempValue1 = inReal
 	tempValue2 = tempValue1 - prevValue
-	prevValue = tempValue1
 	prevLoss = float64(prevLoss * float64(sp.optInTimePeriod-1))
 	prevGain = float64(prevGain * float64(sp.optInTimePeriod-1))
 	gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
@@ -645,7 +646,6 @@ func (c *Core) doscOpenImpl(sp *DOSCStream, inReal []float64, startIdx, optInTim
 	var dsBuffer []float64
 	var dsBuffer_Idx int32
 	var maxIdx_dsBuffer int32
-	maxIdx_dsBuffer = 31
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -898,7 +898,6 @@ func (c *Core) doscOpenImpl(sp *DOSCStream, inReal []float64, startIdx, optInTim
 	sp.sumSignal = sumSignal
 	sp.dsBuffer_Idx = dsBuffer_Idx
 	sp.maxIdx_dsBuffer = maxIdx_dsBuffer
-	sp.cbSize_dsBuffer = capCb_dsBuffer
 	sp.cb_dsBuffer = dsBuffer
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success

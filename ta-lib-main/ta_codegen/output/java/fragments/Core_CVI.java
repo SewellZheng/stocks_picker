@@ -79,18 +79,18 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double prevEMA = 0;
-      double laggedEMA = 0;
-      double tempReal = 0;
-      double optInK_1 = 0;
-      double emaBeta = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
+      double prevEMA;
+      double laggedEMA;
+      double tempReal;
+      double optInK_1;
+      double emaBeta;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackTotal;
       double[] emaRing;
       int emaRing_Idx = 0;
-      int maxIdx_emaRing = (32)-1;
+      int maxIdx_emaRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -199,18 +199,18 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double prevEMA = 0;
-      double laggedEMA = 0;
-      double tempReal = 0;
-      double optInK_1 = 0;
-      double emaBeta = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
+      double prevEMA;
+      double laggedEMA;
+      double tempReal;
+      double optInK_1;
+      double emaBeta;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackTotal;
       double[] emaRing;
       int emaRing_Idx = 0;
-      int maxIdx_emaRing = (32)-1;
+      int maxIdx_emaRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -480,7 +480,6 @@
       private double emaBeta;
       private int emaRing_Idx;
       private int maxIdx_emaRing;
-      private int cbSize_emaRing;
       private double[] cb_emaRing;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -531,7 +530,6 @@
          this.emaBeta = other.emaBeta;
          this.emaRing_Idx = other.emaRing_Idx;
          this.maxIdx_emaRing = other.maxIdx_emaRing;
-         this.cbSize_emaRing = other.cbSize_emaRing;
          this.cb_emaRing = other.cb_emaRing.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -578,18 +576,14 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("CVI peek", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
          CviStream sp = this;
-         double laggedEMA = 0.0;
-         double tempReal = 0.0;
-         double cur_outReal = 0.0;
+         double laggedEMA;
+         double tempReal;
+         double cur_outReal;
          int emaRing_Idx = sp.emaRing_Idx;
          double prevEMA = sp.prevEMA;
          tempReal = inHigh - inLow;
          prevEMA = Math.fma(sp.emaBeta, prevEMA, sp.optInK_1 * tempReal);
          laggedEMA = sp.cb_emaRing[emaRing_Idx];
-         emaRing_Idx = emaRing_Idx + 1;
-         if( emaRing_Idx > sp.maxIdx_emaRing ) {
-            emaRing_Idx = 0;
-         }
          if( laggedEMA != 0.0 ) {
             cur_outReal = 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
          } else {
@@ -626,8 +620,8 @@
    }
    private void cviStepImpl( CviStream sp, double inHigh, double inLow )
    {
-      double laggedEMA = 0.0;
-      double tempReal = 0.0;
+      double laggedEMA;
+      double tempReal;
       tempReal = inHigh - inLow;
       sp.prevEMA = Math.fma(sp.emaBeta, sp.prevEMA, sp.optInK_1 * tempReal);
       laggedEMA = sp.cb_emaRing[sp.emaRing_Idx];
@@ -644,18 +638,18 @@
    }
    private RetCode cviOpenImpl( CviStream sp, double inHigh[], double inLow[], int startIdx, int optInTimePeriod, int optInROCPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double prevEMA = 0;
+      double prevEMA;
       double laggedEMA = 0;
       double tempReal = 0;
-      double optInK_1 = 0;
-      double emaBeta = 0;
+      double optInK_1;
+      double emaBeta;
       int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
       double[] emaRing;
       int emaRing_Idx = 0;
-      int maxIdx_emaRing = (32)-1;
+      int maxIdx_emaRing = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -771,7 +765,6 @@
       sp.emaBeta = emaBeta;
       sp.emaRing_Idx = emaRing_Idx;
       sp.maxIdx_emaRing = maxIdx_emaRing;
-      sp.cbSize_emaRing = capCb_emaRing;
       sp.cb_emaRing = emaRing;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
@@ -847,7 +840,7 @@
       int guardOutLen = openFillCount("CVI openAndFill", inHigh.length, cviLookback(optInTimePeriod, optInROCPeriod));
       requireHistoryLength("CVI openAndFill", "inLow", inLow.length, inHigh.length);
       requireLength("CVI openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow ) {
+      if( outReal == inHigh || outReal == inLow ) {
          throw streamFailure("CVI openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

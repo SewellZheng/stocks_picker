@@ -35,6 +35,10 @@
 
 package talib
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) betaLookback(optInTimePeriod int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 5
@@ -615,7 +619,7 @@ func (sp *BETAStream) Peek(inReal0, inReal1 float64) (float64, error) {
 	barsSinceReseed := sp.barsSinceReseed
 	var cur_outReal float64
 	i := sp.i
-	j := sp.j
+	var j int32
 	last_price_x := sp.last_price_x
 	last_price_y := sp.last_price_y
 	shift_x := sp.shift_x
@@ -623,14 +627,12 @@ func (sp *BETAStream) Peek(inReal0, inReal1 float64) (float64, error) {
 	trailingIdx := sp.trailingIdx
 	trailing_last_price_x := sp.trailing_last_price_x
 	trailing_last_price_y := sp.trailing_last_price_y
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
-	pkSlot1 := int32(-1)
 	var pkVal1 float64
 	var pkIdx0 int32
 	pkSlot0 = i & sp.xMask
 	pkVal0 = inReal0
-	pkSlot1 = i & sp.xMask
 	pkVal1 = inReal1
 	var _T0 float64
 	if i&sp.xMask != pkSlot0 {
@@ -644,11 +646,10 @@ func (sp *BETAStream) Peek(inReal0, inReal1 float64) (float64, error) {
 	} else {
 		x = -shift_x
 	}
-	last_price_x = tmp_real
 	pkIdx0 = i & sp.xMask
 	i++
 	var _T1 float64
-	if pkIdx0 != pkSlot1 {
+	if pkIdx0 != pkSlot0 {
 		_T1 = sp.x_inReal1[pkIdx0]
 	} else {
 		_T1 = pkVal1
@@ -659,7 +660,6 @@ func (sp *BETAStream) Peek(inReal0, inReal1 float64) (float64, error) {
 	} else {
 		y = -shift_y
 	}
-	last_price_y = tmp_real
 	S_xx += float64(x * x)
 	S_yy += float64(y * y)
 	S_xy += float64(x * y)
@@ -669,7 +669,6 @@ func (sp *BETAStream) Peek(inReal0, inReal1 float64) (float64, error) {
 	denom = denom_scale - float64(S_x*S_x)
 	barsSinceReseed -= 1
 	if denom < float64(1e-6*denom_scale) || sp.leaving_xx > float64(1000.0*S_xx) || sp.leaving_yy > float64(1000.0*S_yy) || barsSinceReseed <= 0 {
-		barsSinceReseed = 32 * sp.optInTimePeriod
 		windowStart = trailingIdx
 		prev_x = trailing_last_price_x
 		prev_y = trailing_last_price_y
@@ -697,7 +696,7 @@ func (sp *BETAStream) Peek(inReal0, inReal1 float64) (float64, error) {
 			prev_x = _T3
 			if prev_y != 0.0 {
 				var _T4 float64
-				if j&xMask != pkSlot1 {
+				if j&xMask != pkSlot0 {
 					_T4 = x_inReal1[j&xMask]
 				} else {
 					_T4 = pkVal1
@@ -705,7 +704,7 @@ func (sp *BETAStream) Peek(inReal0, inReal1 float64) (float64, error) {
 				shift_y += (_T4 - prev_y) / prev_y
 			}
 			var _T5 float64
-			if j&xMask != pkSlot1 {
+			if j&xMask != pkSlot0 {
 				_T5 = x_inReal1[j&xMask]
 			} else {
 				_T5 = pkVal1
@@ -745,7 +744,7 @@ func (sp *BETAStream) Peek(inReal0, inReal1 float64) (float64, error) {
 			prev_x = _T7
 			if prev_y != 0.0 {
 				var _T8 float64
-				if j&xMask != pkSlot1 {
+				if j&xMask != pkSlot0 {
 					_T8 = x_inReal1[j&xMask]
 				} else {
 					_T8 = pkVal1
@@ -755,7 +754,7 @@ func (sp *BETAStream) Peek(inReal0, inReal1 float64) (float64, error) {
 				y = -shift_y
 			}
 			var _T9 float64
-			if j&xMask != pkSlot1 {
+			if j&xMask != pkSlot0 {
 				_T9 = x_inReal1[j&xMask]
 			} else {
 				_T9 = pkVal1
@@ -773,33 +772,7 @@ func (sp *BETAStream) Peek(inReal0, inReal1 float64) (float64, error) {
 			denom = 0.0
 		}
 	}
-	var _T10 float64
-	if trailingIdx&sp.xMask != pkSlot0 {
-		_T10 = sp.x_inReal0[trailingIdx&sp.xMask]
-	} else {
-		_T10 = pkVal0
-	}
-	tmp_real = _T10
-	if trailing_last_price_x != 0.0 {
-		x = (tmp_real-trailing_last_price_x)/trailing_last_price_x - shift_x
-	} else {
-		x = -shift_x
-	}
-	trailing_last_price_x = tmp_real
-	var _T11 float64
-	if trailingIdx&sp.xMask != pkSlot1 {
-		_T11 = sp.x_inReal1[trailingIdx&sp.xMask]
-	} else {
-		_T11 = pkVal1
-	}
-	tmp_real = _T11
 	trailingIdx += 1
-	if trailing_last_price_y != 0.0 {
-		y = (tmp_real-trailing_last_price_y)/trailing_last_price_y - shift_y
-	} else {
-		y = -shift_y
-	}
-	trailing_last_price_y = tmp_real
 	if denom > float64(1e-14*denom_scale) {
 		cur_outReal = (float64(sp.n*S_xy) - float64(S_x*S_y)) / denom
 	} else {

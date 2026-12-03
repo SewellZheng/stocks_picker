@@ -73,29 +73,29 @@
    {
       double[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       double[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       double[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       double[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
-      double lowest = 0;
-      double highest = 0;
-      double tmp = 0;
-      double tempReal = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int blockStart = 0;
-      int nAvail = 0;
-      int m = 0;
-      int blockNext = 0;
+      int maxIdx_preLowest;
+      double lowest;
+      double highest;
+      double tmp;
+      double tempReal;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int m;
+      int blockNext;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -302,29 +302,29 @@
    {
       long[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       long[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       long[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       long[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
-      long lowest = 0;
-      long highest = 0;
-      long tmp = 0;
-      double tempReal = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int blockStart = 0;
-      int nAvail = 0;
-      int m = 0;
-      int blockNext = 0;
+      int maxIdx_preLowest;
+      long lowest;
+      long highest;
+      long tmp;
+      double tempReal;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int m;
+      int blockNext;
       nbInitialElementNeeded = optInTimePeriod - 1;
       if( startIdx < nbInitialElementNeeded ) {
          startIdx = nbInitialElementNeeded;
@@ -446,29 +446,29 @@
    {
       double[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       double[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       double[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       double[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
-      double lowest = 0;
-      double highest = 0;
-      double tmp = 0;
-      double tempReal = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int blockStart = 0;
-      int nAvail = 0;
-      int m = 0;
-      int blockNext = 0;
+      int maxIdx_preLowest;
+      double lowest;
+      double highest;
+      double tmp;
+      double tempReal;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int m;
+      int blockNext;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -617,29 +617,29 @@
    {
       long[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       long[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       long[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       long[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
-      long lowest = 0;
-      long highest = 0;
-      long tmp = 0;
-      double tempReal = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int blockStart = 0;
-      int nAvail = 0;
-      int m = 0;
-      int blockNext = 0;
+      int maxIdx_preLowest;
+      long lowest;
+      long highest;
+      long tmp;
+      double tempReal;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int m;
+      int blockNext;
       nbInitialElementNeeded = optInTimePeriod - 1;
       if( startIdx < nbInitialElementNeeded ) {
          startIdx = nbInitialElementNeeded;
@@ -1011,41 +1011,36 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("WILLR peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          WillrStream sp = this;
-         double tmp = 0.0;
-         double tempReal = 0.0;
-         double cur_outReal = 0.0;
+         double tmp;
+         double tempReal;
+         double cur_outReal;
          double highest = sp.highest;
          int highestIdx = sp.highestIdx;
-         int i = sp.i;
+         int i;
          double lowest = sp.lowest;
          int lowestIdx = sp.lowestIdx;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         int pkSlot1 = -1;
-         double pkVal1 = 0.0;
-         int pkSlot2 = -1;
-         double pkVal2 = 0.0;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
+         double pkVal2;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inHigh;
-         pkSlot1 = sp.today & sp.xMask;
          pkVal1 = inLow;
-         pkSlot2 = sp.today & sp.xMask;
          pkVal2 = inClose;
          /* Set the lowest low */
-         tmp = ((sp.today & sp.xMask) != pkSlot1) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
+         tmp = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
          if( lowestIdx < sp.trailingIdx ) {
             lowestIdx = sp.trailingIdx;
-            lowest = ((lowestIdx & sp.xMask) != pkSlot1) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
+            lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
             i = lowestIdx;
             while( ++i <= sp.today ) {
-               tmp = ((i & sp.xMask) != pkSlot1) ? sp.x_inLow[i & sp.xMask] : pkVal1;
+               tmp = ((i & sp.xMask) != pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
                if( tmp < lowest ) {
                   lowestIdx = i;
                   lowest = tmp;
                }
             }
          } else if( tmp <= lowest ) {
-            lowestIdx = sp.today;
             lowest = tmp;
          }
          /* Set the highest high */
@@ -1062,12 +1057,11 @@
                }
             }
          } else if( tmp >= highest ) {
-            highestIdx = sp.today;
             highest = tmp;
          }
          /* Same rule, band and clamp as the block scan above. */
          if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
-            tempReal = (highest - (((sp.today & sp.xMask) != pkSlot2) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2)) / (highest - lowest) * -100.0;
+            tempReal = (highest - (((sp.today & sp.xMask) != pkSlot0) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2)) / (highest - lowest) * -100.0;
             if( tempReal > 0.0 ) {
                tempReal = 0.0;
             } else if( tempReal < -100.0 ) {
@@ -1108,8 +1102,8 @@
    }
    private void willrStepImpl( WillrStream sp, double inHigh, double inLow, double inClose )
    {
-      double tmp = 0.0;
-      double tempReal = 0.0;
+      double tmp;
+      double tempReal;
       sp.x_inHigh[sp.today & sp.xMask] = inHigh;
       sp.x_inLow[sp.today & sp.xMask] = inLow;
       sp.x_inClose[sp.today & sp.xMask] = inClose;
@@ -1164,16 +1158,16 @@
    }
    private RetCode willrOpenImpl( WillrStream sp, double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double lowest = 0;
-      double highest = 0;
+      double lowest;
+      double highest;
       double tmp = 0;
       double tempReal = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int today = 0;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int lowestIdx;
+      int highestIdx;
+      int today;
       int i = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
@@ -1400,7 +1394,7 @@
       requireHistoryLength("WILLR openAndFill", "inLow", inLow.length, inHigh.length);
       requireHistoryLength("WILLR openAndFill", "inClose", inClose.length, inHigh.length);
       requireLength("WILLR openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+      if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
          throw streamFailure("WILLR openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

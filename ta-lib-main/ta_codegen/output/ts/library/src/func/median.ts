@@ -107,7 +107,7 @@ export function medianImpl(
   let mid = 0;
   let ring!: Float64Array;
   let ring_Idx = 0;
-  let maxIdx_ring = (30) - 1;
+  let maxIdx_ring = 0;
   let sorted!: Float64Array;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
@@ -535,11 +535,7 @@ export class MedianStream {
   /** @internal */
   maxIdx_sorted: number = 0;
   /** @internal */
-  cbSize_ring: number = 0;
-  /** @internal */
   cb_ring: Float64Array = new Float64Array(1);
-  /** @internal */
-  cbSize_sorted: number = 0;
   /** @internal */
   cb_sorted: Float64Array = new Float64Array(1);
   /** @internal */
@@ -694,9 +690,7 @@ export class MedianStream {
     c.maxIdx_ring = this.maxIdx_ring;
     c.sorted_Idx = this.sorted_Idx;
     c.maxIdx_sorted = this.maxIdx_sorted;
-    c.cbSize_ring = this.cbSize_ring;
     c.cb_ring = this.cb_ring.slice();
-    c.cbSize_sorted = this.cbSize_sorted;
     c.cb_sorted = this.cb_sorted.slice();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -837,10 +831,10 @@ function medianOpenImpl(
   let mid = 0;
   let ring!: Float64Array;
   let ring_Idx = 0;
-  let maxIdx_ring = (30) - 1;
+  let maxIdx_ring = 0;
   let sorted!: Float64Array;
   let sorted_Idx = 0;
-  let maxIdx_sorted = (30) - 1;
+  let maxIdx_sorted = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -1045,9 +1039,7 @@ function medianOpenImpl(
   sp.maxIdx_ring = maxIdx_ring;
   sp.sorted_Idx = sorted_Idx;
   sp.maxIdx_sorted = maxIdx_sorted;
-  sp.cbSize_ring = capCb_ring;
   sp.cb_ring = ring;
-  sp.cbSize_sorted = capCb_sorted;
   sp.cb_sorted = sorted;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;

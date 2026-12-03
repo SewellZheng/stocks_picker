@@ -65,7 +65,6 @@ func (c *Core) medianImpl(startIdx, endIdx int32, inReal []float64, optInTimePer
 	var local_ring [30]float64
 	var ring_Idx int32
 	var maxIdx_ring int32
-	maxIdx_ring = 29
 	var sorted []float64
 	var local_sorted [30]float64
 	if startIdx < 0 || startIdx > IndexMax {
@@ -355,9 +354,7 @@ type MEDIANStream struct {
 	maxIdx_ring     int32
 	sorted_Idx      int32
 	maxIdx_sorted   int32
-	cbSize_ring     int32
 	cb_ring         []float64
-	cbSize_sorted   int32
 	cb_sorted       []float64
 	cur_outReal     float64
 	outRangeBegIdx  int
@@ -588,11 +585,9 @@ func (c *Core) medianOpenImpl(sp *MEDIANStream, inReal []float64, startIdx, optI
 	var ring []float64
 	var ring_Idx int32
 	var maxIdx_ring int32
-	maxIdx_ring = 29
 	var sorted []float64
 	var sorted_Idx int32
 	var maxIdx_sorted int32
-	maxIdx_sorted = 29
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -770,9 +765,7 @@ func (c *Core) medianOpenImpl(sp *MEDIANStream, inReal []float64, startIdx, optI
 	sp.maxIdx_ring = maxIdx_ring
 	sp.sorted_Idx = sorted_Idx
 	sp.maxIdx_sorted = maxIdx_sorted
-	sp.cbSize_ring = capCb_ring
 	sp.cb_ring = ring
-	sp.cbSize_sorted = capCb_sorted
 	sp.cb_sorted = sorted
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success

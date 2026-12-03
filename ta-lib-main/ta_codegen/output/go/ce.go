@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) ceLookback(optInTimePeriod int32, optInMultiplier float64) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 22
@@ -56,7 +60,6 @@ func (c *Core) ceImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64, 
 	var local_hhBuf [30]float64
 	var hhBuf_Idx int32
 	var maxIdx_hhBuf int32
-	maxIdx_hhBuf = 29
 	var llBuf []float64
 	var local_llBuf [30]float64
 	var i int32
@@ -415,9 +418,7 @@ type CEStream struct {
 	llBuf_Idx        int32
 	maxIdx_llBuf     int32
 	lag1_inClose     float64
-	cbSize_hhBuf     int32
 	cb_hhBuf         []float64
-	cbSize_llBuf     int32
 	cb_llBuf         []float64
 	cur_outRealLong  float64
 	cur_outRealShort float64
@@ -571,17 +572,11 @@ func (sp *CEStream) Peek(inHigh, inLow, inClose float64) (float64, float64, erro
 		highest = tempHT
 		lowest = tempLT
 	}
-	hhPre = highest
-	llPre = lowest
 	if hhBuf_Idx < sp.lastP {
 		tempReal = sp.cb_hhBuf[hhBuf_Idx+1]
 		highest = selF(tempReal > highest, tempReal, highest)
 		tempReal = sp.cb_llBuf[hhBuf_Idx+1]
 		lowest = selF(tempReal < lowest, tempReal, lowest)
-	}
-	hhBuf_Idx = hhBuf_Idx + 1
-	if hhBuf_Idx > sp.maxIdx_hhBuf {
-		hhBuf_Idx = 0
 	}
 	band = float64(sp.optInMultiplier * prevATR)
 	cur_outRealLong = highest - band
@@ -608,11 +603,9 @@ func (c *Core) ceOpenImpl(sp *CEStream, inHigh, inLow, inClose []float64, startI
 	var hhBuf []float64
 	var hhBuf_Idx int32
 	var maxIdx_hhBuf int32
-	maxIdx_hhBuf = 29
 	var llBuf []float64
 	var llBuf_Idx int32
 	var maxIdx_llBuf int32
-	maxIdx_llBuf = 29
 	var i int32
 	var ip int32
 	var today int32
@@ -834,9 +827,7 @@ func (c *Core) ceOpenImpl(sp *CEStream, inHigh, inLow, inClose []float64, startI
 	sp.llBuf_Idx = llBuf_Idx
 	sp.maxIdx_llBuf = maxIdx_llBuf
 	sp.lag1_inClose = inClose[historyLen-1]
-	sp.cbSize_hhBuf = capCb_hhBuf
 	sp.cb_hhBuf = hhBuf
-	sp.cbSize_llBuf = capCb_llBuf
 	sp.cb_llBuf = llBuf
 	sp.cur_outRealLong = outRealLong[(*outNBElement-1)*outStride]
 	sp.cur_outRealShort = outRealShort[(*outNBElement-1)*outStride]

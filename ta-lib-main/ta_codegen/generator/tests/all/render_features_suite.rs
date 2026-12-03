@@ -2450,10 +2450,6 @@ fn rust_backend_emits_candle_settings_from_core() {
         rust_out.contains("self.candle_settings.body_long.factor"),
         "Rust output should unpack body_long.factor"
     );
-    assert!(
-        rust_out.contains("#[allow(non_snake_case)]"),
-        "Rust output should have non_snake_case allow attribute"
-    );
 }
 
 #[test]
@@ -2773,10 +2769,182 @@ TA_RetCode sma( int startIdx, int endIdx,
     for cond in ["if run >= ", "if total > "] {
         let rust_if = out.rust.find(cond).unwrap_or_else(|| panic!("Rust renders `{cond}` as an if:\n{}", out.rust));
         assert!(
-            out.rust[rust_if..].lines().nth(1).is_some_and(|l| l.trim() == "cold_arm();"),
-            "Rust must open the rare arm of `{cond}` with cold_arm():\n{}",
+            out.rust[rust_if..].lines().nth(1).is_some_and(|l| l.trim() == "unlikely_arm();"),
+            "Rust must open the rare arm of `{cond}` with unlikely_arm():\n{}",
             out.rust
         );
+    }
+}
+
+/// A float re-assigned under a test on itself at function scope opens its arm
+/// with guard_arm!(); a clamp there (literals compared by value), a compound
+/// update, or the same guard in a loop, does not. Either
+/// way round changes no value.
+#[test]
+fn function_scope_float_guard_stays_a_branch() {
+    let src = r#"
+int sma_lookback( int optInTimePeriod )
+{
+   return optInTimePeriod - 1;
+}
+
+TA_RetCode sma( int startIdx, int endIdx,
+   const double inReal[],
+   int optInTimePeriod,
+   int *outBegIdx, int *outNBElement,
+   double outReal[] )
+{
+   double k, beta, top, total;
+   int i;
+   beta = ((double)(optInTimePeriod - 1)) / ((double)(optInTimePeriod + 1));
+   k = 1.0 - beta;
+   if( beta < 0.5 ) beta = 1.0 - k;
+   top = inReal[startIdx];
+   if( top > 1.0 ) top = 1.0;
+   if( top < 0 ) top = 0.0;
+   if( k < 0.25 ) k += beta;
+   total = top;
+   for( i = startIdx; i <= endIdx; i++ )
+   {
+      total = beta * total + k * inReal[i];
+      if( total < 0.25 ) total = 1.0 - k;
+      outReal[i - startIdx] = total;
+   }
+   *outBegIdx = startIdx;
+   *outNBElement = endIdx - startIdx + 1;
+   return TA_SUCCESS;
+}
+"#;
+    let (func, enums) = load_indicator_with_source("sma", src);
+    let rust = generate_all(&func, &enums).rust;
+    let at = |cond: &str| rust.find(cond).unwrap_or_else(|| panic!("Rust renders `{cond}`:\n{rust}"));
+    for (cond, guard) in [
+        ("if beta < 0.5 {", true),
+        ("if top > 1.0 {", false),
+        ("if top < 0", false),
+        ("if k < 0.25 {", false),
+        ("if total < 0.25 {", false),
+    ] {
+        let opens = rust[at(cond)..].lines().nth(1).map(str::trim);
+        assert_eq!(opens == Some("guard_arm!();"), guard, "`{cond}` guard_arm!() expected {guard}:\n{rust}");
+        assert_ne!(opens, Some("unlikely_arm();"), "`{cond}` is no TA_UNLIKELY arm:\n{rust}");
+    }
+}
+
+/// A coefficient assigned once, unconditionally, from an add, subtract or doubling, then
+/// multiplied into a value on a later loop's recurrence, passes through memory:
+/// `TA_RELOAD` in C, `reload!` in Rust. Never inside a loop or a stream step,
+/// and not for an integer, a compile-time constant (`cb` from `ck = 0.25`), a
+/// negation, a product off the chain, or a variable with a second writer
+/// outside loops, its declaration included (the EMA family's period-2 fixup).
+/// Either way round changes no value.
+#[test]
+fn recurrence_coefficient_from_an_add_is_reloaded() {
+    let src = r#"
+int sma_lookback( int optInTimePeriod )
+{
+   return optInTimePeriod - 1;
+}
+
+TA_RetCode sma( int startIdx, int endIdx,
+   const double inReal[],
+   int optInTimePeriod,
+   int *outBegIdx, int *outNBElement,
+   double outReal[] )
+{
+   double om, a1, a2, ng, kk, nk, cc, kin, lit, ck, cb, t, y, y1, y2, e1;
+   double dz = 1.0 / (double)(optInTimePeriod + 2);
+   double bq = 0.0;
+   int i, n, m;
+   om = 1.0 / (double)(optInTimePeriod + 1);
+   a1 = 2.0 * om;
+   a2 = -om;
+   ng = -(om * om);
+   kk = 1.0 - om;
+   nk = om;
+   if( optInTimePeriod > 3 )
+      nk = om - 0.25;
+   if( optInTimePeriod > 4 )
+      dz = om - 0.125;
+   cc = om + 1.0;
+   ck = 0.25;
+   if( optInTimePeriod > 5 )
+      bq = om - 0.375;
+   cb = 1.0 - ck;
+   kin = om + 0.5;
+   n = optInTimePeriod - 1;
+   lit = 1.0 - 0.5;
+   m = 1;
+   y1 = inReal[startIdx];
+   y2 = y1;
+   e1 = y1;
+   for( i = startIdx; i <= endIdx; i++ )
+   {
+      t = cc * inReal[i];
+      y = a1 * y1 + (a2 * y2 + nk * y2 + ng * y1 + dz * y2 + cb * y1 + bq * y1 + kin * inReal[i]);
+      y2 = y1;
+      y1 = y;
+      e1 = om * inReal[i] + kk * e1 * lit;
+      m = m * n;
+      outReal[i - startIdx] = y + e1 + t + (double)m;
+   }
+   for( i = startIdx; i <= endIdx; i++ )
+   {
+      kk = 1.0 - om;
+      outReal[i - startIdx] = kk * outReal[i - startIdx];
+   }
+   *outBegIdx = startIdx;
+   *outNBElement = endIdx - startIdx + 1;
+   return TA_SUCCESS;
+}
+"#;
+    let (func, enums) = load_indicator_with_source("sma", src);
+    let out = generate_all(&func, &enums);
+    for (lang, text, wrap) in [("C", &out.c, "TA_RELOAD("), ("Rust", &out.rust, "reload!(")] {
+        let assigns = |name: &str| -> Vec<&str> {
+            text.lines().map(str::trim).filter(|l| l.strip_prefix(name).is_some_and(|r| r.starts_with(" = "))).collect()
+        };
+        let wrapped = |name: &str| assigns(name).iter().any(|l| l[name.len() + 3..].starts_with(wrap));
+        for name in ["a1", "kk"] {
+            assert!(wrapped(name), "{lang}: `{name}` must be reloaded:\n{text}");
+        }
+        for name in ["a2", "ng", "nk", "dz", "bq", "cb", "cc", "kin", "n", "lit", "om", "y1"] {
+            assert!(!wrapped(name), "{lang}: `{name}` must stay plain:\n{text}");
+        }
+        assert!(
+            assigns("kk").iter().any(|l| !l.contains(wrap)),
+            "{lang}: the in-loop `kk` must stay plain:\n{text}"
+        );
+    }
+}
+
+/// A stream's Open transcribes the batch body, so its coefficient is reloaded too;
+/// the per-bar step has no loop to hoist it out of and never is.
+#[test]
+fn stream_step_has_no_reloaded_coefficient() {
+    let (func, enums) = load_indicator("swak_hp");
+    let out = generate_all(&func, &enums);
+    let c_fn = |sig: &str| {
+        let at = out.c.find(sig).unwrap_or_else(|| panic!("C renders `{sig}`:\n{}", out.c));
+        let body = &out.c[at..];
+        body[..body.find("\n}\n").expect("function closes")].to_string()
+    };
+    assert!(c_fn("TA_SWAK_HP_OpenImpl(").contains("a1 = TA_RELOAD(1.0 - a1p);"), "C Open:\n{}", out.c);
+    for sig in ["TA_SWAK_HP_StepImpl(", "TA_RetCode TA_SWAK_HP_Update(", "TA_RetCode TA_SWAK_HP_Peek("] {
+        assert!(!c_fn(sig).contains("TA_RELOAD("), "C `{sig}` must stay plain:\n{}", out.c);
+    }
+    let rust_fn = |sig: &str| {
+        let at = out.rust.find(sig).unwrap_or_else(|| panic!("Rust renders `{sig}`:\n{}", out.rust));
+        let body = &out.rust[at..];
+        body[..body.find("\n    }\n").expect("method closes")].to_string()
+    };
+    assert!(
+        rust_fn("fn swak_hp_open_impl_scalar(").contains("a1 = reload!(1.0 - a1p);"),
+        "Rust Open:\n{}",
+        out.rust
+    );
+    for sig in ["fn swak_hp_step_impl(", "pub fn update(", "pub fn peek("] {
+        assert!(!rust_fn(sig).contains("reload!("), "Rust `{sig}` must stay plain:\n{}", out.rust);
     }
 }
 

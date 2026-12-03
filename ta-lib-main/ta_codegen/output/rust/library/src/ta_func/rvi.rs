@@ -58,12 +58,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::rvi`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -331,6 +325,8 @@ impl Core {
         prevDn = dnTotal / (optInTimePeriod as f64);
         // Skip the unstable period. Same step, smoothed but not stored.
         i = lookbackTotal - ((optInStdDevPeriod - 1 + (optInTimePeriod - 1)) as usize);
+        carry!(let prevUp_c = prevUp);
+        carry!(let prevDn_c = prevDn);
         while i != 0 {
             tempReal = inReal[today] - shift;
             periodTotal1 += tempReal;
@@ -394,8 +390,8 @@ impl Core {
             } else if delta < 0.0 {
                 dnValue = sigma;
             }
-            prevUp = fmadd!(wBeta, prevUp, wAlpha * upValue);
-            prevDn = fmadd!(wBeta, prevDn, wAlpha * dnValue);
+            prevUp = fmadd!(wBeta, prevUp @ prevUp_c, wAlpha * upValue);
+            prevDn = fmadd!(wBeta, prevDn @ prevDn_c, wAlpha * dnValue);
             today += 1;
             i -= 1;
         }
@@ -406,6 +402,8 @@ impl Core {
         total = prevUp + prevDn;
         outReal[0] = if total == 0.0 { 50.0 } else { 100.0 * (prevUp / total) };
         outIdx = 1;
+        carry!(let prevUp_c = prevUp);
+        carry!(let prevDn_c = prevDn);
         while today <= endIdx {
             tempReal = inReal[today] - shift;
             periodTotal1 += tempReal;
@@ -469,8 +467,8 @@ impl Core {
             } else if delta < 0.0 {
                 dnValue = sigma;
             }
-            prevUp = fmadd!(wBeta, prevUp, wAlpha * upValue);
-            prevDn = fmadd!(wBeta, prevDn, wAlpha * dnValue);
+            prevUp = fmadd!(wBeta, prevUp @ prevUp_c, wAlpha * upValue);
+            prevDn = fmadd!(wBeta, prevDn @ prevDn_c, wAlpha * dnValue);
             total = prevUp + prevDn;
             outReal[outIdx] = if total == 0.0 { 50.0 } else { 100.0 * (prevUp / total) };
             outIdx += 1;
@@ -618,7 +616,6 @@ pub struct RviStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct RviStreamState {
     optInStdDevPeriod: i32,
     shift: f64,
@@ -642,11 +639,6 @@ struct RviStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn rvi_step_impl(sp: &mut RviStreamState, inReal: f64, outReal: &mut f64) {
         let mut tempReal: f64 = 0.0_f64;
@@ -927,6 +919,8 @@ impl Core {
         prevDn = dnTotal / (optInTimePeriod as f64);
         // Skip the unstable period. Same step, smoothed but not stored.
         i = lookbackTotal - ((optInStdDevPeriod - 1 + (optInTimePeriod - 1)) as usize);
+        carry!(let prevUp_c = prevUp);
+        carry!(let prevDn_c = prevDn);
         while i != 0 {
             tempReal = inReal[today] - shift;
             periodTotal1 += tempReal;
@@ -992,8 +986,8 @@ impl Core {
             } else if delta < 0.0 {
                 dnValue = sigma;
             }
-            prevUp = fmadd!(wBeta, prevUp, wAlpha * upValue);
-            prevDn = fmadd!(wBeta, prevDn, wAlpha * dnValue);
+            prevUp = fmadd!(wBeta, prevUp @ prevUp_c, wAlpha * upValue);
+            prevDn = fmadd!(wBeta, prevDn @ prevDn_c, wAlpha * dnValue);
             today += 1;
             i -= 1;
         }
@@ -1004,6 +998,8 @@ impl Core {
         total = prevUp + prevDn;
         outReal[0] = if total == 0.0 { 50.0 } else { 100.0 * (prevUp / total) };
         outIdx = 1;
+        carry!(let prevUp_c = prevUp);
+        carry!(let prevDn_c = prevDn);
         while today <= endIdx {
             tempReal = inReal[today] - shift;
             periodTotal1 += tempReal;
@@ -1069,8 +1065,8 @@ impl Core {
             } else if delta < 0.0 {
                 dnValue = sigma;
             }
-            prevUp = fmadd!(wBeta, prevUp, wAlpha * upValue);
-            prevDn = fmadd!(wBeta, prevDn, wAlpha * dnValue);
+            prevUp = fmadd!(wBeta, prevUp @ prevUp_c, wAlpha * upValue);
+            prevDn = fmadd!(wBeta, prevDn @ prevDn_c, wAlpha * dnValue);
             total = prevUp + prevDn;
             outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = if total == 0.0 { 50.0 } else { 100.0 * (prevUp / total) };
             today += 1;
@@ -1221,11 +1217,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl RviStream {
     /// Commit one closed bar.
     ///

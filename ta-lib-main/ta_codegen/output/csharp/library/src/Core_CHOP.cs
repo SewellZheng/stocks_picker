@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -111,19 +109,19 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      double highest = 0;
-      double lowest = 0;
-      double sumTR = 0;
-      double logPeriod = 0;
-      double tempHT = 0;
-      double tempLT = 0;
-      double prevClose = 0;
-      double trueHigh = 0;
-      double trueLow = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int i;
+      double highest;
+      double lowest;
+      double sumTR;
+      double logPeriod;
+      double tempHT;
+      double tempLT;
+      double prevClose;
+      double trueHigh;
+      double trueLow;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -204,19 +202,19 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      double highest = 0;
-      double lowest = 0;
-      double sumTR = 0;
-      double logPeriod = 0;
-      double tempHT = 0;
-      double tempLT = 0;
-      double prevClose = 0;
-      double trueHigh = 0;
-      double trueLow = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int i;
+      double highest;
+      double lowest;
+      double sumTR;
+      double logPeriod;
+      double tempHT;
+      double tempLT;
+      double prevClose;
+      double trueHigh;
+      double trueLow;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -595,27 +593,25 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CHOP", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
          ChopStream sp = this;
-         int i = 0;
-         double highest = 0.0;
-         double lowest = 0.0;
-         double sumTR = 0.0;
-         double tempHT = 0.0;
-         double tempLT = 0.0;
-         double prevClose = 0.0;
-         double trueHigh = 0.0;
-         double trueLow = 0.0;
-         double cur_outReal = 0.0;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         int pkSlot1 = -1;
-         double pkVal1 = 0.0;
-         int pkSlot2 = -1;
-         double pkVal2 = 0.0;
+         int i;
+         double highest;
+         double lowest;
+         double sumTR;
+         double tempHT;
+         double tempLT;
+         double prevClose;
+         double trueHigh;
+         double trueLow;
+         double cur_outReal;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
+         double pkVal2;
+         int pkIdx0;
+         int pkIdx1;
          pkSlot0 = sp.winPos_i;
          pkVal0 = inHigh;
-         pkSlot1 = sp.winPos_i;
          pkVal1 = inLow;
-         pkSlot2 = sp.winPos_i;
          pkVal2 = inClose;
          /* Re-summed oldest to newest every bar, never a running total: a
           * running total leaves a residue on a window of zero true ranges, which
@@ -627,8 +623,9 @@ public partial class Core
          prevClose = 0.0;
          for( i = sp.optInTimePeriod; i >= 0; i -= 1 ) {
             if( i < sp.optInTimePeriod ) {
-               tempHT = (((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) != pkSlot0) ? sp.win_i_inHigh[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal0;
-               tempLT = (((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) != pkSlot1) ? sp.win_i_inLow[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal1;
+               pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+               tempHT = (pkIdx0 != pkSlot0) ? sp.win_i_inHigh[pkIdx0] : pkVal0;
+               tempLT = (pkIdx0 != pkSlot0) ? sp.win_i_inLow[pkIdx0] : pkVal1;
                trueHigh = tempHT;
                trueHigh = MaxGt(prevClose, trueHigh);
                trueLow = tempLT;
@@ -637,7 +634,8 @@ public partial class Core
                highest = MaxGt(tempHT, highest);
                lowest = MinLt(tempLT, lowest);
             }
-            prevClose = (((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) != pkSlot2) ? sp.win_i_inClose[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal2;
+            pkIdx1 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+            prevClose = (pkIdx1 != pkSlot0) ? sp.win_i_inClose[pkIdx1] : pkVal2;
          }
          /* Exact tests, never an epsilon band (issue #253). Keep the "<=" form:
           * a NaN box, or a NaN sum over a non-empty box, must reach the log
@@ -672,15 +670,15 @@ public partial class Core
 
    private void ChopStepImpl( ChopStream sp, double inHigh, double inLow, double inClose )
    {
-      int i = 0;
-      double highest = 0.0;
-      double lowest = 0.0;
-      double sumTR = 0.0;
-      double tempHT = 0.0;
-      double tempLT = 0.0;
-      double prevClose = 0.0;
-      double trueHigh = 0.0;
-      double trueLow = 0.0;
+      int i;
+      double highest;
+      double lowest;
+      double sumTR;
+      double tempHT;
+      double tempLT;
+      double prevClose;
+      double trueHigh;
+      double trueLow;
       sp.win_i_inHigh[sp.winPos_i] = inHigh;
       sp.win_i_inLow[sp.winPos_i] = inLow;
       sp.win_i_inClose[sp.winPos_i] = inClose;
@@ -727,14 +725,14 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
       int i = 0;
       double highest = 0;
       double lowest = 0;
       double sumTR = 0;
-      double logPeriod = 0;
+      double logPeriod;
       double tempHT = 0;
       double tempLT = 0;
       double prevClose = 0;

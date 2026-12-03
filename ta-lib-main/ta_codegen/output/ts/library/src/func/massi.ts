@@ -124,7 +124,7 @@ export function massiImpl(
   let n2 = 0;
   let ratioRing!: Float64Array;
   let ratioRing_Idx = 0;
-  let maxIdx_ratioRing = (32) - 1;
+  let maxIdx_ratioRing = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -673,8 +673,6 @@ export class MassiStream {
   /** @internal */
   maxIdx_ratioRing: number = 0;
   /** @internal */
-  cbSize_ratioRing: number = 0;
-  /** @internal */
   cb_ratioRing: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
@@ -759,10 +757,7 @@ export class MassiStream {
     let cur_outReal = 0;
     let ema1 = sp.ema1;
     let ema2 = sp.ema2;
-    let ratioRing_Idx = sp.ratioRing_Idx;
     let total = sp.total;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
     hl = inHigh - inLow;
     ema1 = fma(sp.emaBeta, ema1, sp.optInK_1 * hl);
     ema2 = fma(sp.emaBeta, ema2, sp.optInK_1 * ema1);
@@ -771,15 +766,8 @@ export class MassiStream {
     } else {
       ratio = ema1 / ema2;
     }
-    pkSlot0 = ratioRing_Idx;
-    pkVal0 = ratio;
     total = total + ratio;
-    ratioRing_Idx = ratioRing_Idx + 1;
-    if (ratioRing_Idx > sp.maxIdx_ratioRing) {
-      ratioRing_Idx = 0;
-    }
     tempReal = total;
-    total = total - ((ratioRing_Idx !== pkSlot0) ? sp.cb_ratioRing[ratioRing_Idx] : pkVal0);
     cur_outReal = tempReal;
     return cur_outReal;
   }
@@ -806,7 +794,6 @@ export class MassiStream {
     c.total = this.total;
     c.ratioRing_Idx = this.ratioRing_Idx;
     c.maxIdx_ratioRing = this.maxIdx_ratioRing;
-    c.cbSize_ratioRing = this.cbSize_ratioRing;
     c.cb_ratioRing = this.cb_ratioRing.slice();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -870,7 +857,7 @@ function massiOpenImpl(
   let n2 = 0;
   let ratioRing!: Float64Array;
   let ratioRing_Idx = 0;
-  let maxIdx_ratioRing = (32) - 1;
+  let maxIdx_ratioRing = 0;
   const historyLen = inHigh.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -1160,7 +1147,6 @@ function massiOpenImpl(
   sp.total = total;
   sp.ratioRing_Idx = ratioRing_Idx;
   sp.maxIdx_ratioRing = maxIdx_ratioRing;
-  sp.cbSize_ratioRing = capCb_ratioRing;
   sp.cb_ratioRing = ratioRing;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;

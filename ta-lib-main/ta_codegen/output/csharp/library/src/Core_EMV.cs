@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -122,19 +120,19 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double periodTotal = 0;
-      double prevMid = 0;
-      double mid = 0;
-      double range = 0;
-      double boxRatio = 0;
-      double raw = 0;
-      double tempReal = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
+      double periodTotal;
+      double prevMid;
+      double mid;
+      double range;
+      double boxRatio;
+      double raw;
+      double tempReal;
+      int lookbackTotal;
+      int outIdx;
+      int i;
       double[] rawBuffer;
       int rawBuffer_Idx = 0;
-      int maxIdx_rawBuffer = (50)-1;
+      int maxIdx_rawBuffer;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -239,19 +237,19 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double periodTotal = 0;
-      double prevMid = 0;
-      double mid = 0;
-      double range = 0;
-      double boxRatio = 0;
-      double raw = 0;
-      double tempReal = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
+      double periodTotal;
+      double prevMid;
+      double mid;
+      double range;
+      double boxRatio;
+      double raw;
+      double tempReal;
+      int lookbackTotal;
+      int outIdx;
+      int i;
       double[] rawBuffer;
       int rawBuffer_Idx = 0;
-      int maxIdx_rawBuffer = (50)-1;
+      int maxIdx_rawBuffer;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -562,7 +560,6 @@ public partial class Core
       internal double prevMid;
       internal int rawBuffer_Idx;
       internal int maxIdx_rawBuffer;
-      internal int cbSize_rawBuffer;
       internal double[] cb_rawBuffer = [];
       internal double cur_outReal;
       internal int outRangeBegIdx;
@@ -612,7 +609,6 @@ public partial class Core
          this.prevMid = other.prevMid;
          this.rawBuffer_Idx = other.rawBuffer_Idx;
          this.maxIdx_rawBuffer = other.maxIdx_rawBuffer;
-         this.cbSize_rawBuffer = other.cbSize_rawBuffer;
          this.cb_rawBuffer = new double[other.cb_rawBuffer.Length];
          Array.Copy( other.cb_rawBuffer, this.cb_rawBuffer, other.cb_rawBuffer.Length );
          this.cur_outReal = other.cur_outReal;
@@ -668,17 +664,17 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("EMV", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inVolume));
          EmvStream sp = this;
-         double mid = 0.0;
-         double range = 0.0;
-         double boxRatio = 0.0;
-         double raw = 0.0;
-         double tempReal = 0.0;
-         double cur_outReal = 0.0;
+         double mid;
+         double range;
+         double boxRatio;
+         double raw;
+         double tempReal;
+         double cur_outReal;
          double periodTotal = sp.periodTotal;
          double prevMid = sp.prevMid;
          int rawBuffer_Idx = sp.rawBuffer_Idx;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         int pkSlot0;
+         double pkVal0;
          mid = (inHigh + inLow) / 2.0;
          range = inHigh - inLow;
          raw = 0.0;
@@ -688,7 +684,6 @@ public partial class Core
                raw = (mid - prevMid) / boxRatio;
             }
          }
-         prevMid = mid;
          pkSlot0 = rawBuffer_Idx;
          pkVal0 = raw;
          periodTotal += raw;
@@ -721,11 +716,11 @@ public partial class Core
 
    private void EmvStepImpl( EmvStream sp, double inHigh, double inLow, double inVolume )
    {
-      double mid = 0.0;
-      double range = 0.0;
-      double boxRatio = 0.0;
-      double raw = 0.0;
-      double tempReal = 0.0;
+      double mid;
+      double range;
+      double boxRatio;
+      double raw;
+      double tempReal;
       mid = (inHigh + inLow) / 2.0;
       range = inHigh - inLow;
       raw = 0.0;
@@ -751,19 +746,19 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double periodTotal = 0;
-      double prevMid = 0;
+      double periodTotal;
+      double prevMid;
       double mid = 0;
       double range = 0;
       double boxRatio = 0;
       double raw = 0;
       double tempReal = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
+      int lookbackTotal;
+      int outIdx;
+      int i;
       double[] rawBuffer = [];
       int rawBuffer_Idx = 0;
-      int maxIdx_rawBuffer = (50)-1;
+      int maxIdx_rawBuffer = 0;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -868,7 +863,6 @@ public partial class Core
       sp.prevMid = prevMid;
       sp.rawBuffer_Idx = rawBuffer_Idx;
       sp.maxIdx_rawBuffer = maxIdx_rawBuffer;
-      sp.cbSize_rawBuffer = capCb_rawBuffer;
       sp.cb_rawBuffer = rawBuffer;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
       return RetCode.Success;

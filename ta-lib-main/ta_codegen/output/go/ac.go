@@ -71,7 +71,6 @@ func (c *Core) acImpl(startIdx, endIdx int32, inHigh, inLow []float64, optInFast
 	var local_oscBuffer [32]float64
 	var oscBuffer_Idx int32
 	var maxIdx_oscBuffer int32
-	maxIdx_oscBuffer = 31
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -334,7 +333,6 @@ type ACStream struct {
 	ringPos_trailingSlowIdx      int32
 	ringCap_trailingSlowIdx      int32
 	ring_trailingSlowIdx_derived []float64
-	cbSize_oscBuffer             int32
 	cb_oscBuffer                 []float64
 	cur_outReal                  float64
 	outRangeBegIdx               int
@@ -425,7 +423,7 @@ func (sp *ACStream) Peek(inHigh, inLow float64) (float64, error) {
 	sumFast := sp.sumFast
 	sumSignal := sp.sumSignal
 	sumSlow := sp.sumSlow
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	medianPrice = (inHigh + inLow) / 2.0
 	sumFast += medianPrice
@@ -483,7 +481,6 @@ func (c *Core) acOpenImpl(sp *ACStream, inHigh, inLow []float64, startIdx, optIn
 	var oscBuffer []float64
 	var oscBuffer_Idx int32
 	var maxIdx_oscBuffer int32
-	maxIdx_oscBuffer = 31
 	if len(inHigh) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -619,7 +616,6 @@ func (c *Core) acOpenImpl(sp *ACStream, inHigh, inLow []float64, startIdx, optIn
 	sp.ringPos_trailingSlowIdx = 0
 	sp.ringCap_trailingSlowIdx = cap_trailingSlowIdx
 	sp.ring_trailingSlowIdx_derived = capRing_trailingSlowIdx_derived
-	sp.cbSize_oscBuffer = capCb_oscBuffer
 	sp.cb_oscBuffer = oscBuffer
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success

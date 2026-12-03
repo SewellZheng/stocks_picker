@@ -163,7 +163,7 @@ export function ultoscImpl(
   let term_closeMinusTrueLow!: Float64Array;
   let term_trueRange!: Float64Array;
   let term_Idx = 0;
-  let maxIdx_term = (32) - 1;
+  let maxIdx_term = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -751,8 +751,6 @@ export class UltoscStream {
   /** @internal */
   lag1_inClose: number = 0;
   /** @internal */
-  cbSize_term: number = 0;
-  /** @internal */
   cb_term_closeMinusTrueLow: Float64Array = new Float64Array(1);
   /** @internal */
   cb_term_trueRange: Float64Array = new Float64Array(1);
@@ -859,7 +857,6 @@ export class UltoscStream {
     let trailingPos3 = sp.trailingPos3;
     let pkSlot0 = -1;
     let pkVal0 = 0;
-    let pkSlot1 = -1;
     let pkVal1 = 0;
     /* Add on today's terms */
     tempLT = inLow;
@@ -878,7 +875,6 @@ export class UltoscStream {
     }
     pkSlot0 = term_Idx;
     pkVal0 = closeMinusTrueLow;
-    pkSlot1 = term_Idx;
     pkVal1 = trueRange;
     live = (!(trueRange + Math.abs(closeMinusTrueLow) <= 0.0) ? 1 : 0);
     nullRun = (nullRun + 1) & (live - 1);
@@ -891,13 +887,6 @@ export class UltoscStream {
      * take this path on most bars.
      */
     if (nullRun >= sp.optInTimePeriod3) {
-      nullRun = sp.optInTimePeriod3;
-      a1Total = 0.0;
-      b1Total = 0.0;
-      a2Total = 0.0;
-      b2Total = 0.0;
-      a3Total = 0.0;
-      b3Total = 0.0;
       output = 0.0;
     } else {
       a1Total += closeMinusTrueLow;
@@ -929,25 +918,15 @@ export class UltoscStream {
         output += a3Total / b3Total;
       }
       a1Total -= (trailingPos1 !== pkSlot0) ? sp.cb_term_closeMinusTrueLow[trailingPos1] : pkVal0;
-      b1Total -= (trailingPos1 !== pkSlot1) ? sp.cb_term_trueRange[trailingPos1] : pkVal1;
+      b1Total -= (trailingPos1 !== pkSlot0) ? sp.cb_term_trueRange[trailingPos1] : pkVal1;
       a2Total -= (trailingPos2 !== pkSlot0) ? sp.cb_term_closeMinusTrueLow[trailingPos2] : pkVal0;
-      b2Total -= (trailingPos2 !== pkSlot1) ? sp.cb_term_trueRange[trailingPos2] : pkVal1;
+      b2Total -= (trailingPos2 !== pkSlot0) ? sp.cb_term_trueRange[trailingPos2] : pkVal1;
       a3Total -= (trailingPos3 !== pkSlot0) ? sp.cb_term_closeMinusTrueLow[trailingPos3] : pkVal0;
-      b3Total -= (trailingPos3 !== pkSlot1) ? sp.cb_term_trueRange[trailingPos3] : pkVal1;
+      b3Total -= (trailingPos3 !== pkSlot0) ? sp.cb_term_trueRange[trailingPos3] : pkVal1;
     }
     trailingPos1 += 1;
-    if (trailingPos1 >= sp.optInTimePeriod3) {
-      trailingPos1 = 0;
-    }
     trailingPos2 += 1;
-    if (trailingPos2 >= sp.optInTimePeriod3) {
-      trailingPos2 = 0;
-    }
-    term_Idx = trailingPos3;
     trailingPos3 += 1;
-    if (trailingPos3 >= sp.optInTimePeriod3) {
-      trailingPos3 = 0;
-    }
     /* Store only after this bar's last input read: the output array may be
      * one of the input arrays.
      */
@@ -985,7 +964,6 @@ export class UltoscStream {
     c.term_Idx = this.term_Idx;
     c.maxIdx_term = this.maxIdx_term;
     c.lag1_inClose = this.lag1_inClose;
-    c.cbSize_term = this.cbSize_term;
     c.cb_term_closeMinusTrueLow = this.cb_term_closeMinusTrueLow.slice();
     c.cb_term_trueRange = this.cb_term_trueRange.slice();
     c.cur_outReal = this.cur_outReal;
@@ -1197,7 +1175,7 @@ function ultoscOpenImpl(
   let term_closeMinusTrueLow!: Float64Array;
   let term_trueRange!: Float64Array;
   let term_Idx = 0;
-  let maxIdx_term = (32) - 1;
+  let maxIdx_term = 0;
   const historyLen = inHigh.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -1528,7 +1506,6 @@ function ultoscOpenImpl(
   sp.term_Idx = term_Idx;
   sp.maxIdx_term = maxIdx_term;
   sp.lag1_inClose = inClose[historyLen - 1];
-  sp.cbSize_term = capCb_term;
   sp.cb_term_closeMinusTrueLow = term_closeMinusTrueLow;
   sp.cb_term_trueRange = term_trueRange;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];

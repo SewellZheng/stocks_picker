@@ -710,7 +710,7 @@ export class CorrelStream {
     let windowStart = 0;
     let barsSinceReseed = sp.barsSinceReseed;
     let cur_outReal = 0;
-    let j = sp.j;
+    let j = 0;
     let peakX2 = sp.peakX2;
     let peakY2 = sp.peakY2;
     let shiftX = sp.shiftX;
@@ -722,17 +722,15 @@ export class CorrelStream {
     let sumY2 = sp.sumY2;
     let pkSlot0 = -1;
     let pkVal0 = 0;
-    let pkSlot1 = -1;
     let pkVal1 = 0;
     pkSlot0 = sp.today & sp.xMask;
     pkVal0 = inReal0;
-    pkSlot1 = sp.today & sp.xMask;
     pkVal1 = inReal1;
     /* Add the incoming value, measured against the shift. */
     x = (((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inReal0[sp.today & sp.xMask] : pkVal0) - shiftX;
     sumX += x;
     sumX2 += x * x;
-    y = (((sp.today & sp.xMask) !== pkSlot1) ? sp.x_inReal1[sp.today & sp.xMask] : pkVal1) - shiftY;
+    y = (((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inReal1[sp.today & sp.xMask] : pkVal1) - shiftY;
     sumXY += x * y;
     sumY += y;
     sumY2 += y * y;
@@ -763,7 +761,6 @@ export class CorrelStream {
      */
     barsSinceReseed -= 1;
     if (ssX < 1e-6 * peakX2 || ssY < 1e-6 * peakY2 || barsSinceReseed <= 0) {
-      barsSinceReseed = ((32 * sp.optInTimePeriod) | 0);
       windowStart = sp.today - sp.lookbackTotal;
       /* Both means in one pass over the window: the rebuild below is the
        * only O(period) work on this function's hot path, so it is walked
@@ -773,7 +770,7 @@ export class CorrelStream {
       shiftY = 0.0;
       for (j = windowStart; j <= sp.today; j += 1) {
         tempReal += ((j & sp.xMask) !== pkSlot0) ? sp.x_inReal0[j & sp.xMask] : pkVal0;
-        shiftY += ((j & sp.xMask) !== pkSlot1) ? sp.x_inReal1[j & sp.xMask] : pkVal1;
+        shiftY += ((j & sp.xMask) !== pkSlot0) ? sp.x_inReal1[j & sp.xMask] : pkVal1;
       }
       shiftX = tempReal * sp.invPeriod;
       shiftY = shiftY * sp.invPeriod;
@@ -786,7 +783,7 @@ export class CorrelStream {
         x = (((j & sp.xMask) !== pkSlot0) ? sp.x_inReal0[j & sp.xMask] : pkVal0) - shiftX;
         sumX += x;
         sumX2 += x * x;
-        y = (((j & sp.xMask) !== pkSlot1) ? sp.x_inReal1[j & sp.xMask] : pkVal1) - shiftY;
+        y = (((j & sp.xMask) !== pkSlot0) ? sp.x_inReal1[j & sp.xMask] : pkVal1) - shiftY;
         sumXY += x * y;
         sumY += y;
         sumY2 += y * y;
@@ -805,7 +802,7 @@ export class CorrelStream {
           shiftX = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inReal0[sp.today & sp.xMask] : pkVal0;
         }
         if (ssY < 1e-6 * sumY2) {
-          shiftY = ((sp.today & sp.xMask) !== pkSlot1) ? sp.x_inReal1[sp.today & sp.xMask] : pkVal1;
+          shiftY = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inReal1[sp.today & sp.xMask] : pkVal1;
         }
         sumY2 = 0.0;
         sumX2 = sumY2;
@@ -816,7 +813,7 @@ export class CorrelStream {
           x = (((j & sp.xMask) !== pkSlot0) ? sp.x_inReal0[j & sp.xMask] : pkVal0) - shiftX;
           sumX += x;
           sumX2 += x * x;
-          y = (((j & sp.xMask) !== pkSlot1) ? sp.x_inReal1[j & sp.xMask] : pkVal1) - shiftY;
+          y = (((j & sp.xMask) !== pkSlot0) ? sp.x_inReal1[j & sp.xMask] : pkVal1) - shiftY;
           sumXY += x * y;
           sumY += y;
           sumY2 += y * y;
@@ -825,8 +822,6 @@ export class CorrelStream {
         ssY = sumY2 - sumY * sumY * sp.invPeriod;
         spXY = sumXY - sumX * sumY * sp.invPeriod;
       }
-      peakX2 = sumX2;
-      peakY2 = sumY2;
       /* A sum of squares is non-negative by definition, but this one is
        * extracted as a difference, so its SIGN is not guaranteed on a window
        * sitting inside a flat stretch. Enforce the invariant HERE and not at

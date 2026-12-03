@@ -158,7 +158,7 @@ export function doscImpl(
   let n2 = 0;
   let dsBuffer!: Float64Array;
   let dsBuffer_Idx = 0;
-  let maxIdx_dsBuffer = (32) - 1;
+  let maxIdx_dsBuffer = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -818,8 +818,6 @@ export class DoscStream {
   /** @internal */
   maxIdx_dsBuffer: number = 0;
   /** @internal */
-  cbSize_dsBuffer: number = 0;
-  /** @internal */
   cb_dsBuffer: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
@@ -908,7 +906,6 @@ export class DoscStream {
     let sumSignal = sp.sumSignal;
     tempValue1 = inReal;
     tempValue2 = tempValue1 - prevValue;
-    prevValue = tempValue1;
     prevLoss *= (sp.optInTimePeriod - 1);
     prevGain *= (sp.optInTimePeriod - 1);
     gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
@@ -959,7 +956,6 @@ export class DoscStream {
     c.sumSignal = this.sumSignal;
     c.dsBuffer_Idx = this.dsBuffer_Idx;
     c.maxIdx_dsBuffer = this.maxIdx_dsBuffer;
-    c.cbSize_dsBuffer = this.cbSize_dsBuffer;
     c.cb_dsBuffer = this.cb_dsBuffer.slice();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -1046,7 +1042,7 @@ function doscOpenImpl(
   let n2 = 0;
   let dsBuffer!: Float64Array;
   let dsBuffer_Idx = 0;
-  let maxIdx_dsBuffer = (32) - 1;
+  let maxIdx_dsBuffer = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -1430,7 +1426,6 @@ function doscOpenImpl(
   sp.sumSignal = sumSignal;
   sp.dsBuffer_Idx = dsBuffer_Idx;
   sp.maxIdx_dsBuffer = maxIdx_dsBuffer;
-  sp.cbSize_dsBuffer = capCb_dsBuffer;
   sp.cb_dsBuffer = dsBuffer;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;

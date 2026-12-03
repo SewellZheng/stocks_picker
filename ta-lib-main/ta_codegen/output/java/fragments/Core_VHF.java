@@ -65,15 +65,15 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      double highest = 0;
-      double lowest = 0;
-      double sumChange = 0;
-      double prev = 0;
-      double tempReal = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int i;
+      double highest;
+      double lowest;
+      double sumChange;
+      double prev;
+      double tempReal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -145,15 +145,15 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      double highest = 0;
-      double lowest = 0;
-      double sumChange = 0;
-      double prev = 0;
-      double tempReal = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int i;
+      double highest;
+      double lowest;
+      double sumChange;
+      double prev;
+      double tempReal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -458,15 +458,16 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("VHF peek", "inReal");
          VhfStream sp = this;
-         int i = 0;
-         double highest = 0.0;
-         double lowest = 0.0;
-         double sumChange = 0.0;
-         double prev = 0.0;
-         double tempReal = 0.0;
-         double cur_outReal = 0.0;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         int i;
+         double highest;
+         double lowest;
+         double sumChange;
+         double prev;
+         double tempReal;
+         double cur_outReal;
+         int pkSlot0;
+         double pkVal0;
+         int pkIdx0;
          pkSlot0 = sp.winPos_i;
          pkVal0 = inReal;
          /* The two windows are NOT co-terminal: the extrema span the
@@ -479,7 +480,8 @@
          prev = highest;
          sumChange = 0.0;
          for( i = sp.optInTimePeriod; i >= 0; i -= 1 ) {
-            tempReal = (((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) != pkSlot0) ? sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal0;
+            pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+            tempReal = (pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
             if( i < sp.optInTimePeriod ) {
                sumChange += Math.abs(tempReal - prev);
                if( tempReal > highest ) {
@@ -532,12 +534,12 @@
    }
    private void vhfStepImpl( VhfStream sp, double inReal )
    {
-      int i = 0;
-      double highest = 0.0;
-      double lowest = 0.0;
-      double sumChange = 0.0;
-      double prev = 0.0;
-      double tempReal = 0.0;
+      int i;
+      double highest;
+      double lowest;
+      double sumChange;
+      double prev;
+      double tempReal;
       sp.win_i_inReal[sp.winPos_i] = inReal;
       /* The two windows are NOT co-terminal: the extrema span the
        * optInTimePeriod newest closes, while the optInTimePeriod changes reach
@@ -578,9 +580,9 @@
    }
    private RetCode vhfOpenImpl( VhfStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
       int i = 0;
       double highest = 0;
       double lowest = 0;
@@ -733,7 +735,7 @@
       requireHistory("VHF openAndFill", inReal.length);
       int guardOutLen = openFillCount("VHF openAndFill", inReal.length, vhfLookback(optInTimePeriod));
       requireLength("VHF openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("VHF openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

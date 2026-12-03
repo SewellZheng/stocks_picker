@@ -161,27 +161,27 @@
                        int outSqueeze[] )
    {
       RetCode retCode;
-      int lookbackTotal = 0;
-      int stageLookback = 0;
-      int stageIdx = 0;
-      int stageLen = 0;
-      int i = 0;
-      int n = 0;
+      int lookbackTotal;
+      int stageLookback;
+      int stageIdx;
+      int stageLen;
+      int i;
+      int n;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
       MInteger kcmNb = new MInteger();
       MInteger sdNb = new MInteger();
-      int kcmShift = 0;
+      int kcmShift;
       double[] tempDev;
       double[] tempWork;
       double[] tempKCM;
       double[] tempMid;
       double[] tempSD;
-      double dev = 0;
-      double up = 0;
-      double lo = 0;
-      double centre = 0;
-      double band = 0;
+      double dev;
+      double up;
+      double lo;
+      double centre;
+      double band;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -366,27 +366,27 @@
                        int outSqueeze[] )
    {
       RetCode retCode;
-      int lookbackTotal = 0;
-      int stageLookback = 0;
-      int stageIdx = 0;
-      int stageLen = 0;
-      int i = 0;
-      int n = 0;
+      int lookbackTotal;
+      int stageLookback;
+      int stageIdx;
+      int stageLen;
+      int i;
+      int n;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
       MInteger kcmNb = new MInteger();
       MInteger sdNb = new MInteger();
-      int kcmShift = 0;
+      int kcmShift;
       double[] tempDev;
       double[] tempWork;
       double[] tempKCM;
       double[] tempMid;
       double[] tempSD;
-      double dev = 0;
-      double up = 0;
-      double lo = 0;
-      double centre = 0;
-      double band = 0;
+      double dev;
+      double up;
+      double lo;
+      double centre;
+      double band;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -1000,17 +1000,17 @@
    private RetCode sqzmomOpenImpl( SqzmomStream sp, double inHigh[], double inLow[], double inClose[], int startIdx, int optInBBPeriod, double optInNbDev, int optInKCPeriod, double optInFactorWide, double optInFactorNormal, double optInFactorNarrow, MInteger outBegIdx, MInteger outNBElement, double outMomentum[], int outSqueeze[], int outStride )
    {
       RetCode retCode;
-      int lookbackTotal = 0;
-      int stageLookback = 0;
-      int stageIdx = 0;
-      int stageLen = 0;
-      int i = 0;
-      int n = 0;
+      int lookbackTotal;
+      int stageLookback;
+      int stageIdx;
+      int stageLen;
+      int i;
+      int n;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
       MInteger kcmNb = new MInteger();
       MInteger sdNb = new MInteger();
-      int kcmShift = 0;
+      int kcmShift;
       double[] tempDev;
       double[] tempWork;
       double[] tempKCM;
@@ -1312,6 +1312,9 @@
       requireHistory("SQZMOM open", inHigh.length);
       requireArgument("SQZMOM open", "inLow", inLow);
       requireArgument("SQZMOM open", "inClose", inClose);
+      if( sqzmomLookback(optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow) < 0 ) {
+         throw streamFailure("SQZMOM open", RetCode.BAD_PARAM);
+      }
       requireHistoryLength("SQZMOM open", "inLow", inLow.length, inHigh.length);
       requireHistoryLength("SQZMOM open", "inClose", inClose.length, inHigh.length);
       return sqzmomOpenInternal(inHigh, inLow, inClose, 0, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow);
@@ -1338,7 +1341,7 @@
       requireHistoryLength("SQZMOM openAndFill", "inClose", inClose.length, inHigh.length);
       requireLength("SQZMOM openAndFill", "outMomentum", outMomentum, guardOutLen);
       requireLength("SQZMOM openAndFill", "outSqueeze", outSqueeze, guardOutLen);
-      if( (Object)outMomentum == (Object)inHigh || (Object)outMomentum == (Object)inLow || (Object)outMomentum == (Object)inClose || (Object)outSqueeze == (Object)inHigh || (Object)outSqueeze == (Object)inLow || (Object)outSqueeze == (Object)inClose || (Object)outMomentum == (Object)outSqueeze ) {
+      if( outMomentum == inHigh || outMomentum == inLow || outMomentum == inClose ) {
          throw streamFailure("SQZMOM openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

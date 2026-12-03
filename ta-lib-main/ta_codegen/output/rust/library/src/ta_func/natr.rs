@@ -66,12 +66,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::natr`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -303,6 +297,7 @@ impl Core {
         prevATR = periodTotal / (optInTimePeriod as f64);
         // Skip the unstable period.
         i = lookbackTotal - (optInTimePeriod as usize);
+        carry!(let prevATR_c = prevATR);
         if i != 0 {
             let _wn: usize = i;
             let _w0 = &inClose[today - 1..][.._wn];
@@ -319,7 +314,7 @@ impl Core {
                 greatest = c_max(val2, greatest);
                 val3 = (tempCY - tempLT).abs();
                 greatest = c_max(val3, greatest);
-                prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+                prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
                 today += 1;
             }
         }
@@ -344,6 +339,7 @@ impl Core {
         }
         // Now do the number of requested NATR.
         nbATR = endIdx - startIdx + 1;
+        carry!(let prevATR_c = prevATR);
         while { nbATR = nbATR.wrapping_sub(1); nbATR } != 0 {
             // Find the greatest of the 3 values.
             tempLT = inLow[today];
@@ -355,7 +351,7 @@ impl Core {
             greatest = c_max(val2, greatest);
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
-            prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
             if optInTimePeriod <= 1 {
                 outReal[outIdx] = prevATR;
             } else {
@@ -515,7 +511,6 @@ pub struct NatrStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct NatrStreamState {
     optInTimePeriod: i32,
     prevATR: f64,
@@ -525,11 +520,6 @@ struct NatrStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn natr_step_impl(sp: &mut NatrStreamState, inHigh: f64, inLow: f64, inClose: f64, outReal: &mut f64) {
         let mut tempValue: f64 = 0.0_f64;
@@ -708,6 +698,7 @@ impl Core {
         prevATR = periodTotal / (optInTimePeriod as f64);
         // Skip the unstable period.
         i = lookbackTotal - (optInTimePeriod as usize);
+        carry!(let prevATR_c = prevATR);
         while i != 0 {
             // Find the greatest of the 3 values.
             tempLT = inLow[today];
@@ -719,7 +710,7 @@ impl Core {
             greatest = c_max(val2, greatest);
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
-            prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
             today += 1;
             i -= 1;
         }
@@ -744,6 +735,7 @@ impl Core {
         }
         // Now do the number of requested NATR.
         nbATR = endIdx - startIdx + 1;
+        carry!(let prevATR_c = prevATR);
         while { nbATR = nbATR.wrapping_sub(1); nbATR } != 0 {
             // Find the greatest of the 3 values.
             tempLT = inLow[today];
@@ -755,7 +747,7 @@ impl Core {
             greatest = c_max(val2, greatest);
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
-            prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
             if optInTimePeriod <= 1 {
                 outReal[outIdx * outStride] = prevATR;
             } else {
@@ -900,11 +892,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl NatrStream {
     /// Commit one closed bar.
     ///

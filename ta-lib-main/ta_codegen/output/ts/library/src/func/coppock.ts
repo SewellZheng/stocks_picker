@@ -136,7 +136,7 @@ export function coppockImpl(
   let roc2 = 0;
   let sRing!: Float64Array;
   let sRing_Idx = 0;
-  let maxIdx_sRing = (50) - 1;
+  let maxIdx_sRing = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -587,8 +587,6 @@ export class CoppockStream {
   /** @internal */
   ring_roc2Idx_inReal: Float64Array = new Float64Array(1);
   /** @internal */
-  cbSize_sRing: number = 0;
-  /** @internal */
   cb_sRing: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
@@ -692,7 +690,6 @@ export class CoppockStream {
      */
     barsSinceReseed -= 1;
     if (barsSinceReseed <= 0) {
-      barsSinceReseed = ((8 * sp.optInWMAPeriod) | 0);
       periodSum = 0.0;
       rw = 1;
       ringWalk = sRing_Idx;
@@ -711,10 +708,6 @@ export class CoppockStream {
      * current one -- the ring is the aliasing-safe stand-in for TA_WMA's
      * "save the trailing value before the store" rule.
      */
-    sRing_Idx = sRing_Idx + 1;
-    if (sRing_Idx > sp.maxIdx_sRing) {
-      sRing_Idx = 0;
-    }
     /* Load-bearing, not a rounding nicety: keep it. WMA(1) is the identity
      * and TA_WMA ships an exact copy fast path, but the recurrence here is
      * off by a whole term at w == 1 -- ringSize clamps to 1, so the
@@ -760,7 +753,6 @@ export class CoppockStream {
     c.ringPos_roc2Idx = this.ringPos_roc2Idx;
     c.ringCap_roc2Idx = this.ringCap_roc2Idx;
     c.ring_roc2Idx_inReal = this.ring_roc2Idx_inReal.slice();
-    c.cbSize_sRing = this.cbSize_sRing;
     c.cb_sRing = this.cb_sRing.slice();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -889,7 +881,7 @@ function coppockOpenImpl(
   let roc2 = 0;
   let sRing!: Float64Array;
   let sRing_Idx = 0;
-  let maxIdx_sRing = (50) - 1;
+  let maxIdx_sRing = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -1109,7 +1101,6 @@ function coppockOpenImpl(
   sp.ringPos_roc2Idx = 0;
   sp.ringCap_roc2Idx = cap_roc2Idx;
   sp.ring_roc2Idx_inReal = capRing_roc2Idx_inReal;
-  sp.cbSize_sRing = capCb_sRing;
   sp.cb_sRing = sRing;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;
