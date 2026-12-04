@@ -181,6 +181,7 @@ PLUS_DI             Plus Directional Indicator
 PLUS_DM             Plus Directional Movement
 PPO                 Percentage Price Oscillator
 PSO                 Premier Stochastic Oscillator
+PSY                 Psychological Line
 PVI                 Positive Volume Index
 PVO                 Percentage Volume Oscillator
 PVT                 Price Volume Trend
@@ -231,6 +232,7 @@ TRIX                1-day Rate-Of-Change (ROC) of a Triple Smooth EMA
 TSF                 Time Series Forecast
 TSI                 True Strength Index
 TYPPRICE            Typical Price
+ULCER               Ulcer Index
 ULCER_ROLL          Ulcer Index, rolling high
 ULTOSC              Ultimate Oscillator
 VAR                 Variance

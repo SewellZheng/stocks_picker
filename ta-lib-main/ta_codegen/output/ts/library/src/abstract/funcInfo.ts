@@ -36,6 +36,7 @@
 
 import { Core } from '../runtime/core.ts';
 import { RetCode, TALibError } from '../runtime/errors.ts';
+import type { FuncUnstId } from '../enums.ts';
 import type { Thunks } from './dispatch.ts';
 import type { InputType, OptInputType, OutputType } from './flags.ts';
 import { ParamHolder } from './paramHolder.ts';
@@ -48,7 +49,11 @@ export interface InputInfo {
   readonly paramName: string;
   /** The typed call's parameter name: `real`, `real0`, `periods`, or `prices` for a price input. */
   readonly key: string;
-  /** For a price input, the components it consumes (`InputFlags`); otherwise 0. */
+  /**
+   * `InputFlags`: for a price input, the components it consumes; for every input, the signs a bar
+   * may hold, all three when it admits every sign. The signs are not checked: a bar outside them
+   * gets a successful call and a value that may have no meaning.
+   */
   readonly flags: number;
 }
 
@@ -177,6 +182,8 @@ export class FuncInfo {
    * ([keys](https://ta-lib.org/spec/abstract/#attributes)).
    */
   readonly attributes: string;
+  /** The id `CoreBuilder.unstablePeriod` takes for this function; `undefined` when it has no unstable period. */
+  readonly unstableId: Exclude<FuncUnstId, typeof FuncUnstId.ALL> | undefined;
   readonly #dispatch: ReadonlyMap<string, Thunks>;
 
   private constructor(
@@ -188,6 +195,7 @@ export class FuncInfo {
     optInputs: readonly OptInputInfo[],
     outputs: readonly OutputInfo[],
     attributes: string,
+    unstableId: Exclude<FuncUnstId, typeof FuncUnstId.ALL> | undefined,
     dispatch: ReadonlyMap<string, Thunks>,
   ) {
     this.name = name;
@@ -198,6 +206,7 @@ export class FuncInfo {
     this.optInputs = freezeAll(optInputs);
     this.outputs = freezeAll(outputs);
     this.attributes = attributes;
+    this.unstableId = unstableId;
     this.#dispatch = dispatch;
     Object.freeze(this);
   }
@@ -212,9 +221,10 @@ export class FuncInfo {
     optInputs: readonly OptInputInfo[],
     outputs: readonly OutputInfo[],
     attributes: string,
+    unstableId: Exclude<FuncUnstId, typeof FuncUnstId.ALL> | undefined,
     dispatch: ReadonlyMap<string, Thunks>,
   ): FuncInfo {
-    return new FuncInfo(name, group, hint, flags, inputs, optInputs, outputs, attributes, dispatch);
+    return new FuncInfo(name, group, hint, flags, inputs, optInputs, outputs, attributes, unstableId, dispatch);
   }
 
   /**

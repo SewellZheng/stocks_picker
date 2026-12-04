@@ -194,6 +194,7 @@ import * as PLUS_DI from '../library/src/func/plusDi.ts';
 import * as PLUS_DM from '../library/src/func/plusDm.ts';
 import * as PPO from '../library/src/func/ppo.ts';
 import * as PSO from '../library/src/func/pso.ts';
+import * as PSY from '../library/src/func/psy.ts';
 import * as PVI from '../library/src/func/pvi.ts';
 import * as PVO from '../library/src/func/pvo.ts';
 import * as PVT from '../library/src/func/pvt.ts';
@@ -244,6 +245,7 @@ import * as TRIX from '../library/src/func/trix.ts';
 import * as TSF from '../library/src/func/tsf.ts';
 import * as TSI from '../library/src/func/tsi.ts';
 import * as TYPPRICE from '../library/src/func/typprice.ts';
+import * as ULCER from '../library/src/func/ulcer.ts';
 import * as ULCER_ROLL from '../library/src/func/ulcerRoll.ts';
 import * as ULTOSC from '../library/src/func/ultosc.ts';
 import * as VAR from '../library/src/func/var.ts';
@@ -1043,6 +1045,7 @@ const ENGINE_FACTS = new Map<string, { exported: boolean; perIn: number; perOut:
   ['PLUS_DM', { exported: true, perIn: 16, perOut: 8, declined: () => false }],
   ['PPO', { exported: true, perIn: 8, perOut: 8, declined: (o) => [7, 15, 16].includes(o[2]) }],
   ['PSO', { exported: false, perIn: 24, perOut: 8, declined: () => false }],
+  ['PSY', { exported: true, perIn: 8, perOut: 8, declined: () => false }],
   ['PVI', { exported: true, perIn: 16, perOut: 8, declined: () => false }],
   ['PVO', { exported: true, perIn: 8, perOut: 8, declined: (o) => [7, 15, 16].includes(o[2]) }],
   ['PVT', { exported: true, perIn: 16, perOut: 8, declined: () => false }],
@@ -1093,6 +1096,7 @@ const ENGINE_FACTS = new Map<string, { exported: boolean; perIn: number; perOut:
   ['TSF', { exported: true, perIn: 8, perOut: 8, declined: () => false }],
   ['TSI', { exported: true, perIn: 8, perOut: 8, declined: () => false }],
   ['TYPPRICE', { exported: true, perIn: 24, perOut: 8, declined: () => false }],
+  ['ULCER', { exported: true, perIn: 8, perOut: 8, declined: () => false }],
   ['ULCER_ROLL', { exported: true, perIn: 8, perOut: 8, declined: () => false }],
   ['ULTOSC', { exported: true, perIn: 24, perOut: 8, declined: () => false }],
   ['VAR', { exported: true, perIn: 8, perOut: 8, declined: () => false }],
@@ -1311,6 +1315,7 @@ const FUNCTION_LIST = '{"functions":[' + [
   '"TA_PLUS_DM"',
   '"TA_PPO"',
   '"TA_PSO"',
+  '"TA_PSY"',
   '"TA_PVI"',
   '"TA_PVO"',
   '"TA_PVT"',
@@ -1361,6 +1366,7 @@ const FUNCTION_LIST = '{"functions":[' + [
   '"TA_TSF"',
   '"TA_TSI"',
   '"TA_TYPPRICE"',
+  '"TA_ULCER"',
   '"TA_ULCER_ROLL"',
   '"TA_ULTOSC"',
   '"TA_VAR"',
@@ -1420,9 +1426,7 @@ function handle_AC(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = AC.acImpl(core, startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -1520,9 +1524,7 @@ function handle_ACCBANDS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ACCBANDS.accbandsImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0, out1, out2);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
@@ -1617,9 +1619,7 @@ function handle_ACOS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ACOS.acosImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -1716,9 +1716,7 @@ function handle_AD(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = AD.adImpl(core, startIdx, endIdx, inHigh, inLow, inClose, inVolume, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length || inVolume.length !== inHigh.length, bytes: inHigh.length * 32 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -1811,9 +1809,7 @@ function handle_ADD(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ADD.addImpl(core, startIdx, endIdx, inReal0, inReal1, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inReal1.length !== inReal0.length, bytes: inReal0.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -1912,9 +1908,7 @@ function handle_ADOSC(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ADOSC.adoscImpl(core, startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length || inVolume.length !== inHigh.length, bytes: inHigh.length * 32 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -2008,9 +2002,7 @@ function handle_ADR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ADR.adrImpl(core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -2107,9 +2099,7 @@ function handle_ADX(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ADX.adxImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -2205,9 +2195,7 @@ function handle_ADXR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ADXR.adxrImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -2308,9 +2296,7 @@ function handle_ALLIGATOR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ALLIGATOR.alligatorImpl(core, startIdx, endIdx, inHigh, inLow, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, out0, out1, out2);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
@@ -2408,9 +2394,7 @@ function handle_ALMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ALMA.almaImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInSigma, optInOffset, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -2505,9 +2489,7 @@ function handle_AO(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = AO.aoImpl(core, startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -2601,9 +2583,7 @@ function handle_APO(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = APO.apoImpl(core, startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInMAType), lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -2698,9 +2678,7 @@ function handle_AROON(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = AROON.aroonImpl(core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -2796,9 +2774,7 @@ function handle_AROONOSC(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = AROONOSC.aroonoscImpl(core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -2896,9 +2872,7 @@ function handle_ASI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ASI.asiImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -2989,9 +2963,7 @@ function handle_ASIN(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ASIN.asinImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -3082,9 +3054,7 @@ function handle_ATAN(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ATAN.atanImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -3181,9 +3151,7 @@ function handle_ATR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ATR.atrImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -3275,9 +3243,7 @@ function handle_AVGDEV(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = AVGDEV.avgdevImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -3374,9 +3340,7 @@ function handle_AVGPRICE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = AVGPRICE.avgpriceImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -3473,9 +3437,7 @@ function handle_BBANDS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = BBANDS.bbandsImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, out0, out1, out2);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInMAType), lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
@@ -3574,9 +3536,7 @@ function handle_BBW(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = BBW.bbwImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInMAType), lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -3670,9 +3630,7 @@ function handle_BETA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = BETA.betaImpl(core, startIdx, endIdx, inReal0, inReal1, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inReal1.length !== inReal0.length, bytes: inReal0.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -3769,9 +3727,7 @@ function handle_BOP(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = BOP.bopImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -3867,9 +3823,7 @@ function handle_CCI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CCI.cciImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -3966,9 +3920,7 @@ function handle_CDL2CROWS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDL2CROWS.cdl2crowsImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -4065,9 +4017,7 @@ function handle_CDL3BLACKCROWS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDL3BLACKCROWS.cdl3blackcrowsImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -4164,9 +4114,7 @@ function handle_CDL3INSIDE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDL3INSIDE.cdl3insideImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -4263,9 +4211,7 @@ function handle_CDL3LINESTRIKE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDL3LINESTRIKE.cdl3linestrikeImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -4362,9 +4308,7 @@ function handle_CDL3OUTSIDE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDL3OUTSIDE.cdl3outsideImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -4461,9 +4405,7 @@ function handle_CDL3STARSINSOUTH(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDL3STARSINSOUTH.cdl3starsinsouthImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -4560,9 +4502,7 @@ function handle_CDL3WHITESOLDIERS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDL3WHITESOLDIERS.cdl3whitesoldiersImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -4660,9 +4600,7 @@ function handle_CDLABANDONEDBABY(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLABANDONEDBABY.cdlabandonedbabyImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -4759,9 +4697,7 @@ function handle_CDLADVANCEBLOCK(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLADVANCEBLOCK.cdladvanceblockImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -4858,9 +4794,7 @@ function handle_CDLBELTHOLD(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLBELTHOLD.cdlbeltholdImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -4957,9 +4891,7 @@ function handle_CDLBREAKAWAY(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLBREAKAWAY.cdlbreakawayImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -5056,9 +4988,7 @@ function handle_CDLCLOSINGMARUBOZU(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLCLOSINGMARUBOZU.cdlclosingmarubozuImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -5155,9 +5085,7 @@ function handle_CDLCONCEALBABYSWALL(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLCONCEALBABYSWALL.cdlconcealbabyswallImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -5254,9 +5182,7 @@ function handle_CDLCOUNTERATTACK(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLCOUNTERATTACK.cdlcounterattackImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -5354,9 +5280,7 @@ function handle_CDLDARKCLOUDCOVER(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLDARKCLOUDCOVER.cdldarkcloudcoverImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -5453,9 +5377,7 @@ function handle_CDLDOJI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLDOJI.cdldojiImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -5552,9 +5474,7 @@ function handle_CDLDOJISTAR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLDOJISTAR.cdldojistarImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -5651,9 +5571,7 @@ function handle_CDLDRAGONFLYDOJI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLDRAGONFLYDOJI.cdldragonflydojiImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -5750,9 +5668,7 @@ function handle_CDLENGULFING(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLENGULFING.cdlengulfingImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -5850,9 +5766,7 @@ function handle_CDLEVENINGDOJISTAR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLEVENINGDOJISTAR.cdleveningdojistarImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -5950,9 +5864,7 @@ function handle_CDLEVENINGSTAR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLEVENINGSTAR.cdleveningstarImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -6049,9 +5961,7 @@ function handle_CDLGAPSIDESIDEWHITE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLGAPSIDESIDEWHITE.cdlgapsidesidewhiteImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -6148,9 +6058,7 @@ function handle_CDLGRAVESTONEDOJI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLGRAVESTONEDOJI.cdlgravestonedojiImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -6247,9 +6155,7 @@ function handle_CDLHAMMER(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLHAMMER.cdlhammerImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -6346,9 +6252,7 @@ function handle_CDLHANGINGMAN(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLHANGINGMAN.cdlhangingmanImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -6445,9 +6349,7 @@ function handle_CDLHARAMI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLHARAMI.cdlharamiImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -6544,9 +6446,7 @@ function handle_CDLHARAMICROSS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLHARAMICROSS.cdlharamicrossImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -6643,9 +6543,7 @@ function handle_CDLHIGHWAVE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLHIGHWAVE.cdlhighwaveImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -6742,9 +6640,7 @@ function handle_CDLHIKKAKE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLHIKKAKE.cdlhikkakeImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -6841,9 +6737,7 @@ function handle_CDLHIKKAKEMOD(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLHIKKAKEMOD.cdlhikkakemodImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -6940,9 +6834,7 @@ function handle_CDLHOMINGPIGEON(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLHOMINGPIGEON.cdlhomingpigeonImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -7039,9 +6931,7 @@ function handle_CDLIDENTICAL3CROWS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLIDENTICAL3CROWS.cdlidentical3crowsImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -7138,9 +7028,7 @@ function handle_CDLINNECK(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLINNECK.cdlinneckImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -7237,9 +7125,7 @@ function handle_CDLINVERTEDHAMMER(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLINVERTEDHAMMER.cdlinvertedhammerImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -7336,9 +7222,7 @@ function handle_CDLKICKING(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLKICKING.cdlkickingImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -7435,9 +7319,7 @@ function handle_CDLKICKINGBYLENGTH(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLKICKINGBYLENGTH.cdlkickingbylengthImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -7534,9 +7416,7 @@ function handle_CDLLADDERBOTTOM(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLLADDERBOTTOM.cdlladderbottomImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -7633,9 +7513,7 @@ function handle_CDLLONGLEGGEDDOJI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLLONGLEGGEDDOJI.cdllongleggeddojiImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -7732,9 +7610,7 @@ function handle_CDLLONGLINE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLLONGLINE.cdllonglineImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -7831,9 +7707,7 @@ function handle_CDLMARUBOZU(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLMARUBOZU.cdlmarubozuImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -7930,9 +7804,7 @@ function handle_CDLMATCHINGLOW(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLMATCHINGLOW.cdlmatchinglowImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -8030,9 +7902,7 @@ function handle_CDLMATHOLD(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLMATHOLD.cdlmatholdImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -8130,9 +8000,7 @@ function handle_CDLMORNINGDOJISTAR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLMORNINGDOJISTAR.cdlmorningdojistarImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -8230,9 +8098,7 @@ function handle_CDLMORNINGSTAR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLMORNINGSTAR.cdlmorningstarImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -8329,9 +8195,7 @@ function handle_CDLONNECK(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLONNECK.cdlonneckImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -8428,9 +8292,7 @@ function handle_CDLPIERCING(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLPIERCING.cdlpiercingImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -8527,9 +8389,7 @@ function handle_CDLRICKSHAWMAN(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLRICKSHAWMAN.cdlrickshawmanImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -8626,9 +8486,7 @@ function handle_CDLRISEFALL3METHODS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLRISEFALL3METHODS.cdlrisefall3methodsImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -8725,9 +8583,7 @@ function handle_CDLSEPARATINGLINES(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLSEPARATINGLINES.cdlseparatinglinesImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -8824,9 +8680,7 @@ function handle_CDLSHOOTINGSTAR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLSHOOTINGSTAR.cdlshootingstarImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -8923,9 +8777,7 @@ function handle_CDLSHORTLINE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLSHORTLINE.cdlshortlineImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -9022,9 +8874,7 @@ function handle_CDLSPINNINGTOP(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLSPINNINGTOP.cdlspinningtopImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -9121,9 +8971,7 @@ function handle_CDLSTALLEDPATTERN(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLSTALLEDPATTERN.cdlstalledpatternImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -9220,9 +9068,7 @@ function handle_CDLSTICKSANDWICH(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLSTICKSANDWICH.cdlsticksandwichImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -9319,9 +9165,7 @@ function handle_CDLTAKURI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLTAKURI.cdltakuriImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -9418,9 +9262,7 @@ function handle_CDLTASUKIGAP(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLTASUKIGAP.cdltasukigapImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -9517,9 +9359,7 @@ function handle_CDLTHRUSTING(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLTHRUSTING.cdlthrustingImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -9616,9 +9456,7 @@ function handle_CDLTRISTAR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLTRISTAR.cdltristarImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -9715,9 +9553,7 @@ function handle_CDLUNIQUE3RIVER(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLUNIQUE3RIVER.cdlunique3riverImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -9814,9 +9650,7 @@ function handle_CDLUPSIDEGAP2CROWS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLUPSIDEGAP2CROWS.cdlupsidegap2crowsImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -9913,9 +9747,7 @@ function handle_CDLXSIDEGAP3METHODS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLXSIDEGAP3METHODS.cdlxsidegap3methodsImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -10013,9 +9845,7 @@ function handle_CE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CE.ceImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -10108,9 +9938,7 @@ function handle_CEIL(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CEIL.ceilImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -10202,9 +10030,7 @@ function handle_CG(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CG.cgImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -10300,9 +10126,7 @@ function handle_CHOP(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CHOP.chopImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -10398,9 +10222,7 @@ function handle_CHOPTR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CHOPTR.choptrImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -10499,9 +10321,7 @@ function handle_CKSP(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CKSP.ckspImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInMultiplier, optInStopPeriod, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -10601,9 +10421,7 @@ function handle_CMF(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CMF.cmfImpl(core, startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length || inVolume.length !== inHigh.length, bytes: inHigh.length * 32 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -10696,9 +10514,7 @@ function handle_CMO(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CMO.cmoImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -10790,9 +10606,7 @@ function handle_CMOU(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CMOU.cmouImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -10886,9 +10700,7 @@ function handle_COPPOCK(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = COPPOCK.coppockImpl(core, startIdx, endIdx, inReal, optInWMAPeriod, optInROC1Period, optInROC2Period, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -10982,9 +10794,7 @@ function handle_CORREL(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CORREL.correlImpl(core, startIdx, endIdx, inReal0, inReal1, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inReal1.length !== inReal0.length, bytes: inReal0.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -11075,9 +10885,7 @@ function handle_COS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = COS.cosImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -11168,9 +10976,7 @@ function handle_COSH(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = COSH.coshImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -11267,9 +11073,7 @@ function handle_CPR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CPR.cprImpl(core, startIdx, endIdx, inHigh, inLow, inClose, outBegIdx, outNBElement, out0, out1, out2);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
@@ -11367,9 +11171,7 @@ function handle_CRSI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CRSI.crsiImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInStreakPeriod, optInRankPeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -11461,9 +11263,7 @@ function handle_CTI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CTI.ctiImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -11554,9 +11354,7 @@ function handle_CUMSUM(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CUMSUM.cumsumImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -11651,9 +11449,7 @@ function handle_CVI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CVI.cviImpl(core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, optInROCPeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -11745,9 +11541,7 @@ function handle_DEMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = DEMA.demaImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -11840,9 +11634,7 @@ function handle_DIV(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = DIV.divImpl(core, startIdx, endIdx, inReal0, inReal1, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inReal1.length !== inReal0.length, bytes: inReal0.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -11938,9 +11730,7 @@ function handle_DONCHIAN(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = DONCHIAN.donchianImpl(core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, out0, out1, out2);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
@@ -12039,9 +11829,7 @@ function handle_DOSC(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = DOSC.doscImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -12133,9 +11921,7 @@ function handle_DPO(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = DPO.dpoImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -12232,9 +12018,7 @@ function handle_DX(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = DX.dxImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -12328,9 +12112,7 @@ function handle_EFI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = EFI.efiImpl(core, startIdx, endIdx, inClose, inVolume, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inVolume.length !== inClose.length, bytes: inClose.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -12423,9 +12205,7 @@ function handle_EMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = EMA.emaImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -12522,9 +12302,7 @@ function handle_EMV(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = EMV.emvImpl(core, startIdx, endIdx, inHigh, inLow, inVolume, optInTimePeriod, optInVolumeDivisor, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inVolume.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -12616,9 +12394,7 @@ function handle_ER(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ER.erImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -12715,9 +12491,7 @@ function handle_ERI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ERI.eriImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -12810,9 +12584,7 @@ function handle_EXP(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = EXP.expImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -12908,9 +12680,7 @@ function handle_FISHER(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = FISHER.fisherImpl(core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -13003,9 +12773,7 @@ function handle_FLOOR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = FLOOR.floorImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -13097,9 +12865,7 @@ function handle_FOSC(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = FOSC.foscImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -13195,9 +12961,7 @@ function handle_FRACTAL(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = FRACTAL.fractalImpl(core, startIdx, endIdx, inHigh, inLow, optInLeftBars, optInRightBars, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -13294,9 +13058,7 @@ function handle_FRAMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = FRAMA.framaImpl(core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -13396,9 +13158,7 @@ function handle_GATOR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = GATOR.gatorImpl(core, startIdx, endIdx, inHigh, inLow, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -13501,9 +13261,7 @@ function handle_HA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = HA.haImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0, out1, out2, out3);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2, out3]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 32, buffered, unbound: false },
@@ -13601,9 +13359,7 @@ function handle_HMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = HMA.hmaImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -13695,9 +13451,7 @@ function handle_HT_DCPERIOD(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = HT_DCPERIOD.htDcperiodImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -13789,9 +13543,7 @@ function handle_HT_DCPHASE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = HT_DCPHASE.htDcphaseImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -13884,9 +13636,7 @@ function handle_HT_PHASOR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = HT_PHASOR.htPhasorImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -13981,9 +13731,7 @@ function handle_HT_SINE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = HT_SINE.htSineImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -14077,9 +13825,7 @@ function handle_HT_TRENDLINE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = HT_TRENDLINE.htTrendlineImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -14171,9 +13917,7 @@ function handle_HT_TRENDMODE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = HT_TRENDMODE.htTrendmodeImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -14268,9 +14012,7 @@ function handle_IBS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = IBS.ibsImpl(core, startIdx, endIdx, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -14369,9 +14111,7 @@ function handle_ICHIMOKU(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ICHIMOKU.ichimokuImpl(core, startIdx, endIdx, inHigh, inLow, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outBegIdx, outNBElement, out0, out1, out2, out3);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2, out3]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 32, buffered, unbound: false },
@@ -14471,9 +14211,7 @@ function handle_IMI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = IMI.imiImpl(core, startIdx, endIdx, inOpen, inClose, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inClose.length !== inOpen.length, bytes: inOpen.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -14566,9 +14304,7 @@ function handle_KAMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = KAMA.kamaImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -14668,9 +14404,7 @@ function handle_KC(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = KC.kcImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInATRPeriod, optInNbDev, outBegIdx, outNBElement, out0, out1, out2);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
@@ -14776,9 +14510,7 @@ function handle_KDJ(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = KDJ.kdjImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, out0, out1, out2);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInSlowK_MAType) || [7, 15, 16].includes(optInSlowD_MAType), lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
@@ -14883,9 +14615,7 @@ function handle_KST(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = KST.kstImpl(core, startIdx, endIdx, inReal, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -14990,9 +14720,7 @@ function handle_KSTEXT(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = KSTEXT.kstextImpl(core, startIdx, endIdx, inReal, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInROCMAType) || [7, 15, 16].includes(optInSignalMAType), lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -15086,9 +14814,7 @@ function handle_KURTOSIS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = KURTOSIS.kurtosisImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -15189,9 +14915,7 @@ function handle_KVO(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = KVO.kvoImpl(core, startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length || inVolume.length !== inHigh.length, bytes: inHigh.length * 32 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -15285,9 +15009,7 @@ function handle_LINEARREG(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = LINEARREG.linearregImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -15379,9 +15101,7 @@ function handle_LINEARREG_ANGLE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = LINEARREG_ANGLE.linearregAngleImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -15473,9 +15193,7 @@ function handle_LINEARREG_INTERCEPT(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = LINEARREG_INTERCEPT.linearregInterceptImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -15567,9 +15285,7 @@ function handle_LINEARREG_SLOPE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = LINEARREG_SLOPE.linearregSlopeImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -15660,9 +15376,7 @@ function handle_LN(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = LN.lnImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -15753,9 +15467,7 @@ function handle_LOG10(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = LOG10.log10Impl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -15848,9 +15560,7 @@ function handle_MA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MA.maImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInMAType), lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -15946,9 +15656,7 @@ function handle_MACD(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MACD.macdImpl(core, startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, out0, out1, out2);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
@@ -16051,9 +15759,7 @@ function handle_MACDEXT(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MACDEXT.macdextImpl(core, startIdx, endIdx, inReal, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outBegIdx, outNBElement, out0, out1, out2);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInFastMAType) || [7, 15, 16].includes(optInSlowMAType) || [7, 15, 16].includes(optInSignalMAType), lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
@@ -16151,9 +15857,7 @@ function handle_MACDFIX(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MACDFIX.macdfixImpl(core, startIdx, endIdx, inReal, optInSignalPeriod, outBegIdx, outNBElement, out0, out1, out2);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
@@ -16257,9 +15961,7 @@ function handle_MACDV(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MACDV.macdvImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, out0, out1, out2);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
@@ -16360,9 +16062,7 @@ function handle_MAENV(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MAENV.maenvImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, outBegIdx, outNBElement, out0, out1, out2);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInMAType), lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
@@ -16461,9 +16161,7 @@ function handle_MAMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MAMA.mamaImpl(core, startIdx, endIdx, inReal, optInFastLimit, optInSlowLimit, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -16560,9 +16258,7 @@ function handle_MARKETFI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MARKETFI.marketfiImpl(core, startIdx, endIdx, inHigh, inLow, inVolume, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inVolume.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -16657,9 +16353,7 @@ function handle_MASSI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MASSI.massiImpl(core, startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -16755,9 +16449,7 @@ function handle_MAVP(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MAVP.mavpImpl(core, startIdx, endIdx, inReal0, inReal1, optInMinPeriod, optInMaxPeriod, optInMAType, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInMAType), lengthsDiffer: inReal1.length !== inReal0.length, bytes: inReal0.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -16849,9 +16541,7 @@ function handle_MAX(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MAX.maxImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -16943,9 +16633,7 @@ function handle_MAXINDEX(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MAXINDEX.maxindexImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -17038,9 +16726,7 @@ function handle_MCGD(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MCGD.mcgdImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -17132,9 +16818,7 @@ function handle_MEDIAN(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MEDIAN.medianImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -17227,9 +16911,7 @@ function handle_MEDPRICE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MEDPRICE.medpriceImpl(core, startIdx, endIdx, inHigh, inLow, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -17327,9 +17009,7 @@ function handle_MFI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MFI.mfiImpl(core, startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length || inVolume.length !== inHigh.length, bytes: inHigh.length * 32 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -17421,9 +17101,7 @@ function handle_MIDPOINT(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MIDPOINT.midpointImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -17517,9 +17195,7 @@ function handle_MIDPRICE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MIDPRICE.midpriceImpl(core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -17611,9 +17287,7 @@ function handle_MIN(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MIN.minImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -17705,9 +17379,7 @@ function handle_MININDEX(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MININDEX.minindexImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -17800,9 +17472,7 @@ function handle_MINMAX(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MINMAX.minmaxImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -17897,9 +17567,7 @@ function handle_MINMAXINDEX(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MINMAXINDEX.minmaxindexImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -17998,9 +17666,7 @@ function handle_MINUS_DI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MINUS_DI.minusDiImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -18095,9 +17761,7 @@ function handle_MINUS_DM(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MINUS_DM.minusDmImpl(core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -18189,9 +17853,7 @@ function handle_MOM(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MOM.momImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -18284,9 +17946,7 @@ function handle_MULT(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MULT.multImpl(core, startIdx, endIdx, inReal0, inReal1, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inReal1.length !== inReal0.length, bytes: inReal0.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -18383,9 +18043,7 @@ function handle_NATR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = NATR.natrImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -18478,9 +18136,7 @@ function handle_NVI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = NVI.nviImpl(core, startIdx, endIdx, inClose, inVolume, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inVolume.length !== inClose.length, bytes: inClose.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -18573,9 +18229,7 @@ function handle_OBV(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = OBV.obvImpl(core, startIdx, endIdx, inReal, inVolume, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inVolume.length !== inReal.length, bytes: inReal.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -18670,9 +18324,7 @@ function handle_PERCENTB(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = PERCENTB.percentbImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInMAType), lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -18765,9 +18417,7 @@ function handle_PERCENTILE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = PERCENTILE.percentileImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInPercentile, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -18859,9 +18509,7 @@ function handle_PERCENTRANK(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = PERCENTRANK.percentrankImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -18958,9 +18606,7 @@ function handle_PLUS_DI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = PLUS_DI.plusDiImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -19055,9 +18701,7 @@ function handle_PLUS_DM(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = PLUS_DM.plusDmImpl(core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -19151,9 +18795,7 @@ function handle_PPO(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = PPO.ppoImpl(core, startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInMAType), lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -19250,9 +18892,7 @@ function handle_PSO(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = PSO.psoImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInEMAPeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -19306,6 +18946,98 @@ function handle_PSO(p: Params): string {
   return reply(p, rc, outBegIdx.value, outNBElement.value, outLen, ['outReal'], [out0], usedFloat, elapsedNs, rideFields);
 }
 
+function handle_PSY(p: Params): string {
+  const startIdx = int(p, 'startIdx', 0);
+  const endIdx = int(p, 'endIdx', 0);
+  const pre = int(p, 'use_preloaded', 0) !== 0 && refN > 0;
+  const inReal = pre ? refClose.slice(0, refN) : f64Array(p, 'inReal');
+  const benchMode = int(p, 'bench_mode', 0);
+  const warm_inReal = benchMode === 0 ? inReal : warmView(inReal, endIdx + 1);
+  const optInTimePeriod = int(p, 'optInTimePeriod', Core.INTEGER_DEFAULT);
+  const outLen = outLength(p, startIdx, endIdx, PSY.psyLookback({ timePeriod: optInTimePeriod, core }));
+  const out0 = f64Out(outLen);
+  const iters = benchIters(p);
+  const useFloat = int(p, 'use_float', 0) !== 0;
+  const replyCall = useFloat ? iters + 1 : iters;
+  const timed = int(p, 'timed', 0) !== 0;
+  if (wasmEngine && timed) return UNSUPPORTED_MODE;
+  const ord = wasmEngine && benchMode === 0 ? requestOrdinal('PSY') : 0;
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  let rc: number = RetCode.SUCCESS;
+  let t0 = 0n;
+  for (let bi = 0; bi <= iters; bi++) {
+    if (bi === 1) t0 = process.hrtime.bigint();
+    if (benchMode !== 0) {
+      try {
+        if (benchMode === 1) {
+          PSY.psyOpen(warm_inReal, { timePeriod: optInTimePeriod, core });
+        } else {
+          const wh = PSY.psyOpenAndFill(warm_inReal, { timePeriod: optInTimePeriod, core, outReal: out0 });
+          outBegIdx.value = wh.begIdx;
+          outNBElement.value = wh.values.length;
+        }
+        rc = RetCode.SUCCESS;
+      } catch (e) {
+        rc = e instanceof TALibError ? e.retCode : RetCode.BAD_PARAM;
+      }
+      continue;
+    }
+    try {
+      if (wasmEngine) {
+        const buffered = ((ord + replyCall - bi) & 1) === 1;
+        refill([out0]);
+        const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
+          (c) => buffered ? ENGINE.psy(inReal, { timePeriod: optInTimePeriod, startIdx, endIdx, core: c, outReal: out0 }) : ENGINE.psy(inReal, { timePeriod: optInTimePeriod, startIdx, endIdx, core: c }));
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.values.length;
+        if (!buffered) {
+          out0.set(r.values);
+        }
+        rc = RetCode.SUCCESS;
+      } else {
+        const r = PSY.psy(inReal, { timePeriod: optInTimePeriod, startIdx, endIdx, core, outReal: out0 });
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.values.length;
+        rc = RetCode.SUCCESS;
+      }
+    } catch (e) {
+      rc = failureCode(e);
+      outBegIdx.value = 0;
+      outNBElement.value = 0;
+    }
+  }
+  const elapsedNs = (process.hrtime.bigint() - t0) / BigInt(iters);
+  let usedFloat = 0;
+  if (useFloat) {
+    try {
+      if (wasmEngine) {
+        const buffered = (ord & 1) === 1;
+        refill([out0]);
+        const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
+          (c) => buffered ? ENGINE.psy(Float32Array.from(inReal), { timePeriod: optInTimePeriod, startIdx, endIdx, core: c, outReal: out0 }) : ENGINE.psy(Float32Array.from(inReal), { timePeriod: optInTimePeriod, startIdx, endIdx, core: c }));
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.values.length;
+        if (!buffered) {
+          out0.set(r.values);
+        }
+      } else {
+        const r = PSY.psy(Float32Array.from(inReal), { timePeriod: optInTimePeriod, startIdx, endIdx, core, outReal: out0 });
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.values.length;
+      }
+      rc = RetCode.SUCCESS;
+    } catch (e) {
+      rc = failureCode(e);
+      outBegIdx.value = 0;
+      outNBElement.value = 0;
+    }
+    usedFloat = 1;
+  }
+  const rideFields = wasmEngine ? '' : ridePsy(core, p, endIdx, inReal, optInTimePeriod);
+  return reply(p, rc, outBegIdx.value, outNBElement.value, outLen, ['outReal'], [out0], usedFloat, elapsedNs, rideFields);
+}
+
 function handle_PVI(p: Params): string {
   const startIdx = int(p, 'startIdx', 0);
   const endIdx = int(p, 'endIdx', 0);
@@ -19345,9 +19077,7 @@ function handle_PVI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = PVI.pviImpl(core, startIdx, endIdx, inClose, inVolume, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inVolume.length !== inClose.length, bytes: inClose.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -19441,9 +19171,7 @@ function handle_PVO(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = PVO.pvoImpl(core, startIdx, endIdx, inVolume, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInMAType), lengthsDiffer: false, bytes: inVolume.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -19536,9 +19264,7 @@ function handle_PVT(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = PVT.pvtImpl(core, startIdx, endIdx, inClose, inVolume, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inVolume.length !== inClose.length, bytes: inClose.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -19632,9 +19358,7 @@ function handle_QSTICK(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = QSTICK.qstickImpl(core, startIdx, endIdx, inOpen, inClose, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inClose.length !== inOpen.length, bytes: inOpen.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -19727,9 +19451,7 @@ function handle_RMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = RMA.rmaImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -19821,9 +19543,7 @@ function handle_ROC(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ROC.rocImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -19915,9 +19635,7 @@ function handle_ROCP(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ROCP.rocpImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -20009,9 +19727,7 @@ function handle_ROCR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ROCR.rocrImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -20103,9 +19819,7 @@ function handle_ROCR100(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ROCR100.rocr100Impl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -20204,9 +19918,7 @@ function handle_ROGERSSATCHELL(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ROGERSSATCHELL.rogerssatchellImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -20299,9 +20011,7 @@ function handle_RSI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = RSI.rsiImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -20395,9 +20105,7 @@ function handle_RVI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = RVI.rviImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -20492,9 +20200,7 @@ function handle_RVIR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = RVIR.rvirImpl(core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -20586,9 +20292,7 @@ function handle_RVOL(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = RVOL.rvolImpl(core, startIdx, endIdx, inVolume, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inVolume.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -20683,9 +20387,7 @@ function handle_SAR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SAR.sarImpl(core, startIdx, endIdx, inHigh, inLow, optInAcceleration, optInMaximum, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -20786,9 +20488,7 @@ function handle_SAREXT(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SAREXT.sarextImpl(core, startIdx, endIdx, inHigh, inLow, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -20882,9 +20582,7 @@ function handle_SHARPE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SHARPE.sharpeImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInRiskFreeRate, optInAnnualization, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -20982,9 +20680,7 @@ function handle_SI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SI.siImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -21075,9 +20771,7 @@ function handle_SIN(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SIN.sinImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -21168,9 +20862,7 @@ function handle_SINH(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SINH.sinhImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -21262,9 +20954,7 @@ function handle_SKEW(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SKEW.skewImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -21356,9 +21046,7 @@ function handle_SMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SMA.smaImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -21458,9 +21146,7 @@ function handle_SMI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SMI.smiImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -21556,9 +21242,7 @@ function handle_SORTINO(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SORTINO.sortinoImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInMAR, optInAnnualization, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -21649,9 +21333,7 @@ function handle_SQRT(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SQRT.sqrtImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -21753,9 +21435,7 @@ function handle_SQZMOM(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SQZMOM.sqzmomImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 12, buffered, unbound: false },
@@ -21850,9 +21530,7 @@ function handle_SSF(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SSF.ssfImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -21947,9 +21625,7 @@ function handle_STC(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = STC.stcImpl(core, startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -22042,9 +21718,7 @@ function handle_STDDEV(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = STDDEV.stddevImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInNbDev, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -22145,9 +21819,7 @@ function handle_STOCH(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = STOCH.stochImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInSlowK_MAType) || [7, 15, 16].includes(optInSlowD_MAType), lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -22248,9 +21920,7 @@ function handle_STOCHF(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = STOCHF.stochfImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInFastD_MAType), lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -22348,9 +22018,7 @@ function handle_STOCHRSI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = STOCHRSI.stochrsiImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInFastD_MAType), lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -22445,9 +22113,7 @@ function handle_SUB(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SUB.subImpl(core, startIdx, endIdx, inReal0, inReal1, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inReal1.length !== inReal0.length, bytes: inReal0.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -22539,9 +22205,7 @@ function handle_SUM(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SUM.sumImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -22639,9 +22303,7 @@ function handle_SUPERTREND(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SUPERTREND.supertrendImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 12, buffered, unbound: false },
@@ -22736,9 +22398,7 @@ function handle_SWAK_2PHP(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SWAK_2PHP.swak2phpImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -22832,9 +22492,7 @@ function handle_SWAK_BP(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SWAK_BP.swakBpImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInDelta, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -22927,9 +22585,7 @@ function handle_SWAK_BUTTER(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SWAK_BUTTER.swakButterImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -23022,9 +22678,7 @@ function handle_SWAK_GAUSS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SWAK_GAUSS.swakGaussImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -23117,9 +22771,7 @@ function handle_SWAK_HP(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SWAK_HP.swakHpImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -23213,9 +22865,7 @@ function handle_T3(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = T3.t3Impl(core, startIdx, endIdx, inReal, optInTimePeriod, optInVFactor, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -23306,9 +22956,7 @@ function handle_TAN(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = TAN.tanImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -23399,9 +23047,7 @@ function handle_TANH(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = TANH.tanhImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -23493,9 +23139,7 @@ function handle_TEMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = TEMA.temaImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -23590,9 +23234,7 @@ function handle_TRANGE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = TRANGE.trangeImpl(core, startIdx, endIdx, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -23684,9 +23326,7 @@ function handle_TRIMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = TRIMA.trimaImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -23778,9 +23418,7 @@ function handle_TRIX(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = TRIX.trixImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -23872,9 +23510,7 @@ function handle_TSF(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = TSF.tsfImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -23967,9 +23603,7 @@ function handle_TSI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = TSI.tsiImpl(core, startIdx, endIdx, inReal, optInFirstPeriod, optInSecondPeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -24064,9 +23698,7 @@ function handle_TYPPRICE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = TYPPRICE.typpriceImpl(core, startIdx, endIdx, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -24120,6 +23752,98 @@ function handle_TYPPRICE(p: Params): string {
   return reply(p, rc, outBegIdx.value, outNBElement.value, outLen, ['outReal'], [out0], usedFloat, elapsedNs, rideFields);
 }
 
+function handle_ULCER(p: Params): string {
+  const startIdx = int(p, 'startIdx', 0);
+  const endIdx = int(p, 'endIdx', 0);
+  const pre = int(p, 'use_preloaded', 0) !== 0 && refN > 0;
+  const inReal = pre ? refClose.slice(0, refN) : f64Array(p, 'inReal');
+  const benchMode = int(p, 'bench_mode', 0);
+  const warm_inReal = benchMode === 0 ? inReal : warmView(inReal, endIdx + 1);
+  const optInTimePeriod = int(p, 'optInTimePeriod', Core.INTEGER_DEFAULT);
+  const outLen = outLength(p, startIdx, endIdx, ULCER.ulcerLookback({ timePeriod: optInTimePeriod, core }));
+  const out0 = f64Out(outLen);
+  const iters = benchIters(p);
+  const useFloat = int(p, 'use_float', 0) !== 0;
+  const replyCall = useFloat ? iters + 1 : iters;
+  const timed = int(p, 'timed', 0) !== 0;
+  if (wasmEngine && timed) return UNSUPPORTED_MODE;
+  const ord = wasmEngine && benchMode === 0 ? requestOrdinal('ULCER') : 0;
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  let rc: number = RetCode.SUCCESS;
+  let t0 = 0n;
+  for (let bi = 0; bi <= iters; bi++) {
+    if (bi === 1) t0 = process.hrtime.bigint();
+    if (benchMode !== 0) {
+      try {
+        if (benchMode === 1) {
+          ULCER.ulcerOpen(warm_inReal, { timePeriod: optInTimePeriod, core });
+        } else {
+          const wh = ULCER.ulcerOpenAndFill(warm_inReal, { timePeriod: optInTimePeriod, core, outReal: out0 });
+          outBegIdx.value = wh.begIdx;
+          outNBElement.value = wh.values.length;
+        }
+        rc = RetCode.SUCCESS;
+      } catch (e) {
+        rc = e instanceof TALibError ? e.retCode : RetCode.BAD_PARAM;
+      }
+      continue;
+    }
+    try {
+      if (wasmEngine) {
+        const buffered = ((ord + replyCall - bi) & 1) === 1;
+        refill([out0]);
+        const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
+          (c) => buffered ? ENGINE.ulcer(inReal, { timePeriod: optInTimePeriod, startIdx, endIdx, core: c, outReal: out0 }) : ENGINE.ulcer(inReal, { timePeriod: optInTimePeriod, startIdx, endIdx, core: c }));
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.values.length;
+        if (!buffered) {
+          out0.set(r.values);
+        }
+        rc = RetCode.SUCCESS;
+      } else {
+        const r = ULCER.ulcer(inReal, { timePeriod: optInTimePeriod, startIdx, endIdx, core, outReal: out0 });
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.values.length;
+        rc = RetCode.SUCCESS;
+      }
+    } catch (e) {
+      rc = failureCode(e);
+      outBegIdx.value = 0;
+      outNBElement.value = 0;
+    }
+  }
+  const elapsedNs = (process.hrtime.bigint() - t0) / BigInt(iters);
+  let usedFloat = 0;
+  if (useFloat) {
+    try {
+      if (wasmEngine) {
+        const buffered = (ord & 1) === 1;
+        refill([out0]);
+        const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
+          (c) => buffered ? ENGINE.ulcer(Float32Array.from(inReal), { timePeriod: optInTimePeriod, startIdx, endIdx, core: c, outReal: out0 }) : ENGINE.ulcer(Float32Array.from(inReal), { timePeriod: optInTimePeriod, startIdx, endIdx, core: c }));
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.values.length;
+        if (!buffered) {
+          out0.set(r.values);
+        }
+      } else {
+        const r = ULCER.ulcer(Float32Array.from(inReal), { timePeriod: optInTimePeriod, startIdx, endIdx, core, outReal: out0 });
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.values.length;
+      }
+      rc = RetCode.SUCCESS;
+    } catch (e) {
+      rc = failureCode(e);
+      outBegIdx.value = 0;
+      outNBElement.value = 0;
+    }
+    usedFloat = 1;
+  }
+  const rideFields = wasmEngine ? '' : rideUlcer(core, p, endIdx, inReal, optInTimePeriod);
+  return reply(p, rc, outBegIdx.value, outNBElement.value, outLen, ['outReal'], [out0], usedFloat, elapsedNs, rideFields);
+}
+
 function handle_ULCER_ROLL(p: Params): string {
   const startIdx = int(p, 'startIdx', 0);
   const endIdx = int(p, 'endIdx', 0);
@@ -24158,9 +23882,7 @@ function handle_ULCER_ROLL(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ULCER_ROLL.ulcerRollImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -24258,9 +23980,7 @@ function handle_ULTOSC(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ULTOSC.ultoscImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -24353,9 +24073,7 @@ function handle_VAR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = VAR.varImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInNbDev, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -24447,9 +24165,7 @@ function handle_VHF(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = VHF.vhfImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -24543,9 +24259,7 @@ function handle_VIDYA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = VIDYA.vidyaImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInCMOPeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -24642,9 +24356,7 @@ function handle_VORTEX(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = VORTEX.vortexImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -24743,9 +24455,7 @@ function handle_VWAP(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = VWAP.vwapImpl(core, startIdx, endIdx, inHigh, inLow, inClose, inVolume, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length || inVolume.length !== inHigh.length, bytes: inHigh.length * 32 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -24839,9 +24549,7 @@ function handle_VWMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = VWMA.vwmaImpl(core, startIdx, endIdx, inReal, inVolume, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inVolume.length !== inReal.length, bytes: inReal.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -24936,9 +24644,7 @@ function handle_WAD(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = WAD.wadImpl(core, startIdx, endIdx, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -25037,9 +24743,7 @@ function handle_WAVETREND(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = WAVETREND.wavetrendImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -25136,9 +24840,7 @@ function handle_WCLPRICE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = WCLPRICE.wclpriceImpl(core, startIdx, endIdx, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -25234,9 +24936,7 @@ function handle_WILLR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = WILLR.willrImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -25328,9 +25028,7 @@ function handle_WMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = WMA.wmaImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -25427,9 +25125,7 @@ function handle_ZIGZAG(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ZIGZAG.zigzagImpl(core, startIdx, endIdx, inHigh, inLow, optInSensitivity, optInMinTrendLength, outBegIdx, outNBElement, out0, out1, out2);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -25525,9 +25221,7 @@ function handle_ZLEMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ZLEMA.zlemaImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -25765,6 +25459,7 @@ const FUNCTIONS = new Map<string, (p: Params) => string>([
   ['TA_PLUS_DM', handle_PLUS_DM],
   ['TA_PPO', handle_PPO],
   ['TA_PSO', handle_PSO],
+  ['TA_PSY', handle_PSY],
   ['TA_PVI', handle_PVI],
   ['TA_PVO', handle_PVO],
   ['TA_PVT', handle_PVT],
@@ -25815,6 +25510,7 @@ const FUNCTIONS = new Map<string, (p: Params) => string>([
   ['TA_TSF', handle_TSF],
   ['TA_TSI', handle_TSI],
   ['TA_TYPPRICE', handle_TYPPRICE],
+  ['TA_ULCER', handle_ULCER],
   ['TA_ULCER_ROLL', handle_ULCER_ROLL],
   ['TA_ULTOSC', handle_ULTOSC],
   ['TA_VAR', handle_VAR],
@@ -25961,7 +25657,7 @@ function sv_AC(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = AC.acImpl(c2, 0, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, beg, nb, b0); }
+    try { const _svr = AC.ac({ high: fz_h, low: fz_l }, { fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, signalPeriod: optInSignalPeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = AC.acLookback({ fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, signalPeriod: optInSignalPeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -26079,7 +25775,7 @@ function sv_AC(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = AC.acImpl(c2, Sidx, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, begS, nbS, b0); }
+        try { const _svr = AC.ac({ high: fz_h, low: fz_l }, { fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, signalPeriod: optInSignalPeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -26134,7 +25830,7 @@ function sv_ACCBANDS(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = ACCBANDS.accbandsImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0, b1, b2); }
+    try { const _svr = ACCBANDS.accbands({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outUpperBand: b0, outMiddleBand: b1, outLowerBand: b2 }); beg.value = _svr.begIdx; nb.value = _svr.outUpperBand.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = ACCBANDS.accbandsLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -26295,7 +25991,7 @@ function sv_ACCBANDS(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = ACCBANDS.accbandsImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0, b1, b2); }
+        try { const _svr = ACCBANDS.accbands({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outUpperBand: b0, outMiddleBand: b1, outLowerBand: b2 }); begS.value = _svr.begIdx; nbS.value = _svr.outUpperBand.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -26347,7 +26043,7 @@ function sv_ACOS(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = ACOS.acosImpl(c2, 0, svN - 1, fz_c, beg, nb, b0); }
+    try { const _svr = ACOS.acos(fz_c, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = ACOS.acosLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -26460,7 +26156,7 @@ function sv_ACOS(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = ACOS.acosImpl(c2, Sidx, svN - 1, fz_c, begS, nbS, b0); }
+        try { const _svr = ACOS.acos(fz_c, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -26512,7 +26208,7 @@ function sv_AD(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = AD.adImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, fz_v, beg, nb, b0); }
+    try { const _svr = AD.ad({ high: fz_h, low: fz_l, close: fz_c, volume: fz_v }, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = AD.adLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -26625,7 +26321,7 @@ function sv_AD(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = AD.adImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, begS, nbS, b0); }
+        try { const _svr = AD.ad({ high: fz_h, low: fz_l, close: fz_c, volume: fz_v }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -26677,7 +26373,7 @@ function sv_ADD(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = ADD.addImpl(c2, 0, svN - 1, fz_c, fz_v, beg, nb, b0); }
+    try { const _svr = ADD.add(fz_c, fz_v, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = ADD.addLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -26790,7 +26486,7 @@ function sv_ADD(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = ADD.addImpl(c2, Sidx, svN - 1, fz_c, fz_v, begS, nbS, b0); }
+        try { const _svr = ADD.add(fz_c, fz_v, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -26847,7 +26543,7 @@ function sv_ADOSC(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(5, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = ADOSC.adoscImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, fz_v, optInFastPeriod, optInSlowPeriod, beg, nb, b0); }
+    try { const _svr = ADOSC.adosc({ high: fz_h, low: fz_l, close: fz_c, volume: fz_v }, { fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = ADOSC.adoscLookback({ fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -26965,7 +26661,7 @@ function sv_ADOSC(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = ADOSC.adoscImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, optInFastPeriod, optInSlowPeriod, begS, nbS, b0); }
+        try { const _svr = ADOSC.adosc({ high: fz_h, low: fz_l, close: fz_c, volume: fz_v }, { fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -27018,7 +26714,7 @@ function sv_ADR(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = ADR.adrImpl(c2, 0, svN - 1, fz_h, fz_l, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = ADR.adr({ high: fz_h, low: fz_l }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = ADR.adrLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -27136,7 +26832,7 @@ function sv_ADR(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = ADR.adrImpl(c2, Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = ADR.adr({ high: fz_h, low: fz_l }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -27192,7 +26888,7 @@ function sv_ADX(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(0, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = ADX.adxImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = ADX.adx({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = ADX.adxLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -27310,7 +27006,7 @@ function sv_ADX(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = ADX.adxImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = ADX.adx({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -27366,7 +27062,7 @@ function sv_ADXR(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(0, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = ADXR.adxrImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = ADXR.adxr({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = ADXR.adxrLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -27484,7 +27180,7 @@ function sv_ADXR(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = ADXR.adxrImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = ADXR.adxr({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -27547,7 +27243,7 @@ function sv_ALLIGATOR(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(24, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = ALLIGATOR.alligatorImpl(c2, 0, svN - 1, fz_h, fz_l, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, beg, nb, b0, b1, b2); }
+    try { const _svr = ALLIGATOR.alligator({ high: fz_h, low: fz_l }, { jawPeriod: optInJawPeriod, jawShift: optInJawShift, teethPeriod: optInTeethPeriod, teethShift: optInTeethShift, lipsPeriod: optInLipsPeriod, lipsShift: optInLipsShift, startIdx: 0, endIdx: svN - 1, core: c2, outJaw: b0, outTeeth: b1, outLips: b2 }); beg.value = _svr.begIdx; nb.value = _svr.outJaw.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = ALLIGATOR.alligatorLookback({ jawPeriod: optInJawPeriod, jawShift: optInJawShift, teethPeriod: optInTeethPeriod, teethShift: optInTeethShift, lipsPeriod: optInLipsPeriod, lipsShift: optInLipsShift, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -27708,7 +27404,7 @@ function sv_ALLIGATOR(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = ALLIGATOR.alligatorImpl(c2, Sidx, svN - 1, fz_h, fz_l, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, begS, nbS, b0, b1, b2); }
+        try { const _svr = ALLIGATOR.alligator({ high: fz_h, low: fz_l }, { jawPeriod: optInJawPeriod, jawShift: optInJawShift, teethPeriod: optInTeethPeriod, teethShift: optInTeethShift, lipsPeriod: optInLipsPeriod, lipsShift: optInLipsShift, startIdx: Sidx, endIdx: svN - 1, core: c2, outJaw: b0, outTeeth: b1, outLips: b2 }); begS.value = _svr.begIdx; nbS.value = _svr.outJaw.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -27763,7 +27459,7 @@ function sv_ALMA(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = ALMA.almaImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, optInSigma, optInOffset, beg, nb, b0); }
+    try { const _svr = ALMA.alma(fz_c, { timePeriod: optInTimePeriod, sigma: optInSigma, offset: optInOffset, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = ALMA.almaLookback({ timePeriod: optInTimePeriod, sigma: optInSigma, offset: optInOffset, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -27881,7 +27577,7 @@ function sv_ALMA(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = ALMA.almaImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, optInSigma, optInOffset, begS, nbS, b0); }
+        try { const _svr = ALMA.alma(fz_c, { timePeriod: optInTimePeriod, sigma: optInSigma, offset: optInOffset, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -27935,7 +27631,7 @@ function sv_AO(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = AO.aoImpl(c2, 0, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, beg, nb, b0); }
+    try { const _svr = AO.ao({ high: fz_h, low: fz_l }, { fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = AO.aoLookback({ fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -28053,7 +27749,7 @@ function sv_AO(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = AO.aoImpl(c2, Sidx, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, begS, nbS, b0); }
+        try { const _svr = AO.ao({ high: fz_h, low: fz_l }, { fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -28112,7 +27808,7 @@ function sv_APO(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(37, svK).unstablePeriod(29, svK).unstablePeriod(24, svK).unstablePeriod(5, svK).unstablePeriod(23, svK).unstablePeriod(14, svK).unstablePeriod(13, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = APO.apoImpl(c2, 0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInMAType, beg, nb, b0); }
+    try { const _svr = APO.apo(fz_c, { fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, maType: optInMAType, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = APO.apoLookback({ fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, maType: optInMAType, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -28230,7 +27926,7 @@ function sv_APO(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = APO.apoImpl(c2, Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInMAType, begS, nbS, b0); }
+        try { const _svr = APO.apo(fz_c, { fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, maType: optInMAType, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -28284,7 +27980,7 @@ function sv_AROON(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = AROON.aroonImpl(c2, 0, svN - 1, fz_h, fz_l, optInTimePeriod, beg, nb, b0, b1); }
+    try { const _svr = AROON.aroon({ high: fz_h, low: fz_l }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outAroonDown: b0, outAroonUp: b1 }); beg.value = _svr.begIdx; nb.value = _svr.outAroonDown.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = AROON.aroonLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -28428,7 +28124,7 @@ function sv_AROON(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = AROON.aroonImpl(c2, Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, begS, nbS, b0, b1); }
+        try { const _svr = AROON.aroon({ high: fz_h, low: fz_l }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outAroonDown: b0, outAroonUp: b1 }); begS.value = _svr.begIdx; nbS.value = _svr.outAroonDown.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -28481,7 +28177,7 @@ function sv_AROONOSC(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = AROONOSC.aroonoscImpl(c2, 0, svN - 1, fz_h, fz_l, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = AROONOSC.aroonosc({ high: fz_h, low: fz_l }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = AROONOSC.aroonoscLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -28599,7 +28295,7 @@ function sv_AROONOSC(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = AROONOSC.aroonoscImpl(c2, Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = AROONOSC.aroonosc({ high: fz_h, low: fz_l }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -28652,7 +28348,7 @@ function sv_ASI(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = ASI.asiImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInLimitMove, beg, nb, b0); }
+    try { const _svr = ASI.asi({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { limitMove: optInLimitMove, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = ASI.asiLookback({ limitMove: optInLimitMove, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -28765,7 +28461,7 @@ function sv_ASI(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = ASI.asiImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInLimitMove, begS, nbS, b0); }
+        try { const _svr = ASI.asi({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { limitMove: optInLimitMove, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -28817,7 +28513,7 @@ function sv_ASIN(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = ASIN.asinImpl(c2, 0, svN - 1, fz_c, beg, nb, b0); }
+    try { const _svr = ASIN.asin(fz_c, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = ASIN.asinLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -28930,7 +28626,7 @@ function sv_ASIN(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = ASIN.asinImpl(c2, Sidx, svN - 1, fz_c, begS, nbS, b0); }
+        try { const _svr = ASIN.asin(fz_c, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -28982,7 +28678,7 @@ function sv_ATAN(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = ATAN.atanImpl(c2, 0, svN - 1, fz_c, beg, nb, b0); }
+    try { const _svr = ATAN.atan(fz_c, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = ATAN.atanLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -29095,7 +28791,7 @@ function sv_ATAN(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = ATAN.atanImpl(c2, Sidx, svN - 1, fz_c, begS, nbS, b0); }
+        try { const _svr = ATAN.atan(fz_c, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -29151,7 +28847,7 @@ function sv_ATR(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(2, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = ATR.atrImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = ATR.atr({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = ATR.atrLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -29269,7 +28965,7 @@ function sv_ATR(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = ATR.atrImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = ATR.atr({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -29322,7 +29018,7 @@ function sv_AVGDEV(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = AVGDEV.avgdevImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = AVGDEV.avgdev(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = AVGDEV.avgdevLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -29440,7 +29136,7 @@ function sv_AVGDEV(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = AVGDEV.avgdevImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = AVGDEV.avgdev(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -29492,7 +29188,7 @@ function sv_AVGPRICE(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = AVGPRICE.avgpriceImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = AVGPRICE.avgprice({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = AVGPRICE.avgpriceLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -29605,7 +29301,7 @@ function sv_AVGPRICE(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = AVGPRICE.avgpriceImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = AVGPRICE.avgprice({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -29667,7 +29363,7 @@ function sv_BBANDS(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(37, svK).unstablePeriod(29, svK).unstablePeriod(24, svK).unstablePeriod(5, svK).unstablePeriod(23, svK).unstablePeriod(14, svK).unstablePeriod(13, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = BBANDS.bbandsImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, beg, nb, b0, b1, b2); }
+    try { const _svr = BBANDS.bbands(fz_c, { timePeriod: optInTimePeriod, nbDevUp: optInNbDevUp, nbDevDn: optInNbDevDn, maType: optInMAType, startIdx: 0, endIdx: svN - 1, core: c2, outUpperBand: b0, outMiddleBand: b1, outLowerBand: b2 }); beg.value = _svr.begIdx; nb.value = _svr.outUpperBand.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = BBANDS.bbandsLookback({ timePeriod: optInTimePeriod, nbDevUp: optInNbDevUp, nbDevDn: optInNbDevDn, maType: optInMAType, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -29828,7 +29524,7 @@ function sv_BBANDS(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = BBANDS.bbandsImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, begS, nbS, b0, b1, b2); }
+        try { const _svr = BBANDS.bbands(fz_c, { timePeriod: optInTimePeriod, nbDevUp: optInNbDevUp, nbDevDn: optInNbDevDn, maType: optInMAType, startIdx: Sidx, endIdx: svN - 1, core: c2, outUpperBand: b0, outMiddleBand: b1, outLowerBand: b2 }); begS.value = _svr.begIdx; nbS.value = _svr.outUpperBand.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -29888,7 +29584,7 @@ function sv_BBW(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(37, svK).unstablePeriod(29, svK).unstablePeriod(24, svK).unstablePeriod(5, svK).unstablePeriod(23, svK).unstablePeriod(14, svK).unstablePeriod(13, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = BBW.bbwImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, beg, nb, b0); }
+    try { const _svr = BBW.bbw(fz_c, { timePeriod: optInTimePeriod, nbDevUp: optInNbDevUp, nbDevDn: optInNbDevDn, maType: optInMAType, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = BBW.bbwLookback({ timePeriod: optInTimePeriod, nbDevUp: optInNbDevUp, nbDevDn: optInNbDevDn, maType: optInMAType, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -30006,7 +29702,7 @@ function sv_BBW(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = BBW.bbwImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, begS, nbS, b0); }
+        try { const _svr = BBW.bbw(fz_c, { timePeriod: optInTimePeriod, nbDevUp: optInNbDevUp, nbDevDn: optInNbDevDn, maType: optInMAType, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -30059,7 +29755,7 @@ function sv_BETA(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = BETA.betaImpl(c2, 0, svN - 1, fz_c, fz_v, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = BETA.beta(fz_c, fz_v, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = BETA.betaLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -30177,7 +29873,7 @@ function sv_BETA(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = BETA.betaImpl(c2, Sidx, svN - 1, fz_c, fz_v, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = BETA.beta(fz_c, fz_v, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -30229,7 +29925,7 @@ function sv_BOP(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = BOP.bopImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = BOP.bop({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = BOP.bopLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -30342,7 +30038,7 @@ function sv_BOP(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = BOP.bopImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = BOP.bop({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -30395,7 +30091,7 @@ function sv_CCI(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CCI.cciImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = CCI.cci({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CCI.cciLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -30513,7 +30209,7 @@ function sv_CCI(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CCI.cciImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = CCI.cci({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -30564,7 +30260,7 @@ function sv_CDL2CROWS(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDL2CROWS.cdl2crowsImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDL2CROWS.cdl2crows({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDL2CROWS.cdl2crowsLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -30674,7 +30370,7 @@ function sv_CDL2CROWS(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDL2CROWS.cdl2crowsImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDL2CROWS.cdl2crows({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -30725,7 +30421,7 @@ function sv_CDL3BLACKCROWS(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDL3BLACKCROWS.cdl3blackcrowsImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDL3BLACKCROWS.cdl3blackcrows({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDL3BLACKCROWS.cdl3blackcrowsLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -30835,7 +30531,7 @@ function sv_CDL3BLACKCROWS(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDL3BLACKCROWS.cdl3blackcrowsImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDL3BLACKCROWS.cdl3blackcrows({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -30886,7 +30582,7 @@ function sv_CDL3INSIDE(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDL3INSIDE.cdl3insideImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDL3INSIDE.cdl3inside({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDL3INSIDE.cdl3insideLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -30996,7 +30692,7 @@ function sv_CDL3INSIDE(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDL3INSIDE.cdl3insideImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDL3INSIDE.cdl3inside({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -31047,7 +30743,7 @@ function sv_CDL3LINESTRIKE(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDL3LINESTRIKE.cdl3linestrikeImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDL3LINESTRIKE.cdl3linestrike({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDL3LINESTRIKE.cdl3linestrikeLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -31157,7 +30853,7 @@ function sv_CDL3LINESTRIKE(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDL3LINESTRIKE.cdl3linestrikeImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDL3LINESTRIKE.cdl3linestrike({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -31208,7 +30904,7 @@ function sv_CDL3OUTSIDE(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDL3OUTSIDE.cdl3outsideImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDL3OUTSIDE.cdl3outside({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDL3OUTSIDE.cdl3outsideLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -31318,7 +31014,7 @@ function sv_CDL3OUTSIDE(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDL3OUTSIDE.cdl3outsideImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDL3OUTSIDE.cdl3outside({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -31369,7 +31065,7 @@ function sv_CDL3STARSINSOUTH(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDL3STARSINSOUTH.cdl3starsinsouthImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDL3STARSINSOUTH.cdl3starsinsouth({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDL3STARSINSOUTH.cdl3starsinsouthLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -31479,7 +31175,7 @@ function sv_CDL3STARSINSOUTH(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDL3STARSINSOUTH.cdl3starsinsouthImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDL3STARSINSOUTH.cdl3starsinsouth({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -31530,7 +31226,7 @@ function sv_CDL3WHITESOLDIERS(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDL3WHITESOLDIERS.cdl3whitesoldiersImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDL3WHITESOLDIERS.cdl3whitesoldiers({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDL3WHITESOLDIERS.cdl3whitesoldiersLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -31640,7 +31336,7 @@ function sv_CDL3WHITESOLDIERS(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDL3WHITESOLDIERS.cdl3whitesoldiersImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDL3WHITESOLDIERS.cdl3whitesoldiers({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -31692,7 +31388,7 @@ function sv_CDLABANDONEDBABY(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLABANDONEDBABY.cdlabandonedbabyImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, beg, nb, b0); }
+    try { const _svr = CDLABANDONEDBABY.cdlabandonedbaby({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { penetration: optInPenetration, startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLABANDONEDBABY.cdlabandonedbabyLookback({ penetration: optInPenetration, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -31802,7 +31498,7 @@ function sv_CDLABANDONEDBABY(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLABANDONEDBABY.cdlabandonedbabyImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, begS, nbS, b0); }
+        try { const _svr = CDLABANDONEDBABY.cdlabandonedbaby({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { penetration: optInPenetration, startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -31853,7 +31549,7 @@ function sv_CDLADVANCEBLOCK(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLADVANCEBLOCK.cdladvanceblockImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLADVANCEBLOCK.cdladvanceblock({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLADVANCEBLOCK.cdladvanceblockLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -31963,7 +31659,7 @@ function sv_CDLADVANCEBLOCK(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLADVANCEBLOCK.cdladvanceblockImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLADVANCEBLOCK.cdladvanceblock({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -32014,7 +31710,7 @@ function sv_CDLBELTHOLD(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLBELTHOLD.cdlbeltholdImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLBELTHOLD.cdlbelthold({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLBELTHOLD.cdlbeltholdLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -32124,7 +31820,7 @@ function sv_CDLBELTHOLD(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLBELTHOLD.cdlbeltholdImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLBELTHOLD.cdlbelthold({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -32175,7 +31871,7 @@ function sv_CDLBREAKAWAY(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLBREAKAWAY.cdlbreakawayImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLBREAKAWAY.cdlbreakaway({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLBREAKAWAY.cdlbreakawayLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -32285,7 +31981,7 @@ function sv_CDLBREAKAWAY(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLBREAKAWAY.cdlbreakawayImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLBREAKAWAY.cdlbreakaway({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -32336,7 +32032,7 @@ function sv_CDLCLOSINGMARUBOZU(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLCLOSINGMARUBOZU.cdlclosingmarubozuImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLCLOSINGMARUBOZU.cdlclosingmarubozu({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLCLOSINGMARUBOZU.cdlclosingmarubozuLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -32446,7 +32142,7 @@ function sv_CDLCLOSINGMARUBOZU(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLCLOSINGMARUBOZU.cdlclosingmarubozuImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLCLOSINGMARUBOZU.cdlclosingmarubozu({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -32497,7 +32193,7 @@ function sv_CDLCONCEALBABYSWALL(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLCONCEALBABYSWALL.cdlconcealbabyswallImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLCONCEALBABYSWALL.cdlconcealbabyswall({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLCONCEALBABYSWALL.cdlconcealbabyswallLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -32607,7 +32303,7 @@ function sv_CDLCONCEALBABYSWALL(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLCONCEALBABYSWALL.cdlconcealbabyswallImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLCONCEALBABYSWALL.cdlconcealbabyswall({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -32658,7 +32354,7 @@ function sv_CDLCOUNTERATTACK(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLCOUNTERATTACK.cdlcounterattackImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLCOUNTERATTACK.cdlcounterattack({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLCOUNTERATTACK.cdlcounterattackLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -32768,7 +32464,7 @@ function sv_CDLCOUNTERATTACK(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLCOUNTERATTACK.cdlcounterattackImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLCOUNTERATTACK.cdlcounterattack({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -32820,7 +32516,7 @@ function sv_CDLDARKCLOUDCOVER(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLDARKCLOUDCOVER.cdldarkcloudcoverImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, beg, nb, b0); }
+    try { const _svr = CDLDARKCLOUDCOVER.cdldarkcloudcover({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { penetration: optInPenetration, startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLDARKCLOUDCOVER.cdldarkcloudcoverLookback({ penetration: optInPenetration, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -32930,7 +32626,7 @@ function sv_CDLDARKCLOUDCOVER(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLDARKCLOUDCOVER.cdldarkcloudcoverImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, begS, nbS, b0); }
+        try { const _svr = CDLDARKCLOUDCOVER.cdldarkcloudcover({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { penetration: optInPenetration, startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -32981,7 +32677,7 @@ function sv_CDLDOJI(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLDOJI.cdldojiImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLDOJI.cdldoji({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLDOJI.cdldojiLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -33091,7 +32787,7 @@ function sv_CDLDOJI(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLDOJI.cdldojiImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLDOJI.cdldoji({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -33142,7 +32838,7 @@ function sv_CDLDOJISTAR(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLDOJISTAR.cdldojistarImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLDOJISTAR.cdldojistar({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLDOJISTAR.cdldojistarLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -33252,7 +32948,7 @@ function sv_CDLDOJISTAR(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLDOJISTAR.cdldojistarImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLDOJISTAR.cdldojistar({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -33303,7 +32999,7 @@ function sv_CDLDRAGONFLYDOJI(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLDRAGONFLYDOJI.cdldragonflydojiImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLDRAGONFLYDOJI.cdldragonflydoji({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLDRAGONFLYDOJI.cdldragonflydojiLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -33413,7 +33109,7 @@ function sv_CDLDRAGONFLYDOJI(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLDRAGONFLYDOJI.cdldragonflydojiImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLDRAGONFLYDOJI.cdldragonflydoji({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -33464,7 +33160,7 @@ function sv_CDLENGULFING(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLENGULFING.cdlengulfingImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLENGULFING.cdlengulfing({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLENGULFING.cdlengulfingLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -33574,7 +33270,7 @@ function sv_CDLENGULFING(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLENGULFING.cdlengulfingImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLENGULFING.cdlengulfing({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -33626,7 +33322,7 @@ function sv_CDLEVENINGDOJISTAR(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLEVENINGDOJISTAR.cdleveningdojistarImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, beg, nb, b0); }
+    try { const _svr = CDLEVENINGDOJISTAR.cdleveningdojistar({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { penetration: optInPenetration, startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLEVENINGDOJISTAR.cdleveningdojistarLookback({ penetration: optInPenetration, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -33736,7 +33432,7 @@ function sv_CDLEVENINGDOJISTAR(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLEVENINGDOJISTAR.cdleveningdojistarImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, begS, nbS, b0); }
+        try { const _svr = CDLEVENINGDOJISTAR.cdleveningdojistar({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { penetration: optInPenetration, startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -33788,7 +33484,7 @@ function sv_CDLEVENINGSTAR(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLEVENINGSTAR.cdleveningstarImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, beg, nb, b0); }
+    try { const _svr = CDLEVENINGSTAR.cdleveningstar({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { penetration: optInPenetration, startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLEVENINGSTAR.cdleveningstarLookback({ penetration: optInPenetration, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -33898,7 +33594,7 @@ function sv_CDLEVENINGSTAR(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLEVENINGSTAR.cdleveningstarImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, begS, nbS, b0); }
+        try { const _svr = CDLEVENINGSTAR.cdleveningstar({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { penetration: optInPenetration, startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -33949,7 +33645,7 @@ function sv_CDLGAPSIDESIDEWHITE(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLGAPSIDESIDEWHITE.cdlgapsidesidewhiteImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLGAPSIDESIDEWHITE.cdlgapsidesidewhite({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLGAPSIDESIDEWHITE.cdlgapsidesidewhiteLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -34059,7 +33755,7 @@ function sv_CDLGAPSIDESIDEWHITE(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLGAPSIDESIDEWHITE.cdlgapsidesidewhiteImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLGAPSIDESIDEWHITE.cdlgapsidesidewhite({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -34110,7 +33806,7 @@ function sv_CDLGRAVESTONEDOJI(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLGRAVESTONEDOJI.cdlgravestonedojiImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLGRAVESTONEDOJI.cdlgravestonedoji({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLGRAVESTONEDOJI.cdlgravestonedojiLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -34220,7 +33916,7 @@ function sv_CDLGRAVESTONEDOJI(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLGRAVESTONEDOJI.cdlgravestonedojiImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLGRAVESTONEDOJI.cdlgravestonedoji({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -34271,7 +33967,7 @@ function sv_CDLHAMMER(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLHAMMER.cdlhammerImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLHAMMER.cdlhammer({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLHAMMER.cdlhammerLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -34381,7 +34077,7 @@ function sv_CDLHAMMER(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLHAMMER.cdlhammerImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLHAMMER.cdlhammer({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -34432,7 +34128,7 @@ function sv_CDLHANGINGMAN(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLHANGINGMAN.cdlhangingmanImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLHANGINGMAN.cdlhangingman({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLHANGINGMAN.cdlhangingmanLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -34542,7 +34238,7 @@ function sv_CDLHANGINGMAN(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLHANGINGMAN.cdlhangingmanImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLHANGINGMAN.cdlhangingman({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -34593,7 +34289,7 @@ function sv_CDLHARAMI(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLHARAMI.cdlharamiImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLHARAMI.cdlharami({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLHARAMI.cdlharamiLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -34703,7 +34399,7 @@ function sv_CDLHARAMI(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLHARAMI.cdlharamiImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLHARAMI.cdlharami({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -34754,7 +34450,7 @@ function sv_CDLHARAMICROSS(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLHARAMICROSS.cdlharamicrossImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLHARAMICROSS.cdlharamicross({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLHARAMICROSS.cdlharamicrossLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -34864,7 +34560,7 @@ function sv_CDLHARAMICROSS(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLHARAMICROSS.cdlharamicrossImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLHARAMICROSS.cdlharamicross({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -34915,7 +34611,7 @@ function sv_CDLHIGHWAVE(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLHIGHWAVE.cdlhighwaveImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLHIGHWAVE.cdlhighwave({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLHIGHWAVE.cdlhighwaveLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -35025,7 +34721,7 @@ function sv_CDLHIGHWAVE(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLHIGHWAVE.cdlhighwaveImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLHIGHWAVE.cdlhighwave({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -35076,7 +34772,7 @@ function sv_CDLHIKKAKE(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLHIKKAKE.cdlhikkakeImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLHIKKAKE.cdlhikkake({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLHIKKAKE.cdlhikkakeLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -35186,7 +34882,7 @@ function sv_CDLHIKKAKE(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLHIKKAKE.cdlhikkakeImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLHIKKAKE.cdlhikkake({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -35237,7 +34933,7 @@ function sv_CDLHIKKAKEMOD(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLHIKKAKEMOD.cdlhikkakemodImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLHIKKAKEMOD.cdlhikkakemod({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLHIKKAKEMOD.cdlhikkakemodLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -35347,7 +35043,7 @@ function sv_CDLHIKKAKEMOD(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLHIKKAKEMOD.cdlhikkakemodImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLHIKKAKEMOD.cdlhikkakemod({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -35398,7 +35094,7 @@ function sv_CDLHOMINGPIGEON(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLHOMINGPIGEON.cdlhomingpigeonImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLHOMINGPIGEON.cdlhomingpigeon({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLHOMINGPIGEON.cdlhomingpigeonLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -35508,7 +35204,7 @@ function sv_CDLHOMINGPIGEON(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLHOMINGPIGEON.cdlhomingpigeonImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLHOMINGPIGEON.cdlhomingpigeon({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -35559,7 +35255,7 @@ function sv_CDLIDENTICAL3CROWS(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLIDENTICAL3CROWS.cdlidentical3crowsImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLIDENTICAL3CROWS.cdlidentical3crows({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLIDENTICAL3CROWS.cdlidentical3crowsLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -35669,7 +35365,7 @@ function sv_CDLIDENTICAL3CROWS(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLIDENTICAL3CROWS.cdlidentical3crowsImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLIDENTICAL3CROWS.cdlidentical3crows({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -35720,7 +35416,7 @@ function sv_CDLINNECK(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLINNECK.cdlinneckImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLINNECK.cdlinneck({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLINNECK.cdlinneckLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -35830,7 +35526,7 @@ function sv_CDLINNECK(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLINNECK.cdlinneckImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLINNECK.cdlinneck({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -35881,7 +35577,7 @@ function sv_CDLINVERTEDHAMMER(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLINVERTEDHAMMER.cdlinvertedhammerImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLINVERTEDHAMMER.cdlinvertedhammer({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLINVERTEDHAMMER.cdlinvertedhammerLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -35991,7 +35687,7 @@ function sv_CDLINVERTEDHAMMER(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLINVERTEDHAMMER.cdlinvertedhammerImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLINVERTEDHAMMER.cdlinvertedhammer({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -36042,7 +35738,7 @@ function sv_CDLKICKING(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLKICKING.cdlkickingImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLKICKING.cdlkicking({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLKICKING.cdlkickingLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -36152,7 +35848,7 @@ function sv_CDLKICKING(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLKICKING.cdlkickingImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLKICKING.cdlkicking({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -36203,7 +35899,7 @@ function sv_CDLKICKINGBYLENGTH(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLKICKINGBYLENGTH.cdlkickingbylengthImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLKICKINGBYLENGTH.cdlkickingbylength({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLKICKINGBYLENGTH.cdlkickingbylengthLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -36313,7 +36009,7 @@ function sv_CDLKICKINGBYLENGTH(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLKICKINGBYLENGTH.cdlkickingbylengthImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLKICKINGBYLENGTH.cdlkickingbylength({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -36364,7 +36060,7 @@ function sv_CDLLADDERBOTTOM(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLLADDERBOTTOM.cdlladderbottomImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLLADDERBOTTOM.cdlladderbottom({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLLADDERBOTTOM.cdlladderbottomLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -36474,7 +36170,7 @@ function sv_CDLLADDERBOTTOM(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLLADDERBOTTOM.cdlladderbottomImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLLADDERBOTTOM.cdlladderbottom({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -36525,7 +36221,7 @@ function sv_CDLLONGLEGGEDDOJI(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLLONGLEGGEDDOJI.cdllongleggeddojiImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLLONGLEGGEDDOJI.cdllongleggeddoji({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLLONGLEGGEDDOJI.cdllongleggeddojiLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -36635,7 +36331,7 @@ function sv_CDLLONGLEGGEDDOJI(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLLONGLEGGEDDOJI.cdllongleggeddojiImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLLONGLEGGEDDOJI.cdllongleggeddoji({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -36686,7 +36382,7 @@ function sv_CDLLONGLINE(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLLONGLINE.cdllonglineImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLLONGLINE.cdllongline({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLLONGLINE.cdllonglineLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -36796,7 +36492,7 @@ function sv_CDLLONGLINE(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLLONGLINE.cdllonglineImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLLONGLINE.cdllongline({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -36847,7 +36543,7 @@ function sv_CDLMARUBOZU(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLMARUBOZU.cdlmarubozuImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLMARUBOZU.cdlmarubozu({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLMARUBOZU.cdlmarubozuLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -36957,7 +36653,7 @@ function sv_CDLMARUBOZU(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLMARUBOZU.cdlmarubozuImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLMARUBOZU.cdlmarubozu({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -37008,7 +36704,7 @@ function sv_CDLMATCHINGLOW(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLMATCHINGLOW.cdlmatchinglowImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLMATCHINGLOW.cdlmatchinglow({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLMATCHINGLOW.cdlmatchinglowLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -37118,7 +36814,7 @@ function sv_CDLMATCHINGLOW(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLMATCHINGLOW.cdlmatchinglowImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLMATCHINGLOW.cdlmatchinglow({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -37170,7 +36866,7 @@ function sv_CDLMATHOLD(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLMATHOLD.cdlmatholdImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, beg, nb, b0); }
+    try { const _svr = CDLMATHOLD.cdlmathold({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { penetration: optInPenetration, startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLMATHOLD.cdlmatholdLookback({ penetration: optInPenetration, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -37280,7 +36976,7 @@ function sv_CDLMATHOLD(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLMATHOLD.cdlmatholdImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, begS, nbS, b0); }
+        try { const _svr = CDLMATHOLD.cdlmathold({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { penetration: optInPenetration, startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -37332,7 +37028,7 @@ function sv_CDLMORNINGDOJISTAR(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLMORNINGDOJISTAR.cdlmorningdojistarImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, beg, nb, b0); }
+    try { const _svr = CDLMORNINGDOJISTAR.cdlmorningdojistar({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { penetration: optInPenetration, startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLMORNINGDOJISTAR.cdlmorningdojistarLookback({ penetration: optInPenetration, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -37442,7 +37138,7 @@ function sv_CDLMORNINGDOJISTAR(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLMORNINGDOJISTAR.cdlmorningdojistarImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, begS, nbS, b0); }
+        try { const _svr = CDLMORNINGDOJISTAR.cdlmorningdojistar({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { penetration: optInPenetration, startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -37494,7 +37190,7 @@ function sv_CDLMORNINGSTAR(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLMORNINGSTAR.cdlmorningstarImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, beg, nb, b0); }
+    try { const _svr = CDLMORNINGSTAR.cdlmorningstar({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { penetration: optInPenetration, startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLMORNINGSTAR.cdlmorningstarLookback({ penetration: optInPenetration, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -37604,7 +37300,7 @@ function sv_CDLMORNINGSTAR(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLMORNINGSTAR.cdlmorningstarImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, begS, nbS, b0); }
+        try { const _svr = CDLMORNINGSTAR.cdlmorningstar({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { penetration: optInPenetration, startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -37655,7 +37351,7 @@ function sv_CDLONNECK(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLONNECK.cdlonneckImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLONNECK.cdlonneck({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLONNECK.cdlonneckLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -37765,7 +37461,7 @@ function sv_CDLONNECK(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLONNECK.cdlonneckImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLONNECK.cdlonneck({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -37816,7 +37512,7 @@ function sv_CDLPIERCING(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLPIERCING.cdlpiercingImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLPIERCING.cdlpiercing({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLPIERCING.cdlpiercingLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -37926,7 +37622,7 @@ function sv_CDLPIERCING(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLPIERCING.cdlpiercingImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLPIERCING.cdlpiercing({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -37977,7 +37673,7 @@ function sv_CDLRICKSHAWMAN(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLRICKSHAWMAN.cdlrickshawmanImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLRICKSHAWMAN.cdlrickshawman({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLRICKSHAWMAN.cdlrickshawmanLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -38087,7 +37783,7 @@ function sv_CDLRICKSHAWMAN(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLRICKSHAWMAN.cdlrickshawmanImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLRICKSHAWMAN.cdlrickshawman({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -38138,7 +37834,7 @@ function sv_CDLRISEFALL3METHODS(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLRISEFALL3METHODS.cdlrisefall3methodsImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLRISEFALL3METHODS.cdlrisefall3methods({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLRISEFALL3METHODS.cdlrisefall3methodsLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -38248,7 +37944,7 @@ function sv_CDLRISEFALL3METHODS(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLRISEFALL3METHODS.cdlrisefall3methodsImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLRISEFALL3METHODS.cdlrisefall3methods({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -38299,7 +37995,7 @@ function sv_CDLSEPARATINGLINES(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLSEPARATINGLINES.cdlseparatinglinesImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLSEPARATINGLINES.cdlseparatinglines({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLSEPARATINGLINES.cdlseparatinglinesLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -38409,7 +38105,7 @@ function sv_CDLSEPARATINGLINES(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLSEPARATINGLINES.cdlseparatinglinesImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLSEPARATINGLINES.cdlseparatinglines({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -38460,7 +38156,7 @@ function sv_CDLSHOOTINGSTAR(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLSHOOTINGSTAR.cdlshootingstarImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLSHOOTINGSTAR.cdlshootingstar({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLSHOOTINGSTAR.cdlshootingstarLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -38570,7 +38266,7 @@ function sv_CDLSHOOTINGSTAR(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLSHOOTINGSTAR.cdlshootingstarImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLSHOOTINGSTAR.cdlshootingstar({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -38621,7 +38317,7 @@ function sv_CDLSHORTLINE(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLSHORTLINE.cdlshortlineImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLSHORTLINE.cdlshortline({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLSHORTLINE.cdlshortlineLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -38731,7 +38427,7 @@ function sv_CDLSHORTLINE(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLSHORTLINE.cdlshortlineImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLSHORTLINE.cdlshortline({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -38782,7 +38478,7 @@ function sv_CDLSPINNINGTOP(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLSPINNINGTOP.cdlspinningtopImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLSPINNINGTOP.cdlspinningtop({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLSPINNINGTOP.cdlspinningtopLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -38892,7 +38588,7 @@ function sv_CDLSPINNINGTOP(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLSPINNINGTOP.cdlspinningtopImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLSPINNINGTOP.cdlspinningtop({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -38943,7 +38639,7 @@ function sv_CDLSTALLEDPATTERN(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLSTALLEDPATTERN.cdlstalledpatternImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLSTALLEDPATTERN.cdlstalledpattern({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLSTALLEDPATTERN.cdlstalledpatternLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -39053,7 +38749,7 @@ function sv_CDLSTALLEDPATTERN(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLSTALLEDPATTERN.cdlstalledpatternImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLSTALLEDPATTERN.cdlstalledpattern({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -39104,7 +38800,7 @@ function sv_CDLSTICKSANDWICH(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLSTICKSANDWICH.cdlsticksandwichImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLSTICKSANDWICH.cdlsticksandwich({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLSTICKSANDWICH.cdlsticksandwichLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -39214,7 +38910,7 @@ function sv_CDLSTICKSANDWICH(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLSTICKSANDWICH.cdlsticksandwichImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLSTICKSANDWICH.cdlsticksandwich({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -39265,7 +38961,7 @@ function sv_CDLTAKURI(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLTAKURI.cdltakuriImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLTAKURI.cdltakuri({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLTAKURI.cdltakuriLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -39375,7 +39071,7 @@ function sv_CDLTAKURI(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLTAKURI.cdltakuriImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLTAKURI.cdltakuri({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -39426,7 +39122,7 @@ function sv_CDLTASUKIGAP(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLTASUKIGAP.cdltasukigapImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLTASUKIGAP.cdltasukigap({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLTASUKIGAP.cdltasukigapLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -39536,7 +39232,7 @@ function sv_CDLTASUKIGAP(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLTASUKIGAP.cdltasukigapImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLTASUKIGAP.cdltasukigap({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -39587,7 +39283,7 @@ function sv_CDLTHRUSTING(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLTHRUSTING.cdlthrustingImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLTHRUSTING.cdlthrusting({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLTHRUSTING.cdlthrustingLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -39697,7 +39393,7 @@ function sv_CDLTHRUSTING(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLTHRUSTING.cdlthrustingImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLTHRUSTING.cdlthrusting({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -39748,7 +39444,7 @@ function sv_CDLTRISTAR(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLTRISTAR.cdltristarImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLTRISTAR.cdltristar({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLTRISTAR.cdltristarLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -39858,7 +39554,7 @@ function sv_CDLTRISTAR(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLTRISTAR.cdltristarImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLTRISTAR.cdltristar({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -39909,7 +39605,7 @@ function sv_CDLUNIQUE3RIVER(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLUNIQUE3RIVER.cdlunique3riverImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLUNIQUE3RIVER.cdlunique3river({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLUNIQUE3RIVER.cdlunique3riverLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -40019,7 +39715,7 @@ function sv_CDLUNIQUE3RIVER(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLUNIQUE3RIVER.cdlunique3riverImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLUNIQUE3RIVER.cdlunique3river({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -40070,7 +39766,7 @@ function sv_CDLUPSIDEGAP2CROWS(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLUPSIDEGAP2CROWS.cdlupsidegap2crowsImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLUPSIDEGAP2CROWS.cdlupsidegap2crows({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLUPSIDEGAP2CROWS.cdlupsidegap2crowsLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -40180,7 +39876,7 @@ function sv_CDLUPSIDEGAP2CROWS(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLUPSIDEGAP2CROWS.cdlupsidegap2crowsImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLUPSIDEGAP2CROWS.cdlupsidegap2crows({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -40231,7 +39927,7 @@ function sv_CDLXSIDEGAP3METHODS(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = svCandleRound(rd).emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CDLXSIDEGAP3METHODS.cdlxsidegap3methodsImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = CDLXSIDEGAP3METHODS.cdlxsidegap3methods({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CDLXSIDEGAP3METHODS.cdlxsidegap3methodsLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -40341,7 +40037,7 @@ function sv_CDLXSIDEGAP3METHODS(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CDLXSIDEGAP3METHODS.cdlxsidegap3methodsImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = CDLXSIDEGAP3METHODS.cdlxsidegap3methods({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -40399,7 +40095,7 @@ function sv_CE(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(2, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = CE.ceImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, beg, nb, b0, b1); }
+    try { const _svr = CE.ce({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, multiplier: optInMultiplier, startIdx: 0, endIdx: svN - 1, core: c2, outLong: b0, outShort: b1 }); beg.value = _svr.begIdx; nb.value = _svr.outLong.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CE.ceLookback({ timePeriod: optInTimePeriod, multiplier: optInMultiplier, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -40543,7 +40239,7 @@ function sv_CE(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CE.ceImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, begS, nbS, b0, b1); }
+        try { const _svr = CE.ce({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, multiplier: optInMultiplier, startIdx: Sidx, endIdx: svN - 1, core: c2, outLong: b0, outShort: b1 }); begS.value = _svr.begIdx; nbS.value = _svr.outLong.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -40595,7 +40291,7 @@ function sv_CEIL(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CEIL.ceilImpl(c2, 0, svN - 1, fz_c, beg, nb, b0); }
+    try { const _svr = CEIL.ceil(fz_c, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CEIL.ceilLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -40708,7 +40404,7 @@ function sv_CEIL(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CEIL.ceilImpl(c2, Sidx, svN - 1, fz_c, begS, nbS, b0); }
+        try { const _svr = CEIL.ceil(fz_c, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -40761,7 +40457,7 @@ function sv_CG(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CG.cgImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = CG.cg(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CG.cgLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -40879,7 +40575,7 @@ function sv_CG(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CG.cgImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = CG.cg(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -40932,7 +40628,7 @@ function sv_CHOP(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CHOP.chopImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = CHOP.chop({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CHOP.chopLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -41050,7 +40746,7 @@ function sv_CHOP(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CHOP.chopImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = CHOP.chop({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -41103,7 +40799,7 @@ function sv_CHOPTR(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CHOPTR.choptrImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = CHOPTR.choptr({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CHOPTR.choptrLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -41221,7 +40917,7 @@ function sv_CHOPTR(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CHOPTR.choptrImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = CHOPTR.choptr({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -41280,7 +40976,7 @@ function sv_CKSP(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(2, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = CKSP.ckspImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, optInStopPeriod, beg, nb, b0, b1); }
+    try { const _svr = CKSP.cksp({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, multiplier: optInMultiplier, stopPeriod: optInStopPeriod, startIdx: 0, endIdx: svN - 1, core: c2, outHighStop: b0, outLowStop: b1 }); beg.value = _svr.begIdx; nb.value = _svr.outHighStop.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CKSP.ckspLookback({ timePeriod: optInTimePeriod, multiplier: optInMultiplier, stopPeriod: optInStopPeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -41424,7 +41120,7 @@ function sv_CKSP(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CKSP.ckspImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, optInStopPeriod, begS, nbS, b0, b1); }
+        try { const _svr = CKSP.cksp({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, multiplier: optInMultiplier, stopPeriod: optInStopPeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outHighStop: b0, outLowStop: b1 }); begS.value = _svr.begIdx; nbS.value = _svr.outHighStop.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -41477,7 +41173,7 @@ function sv_CMF(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CMF.cmfImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, fz_v, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = CMF.cmf({ high: fz_h, low: fz_l, close: fz_c, volume: fz_v }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CMF.cmfLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -41595,7 +41291,7 @@ function sv_CMF(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CMF.cmfImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = CMF.cmf({ high: fz_h, low: fz_l, close: fz_c, volume: fz_v }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -41651,7 +41347,7 @@ function sv_CMO(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(3, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = CMO.cmoImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = CMO.cmo(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CMO.cmoLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -41769,7 +41465,7 @@ function sv_CMO(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CMO.cmoImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = CMO.cmo(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -41822,7 +41518,7 @@ function sv_CMOU(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CMOU.cmouImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = CMOU.cmou(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CMOU.cmouLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -41940,7 +41636,7 @@ function sv_CMOU(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CMOU.cmouImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = CMOU.cmou(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -41995,7 +41691,7 @@ function sv_COPPOCK(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = COPPOCK.coppockImpl(c2, 0, svN - 1, fz_c, optInWMAPeriod, optInROC1Period, optInROC2Period, beg, nb, b0); }
+    try { const _svr = COPPOCK.coppock(fz_c, { wmaPeriod: optInWMAPeriod, roc1Period: optInROC1Period, roc2Period: optInROC2Period, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = COPPOCK.coppockLookback({ wmaPeriod: optInWMAPeriod, roc1Period: optInROC1Period, roc2Period: optInROC2Period, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -42113,7 +41809,7 @@ function sv_COPPOCK(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = COPPOCK.coppockImpl(c2, Sidx, svN - 1, fz_c, optInWMAPeriod, optInROC1Period, optInROC2Period, begS, nbS, b0); }
+        try { const _svr = COPPOCK.coppock(fz_c, { wmaPeriod: optInWMAPeriod, roc1Period: optInROC1Period, roc2Period: optInROC2Period, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -42166,7 +41862,7 @@ function sv_CORREL(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CORREL.correlImpl(c2, 0, svN - 1, fz_c, fz_v, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = CORREL.correl(fz_c, fz_v, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CORREL.correlLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -42284,7 +41980,7 @@ function sv_CORREL(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CORREL.correlImpl(c2, Sidx, svN - 1, fz_c, fz_v, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = CORREL.correl(fz_c, fz_v, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -42336,7 +42032,7 @@ function sv_COS(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = COS.cosImpl(c2, 0, svN - 1, fz_c, beg, nb, b0); }
+    try { const _svr = COS.cos(fz_c, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = COS.cosLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -42449,7 +42145,7 @@ function sv_COS(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = COS.cosImpl(c2, Sidx, svN - 1, fz_c, begS, nbS, b0); }
+        try { const _svr = COS.cos(fz_c, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -42501,7 +42197,7 @@ function sv_COSH(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = COSH.coshImpl(c2, 0, svN - 1, fz_c, beg, nb, b0); }
+    try { const _svr = COSH.cosh(fz_c, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = COSH.coshLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -42614,7 +42310,7 @@ function sv_COSH(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = COSH.coshImpl(c2, Sidx, svN - 1, fz_c, begS, nbS, b0); }
+        try { const _svr = COSH.cosh(fz_c, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -42668,7 +42364,7 @@ function sv_CPR(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CPR.cprImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, beg, nb, b0, b1, b2); }
+    try { const _svr = CPR.cpr({ high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outUpperBand: b0, outMiddleBand: b1, outLowerBand: b2 }); beg.value = _svr.begIdx; nb.value = _svr.outUpperBand.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CPR.cprLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -42820,7 +42516,7 @@ function sv_CPR(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CPR.cprImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, begS, nbS, b0, b1, b2); }
+        try { const _svr = CPR.cpr({ high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outUpperBand: b0, outMiddleBand: b1, outLowerBand: b2 }); begS.value = _svr.begIdx; nbS.value = _svr.outUpperBand.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -42878,7 +42574,7 @@ function sv_CRSI(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(21, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = CRSI.crsiImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, optInStreakPeriod, optInRankPeriod, beg, nb, b0); }
+    try { const _svr = CRSI.crsi(fz_c, { timePeriod: optInTimePeriod, streakPeriod: optInStreakPeriod, rankPeriod: optInRankPeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CRSI.crsiLookback({ timePeriod: optInTimePeriod, streakPeriod: optInStreakPeriod, rankPeriod: optInRankPeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -42996,7 +42692,7 @@ function sv_CRSI(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CRSI.crsiImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, optInStreakPeriod, optInRankPeriod, begS, nbS, b0); }
+        try { const _svr = CRSI.crsi(fz_c, { timePeriod: optInTimePeriod, streakPeriod: optInStreakPeriod, rankPeriod: optInRankPeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -43049,7 +42745,7 @@ function sv_CTI(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CTI.ctiImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = CTI.cti(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CTI.ctiLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -43167,7 +42863,7 @@ function sv_CTI(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CTI.ctiImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = CTI.cti(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -43219,7 +42915,7 @@ function sv_CUMSUM(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = CUMSUM.cumsumImpl(c2, 0, svN - 1, fz_c, beg, nb, b0); }
+    try { const _svr = CUMSUM.cumsum(fz_c, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CUMSUM.cumsumLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -43332,7 +43028,7 @@ function sv_CUMSUM(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CUMSUM.cumsumImpl(c2, Sidx, svN - 1, fz_c, begS, nbS, b0); }
+        try { const _svr = CUMSUM.cumsum(fz_c, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -43389,7 +43085,7 @@ function sv_CVI(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(5, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = CVI.cviImpl(c2, 0, svN - 1, fz_h, fz_l, optInTimePeriod, optInROCPeriod, beg, nb, b0); }
+    try { const _svr = CVI.cvi({ high: fz_h, low: fz_l }, { timePeriod: optInTimePeriod, rocPeriod: optInROCPeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = CVI.cviLookback({ timePeriod: optInTimePeriod, rocPeriod: optInROCPeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -43507,7 +43203,7 @@ function sv_CVI(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = CVI.cviImpl(c2, Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, optInROCPeriod, begS, nbS, b0); }
+        try { const _svr = CVI.cvi({ high: fz_h, low: fz_l }, { timePeriod: optInTimePeriod, rocPeriod: optInROCPeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -43563,7 +43259,7 @@ function sv_DEMA(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(5, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = DEMA.demaImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = DEMA.dema(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = DEMA.demaLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -43681,7 +43377,7 @@ function sv_DEMA(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = DEMA.demaImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = DEMA.dema(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -43733,7 +43429,7 @@ function sv_DIV(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = DIV.divImpl(c2, 0, svN - 1, fz_c, fz_v, beg, nb, b0); }
+    try { const _svr = DIV.div(fz_c, fz_v, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = DIV.divLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -43846,7 +43542,7 @@ function sv_DIV(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = DIV.divImpl(c2, Sidx, svN - 1, fz_c, fz_v, begS, nbS, b0); }
+        try { const _svr = DIV.div(fz_c, fz_v, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -43901,7 +43597,7 @@ function sv_DONCHIAN(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = DONCHIAN.donchianImpl(c2, 0, svN - 1, fz_h, fz_l, optInTimePeriod, beg, nb, b0, b1, b2); }
+    try { const _svr = DONCHIAN.donchian({ high: fz_h, low: fz_l }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outUpperBand: b0, outMiddleBand: b1, outLowerBand: b2 }); beg.value = _svr.begIdx; nb.value = _svr.outUpperBand.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = DONCHIAN.donchianLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -44062,7 +43758,7 @@ function sv_DONCHIAN(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = DONCHIAN.donchianImpl(c2, Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, begS, nbS, b0, b1, b2); }
+        try { const _svr = DONCHIAN.donchian({ high: fz_h, low: fz_l }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outUpperBand: b0, outMiddleBand: b1, outLowerBand: b2 }); begS.value = _svr.begIdx; nbS.value = _svr.outUpperBand.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -44121,7 +43817,7 @@ function sv_DOSC(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(5, svK).unstablePeriod(21, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = DOSC.doscImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, beg, nb, b0); }
+    try { const _svr = DOSC.dosc(fz_c, { timePeriod: optInTimePeriod, firstPeriod: optInFirstPeriod, secondPeriod: optInSecondPeriod, signalPeriod: optInSignalPeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = DOSC.doscLookback({ timePeriod: optInTimePeriod, firstPeriod: optInFirstPeriod, secondPeriod: optInSecondPeriod, signalPeriod: optInSignalPeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -44239,7 +43935,7 @@ function sv_DOSC(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = DOSC.doscImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, begS, nbS, b0); }
+        try { const _svr = DOSC.dosc(fz_c, { timePeriod: optInTimePeriod, firstPeriod: optInFirstPeriod, secondPeriod: optInSecondPeriod, signalPeriod: optInSignalPeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -44292,7 +43988,7 @@ function sv_DPO(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = DPO.dpoImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = DPO.dpo(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = DPO.dpoLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -44410,7 +44106,7 @@ function sv_DPO(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = DPO.dpoImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = DPO.dpo(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -44466,7 +44162,7 @@ function sv_DX(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(4, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = DX.dxImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = DX.dx({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = DX.dxLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -44584,7 +44280,7 @@ function sv_DX(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = DX.dxImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = DX.dx({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -44640,7 +44336,7 @@ function sv_EFI(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(5, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = EFI.efiImpl(c2, 0, svN - 1, fz_c, fz_v, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = EFI.efi({ close: fz_c, volume: fz_v }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = EFI.efiLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -44758,7 +44454,7 @@ function sv_EFI(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = EFI.efiImpl(c2, Sidx, svN - 1, fz_c, fz_v, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = EFI.efi({ close: fz_c, volume: fz_v }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -44814,7 +44510,7 @@ function sv_EMA(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(5, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = EMA.emaImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = EMA.ema(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = EMA.emaLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -44932,7 +44628,7 @@ function sv_EMA(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = EMA.emaImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = EMA.ema(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -44986,7 +44682,7 @@ function sv_EMV(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = EMV.emvImpl(c2, 0, svN - 1, fz_h, fz_l, fz_v, optInTimePeriod, optInVolumeDivisor, beg, nb, b0); }
+    try { const _svr = EMV.emv({ high: fz_h, low: fz_l, volume: fz_v }, { timePeriod: optInTimePeriod, volumeDivisor: optInVolumeDivisor, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = EMV.emvLookback({ timePeriod: optInTimePeriod, volumeDivisor: optInVolumeDivisor, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -45104,7 +44800,7 @@ function sv_EMV(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = EMV.emvImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_v, optInTimePeriod, optInVolumeDivisor, begS, nbS, b0); }
+        try { const _svr = EMV.emv({ high: fz_h, low: fz_l, volume: fz_v }, { timePeriod: optInTimePeriod, volumeDivisor: optInVolumeDivisor, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -45157,7 +44853,7 @@ function sv_ER(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = ER.erImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = ER.er(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = ER.erLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -45275,7 +44971,7 @@ function sv_ER(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = ER.erImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = ER.er(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -45332,7 +45028,7 @@ function sv_ERI(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(5, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = ERI.eriImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0, b1); }
+    try { const _svr = ERI.eri({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outBullPower: b0, outBearPower: b1 }); beg.value = _svr.begIdx; nb.value = _svr.outBullPower.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = ERI.eriLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -45476,7 +45172,7 @@ function sv_ERI(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = ERI.eriImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0, b1); }
+        try { const _svr = ERI.eri({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outBullPower: b0, outBearPower: b1 }); begS.value = _svr.begIdx; nbS.value = _svr.outBullPower.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -45528,7 +45224,7 @@ function sv_EXP(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = EXP.expImpl(c2, 0, svN - 1, fz_c, beg, nb, b0); }
+    try { const _svr = EXP.exp(fz_c, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = EXP.expLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -45641,7 +45337,7 @@ function sv_EXP(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = EXP.expImpl(c2, Sidx, svN - 1, fz_c, begS, nbS, b0); }
+        try { const _svr = EXP.exp(fz_c, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -45698,7 +45394,7 @@ function sv_FISHER(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(36, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = FISHER.fisherImpl(c2, 0, svN - 1, fz_h, fz_l, optInTimePeriod, beg, nb, b0, b1); }
+    try { const _svr = FISHER.fisher({ high: fz_h, low: fz_l }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outFisher: b0, outTrigger: b1 }); beg.value = _svr.begIdx; nb.value = _svr.outFisher.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = FISHER.fisherLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -45842,7 +45538,7 @@ function sv_FISHER(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = FISHER.fisherImpl(c2, Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, begS, nbS, b0, b1); }
+        try { const _svr = FISHER.fisher({ high: fz_h, low: fz_l }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outFisher: b0, outTrigger: b1 }); begS.value = _svr.begIdx; nbS.value = _svr.outFisher.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -45894,7 +45590,7 @@ function sv_FLOOR(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = FLOOR.floorImpl(c2, 0, svN - 1, fz_c, beg, nb, b0); }
+    try { const _svr = FLOOR.floor(fz_c, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = FLOOR.floorLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -46007,7 +45703,7 @@ function sv_FLOOR(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = FLOOR.floorImpl(c2, Sidx, svN - 1, fz_c, begS, nbS, b0); }
+        try { const _svr = FLOOR.floor(fz_c, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -46060,7 +45756,7 @@ function sv_FOSC(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = FOSC.foscImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = FOSC.fosc(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = FOSC.foscLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -46178,7 +45874,7 @@ function sv_FOSC(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = FOSC.foscImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = FOSC.fosc(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -46233,7 +45929,7 @@ function sv_FRACTAL(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = FRACTAL.fractalImpl(c2, 0, svN - 1, fz_h, fz_l, optInLeftBars, optInRightBars, beg, nb, b0, b1); }
+    try { const _svr = FRACTAL.fractal({ high: fz_h, low: fz_l }, { leftBars: optInLeftBars, rightBars: optInRightBars, startIdx: 0, endIdx: svN - 1, core: c2, outSwingHigh: b0, outSwingLow: b1 }); beg.value = _svr.begIdx; nb.value = _svr.outSwingHigh.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = FRACTAL.fractalLookback({ leftBars: optInLeftBars, rightBars: optInRightBars, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -46375,7 +46071,7 @@ function sv_FRACTAL(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = FRACTAL.fractalImpl(c2, Sidx, svN - 1, fz_h, fz_l, optInLeftBars, optInRightBars, begS, nbS, b0, b1); }
+        try { const _svr = FRACTAL.fractal({ high: fz_h, low: fz_l }, { leftBars: optInLeftBars, rightBars: optInRightBars, startIdx: Sidx, endIdx: svN - 1, core: c2, outSwingHigh: b0, outSwingLow: b1 }); begS.value = _svr.begIdx; nbS.value = _svr.outSwingHigh.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -46431,7 +46127,7 @@ function sv_FRAMA(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(27, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = FRAMA.framaImpl(c2, 0, svN - 1, fz_h, fz_l, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = FRAMA.frama({ high: fz_h, low: fz_l }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = FRAMA.framaLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -46549,7 +46245,7 @@ function sv_FRAMA(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = FRAMA.framaImpl(c2, Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = FRAMA.frama({ high: fz_h, low: fz_l }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -46611,7 +46307,7 @@ function sv_GATOR(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(24, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = GATOR.gatorImpl(c2, 0, svN - 1, fz_h, fz_l, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, beg, nb, b0, b1); }
+    try { const _svr = GATOR.gator({ high: fz_h, low: fz_l }, { jawPeriod: optInJawPeriod, jawShift: optInJawShift, teethPeriod: optInTeethPeriod, teethShift: optInTeethShift, lipsPeriod: optInLipsPeriod, lipsShift: optInLipsShift, startIdx: 0, endIdx: svN - 1, core: c2, outUpper: b0, outLower: b1 }); beg.value = _svr.begIdx; nb.value = _svr.outUpper.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = GATOR.gatorLookback({ jawPeriod: optInJawPeriod, jawShift: optInJawShift, teethPeriod: optInTeethPeriod, teethShift: optInTeethShift, lipsPeriod: optInLipsPeriod, lipsShift: optInLipsShift, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -46755,7 +46451,7 @@ function sv_GATOR(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = GATOR.gatorImpl(c2, Sidx, svN - 1, fz_h, fz_l, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, begS, nbS, b0, b1); }
+        try { const _svr = GATOR.gator({ high: fz_h, low: fz_l }, { jawPeriod: optInJawPeriod, jawShift: optInJawShift, teethPeriod: optInTeethPeriod, teethShift: optInTeethShift, lipsPeriod: optInLipsPeriod, lipsShift: optInLipsShift, startIdx: Sidx, endIdx: svN - 1, core: c2, outUpper: b0, outLower: b1 }); begS.value = _svr.begIdx; nbS.value = _svr.outUpper.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -46813,7 +46509,7 @@ function sv_HA(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(25, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = HA.haImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0, b1, b2, b3); }
+    try { const _svr = HA.ha({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outHaOpen: b0, outHaHigh: b1, outHaLow: b2, outHaClose: b3 }); beg.value = _svr.begIdx; nb.value = _svr.outHaOpen.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = HA.haLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -46981,7 +46677,7 @@ function sv_HA(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = HA.haImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0, b1, b2, b3); }
+        try { const _svr = HA.ha({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outHaOpen: b0, outHaHigh: b1, outHaLow: b2, outHaClose: b3 }); begS.value = _svr.begIdx; nbS.value = _svr.outHaOpen.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -47034,7 +46730,7 @@ function sv_HMA(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = HMA.hmaImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = HMA.hma(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = HMA.hmaLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -47152,7 +46848,7 @@ function sv_HMA(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = HMA.hmaImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = HMA.hma(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -47207,7 +46903,7 @@ function sv_HT_DCPERIOD(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(6, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = HT_DCPERIOD.htDcperiodImpl(c2, 0, svN - 1, fz_c, beg, nb, b0); }
+    try { const _svr = HT_DCPERIOD.htDcperiod(fz_c, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = HT_DCPERIOD.htDcperiodLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -47320,7 +47016,7 @@ function sv_HT_DCPERIOD(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = HT_DCPERIOD.htDcperiodImpl(c2, Sidx, svN - 1, fz_c, begS, nbS, b0); }
+        try { const _svr = HT_DCPERIOD.htDcperiod(fz_c, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -47375,7 +47071,7 @@ function sv_HT_DCPHASE(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(7, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = HT_DCPHASE.htDcphaseImpl(c2, 0, svN - 1, fz_c, beg, nb, b0); }
+    try { const _svr = HT_DCPHASE.htDcphase(fz_c, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = HT_DCPHASE.htDcphaseLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -47488,7 +47184,7 @@ function sv_HT_DCPHASE(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = HT_DCPHASE.htDcphaseImpl(c2, Sidx, svN - 1, fz_c, begS, nbS, b0); }
+        try { const _svr = HT_DCPHASE.htDcphase(fz_c, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -47544,7 +47240,7 @@ function sv_HT_PHASOR(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(8, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = HT_PHASOR.htPhasorImpl(c2, 0, svN - 1, fz_c, beg, nb, b0, b1); }
+    try { const _svr = HT_PHASOR.htPhasor(fz_c, { startIdx: 0, endIdx: svN - 1, core: c2, outInPhase: b0, outQuadrature: b1 }); beg.value = _svr.begIdx; nb.value = _svr.outInPhase.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = HT_PHASOR.htPhasorLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -47680,7 +47376,7 @@ function sv_HT_PHASOR(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = HT_PHASOR.htPhasorImpl(c2, Sidx, svN - 1, fz_c, begS, nbS, b0, b1); }
+        try { const _svr = HT_PHASOR.htPhasor(fz_c, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInPhase: b0, outQuadrature: b1 }); begS.value = _svr.begIdx; nbS.value = _svr.outInPhase.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -47736,7 +47432,7 @@ function sv_HT_SINE(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(9, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = HT_SINE.htSineImpl(c2, 0, svN - 1, fz_c, beg, nb, b0, b1); }
+    try { const _svr = HT_SINE.htSine(fz_c, { startIdx: 0, endIdx: svN - 1, core: c2, outSine: b0, outLeadSine: b1 }); beg.value = _svr.begIdx; nb.value = _svr.outSine.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = HT_SINE.htSineLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -47872,7 +47568,7 @@ function sv_HT_SINE(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = HT_SINE.htSineImpl(c2, Sidx, svN - 1, fz_c, begS, nbS, b0, b1); }
+        try { const _svr = HT_SINE.htSine(fz_c, { startIdx: Sidx, endIdx: svN - 1, core: c2, outSine: b0, outLeadSine: b1 }); begS.value = _svr.begIdx; nbS.value = _svr.outSine.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -47927,7 +47623,7 @@ function sv_HT_TRENDLINE(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(10, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = HT_TRENDLINE.htTrendlineImpl(c2, 0, svN - 1, fz_c, beg, nb, b0); }
+    try { const _svr = HT_TRENDLINE.htTrendline(fz_c, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = HT_TRENDLINE.htTrendlineLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -48040,7 +47736,7 @@ function sv_HT_TRENDLINE(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = HT_TRENDLINE.htTrendlineImpl(c2, Sidx, svN - 1, fz_c, begS, nbS, b0); }
+        try { const _svr = HT_TRENDLINE.htTrendline(fz_c, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -48095,7 +47791,7 @@ function sv_HT_TRENDMODE(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(11, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = HT_TRENDMODE.htTrendmodeImpl(c2, 0, svN - 1, fz_c, beg, nb, b0); }
+    try { const _svr = HT_TRENDMODE.htTrendmode(fz_c, { startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = HT_TRENDMODE.htTrendmodeLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -48207,7 +47903,7 @@ function sv_HT_TRENDMODE(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = HT_TRENDMODE.htTrendmodeImpl(c2, Sidx, svN - 1, fz_c, begS, nbS, b0); }
+        try { const _svr = HT_TRENDMODE.htTrendmode(fz_c, { startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -48259,7 +47955,7 @@ function sv_IBS(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = IBS.ibsImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = IBS.ibs({ high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = IBS.ibsLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -48372,7 +48068,7 @@ function sv_IBS(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = IBS.ibsImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = IBS.ibs({ high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -48430,7 +48126,7 @@ function sv_ICHIMOKU(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = ICHIMOKU.ichimokuImpl(c2, 0, svN - 1, fz_h, fz_l, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, beg, nb, b0, b1, b2, b3); }
+    try { const _svr = ICHIMOKU.ichimoku({ high: fz_h, low: fz_l }, { tenkanPeriod: optInTenkanPeriod, kijunPeriod: optInKijunPeriod, senkouBPeriod: optInSenkouBPeriod, startIdx: 0, endIdx: svN - 1, core: c2, outTenkanSen: b0, outKijunSen: b1, outSenkouSpanA: b2, outSenkouSpanB: b3 }); beg.value = _svr.begIdx; nb.value = _svr.outTenkanSen.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = ICHIMOKU.ichimokuLookback({ tenkanPeriod: optInTenkanPeriod, kijunPeriod: optInKijunPeriod, senkouBPeriod: optInSenkouBPeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -48608,7 +48304,7 @@ function sv_ICHIMOKU(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = ICHIMOKU.ichimokuImpl(c2, Sidx, svN - 1, fz_h, fz_l, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, begS, nbS, b0, b1, b2, b3); }
+        try { const _svr = ICHIMOKU.ichimoku({ high: fz_h, low: fz_l }, { tenkanPeriod: optInTenkanPeriod, kijunPeriod: optInKijunPeriod, senkouBPeriod: optInSenkouBPeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outTenkanSen: b0, outKijunSen: b1, outSenkouSpanA: b2, outSenkouSpanB: b3 }); begS.value = _svr.begIdx; nbS.value = _svr.outTenkanSen.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -48661,7 +48357,7 @@ function sv_IMI(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = IMI.imiImpl(c2, 0, svN - 1, fz_o, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = IMI.imi({ open: fz_o, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = IMI.imiLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -48779,7 +48475,7 @@ function sv_IMI(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = IMI.imiImpl(c2, Sidx, svN - 1, fz_o, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = IMI.imi({ open: fz_o, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -48835,7 +48531,7 @@ function sv_KAMA(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(13, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = KAMA.kamaImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = KAMA.kama(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = KAMA.kamaLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -48953,7 +48649,7 @@ function sv_KAMA(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = KAMA.kamaImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = KAMA.kama(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -49013,7 +48709,7 @@ function sv_KC(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(2, svK).unstablePeriod(5, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = KC.kcImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInATRPeriod, optInNbDev, beg, nb, b0, b1, b2); }
+    try { const _svr = KC.kc({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, atrPeriod: optInATRPeriod, nbDev: optInNbDev, startIdx: 0, endIdx: svN - 1, core: c2, outUpperBand: b0, outMiddleBand: b1, outLowerBand: b2 }); beg.value = _svr.begIdx; nb.value = _svr.outUpperBand.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = KC.kcLookback({ timePeriod: optInTimePeriod, atrPeriod: optInATRPeriod, nbDev: optInNbDev, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -49174,7 +48870,7 @@ function sv_KC(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = KC.kcImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInATRPeriod, optInNbDev, begS, nbS, b0, b1, b2); }
+        try { const _svr = KC.kc({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, atrPeriod: optInATRPeriod, nbDev: optInNbDev, startIdx: Sidx, endIdx: svN - 1, core: c2, outUpperBand: b0, outMiddleBand: b1, outLowerBand: b2 }); begS.value = _svr.begIdx; nbS.value = _svr.outUpperBand.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -49238,7 +48934,7 @@ function sv_KDJ(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(37, svK).unstablePeriod(29, svK).unstablePeriod(24, svK).unstablePeriod(5, svK).unstablePeriod(23, svK).unstablePeriod(14, svK).unstablePeriod(13, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = KDJ.kdjImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, beg, nb, b0, b1, b2); }
+    try { const _svr = KDJ.kdj({ high: fz_h, low: fz_l, close: fz_c }, { fastKPeriod: optInFastK_Period, slowKPeriod: optInSlowK_Period, slowKMaType: optInSlowK_MAType, slowDPeriod: optInSlowD_Period, slowDMaType: optInSlowD_MAType, startIdx: 0, endIdx: svN - 1, core: c2, outK: b0, outD: b1, outJ: b2 }); beg.value = _svr.begIdx; nb.value = _svr.outK.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = KDJ.kdjLookback({ fastKPeriod: optInFastK_Period, slowKPeriod: optInSlowK_Period, slowKMaType: optInSlowK_MAType, slowDPeriod: optInSlowD_Period, slowDMaType: optInSlowD_MAType, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -49399,7 +49095,7 @@ function sv_KDJ(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = KDJ.kdjImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, begS, nbS, b0, b1, b2); }
+        try { const _svr = KDJ.kdj({ high: fz_h, low: fz_l, close: fz_c }, { fastKPeriod: optInFastK_Period, slowKPeriod: optInSlowK_Period, slowKMaType: optInSlowK_MAType, slowDPeriod: optInSlowD_Period, slowDMaType: optInSlowD_MAType, startIdx: Sidx, endIdx: svN - 1, core: c2, outK: b0, outD: b1, outJ: b2 }); begS.value = _svr.begIdx; nbS.value = _svr.outK.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -49461,7 +49157,7 @@ function sv_KST(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = KST.kstImpl(c2, 0, svN - 1, fz_c, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, beg, nb, b0, b1); }
+    try { const _svr = KST.kst(fz_c, { roc1Period: optInROC1Period, roc2Period: optInROC2Period, roc3Period: optInROC3Period, roc4Period: optInROC4Period, sma1Period: optInSMA1Period, sma2Period: optInSMA2Period, sma3Period: optInSMA3Period, sma4Period: optInSMA4Period, signalPeriod: optInSignalPeriod, startIdx: 0, endIdx: svN - 1, core: c2, outKst: b0, outKstSignal: b1 }); beg.value = _svr.begIdx; nb.value = _svr.outKst.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = KST.kstLookback({ roc1Period: optInROC1Period, roc2Period: optInROC2Period, roc3Period: optInROC3Period, roc4Period: optInROC4Period, sma1Period: optInSMA1Period, sma2Period: optInSMA2Period, sma3Period: optInSMA3Period, sma4Period: optInSMA4Period, signalPeriod: optInSignalPeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -49605,7 +49301,7 @@ function sv_KST(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = KST.kstImpl(c2, Sidx, svN - 1, fz_c, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, begS, nbS, b0, b1); }
+        try { const _svr = KST.kst(fz_c, { roc1Period: optInROC1Period, roc2Period: optInROC2Period, roc3Period: optInROC3Period, roc4Period: optInROC4Period, sma1Period: optInSMA1Period, sma2Period: optInSMA2Period, sma3Period: optInSMA3Period, sma4Period: optInSMA4Period, signalPeriod: optInSignalPeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outKst: b0, outKstSignal: b1 }); begS.value = _svr.begIdx; nbS.value = _svr.outKst.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -49674,7 +49370,7 @@ function sv_KSTEXT(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(37, svK).unstablePeriod(29, svK).unstablePeriod(24, svK).unstablePeriod(5, svK).unstablePeriod(23, svK).unstablePeriod(14, svK).unstablePeriod(13, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = KSTEXT.kstextImpl(c2, 0, svN - 1, fz_c, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, beg, nb, b0, b1); }
+    try { const _svr = KSTEXT.kstext(fz_c, { roc1Period: optInROC1Period, roc2Period: optInROC2Period, roc3Period: optInROC3Period, roc4Period: optInROC4Period, ma1Period: optInMA1Period, ma2Period: optInMA2Period, ma3Period: optInMA3Period, ma4Period: optInMA4Period, signalPeriod: optInSignalPeriod, rocMaType: optInROCMAType, signalMaType: optInSignalMAType, startIdx: 0, endIdx: svN - 1, core: c2, outKst: b0, outKstSignal: b1 }); beg.value = _svr.begIdx; nb.value = _svr.outKst.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = KSTEXT.kstextLookback({ roc1Period: optInROC1Period, roc2Period: optInROC2Period, roc3Period: optInROC3Period, roc4Period: optInROC4Period, ma1Period: optInMA1Period, ma2Period: optInMA2Period, ma3Period: optInMA3Period, ma4Period: optInMA4Period, signalPeriod: optInSignalPeriod, rocMaType: optInROCMAType, signalMaType: optInSignalMAType, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -49818,7 +49514,7 @@ function sv_KSTEXT(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = KSTEXT.kstextImpl(c2, Sidx, svN - 1, fz_c, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, begS, nbS, b0, b1); }
+        try { const _svr = KSTEXT.kstext(fz_c, { roc1Period: optInROC1Period, roc2Period: optInROC2Period, roc3Period: optInROC3Period, roc4Period: optInROC4Period, ma1Period: optInMA1Period, ma2Period: optInMA2Period, ma3Period: optInMA3Period, ma4Period: optInMA4Period, signalPeriod: optInSignalPeriod, rocMaType: optInROCMAType, signalMaType: optInSignalMAType, startIdx: Sidx, endIdx: svN - 1, core: c2, outKst: b0, outKstSignal: b1 }); begS.value = _svr.begIdx; nbS.value = _svr.outKst.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -49871,7 +49567,7 @@ function sv_KURTOSIS(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = KURTOSIS.kurtosisImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = KURTOSIS.kurtosis(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = KURTOSIS.kurtosisLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -49989,7 +49685,7 @@ function sv_KURTOSIS(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = KURTOSIS.kurtosisImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = KURTOSIS.kurtosis(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -50048,7 +49744,7 @@ function sv_KVO(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(5, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = KVO.kvoImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, fz_v, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, beg, nb, b0, b1); }
+    try { const _svr = KVO.kvo({ high: fz_h, low: fz_l, close: fz_c, volume: fz_v }, { fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, signalPeriod: optInSignalPeriod, startIdx: 0, endIdx: svN - 1, core: c2, outKvo: b0, outKvoSignal: b1 }); beg.value = _svr.begIdx; nb.value = _svr.outKvo.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = KVO.kvoLookback({ fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, signalPeriod: optInSignalPeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -50192,7 +49888,7 @@ function sv_KVO(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = KVO.kvoImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, begS, nbS, b0, b1); }
+        try { const _svr = KVO.kvo({ high: fz_h, low: fz_l, close: fz_c, volume: fz_v }, { fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, signalPeriod: optInSignalPeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outKvo: b0, outKvoSignal: b1 }); begS.value = _svr.begIdx; nbS.value = _svr.outKvo.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -50245,7 +49941,7 @@ function sv_LINEARREG(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = LINEARREG.linearregImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = LINEARREG.linearreg(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = LINEARREG.linearregLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -50363,7 +50059,7 @@ function sv_LINEARREG(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = LINEARREG.linearregImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = LINEARREG.linearreg(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -50416,7 +50112,7 @@ function sv_LINEARREG_ANGLE(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = LINEARREG_ANGLE.linearregAngleImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = LINEARREG_ANGLE.linearregAngle(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = LINEARREG_ANGLE.linearregAngleLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -50534,7 +50230,7 @@ function sv_LINEARREG_ANGLE(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = LINEARREG_ANGLE.linearregAngleImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = LINEARREG_ANGLE.linearregAngle(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -50587,7 +50283,7 @@ function sv_LINEARREG_INTERCEPT(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = LINEARREG_INTERCEPT.linearregInterceptImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = LINEARREG_INTERCEPT.linearregIntercept(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = LINEARREG_INTERCEPT.linearregInterceptLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -50705,7 +50401,7 @@ function sv_LINEARREG_INTERCEPT(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = LINEARREG_INTERCEPT.linearregInterceptImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = LINEARREG_INTERCEPT.linearregIntercept(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -50758,7 +50454,7 @@ function sv_LINEARREG_SLOPE(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = LINEARREG_SLOPE.linearregSlopeImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = LINEARREG_SLOPE.linearregSlope(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = LINEARREG_SLOPE.linearregSlopeLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -50876,7 +50572,7 @@ function sv_LINEARREG_SLOPE(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = LINEARREG_SLOPE.linearregSlopeImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = LINEARREG_SLOPE.linearregSlope(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -50928,7 +50624,7 @@ function sv_LN(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = LN.lnImpl(c2, 0, svN - 1, fz_c, beg, nb, b0); }
+    try { const _svr = LN.ln(fz_c, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = LN.lnLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -51041,7 +50737,7 @@ function sv_LN(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = LN.lnImpl(c2, Sidx, svN - 1, fz_c, begS, nbS, b0); }
+        try { const _svr = LN.ln(fz_c, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -51093,7 +50789,7 @@ function sv_LOG10(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = LOG10.log10Impl(c2, 0, svN - 1, fz_c, beg, nb, b0); }
+    try { const _svr = LOG10.log10(fz_c, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = LOG10.log10Lookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -51206,7 +50902,7 @@ function sv_LOG10(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = LOG10.log10Impl(c2, Sidx, svN - 1, fz_c, begS, nbS, b0); }
+        try { const _svr = LOG10.log10(fz_c, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -51264,7 +50960,7 @@ function sv_MA(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(37, svK).unstablePeriod(29, svK).unstablePeriod(24, svK).unstablePeriod(5, svK).unstablePeriod(23, svK).unstablePeriod(14, svK).unstablePeriod(13, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = MA.maImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, optInMAType, beg, nb, b0); }
+    try { const _svr = MA.ma(fz_c, { timePeriod: optInTimePeriod, maType: optInMAType, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = MA.maLookback({ timePeriod: optInTimePeriod, maType: optInMAType, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -51382,7 +51078,7 @@ function sv_MA(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = MA.maImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, optInMAType, begS, nbS, b0); }
+        try { const _svr = MA.ma(fz_c, { timePeriod: optInTimePeriod, maType: optInMAType, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -51442,7 +51138,7 @@ function sv_MACD(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(5, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = MACD.macdImpl(c2, 0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, beg, nb, b0, b1, b2); }
+    try { const _svr = MACD.macd(fz_c, { fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, signalPeriod: optInSignalPeriod, startIdx: 0, endIdx: svN - 1, core: c2, outMacd: b0, outMacdSignal: b1, outMacdHist: b2 }); beg.value = _svr.begIdx; nb.value = _svr.outMacd.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = MACD.macdLookback({ fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, signalPeriod: optInSignalPeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -51603,7 +51299,7 @@ function sv_MACD(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = MACD.macdImpl(c2, Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, begS, nbS, b0, b1, b2); }
+        try { const _svr = MACD.macd(fz_c, { fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, signalPeriod: optInSignalPeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outMacd: b0, outMacdSignal: b1, outMacdHist: b2 }); begS.value = _svr.begIdx; nbS.value = _svr.outMacd.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -51669,7 +51365,7 @@ function sv_MACDEXT(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(37, svK).unstablePeriod(29, svK).unstablePeriod(24, svK).unstablePeriod(5, svK).unstablePeriod(23, svK).unstablePeriod(14, svK).unstablePeriod(13, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = MACDEXT.macdextImpl(c2, 0, svN - 1, fz_c, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, beg, nb, b0, b1, b2); }
+    try { const _svr = MACDEXT.macdext(fz_c, { fastPeriod: optInFastPeriod, fastMaType: optInFastMAType, slowPeriod: optInSlowPeriod, slowMaType: optInSlowMAType, signalPeriod: optInSignalPeriod, signalMaType: optInSignalMAType, startIdx: 0, endIdx: svN - 1, core: c2, outMacd: b0, outMacdSignal: b1, outMacdHist: b2 }); beg.value = _svr.begIdx; nb.value = _svr.outMacd.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = MACDEXT.macdextLookback({ fastPeriod: optInFastPeriod, fastMaType: optInFastMAType, slowPeriod: optInSlowPeriod, slowMaType: optInSlowMAType, signalPeriod: optInSignalPeriod, signalMaType: optInSignalMAType, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -51830,7 +51526,7 @@ function sv_MACDEXT(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = MACDEXT.macdextImpl(c2, Sidx, svN - 1, fz_c, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, begS, nbS, b0, b1, b2); }
+        try { const _svr = MACDEXT.macdext(fz_c, { fastPeriod: optInFastPeriod, fastMaType: optInFastMAType, slowPeriod: optInSlowPeriod, slowMaType: optInSlowMAType, signalPeriod: optInSignalPeriod, signalMaType: optInSignalMAType, startIdx: Sidx, endIdx: svN - 1, core: c2, outMacd: b0, outMacdSignal: b1, outMacdHist: b2 }); begS.value = _svr.begIdx; nbS.value = _svr.outMacd.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -51888,7 +51584,7 @@ function sv_MACDFIX(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(5, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = MACDFIX.macdfixImpl(c2, 0, svN - 1, fz_c, optInSignalPeriod, beg, nb, b0, b1, b2); }
+    try { const _svr = MACDFIX.macdfix(fz_c, { signalPeriod: optInSignalPeriod, startIdx: 0, endIdx: svN - 1, core: c2, outMacd: b0, outMacdSignal: b1, outMacdHist: b2 }); beg.value = _svr.begIdx; nb.value = _svr.outMacd.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = MACDFIX.macdfixLookback({ signalPeriod: optInSignalPeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -52049,7 +51745,7 @@ function sv_MACDFIX(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = MACDFIX.macdfixImpl(c2, Sidx, svN - 1, fz_c, optInSignalPeriod, begS, nbS, b0, b1, b2); }
+        try { const _svr = MACDFIX.macdfix(fz_c, { signalPeriod: optInSignalPeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outMacd: b0, outMacdSignal: b1, outMacdHist: b2 }); begS.value = _svr.begIdx; nbS.value = _svr.outMacd.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -52109,7 +51805,7 @@ function sv_MACDV(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(5, svK).unstablePeriod(2, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = MACDV.macdvImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, beg, nb, b0, b1, b2); }
+    try { const _svr = MACDV.macdv({ high: fz_h, low: fz_l, close: fz_c }, { fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, signalPeriod: optInSignalPeriod, startIdx: 0, endIdx: svN - 1, core: c2, outMacdv: b0, outMacdvSignal: b1, outMacdvHist: b2 }); beg.value = _svr.begIdx; nb.value = _svr.outMacdv.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = MACDV.macdvLookback({ fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, signalPeriod: optInSignalPeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -52270,7 +51966,7 @@ function sv_MACDV(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = MACDV.macdvImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, begS, nbS, b0, b1, b2); }
+        try { const _svr = MACDV.macdv({ high: fz_h, low: fz_l, close: fz_c }, { fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, signalPeriod: optInSignalPeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outMacdv: b0, outMacdvSignal: b1, outMacdvHist: b2 }); begS.value = _svr.begIdx; nbS.value = _svr.outMacdv.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -52332,7 +52028,7 @@ function sv_MAENV(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(37, svK).unstablePeriod(29, svK).unstablePeriod(24, svK).unstablePeriod(5, svK).unstablePeriod(23, svK).unstablePeriod(14, svK).unstablePeriod(13, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = MAENV.maenvImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, beg, nb, b0, b1, b2); }
+    try { const _svr = MAENV.maenv(fz_c, { timePeriod: optInTimePeriod, percentUp: optInPercentUp, percentDn: optInPercentDn, maType: optInMAType, startIdx: 0, endIdx: svN - 1, core: c2, outUpperBand: b0, outMiddleBand: b1, outLowerBand: b2 }); beg.value = _svr.begIdx; nb.value = _svr.outUpperBand.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = MAENV.maenvLookback({ timePeriod: optInTimePeriod, percentUp: optInPercentUp, percentDn: optInPercentDn, maType: optInMAType, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -52493,7 +52189,7 @@ function sv_MAENV(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = MAENV.maenvImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, begS, nbS, b0, b1, b2); }
+        try { const _svr = MAENV.maenv(fz_c, { timePeriod: optInTimePeriod, percentUp: optInPercentUp, percentDn: optInPercentDn, maType: optInMAType, startIdx: Sidx, endIdx: svN - 1, core: c2, outUpperBand: b0, outMiddleBand: b1, outLowerBand: b2 }); begS.value = _svr.begIdx; nbS.value = _svr.outUpperBand.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -52551,7 +52247,7 @@ function sv_MAMA(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(14, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = MAMA.mamaImpl(c2, 0, svN - 1, fz_c, optInFastLimit, optInSlowLimit, beg, nb, b0, b1); }
+    try { const _svr = MAMA.mama(fz_c, { fastLimit: optInFastLimit, slowLimit: optInSlowLimit, startIdx: 0, endIdx: svN - 1, core: c2, outMama: b0, outFama: b1 }); beg.value = _svr.begIdx; nb.value = _svr.outMama.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = MAMA.mamaLookback({ fastLimit: optInFastLimit, slowLimit: optInSlowLimit, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -52687,7 +52383,7 @@ function sv_MAMA(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = MAMA.mamaImpl(c2, Sidx, svN - 1, fz_c, optInFastLimit, optInSlowLimit, begS, nbS, b0, b1); }
+        try { const _svr = MAMA.mama(fz_c, { fastLimit: optInFastLimit, slowLimit: optInSlowLimit, startIdx: Sidx, endIdx: svN - 1, core: c2, outMama: b0, outFama: b1 }); begS.value = _svr.begIdx; nbS.value = _svr.outMama.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -52739,7 +52435,7 @@ function sv_MARKETFI(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = MARKETFI.marketfiImpl(c2, 0, svN - 1, fz_h, fz_l, fz_v, beg, nb, b0); }
+    try { const _svr = MARKETFI.marketfi({ high: fz_h, low: fz_l, volume: fz_v }, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = MARKETFI.marketfiLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -52852,7 +52548,7 @@ function sv_MARKETFI(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = MARKETFI.marketfiImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_v, begS, nbS, b0); }
+        try { const _svr = MARKETFI.marketfi({ high: fz_h, low: fz_l, volume: fz_v }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -52909,7 +52605,7 @@ function sv_MASSI(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(5, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = MASSI.massiImpl(c2, 0, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, beg, nb, b0); }
+    try { const _svr = MASSI.massi({ high: fz_h, low: fz_l }, { fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = MASSI.massiLookback({ fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -53027,7 +52723,7 @@ function sv_MASSI(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = MASSI.massiImpl(c2, Sidx, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, begS, nbS, b0); }
+        try { const _svr = MASSI.massi({ high: fz_h, low: fz_l }, { fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -53087,7 +52783,7 @@ function sv_MAVP(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(37, svK).unstablePeriod(29, svK).unstablePeriod(24, svK).unstablePeriod(5, svK).unstablePeriod(23, svK).unstablePeriod(14, svK).unstablePeriod(13, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = MAVP.mavpImpl(c2, 0, svN - 1, fz_c, fz_v, optInMinPeriod, optInMaxPeriod, optInMAType, beg, nb, b0); }
+    try { const _svr = MAVP.mavp(fz_c, fz_v, { minPeriod: optInMinPeriod, maxPeriod: optInMaxPeriod, maType: optInMAType, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = MAVP.mavpLookback({ minPeriod: optInMinPeriod, maxPeriod: optInMaxPeriod, maType: optInMAType, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -53205,7 +52901,7 @@ function sv_MAVP(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = MAVP.mavpImpl(c2, Sidx, svN - 1, fz_c, fz_v, optInMinPeriod, optInMaxPeriod, optInMAType, begS, nbS, b0); }
+        try { const _svr = MAVP.mavp(fz_c, fz_v, { minPeriod: optInMinPeriod, maxPeriod: optInMaxPeriod, maType: optInMAType, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -53258,7 +52954,7 @@ function sv_MAX(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = MAX.maxImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = MAX.max(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = MAX.maxLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -53376,7 +53072,7 @@ function sv_MAX(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = MAX.maxImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = MAX.max(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -53429,7 +53125,7 @@ function sv_MAXINDEX(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = MAXINDEX.maxindexImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = MAXINDEX.maxindex(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = MAXINDEX.maxindexLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -53546,7 +53242,7 @@ function sv_MAXINDEX(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = MAXINDEX.maxindexImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = MAXINDEX.maxindex(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -53602,7 +53298,7 @@ function sv_MCGD(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(28, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = MCGD.mcgdImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = MCGD.mcgd(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = MCGD.mcgdLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -53720,7 +53416,7 @@ function sv_MCGD(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = MCGD.mcgdImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = MCGD.mcgd(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -53773,7 +53469,7 @@ function sv_MEDIAN(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = MEDIAN.medianImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = MEDIAN.median(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = MEDIAN.medianLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -53891,7 +53587,7 @@ function sv_MEDIAN(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = MEDIAN.medianImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = MEDIAN.median(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -53943,7 +53639,7 @@ function sv_MEDPRICE(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = MEDPRICE.medpriceImpl(c2, 0, svN - 1, fz_h, fz_l, beg, nb, b0); }
+    try { const _svr = MEDPRICE.medprice({ high: fz_h, low: fz_l }, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = MEDPRICE.medpriceLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -54056,7 +53752,7 @@ function sv_MEDPRICE(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = MEDPRICE.medpriceImpl(c2, Sidx, svN - 1, fz_h, fz_l, begS, nbS, b0); }
+        try { const _svr = MEDPRICE.medprice({ high: fz_h, low: fz_l }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -54109,7 +53805,7 @@ function sv_MFI(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = MFI.mfiImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, fz_v, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = MFI.mfi({ high: fz_h, low: fz_l, close: fz_c, volume: fz_v }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = MFI.mfiLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -54227,7 +53923,7 @@ function sv_MFI(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = MFI.mfiImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = MFI.mfi({ high: fz_h, low: fz_l, close: fz_c, volume: fz_v }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -54280,7 +53976,7 @@ function sv_MIDPOINT(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = MIDPOINT.midpointImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = MIDPOINT.midpoint(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = MIDPOINT.midpointLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -54398,7 +54094,7 @@ function sv_MIDPOINT(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = MIDPOINT.midpointImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = MIDPOINT.midpoint(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -54451,7 +54147,7 @@ function sv_MIDPRICE(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = MIDPRICE.midpriceImpl(c2, 0, svN - 1, fz_h, fz_l, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = MIDPRICE.midprice({ high: fz_h, low: fz_l }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = MIDPRICE.midpriceLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -54569,7 +54265,7 @@ function sv_MIDPRICE(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = MIDPRICE.midpriceImpl(c2, Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = MIDPRICE.midprice({ high: fz_h, low: fz_l }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -54622,7 +54318,7 @@ function sv_MIN(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = MIN.minImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = MIN.min(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = MIN.minLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -54740,7 +54436,7 @@ function sv_MIN(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = MIN.minImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = MIN.min(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -54793,7 +54489,7 @@ function sv_MININDEX(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = MININDEX.minindexImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = MININDEX.minindex(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outInteger: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = MININDEX.minindexLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -54910,7 +54606,7 @@ function sv_MININDEX(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = MININDEX.minindexImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = MININDEX.minindex(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outInteger: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -54964,7 +54660,7 @@ function sv_MINMAX(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = MINMAX.minmaxImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0, b1); }
+    try { const _svr = MINMAX.minmax(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outMin: b0, outMax: b1 }); beg.value = _svr.begIdx; nb.value = _svr.outMin.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = MINMAX.minmaxLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -55108,7 +54804,7 @@ function sv_MINMAX(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = MINMAX.minmaxImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0, b1); }
+        try { const _svr = MINMAX.minmax(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outMin: b0, outMax: b1 }); begS.value = _svr.begIdx; nbS.value = _svr.outMin.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -55162,7 +54858,7 @@ function sv_MINMAXINDEX(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = MINMAXINDEX.minmaxindexImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0, b1); }
+    try { const _svr = MINMAXINDEX.minmaxindex(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outMinIdx: b0, outMaxIdx: b1 }); beg.value = _svr.begIdx; nb.value = _svr.outMinIdx.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = MINMAXINDEX.minmaxindexLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -55304,7 +55000,7 @@ function sv_MINMAXINDEX(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = MINMAXINDEX.minmaxindexImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0, b1); }
+        try { const _svr = MINMAXINDEX.minmaxindex(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outMinIdx: b0, outMaxIdx: b1 }); begS.value = _svr.begIdx; nbS.value = _svr.outMinIdx.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -55360,7 +55056,7 @@ function sv_MINUS_DI(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(16, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = MINUS_DI.minusDiImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = MINUS_DI.minusDi({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = MINUS_DI.minusDiLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -55478,7 +55174,7 @@ function sv_MINUS_DI(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = MINUS_DI.minusDiImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = MINUS_DI.minusDi({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -55534,7 +55230,7 @@ function sv_MINUS_DM(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(17, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = MINUS_DM.minusDmImpl(c2, 0, svN - 1, fz_h, fz_l, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = MINUS_DM.minusDm({ high: fz_h, low: fz_l }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = MINUS_DM.minusDmLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -55652,7 +55348,7 @@ function sv_MINUS_DM(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = MINUS_DM.minusDmImpl(c2, Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = MINUS_DM.minusDm({ high: fz_h, low: fz_l }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -55705,7 +55401,7 @@ function sv_MOM(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = MOM.momImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = MOM.mom(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = MOM.momLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -55823,7 +55519,7 @@ function sv_MOM(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = MOM.momImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = MOM.mom(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -55875,7 +55571,7 @@ function sv_MULT(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = MULT.multImpl(c2, 0, svN - 1, fz_c, fz_v, beg, nb, b0); }
+    try { const _svr = MULT.mult(fz_c, fz_v, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = MULT.multLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -55988,7 +55684,7 @@ function sv_MULT(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = MULT.multImpl(c2, Sidx, svN - 1, fz_c, fz_v, begS, nbS, b0); }
+        try { const _svr = MULT.mult(fz_c, fz_v, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -56044,7 +55740,7 @@ function sv_NATR(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(18, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = NATR.natrImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = NATR.natr({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = NATR.natrLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -56162,7 +55858,7 @@ function sv_NATR(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = NATR.natrImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = NATR.natr({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -56214,7 +55910,7 @@ function sv_NVI(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = NVI.nviImpl(c2, 0, svN - 1, fz_c, fz_v, beg, nb, b0); }
+    try { const _svr = NVI.nvi({ close: fz_c, volume: fz_v }, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = NVI.nviLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -56327,7 +56023,7 @@ function sv_NVI(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = NVI.nviImpl(c2, Sidx, svN - 1, fz_c, fz_v, begS, nbS, b0); }
+        try { const _svr = NVI.nvi({ close: fz_c, volume: fz_v }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -56379,7 +56075,7 @@ function sv_OBV(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = OBV.obvImpl(c2, 0, svN - 1, fz_c, fz_v, beg, nb, b0); }
+    try { const _svr = OBV.obv(fz_c, { volume: fz_v }, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = OBV.obvLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -56492,7 +56188,7 @@ function sv_OBV(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = OBV.obvImpl(c2, Sidx, svN - 1, fz_c, fz_v, begS, nbS, b0); }
+        try { const _svr = OBV.obv(fz_c, { volume: fz_v }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -56552,7 +56248,7 @@ function sv_PERCENTB(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(37, svK).unstablePeriod(29, svK).unstablePeriod(24, svK).unstablePeriod(5, svK).unstablePeriod(23, svK).unstablePeriod(14, svK).unstablePeriod(13, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = PERCENTB.percentbImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, beg, nb, b0); }
+    try { const _svr = PERCENTB.percentb(fz_c, { timePeriod: optInTimePeriod, nbDevUp: optInNbDevUp, nbDevDn: optInNbDevDn, maType: optInMAType, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = PERCENTB.percentbLookback({ timePeriod: optInTimePeriod, nbDevUp: optInNbDevUp, nbDevDn: optInNbDevDn, maType: optInMAType, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -56670,7 +56366,7 @@ function sv_PERCENTB(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = PERCENTB.percentbImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, begS, nbS, b0); }
+        try { const _svr = PERCENTB.percentb(fz_c, { timePeriod: optInTimePeriod, nbDevUp: optInNbDevUp, nbDevDn: optInNbDevDn, maType: optInMAType, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -56724,7 +56420,7 @@ function sv_PERCENTILE(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = PERCENTILE.percentileImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, optInPercentile, beg, nb, b0); }
+    try { const _svr = PERCENTILE.percentile(fz_c, { timePeriod: optInTimePeriod, percentile: optInPercentile, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = PERCENTILE.percentileLookback({ timePeriod: optInTimePeriod, percentile: optInPercentile, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -56842,7 +56538,7 @@ function sv_PERCENTILE(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = PERCENTILE.percentileImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, optInPercentile, begS, nbS, b0); }
+        try { const _svr = PERCENTILE.percentile(fz_c, { timePeriod: optInTimePeriod, percentile: optInPercentile, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -56895,7 +56591,7 @@ function sv_PERCENTRANK(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = PERCENTRANK.percentrankImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = PERCENTRANK.percentrank(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = PERCENTRANK.percentrankLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -57013,7 +56709,7 @@ function sv_PERCENTRANK(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = PERCENTRANK.percentrankImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = PERCENTRANK.percentrank(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -57069,7 +56765,7 @@ function sv_PLUS_DI(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(19, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = PLUS_DI.plusDiImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = PLUS_DI.plusDi({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = PLUS_DI.plusDiLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -57187,7 +56883,7 @@ function sv_PLUS_DI(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = PLUS_DI.plusDiImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = PLUS_DI.plusDi({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -57243,7 +56939,7 @@ function sv_PLUS_DM(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(20, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = PLUS_DM.plusDmImpl(c2, 0, svN - 1, fz_h, fz_l, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = PLUS_DM.plusDm({ high: fz_h, low: fz_l }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = PLUS_DM.plusDmLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -57361,7 +57057,7 @@ function sv_PLUS_DM(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = PLUS_DM.plusDmImpl(c2, Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = PLUS_DM.plusDm({ high: fz_h, low: fz_l }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -57420,7 +57116,7 @@ function sv_PPO(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(37, svK).unstablePeriod(29, svK).unstablePeriod(24, svK).unstablePeriod(5, svK).unstablePeriod(23, svK).unstablePeriod(14, svK).unstablePeriod(13, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = PPO.ppoImpl(c2, 0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInMAType, beg, nb, b0); }
+    try { const _svr = PPO.ppo(fz_c, { fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, maType: optInMAType, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = PPO.ppoLookback({ fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, maType: optInMAType, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -57538,7 +57234,7 @@ function sv_PPO(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = PPO.ppoImpl(c2, Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInMAType, begS, nbS, b0); }
+        try { const _svr = PPO.ppo(fz_c, { fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, maType: optInMAType, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -57595,7 +57291,7 @@ function sv_PSO(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(5, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = PSO.psoImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInEMAPeriod, beg, nb, b0); }
+    try { const _svr = PSO.pso({ high: fz_h, low: fz_l, close: fz_c }, { fastKPeriod: optInFastK_Period, emaPeriod: optInEMAPeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = PSO.psoLookback({ fastKPeriod: optInFastK_Period, emaPeriod: optInEMAPeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -57713,11 +57409,182 @@ function sv_PSO(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = PSO.psoImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInEMAPeriod, begS, nbS, b0); }
+        try { const _svr = PSO.pso({ high: fz_h, low: fz_l, close: fz_c }, { fastKPeriod: optInFastK_Period, emaPeriod: optInEMAPeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
             const stA = PSO.psoOpenInternal(c2, fz_h.slice(0, svN), fz_l.slice(0, svN), fz_c.slice(0, svN), Sidx, optInFastK_Period, optInEMAPeriod);
+            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+            if (stA.outRange().begIdx !== begS.value || stA.outRange().count !== nbS.value) rangeOk = false;
+          } catch (e) { svRejected(e); rangeOk = false; if (diag === '') diag = ',"anchoredOpenRejected":1'; }
+        }
+      }
+    }
+  }
+  return `{"retCode":0,"beg":${beg.value},"nb":${nb.value},"legs":${legs},"fill_checked":${fillChecked},"fill_ok":${fillOk ? 1 : 0},"range_checked":${rangeChecked},"range_legs":${rangeLegs},"range_sites":${rangeSites},"range_sites_all":31,"range_ok":${rangeOk ? 1 : 0},"step_ok":${allOk ? 1 : 0},"ok":${allOk && fillOk && rangeOk ? 1 : 0},"peek_ok":${peekAll ? 1 : 0},"peek_reps":${peekReps},"peek_rep_ok":${peekRepAll ? 1 : 0},"peek_rejects":${peekRejects},"benign":${zsign[0]},"round_mask":${roundMask}${diag}${svDigest(svEv, beg.value, nb.value, svHash)}}`;
+}
+
+function sv_PSY(p: Params): string {
+  const svShape = int(p, 'gen_shape', 0);
+  const svSeed = int(p, 'gen_seed', 0);
+  let svN = int(p, 'gen_n', 0);
+  if (svN < 2) svN = 2;
+  if (svN > 256) svN = 256;
+  const optInTimePeriod = int(p, 'optInTimePeriod', 12);
+  const fz_o = new Float64Array(svN);
+  const fz_h = new Float64Array(svN);
+  const fz_l = new Float64Array(svN);
+  const fz_c = new Float64Array(svN);
+  const fz_v = new Float64Array(svN);
+  const fz_oi = new Float64Array(svN);
+  fuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+  const b0 = new Float64Array(svN);
+  let legs = 0;
+  let roundMask = 0;
+  let allOk = true;
+  let peekAll = true;
+  let peekReps = 0;
+  let peekRejects = 0;
+  let peekRepAll = true;
+  let fillChecked = 0;
+  let fillOk = true;
+  const beg = new MInteger();
+  const nb = new MInteger();
+  let diag = '';
+  let rangeChecked = 0;
+  let rangeOk = true;
+  let rangeLegs = 0;
+  let rangeSites = 0;
+  const zsign = [0];
+  const rounds = 1;
+  let svEv = -1;
+  let svHash = 0n;
+  for (let rd = 0; rd < rounds; rd++) {
+    const c2 = Core.builder().emaVariation(core.emaVariation()).build();
+    let rc: number;
+    try { const _svr = PSY.psy(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
+    catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
+    const lb = PSY.psyLookback({ timePeriod: optInTimePeriod, core: c2 });
+    if (rc !== RetCode.SUCCESS || nb.value === 0) {
+      let openRejects: boolean;
+      try { PSY.psyOpen(fz_c, { timePeriod: optInTimePeriod, core: c2 }); openRejects = false; } catch (e) { openRejects = svRejected(e); }
+      return `{"retCode":${rc},"legs":0,"nb":${nb.value},"openRejects":${openRejects ? 1 : 0},"ok":${openRejects ? 1 : 0},"peek_ok":1}`;
+    }
+    svEv = c2.emaVariation();
+    svHash = fuzzHashInit();
+    svHash = fuzzHashF64(svHash, b0, nb.value);
+    svHash = fuzzHashFin(svHash);
+    fillChecked = 1;
+    try {
+      const f0 = new Float64Array(svN).fill(-1.2345678901234e300);
+      const _fh = PSY.psyOpenAndFill(fz_c, { timePeriod: optInTimePeriod, core: c2, outReal: f0 });
+      const _fr = _fh.stream.outRange();
+      rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+      if (_fr.begIdx !== beg.value || _fr.count !== nb.value) rangeOk = false;
+      if (_fh.begIdx !== _fr.begIdx || _fh.values.length !== _fr.count) fillOk = false;
+      if (_fr.begIdx !== beg.value || _fr.count !== nb.value) fillOk = false;
+      else {
+        for (let i = 0; i < nb.value; i++) if (svXtierNe(f0[i], b0[i], zsign)) fillOk = false;
+        for (let i = nb.value; i < svN; i++) if (f0[i] !== -1.2345678901234e300) fillOk = false;
+      }
+      try { PSY.psyOpenAndFill(fz_c, { timePeriod: optInTimePeriod, core: c2, outReal: fz_c }); fillOk = false; } catch (e) { svRejected(e); }
+    } catch (e) { svRejected(e); fillOk = false; }
+    const pcs = [lb + 1, lb + 13, Math.trunc(svN / 2), svN - 1].sort((x, y) => x - y);
+    let prevP = -1;
+    for (let pi = 0; pi < pcs.length; pi++) {
+      const P = pcs[pi];
+      if (P < lb + 1 || P > svN - 1 || P === prevP) continue;
+      prevP = P;
+      let st: PSY.PsyStream;
+      try { st = PSY.psyOpen(fz_c.slice(0, P), { timePeriod: optInTimePeriod, core: c2 }); }
+      catch (e) { svRejected(e); allOk = false; if (diag === '') diag = `,"openRejectP":${P}`; continue; }
+      legs++; roundMask |= 1 << rd;
+      if (svXtierNe(st.value(), b0[P - 1 - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"badBar":${P - 1},"badOut":0,"where":"open"`; }
+      for (let t = P; t < svN; t++) {
+        let pkTook = true;
+        let pk = 0;
+        try { pk = st.peek(fz_c[t]); } catch (e) { svRejected(e); pkTook = false; peekRejects++; }
+        if (t % 7 === 0) {
+          let rpTook = pkTook;
+          try { st.peek(fz_c[t - 1]); } catch (e) { svRejected(e); peekRejects++; }
+          let rp = 0;
+          try { rp = st.peek(fz_c[t]); } catch (e) { svRejected(e); rpTook = false; }
+          if (rpTook) {
+            peekReps++;
+            if (svBne(rp, pk)) peekRepAll = false;
+          } else { peekRejects++; }
+        }
+        const up = st.update(fz_c[t]);
+        if (pkTook && svBne(pk, up)) peekAll = false;
+        try { st.peek(fz_c[t - 1]); } catch (e) { svRejected(e); peekRejects++; }
+        if (svBne(st.value(), up)) allOk = false;
+        if (svXtierNe(up, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"badBar":${t},"badOut":0,"batchv":"${hex64(float64Bits(b0[t - beg.value]))}","streamv":"${hex64(float64Bits(up))}"`; }
+      }
+      if (allOk) {
+        rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+        if (st.outRange().begIdx !== beg.value || st.outRange().count !== nb.value) rangeOk = false;
+        rangeLegs++; rangeSites |= 16;
+        st.advance();
+        if (st.outRange().begIdx !== beg.value || st.outRange().count !== nb.value + 1) rangeOk = false;
+      }
+    }
+    {
+      const p0 = lb + 1;
+      if (p0 <= svN - 1) {
+        try {
+          const f0 = new Float64Array(svN).fill(-1.2345678901234e300);
+          const sA = PSY.psyOpenAndFill(fz_c.slice(0, p0), { timePeriod: optInTimePeriod, core: c2, outReal: f0 }).stream;
+          const mid = Math.trunc((p0 + svN) / 2);
+          for (let t = p0; t < mid; t++) {
+            const uA = sA.update(fz_c[t]);
+            if (svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+          }
+          const sB = sA.clone();
+          sB.advance();
+          sB.advance();
+          const fk0 = new Float64Array(svN);
+          for (let t = mid; t < svN; t++) {
+            const uB = sB.update(fz_c[t]);
+            fk0[t] = uB;
+            if (svXtierNe(uB, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+          }
+          for (let t = mid; t < svN; t++) {
+            const uA = sA.update(fz_c[t]);
+            if (svBne(uA, fk0[t]) || svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+          }
+          if (allOk) {
+            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+            if (sA.outRange().begIdx !== beg.value || sA.outRange().count !== nb.value) { rangeOk = false; if (diag === '') diag = ',"copyRangeSrc":1'; }
+            if (sB.outRange().begIdx !== beg.value || sB.outRange().count !== nb.value + 2) { rangeOk = false; if (diag === '') diag = ',"copyRange":1'; }
+          }
+        } catch (e) { svRejected(e); allOk = false; if (diag === '') diag = ',"copyOpenReject":1'; }
+      }
+    }
+    if (lb >= 1 && lb < svN) {
+      try { PSY.psyOpen(fz_c.slice(0, lb), { timePeriod: optInTimePeriod, core: c2 }); allOk = false; if (diag === '') diag = ',"shortHistoryAccepted":1'; }
+      catch (e) { if (!svShortHistory(e)) { allOk = false; if (diag === '') diag = ',"shortHistoryWrongType":1'; } }
+      {
+        const f0 = new Float64Array(svN).fill(-1.2345678901234e300);
+        try { PSY.psyOpenAndFill(fz_c.slice(0, lb), { timePeriod: optInTimePeriod, core: c2, outReal: f0 }); allOk = false; if (diag === '') diag = ',"shortHistoryFillAccepted":1'; }
+        catch (e) { if (!svShortHistory(e)) { allOk = false; if (diag === '') diag = ',"shortHistoryFillWrongType":1'; } }
+      }
+    }
+    try {
+      const sD = PSY.psyOpen(fz_c, { timePeriod: Core.INTEGER_DEFAULT, core: c2 });
+      const sE = PSY.psyOpen(fz_c, { timePeriod: 12, core: c2 });
+      if (svBne(sD.value(), sE.value())) { allOk = false; if (diag === '') diag = ',"minValueDefault":1'; }
+    } catch (e) { svRejected(e); }
+    {
+      const Sidx = lb + Math.trunc((svN - lb) / 3);
+      if (Sidx > lb && Sidx < svN - 1) {
+        const begS = new MInteger();
+        const nbS = new MInteger();
+        let rcS: number;
+        try { const _svr = PSY.psy(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
+        catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
+        if (rcS === RetCode.SUCCESS && nbS.value > 0) {
+          try {
+            const stA = PSY.psyOpenInternal(c2, fz_c.slice(0, svN), Sidx, optInTimePeriod);
             rangeChecked = 1; rangeLegs++; rangeSites |= 4;
             if (stA.outRange().begIdx !== begS.value || stA.outRange().count !== nbS.value) rangeOk = false;
           } catch (e) { svRejected(e); rangeOk = false; if (diag === '') diag = ',"anchoredOpenRejected":1'; }
@@ -57765,7 +57632,7 @@ function sv_PVI(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = PVI.pviImpl(c2, 0, svN - 1, fz_c, fz_v, beg, nb, b0); }
+    try { const _svr = PVI.pvi({ close: fz_c, volume: fz_v }, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = PVI.pviLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -57878,7 +57745,7 @@ function sv_PVI(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = PVI.pviImpl(c2, Sidx, svN - 1, fz_c, fz_v, begS, nbS, b0); }
+        try { const _svr = PVI.pvi({ close: fz_c, volume: fz_v }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -57937,7 +57804,7 @@ function sv_PVO(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(37, svK).unstablePeriod(29, svK).unstablePeriod(24, svK).unstablePeriod(5, svK).unstablePeriod(23, svK).unstablePeriod(14, svK).unstablePeriod(13, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = PVO.pvoImpl(c2, 0, svN - 1, fz_v, optInFastPeriod, optInSlowPeriod, optInMAType, beg, nb, b0); }
+    try { const _svr = PVO.pvo({ volume: fz_v }, { fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, maType: optInMAType, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = PVO.pvoLookback({ fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, maType: optInMAType, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -58055,7 +57922,7 @@ function sv_PVO(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = PVO.pvoImpl(c2, Sidx, svN - 1, fz_v, optInFastPeriod, optInSlowPeriod, optInMAType, begS, nbS, b0); }
+        try { const _svr = PVO.pvo({ volume: fz_v }, { fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, maType: optInMAType, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -58107,7 +57974,7 @@ function sv_PVT(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = PVT.pvtImpl(c2, 0, svN - 1, fz_c, fz_v, beg, nb, b0); }
+    try { const _svr = PVT.pvt({ close: fz_c, volume: fz_v }, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = PVT.pvtLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -58220,7 +58087,7 @@ function sv_PVT(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = PVT.pvtImpl(c2, Sidx, svN - 1, fz_c, fz_v, begS, nbS, b0); }
+        try { const _svr = PVT.pvt({ close: fz_c, volume: fz_v }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -58273,7 +58140,7 @@ function sv_QSTICK(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = QSTICK.qstickImpl(c2, 0, svN - 1, fz_o, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = QSTICK.qstick({ open: fz_o, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = QSTICK.qstickLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -58391,7 +58258,7 @@ function sv_QSTICK(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = QSTICK.qstickImpl(c2, Sidx, svN - 1, fz_o, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = QSTICK.qstick({ open: fz_o, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -58447,7 +58314,7 @@ function sv_RMA(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(24, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = RMA.rmaImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = RMA.rma(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = RMA.rmaLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -58565,7 +58432,7 @@ function sv_RMA(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = RMA.rmaImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = RMA.rma(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -58618,7 +58485,7 @@ function sv_ROC(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = ROC.rocImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = ROC.roc(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = ROC.rocLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -58736,7 +58603,7 @@ function sv_ROC(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = ROC.rocImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = ROC.roc(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -58789,7 +58656,7 @@ function sv_ROCP(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = ROCP.rocpImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = ROCP.rocp(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = ROCP.rocpLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -58907,7 +58774,7 @@ function sv_ROCP(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = ROCP.rocpImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = ROCP.rocp(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -58960,7 +58827,7 @@ function sv_ROCR(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = ROCR.rocrImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = ROCR.rocr(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = ROCR.rocrLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -59078,7 +58945,7 @@ function sv_ROCR(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = ROCR.rocrImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = ROCR.rocr(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -59131,7 +58998,7 @@ function sv_ROCR100(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = ROCR100.rocr100Impl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = ROCR100.rocr100(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = ROCR100.rocr100Lookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -59249,7 +59116,7 @@ function sv_ROCR100(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = ROCR100.rocr100Impl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = ROCR100.rocr100(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -59303,7 +59170,7 @@ function sv_ROGERSSATCHELL(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = ROGERSSATCHELL.rogerssatchellImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInTimePeriod, optInAnnualization, beg, nb, b0); }
+    try { const _svr = ROGERSSATCHELL.rogerssatchell({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, annualization: optInAnnualization, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = ROGERSSATCHELL.rogerssatchellLookback({ timePeriod: optInTimePeriod, annualization: optInAnnualization, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -59421,7 +59288,7 @@ function sv_ROGERSSATCHELL(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = ROGERSSATCHELL.rogerssatchellImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInTimePeriod, optInAnnualization, begS, nbS, b0); }
+        try { const _svr = ROGERSSATCHELL.rogerssatchell({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, annualization: optInAnnualization, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -59477,7 +59344,7 @@ function sv_RSI(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(21, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = RSI.rsiImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = RSI.rsi(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = RSI.rsiLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -59595,7 +59462,7 @@ function sv_RSI(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = RSI.rsiImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = RSI.rsi(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -59652,7 +59519,7 @@ function sv_RVI(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(26, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = RVI.rviImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, optInStdDevPeriod, beg, nb, b0); }
+    try { const _svr = RVI.rvi(fz_c, { timePeriod: optInTimePeriod, stdDevPeriod: optInStdDevPeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = RVI.rviLookback({ timePeriod: optInTimePeriod, stdDevPeriod: optInStdDevPeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -59770,7 +59637,7 @@ function sv_RVI(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = RVI.rviImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, optInStdDevPeriod, begS, nbS, b0); }
+        try { const _svr = RVI.rvi(fz_c, { timePeriod: optInTimePeriod, stdDevPeriod: optInStdDevPeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -59827,7 +59694,7 @@ function sv_RVIR(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(26, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = RVIR.rvirImpl(c2, 0, svN - 1, fz_h, fz_l, optInTimePeriod, optInStdDevPeriod, beg, nb, b0); }
+    try { const _svr = RVIR.rvir({ high: fz_h, low: fz_l }, { timePeriod: optInTimePeriod, stdDevPeriod: optInStdDevPeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = RVIR.rvirLookback({ timePeriod: optInTimePeriod, stdDevPeriod: optInStdDevPeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -59945,7 +59812,7 @@ function sv_RVIR(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = RVIR.rvirImpl(c2, Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, optInStdDevPeriod, begS, nbS, b0); }
+        try { const _svr = RVIR.rvir({ high: fz_h, low: fz_l }, { timePeriod: optInTimePeriod, stdDevPeriod: optInStdDevPeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -59998,7 +59865,7 @@ function sv_RVOL(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = RVOL.rvolImpl(c2, 0, svN - 1, fz_v, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = RVOL.rvol({ volume: fz_v }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = RVOL.rvolLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -60116,7 +59983,7 @@ function sv_RVOL(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = RVOL.rvolImpl(c2, Sidx, svN - 1, fz_v, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = RVOL.rvol({ volume: fz_v }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -60170,7 +60037,7 @@ function sv_SAR(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = SAR.sarImpl(c2, 0, svN - 1, fz_h, fz_l, optInAcceleration, optInMaximum, beg, nb, b0); }
+    try { const _svr = SAR.sar({ high: fz_h, low: fz_l }, { acceleration: optInAcceleration, maximum: optInMaximum, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = SAR.sarLookback({ acceleration: optInAcceleration, maximum: optInMaximum, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -60283,7 +60150,7 @@ function sv_SAR(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = SAR.sarImpl(c2, Sidx, svN - 1, fz_h, fz_l, optInAcceleration, optInMaximum, begS, nbS, b0); }
+        try { const _svr = SAR.sar({ high: fz_h, low: fz_l }, { acceleration: optInAcceleration, maximum: optInMaximum, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -60343,7 +60210,7 @@ function sv_SAREXT(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = SAREXT.sarextImpl(c2, 0, svN - 1, fz_h, fz_l, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, beg, nb, b0); }
+    try { const _svr = SAREXT.sarext({ high: fz_h, low: fz_l }, { startValue: optInStartValue, offsetOnReverse: optInOffsetOnReverse, accelerationInitLong: optInAccelerationInitLong, accelerationLong: optInAccelerationLong, accelerationMaxLong: optInAccelerationMaxLong, accelerationInitShort: optInAccelerationInitShort, accelerationShort: optInAccelerationShort, accelerationMaxShort: optInAccelerationMaxShort, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = SAREXT.sarextLookback({ startValue: optInStartValue, offsetOnReverse: optInOffsetOnReverse, accelerationInitLong: optInAccelerationInitLong, accelerationLong: optInAccelerationLong, accelerationMaxLong: optInAccelerationMaxLong, accelerationInitShort: optInAccelerationInitShort, accelerationShort: optInAccelerationShort, accelerationMaxShort: optInAccelerationMaxShort, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -60456,7 +60323,7 @@ function sv_SAREXT(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = SAREXT.sarextImpl(c2, Sidx, svN - 1, fz_h, fz_l, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, begS, nbS, b0); }
+        try { const _svr = SAREXT.sarext({ high: fz_h, low: fz_l }, { startValue: optInStartValue, offsetOnReverse: optInOffsetOnReverse, accelerationInitLong: optInAccelerationInitLong, accelerationLong: optInAccelerationLong, accelerationMaxLong: optInAccelerationMaxLong, accelerationInitShort: optInAccelerationInitShort, accelerationShort: optInAccelerationShort, accelerationMaxShort: optInAccelerationMaxShort, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -60511,7 +60378,7 @@ function sv_SHARPE(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = SHARPE.sharpeImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, optInRiskFreeRate, optInAnnualization, beg, nb, b0); }
+    try { const _svr = SHARPE.sharpe(fz_c, { timePeriod: optInTimePeriod, riskFreeRate: optInRiskFreeRate, annualization: optInAnnualization, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = SHARPE.sharpeLookback({ timePeriod: optInTimePeriod, riskFreeRate: optInRiskFreeRate, annualization: optInAnnualization, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -60629,7 +60496,7 @@ function sv_SHARPE(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = SHARPE.sharpeImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, optInRiskFreeRate, optInAnnualization, begS, nbS, b0); }
+        try { const _svr = SHARPE.sharpe(fz_c, { timePeriod: optInTimePeriod, riskFreeRate: optInRiskFreeRate, annualization: optInAnnualization, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -60682,7 +60549,7 @@ function sv_SI(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = SI.siImpl(c2, 0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInLimitMove, beg, nb, b0); }
+    try { const _svr = SI.si({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { limitMove: optInLimitMove, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = SI.siLookback({ limitMove: optInLimitMove, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -60795,7 +60662,7 @@ function sv_SI(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = SI.siImpl(c2, Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInLimitMove, begS, nbS, b0); }
+        try { const _svr = SI.si({ open: fz_o, high: fz_h, low: fz_l, close: fz_c }, { limitMove: optInLimitMove, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -60847,7 +60714,7 @@ function sv_SIN(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = SIN.sinImpl(c2, 0, svN - 1, fz_c, beg, nb, b0); }
+    try { const _svr = SIN.sin(fz_c, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = SIN.sinLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -60960,7 +60827,7 @@ function sv_SIN(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = SIN.sinImpl(c2, Sidx, svN - 1, fz_c, begS, nbS, b0); }
+        try { const _svr = SIN.sin(fz_c, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -61012,7 +60879,7 @@ function sv_SINH(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = SINH.sinhImpl(c2, 0, svN - 1, fz_c, beg, nb, b0); }
+    try { const _svr = SINH.sinh(fz_c, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = SINH.sinhLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -61125,7 +60992,7 @@ function sv_SINH(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = SINH.sinhImpl(c2, Sidx, svN - 1, fz_c, begS, nbS, b0); }
+        try { const _svr = SINH.sinh(fz_c, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -61178,7 +61045,7 @@ function sv_SKEW(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = SKEW.skewImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = SKEW.skew(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = SKEW.skewLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -61296,7 +61163,7 @@ function sv_SKEW(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = SKEW.skewImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = SKEW.skew(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -61349,7 +61216,7 @@ function sv_SMA(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = SMA.smaImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = SMA.sma(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = SMA.smaLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -61467,7 +61334,7 @@ function sv_SMA(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = SMA.smaImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = SMA.sma(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -61527,7 +61394,7 @@ function sv_SMI(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(5, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = SMI.smiImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, beg, nb, b0, b1); }
+    try { const _svr = SMI.smi({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, signalPeriod: optInSignalPeriod, startIdx: 0, endIdx: svN - 1, core: c2, outSmi: b0, outSmiSignal: b1 }); beg.value = _svr.begIdx; nb.value = _svr.outSmi.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = SMI.smiLookback({ timePeriod: optInTimePeriod, fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, signalPeriod: optInSignalPeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -61671,7 +61538,7 @@ function sv_SMI(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = SMI.smiImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, begS, nbS, b0, b1); }
+        try { const _svr = SMI.smi({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, signalPeriod: optInSignalPeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outSmi: b0, outSmiSignal: b1 }); begS.value = _svr.begIdx; nbS.value = _svr.outSmi.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -61726,7 +61593,7 @@ function sv_SORTINO(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = SORTINO.sortinoImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, optInMAR, optInAnnualization, beg, nb, b0); }
+    try { const _svr = SORTINO.sortino(fz_c, { timePeriod: optInTimePeriod, mar: optInMAR, annualization: optInAnnualization, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = SORTINO.sortinoLookback({ timePeriod: optInTimePeriod, mar: optInMAR, annualization: optInAnnualization, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -61844,7 +61711,7 @@ function sv_SORTINO(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = SORTINO.sortinoImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, optInMAR, optInAnnualization, begS, nbS, b0); }
+        try { const _svr = SORTINO.sortino(fz_c, { timePeriod: optInTimePeriod, mar: optInMAR, annualization: optInAnnualization, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -61896,7 +61763,7 @@ function sv_SQRT(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = SQRT.sqrtImpl(c2, 0, svN - 1, fz_c, beg, nb, b0); }
+    try { const _svr = SQRT.sqrt(fz_c, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = SQRT.sqrtLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -62009,7 +61876,7 @@ function sv_SQRT(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = SQRT.sqrtImpl(c2, Sidx, svN - 1, fz_c, begS, nbS, b0); }
+        try { const _svr = SQRT.sqrt(fz_c, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -62068,7 +61935,7 @@ function sv_SQZMOM(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = SQZMOM.sqzmomImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, beg, nb, b0, b1); }
+    try { const _svr = SQZMOM.sqzmom({ high: fz_h, low: fz_l, close: fz_c }, { bbPeriod: optInBBPeriod, nbDev: optInNbDev, kcPeriod: optInKCPeriod, factorWide: optInFactorWide, factorNormal: optInFactorNormal, factorNarrow: optInFactorNarrow, startIdx: 0, endIdx: svN - 1, core: c2, outMomentum: b0, outSqueeze: b1 }); beg.value = _svr.begIdx; nb.value = _svr.outMomentum.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = SQZMOM.sqzmomLookback({ bbPeriod: optInBBPeriod, nbDev: optInNbDev, kcPeriod: optInKCPeriod, factorWide: optInFactorWide, factorNormal: optInFactorNormal, factorNarrow: optInFactorNarrow, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -62211,7 +62078,7 @@ function sv_SQZMOM(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = SQZMOM.sqzmomImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, begS, nbS, b0, b1); }
+        try { const _svr = SQZMOM.sqzmom({ high: fz_h, low: fz_l, close: fz_c }, { bbPeriod: optInBBPeriod, nbDev: optInNbDev, kcPeriod: optInKCPeriod, factorWide: optInFactorWide, factorNormal: optInFactorNormal, factorNarrow: optInFactorNarrow, startIdx: Sidx, endIdx: svN - 1, core: c2, outMomentum: b0, outSqueeze: b1 }); begS.value = _svr.begIdx; nbS.value = _svr.outMomentum.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -62267,7 +62134,7 @@ function sv_SSF(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(37, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = SSF.ssfImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = SSF.ssf(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = SSF.ssfLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -62385,7 +62252,7 @@ function sv_SSF(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = SSF.ssfImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = SSF.ssf(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -62443,7 +62310,7 @@ function sv_STC(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(30, svK).unstablePeriod(5, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = STC.stcImpl(c2, 0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, beg, nb, b0); }
+    try { const _svr = STC.stc(fz_c, { fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, cyclePeriod: optInCyclePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = STC.stcLookback({ fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, cyclePeriod: optInCyclePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -62561,7 +62428,7 @@ function sv_STC(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = STC.stcImpl(c2, Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, begS, nbS, b0); }
+        try { const _svr = STC.stc(fz_c, { fastPeriod: optInFastPeriod, slowPeriod: optInSlowPeriod, cyclePeriod: optInCyclePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -62615,7 +62482,7 @@ function sv_STDDEV(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = STDDEV.stddevImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, optInNbDev, beg, nb, b0); }
+    try { const _svr = STDDEV.stddev(fz_c, { timePeriod: optInTimePeriod, nbDev: optInNbDev, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = STDDEV.stddevLookback({ timePeriod: optInTimePeriod, nbDev: optInNbDev, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -62733,7 +62600,7 @@ function sv_STDDEV(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = STDDEV.stddevImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDev, begS, nbS, b0); }
+        try { const _svr = STDDEV.stddev(fz_c, { timePeriod: optInTimePeriod, nbDev: optInNbDev, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -62796,7 +62663,7 @@ function sv_STOCH(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(37, svK).unstablePeriod(29, svK).unstablePeriod(24, svK).unstablePeriod(5, svK).unstablePeriod(23, svK).unstablePeriod(14, svK).unstablePeriod(13, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = STOCH.stochImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, beg, nb, b0, b1); }
+    try { const _svr = STOCH.stoch({ high: fz_h, low: fz_l, close: fz_c }, { fastKPeriod: optInFastK_Period, slowKPeriod: optInSlowK_Period, slowKMaType: optInSlowK_MAType, slowDPeriod: optInSlowD_Period, slowDMaType: optInSlowD_MAType, startIdx: 0, endIdx: svN - 1, core: c2, outSlowK: b0, outSlowD: b1 }); beg.value = _svr.begIdx; nb.value = _svr.outSlowK.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = STOCH.stochLookback({ fastKPeriod: optInFastK_Period, slowKPeriod: optInSlowK_Period, slowKMaType: optInSlowK_MAType, slowDPeriod: optInSlowD_Period, slowDMaType: optInSlowD_MAType, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -62940,7 +62807,7 @@ function sv_STOCH(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = STOCH.stochImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, begS, nbS, b0, b1); }
+        try { const _svr = STOCH.stoch({ high: fz_h, low: fz_l, close: fz_c }, { fastKPeriod: optInFastK_Period, slowKPeriod: optInSlowK_Period, slowKMaType: optInSlowK_MAType, slowDPeriod: optInSlowD_Period, slowDMaType: optInSlowD_MAType, startIdx: Sidx, endIdx: svN - 1, core: c2, outSlowK: b0, outSlowD: b1 }); begS.value = _svr.begIdx; nbS.value = _svr.outSlowK.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -63000,7 +62867,7 @@ function sv_STOCHF(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(37, svK).unstablePeriod(29, svK).unstablePeriod(24, svK).unstablePeriod(5, svK).unstablePeriod(23, svK).unstablePeriod(14, svK).unstablePeriod(13, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = STOCHF.stochfImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInFastD_Period, optInFastD_MAType, beg, nb, b0, b1); }
+    try { const _svr = STOCHF.stochf({ high: fz_h, low: fz_l, close: fz_c }, { fastKPeriod: optInFastK_Period, fastDPeriod: optInFastD_Period, fastDMaType: optInFastD_MAType, startIdx: 0, endIdx: svN - 1, core: c2, outFastK: b0, outFastD: b1 }); beg.value = _svr.begIdx; nb.value = _svr.outFastK.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = STOCHF.stochfLookback({ fastKPeriod: optInFastK_Period, fastDPeriod: optInFastD_Period, fastDMaType: optInFastD_MAType, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -63144,7 +63011,7 @@ function sv_STOCHF(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = STOCHF.stochfImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInFastD_Period, optInFastD_MAType, begS, nbS, b0, b1); }
+        try { const _svr = STOCHF.stochf({ high: fz_h, low: fz_l, close: fz_c }, { fastKPeriod: optInFastK_Period, fastDPeriod: optInFastD_Period, fastDMaType: optInFastD_MAType, startIdx: Sidx, endIdx: svN - 1, core: c2, outFastK: b0, outFastD: b1 }); begS.value = _svr.begIdx; nbS.value = _svr.outFastK.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -63205,7 +63072,7 @@ function sv_STOCHRSI(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(37, svK).unstablePeriod(29, svK).unstablePeriod(24, svK).unstablePeriod(5, svK).unstablePeriod(23, svK).unstablePeriod(14, svK).unstablePeriod(13, svK).unstablePeriod(21, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = STOCHRSI.stochrsiImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, beg, nb, b0, b1); }
+    try { const _svr = STOCHRSI.stochrsi(fz_c, { timePeriod: optInTimePeriod, fastKPeriod: optInFastK_Period, fastDPeriod: optInFastD_Period, fastDMaType: optInFastD_MAType, startIdx: 0, endIdx: svN - 1, core: c2, outFastK: b0, outFastD: b1 }); beg.value = _svr.begIdx; nb.value = _svr.outFastK.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = STOCHRSI.stochrsiLookback({ timePeriod: optInTimePeriod, fastKPeriod: optInFastK_Period, fastDPeriod: optInFastD_Period, fastDMaType: optInFastD_MAType, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -63349,7 +63216,7 @@ function sv_STOCHRSI(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = STOCHRSI.stochrsiImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, begS, nbS, b0, b1); }
+        try { const _svr = STOCHRSI.stochrsi(fz_c, { timePeriod: optInTimePeriod, fastKPeriod: optInFastK_Period, fastDPeriod: optInFastD_Period, fastDMaType: optInFastD_MAType, startIdx: Sidx, endIdx: svN - 1, core: c2, outFastK: b0, outFastD: b1 }); begS.value = _svr.begIdx; nbS.value = _svr.outFastK.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -63401,7 +63268,7 @@ function sv_SUB(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = SUB.subImpl(c2, 0, svN - 1, fz_c, fz_v, beg, nb, b0); }
+    try { const _svr = SUB.sub(fz_c, fz_v, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = SUB.subLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -63514,7 +63381,7 @@ function sv_SUB(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = SUB.subImpl(c2, Sidx, svN - 1, fz_c, fz_v, begS, nbS, b0); }
+        try { const _svr = SUB.sub(fz_c, fz_v, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -63567,7 +63434,7 @@ function sv_SUM(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = SUM.sumImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = SUM.sum(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = SUM.sumLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -63685,7 +63552,7 @@ function sv_SUM(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = SUM.sumImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = SUM.sum(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -63743,7 +63610,7 @@ function sv_SUPERTREND(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(2, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = SUPERTREND.supertrendImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, beg, nb, b0, b1); }
+    try { const _svr = SUPERTREND.supertrend({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, multiplier: optInMultiplier, startIdx: 0, endIdx: svN - 1, core: c2, outSupertrend: b0, outTrend: b1 }); beg.value = _svr.begIdx; nb.value = _svr.outSupertrend.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = SUPERTREND.supertrendLookback({ timePeriod: optInTimePeriod, multiplier: optInMultiplier, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -63886,7 +63753,7 @@ function sv_SUPERTREND(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = SUPERTREND.supertrendImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, begS, nbS, b0, b1); }
+        try { const _svr = SUPERTREND.supertrend({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, multiplier: optInMultiplier, startIdx: Sidx, endIdx: svN - 1, core: c2, outSupertrend: b0, outTrend: b1 }); begS.value = _svr.begIdx; nbS.value = _svr.outSupertrend.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -63942,7 +63809,7 @@ function sv_SWAK_2PHP(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(34, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = SWAK_2PHP.swak2phpImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = SWAK_2PHP.swak2php(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = SWAK_2PHP.swak2phpLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -64060,7 +63927,7 @@ function sv_SWAK_2PHP(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = SWAK_2PHP.swak2phpImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = SWAK_2PHP.swak2php(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -64117,7 +63984,7 @@ function sv_SWAK_BP(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(35, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = SWAK_BP.swakBpImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, optInDelta, beg, nb, b0); }
+    try { const _svr = SWAK_BP.swakBp(fz_c, { timePeriod: optInTimePeriod, delta: optInDelta, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = SWAK_BP.swakBpLookback({ timePeriod: optInTimePeriod, delta: optInDelta, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -64235,7 +64102,7 @@ function sv_SWAK_BP(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = SWAK_BP.swakBpImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, optInDelta, begS, nbS, b0); }
+        try { const _svr = SWAK_BP.swakBp(fz_c, { timePeriod: optInTimePeriod, delta: optInDelta, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -64291,7 +64158,7 @@ function sv_SWAK_BUTTER(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(32, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = SWAK_BUTTER.swakButterImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = SWAK_BUTTER.swakButter(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = SWAK_BUTTER.swakButterLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -64409,7 +64276,7 @@ function sv_SWAK_BUTTER(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = SWAK_BUTTER.swakButterImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = SWAK_BUTTER.swakButter(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -64465,7 +64332,7 @@ function sv_SWAK_GAUSS(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(31, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = SWAK_GAUSS.swakGaussImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = SWAK_GAUSS.swakGauss(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = SWAK_GAUSS.swakGaussLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -64583,7 +64450,7 @@ function sv_SWAK_GAUSS(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = SWAK_GAUSS.swakGaussImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = SWAK_GAUSS.swakGauss(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -64639,7 +64506,7 @@ function sv_SWAK_HP(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(33, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = SWAK_HP.swakHpImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = SWAK_HP.swakHp(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = SWAK_HP.swakHpLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -64757,7 +64624,7 @@ function sv_SWAK_HP(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = SWAK_HP.swakHpImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = SWAK_HP.swakHp(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -64814,7 +64681,7 @@ function sv_T3(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(23, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = T3.t3Impl(c2, 0, svN - 1, fz_c, optInTimePeriod, optInVFactor, beg, nb, b0); }
+    try { const _svr = T3.t3(fz_c, { timePeriod: optInTimePeriod, vFactor: optInVFactor, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = T3.t3Lookback({ timePeriod: optInTimePeriod, vFactor: optInVFactor, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -64932,7 +64799,7 @@ function sv_T3(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = T3.t3Impl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, optInVFactor, begS, nbS, b0); }
+        try { const _svr = T3.t3(fz_c, { timePeriod: optInTimePeriod, vFactor: optInVFactor, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -64984,7 +64851,7 @@ function sv_TAN(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = TAN.tanImpl(c2, 0, svN - 1, fz_c, beg, nb, b0); }
+    try { const _svr = TAN.tan(fz_c, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = TAN.tanLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -65097,7 +64964,7 @@ function sv_TAN(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = TAN.tanImpl(c2, Sidx, svN - 1, fz_c, begS, nbS, b0); }
+        try { const _svr = TAN.tan(fz_c, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -65149,7 +65016,7 @@ function sv_TANH(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = TANH.tanhImpl(c2, 0, svN - 1, fz_c, beg, nb, b0); }
+    try { const _svr = TANH.tanh(fz_c, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = TANH.tanhLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -65262,7 +65129,7 @@ function sv_TANH(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = TANH.tanhImpl(c2, Sidx, svN - 1, fz_c, begS, nbS, b0); }
+        try { const _svr = TANH.tanh(fz_c, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -65318,7 +65185,7 @@ function sv_TEMA(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(5, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = TEMA.temaImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = TEMA.tema(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = TEMA.temaLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -65436,7 +65303,7 @@ function sv_TEMA(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = TEMA.temaImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = TEMA.tema(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -65488,7 +65355,7 @@ function sv_TRANGE(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = TRANGE.trangeImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = TRANGE.trange({ high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = TRANGE.trangeLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -65601,7 +65468,7 @@ function sv_TRANGE(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = TRANGE.trangeImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = TRANGE.trange({ high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -65654,7 +65521,7 @@ function sv_TRIMA(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = TRIMA.trimaImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = TRIMA.trima(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = TRIMA.trimaLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -65772,7 +65639,7 @@ function sv_TRIMA(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = TRIMA.trimaImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = TRIMA.trima(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -65828,7 +65695,7 @@ function sv_TRIX(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(5, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = TRIX.trixImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = TRIX.trix(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = TRIX.trixLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -65946,7 +65813,7 @@ function sv_TRIX(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = TRIX.trixImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = TRIX.trix(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -65999,7 +65866,7 @@ function sv_TSF(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = TSF.tsfImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = TSF.tsf(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = TSF.tsfLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -66117,7 +65984,7 @@ function sv_TSF(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = TSF.tsfImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = TSF.tsf(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -66174,7 +66041,7 @@ function sv_TSI(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(5, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = TSI.tsiImpl(c2, 0, svN - 1, fz_c, optInFirstPeriod, optInSecondPeriod, beg, nb, b0); }
+    try { const _svr = TSI.tsi(fz_c, { firstPeriod: optInFirstPeriod, secondPeriod: optInSecondPeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = TSI.tsiLookback({ firstPeriod: optInFirstPeriod, secondPeriod: optInSecondPeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -66292,7 +66159,7 @@ function sv_TSI(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = TSI.tsiImpl(c2, Sidx, svN - 1, fz_c, optInFirstPeriod, optInSecondPeriod, begS, nbS, b0); }
+        try { const _svr = TSI.tsi(fz_c, { firstPeriod: optInFirstPeriod, secondPeriod: optInSecondPeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -66344,7 +66211,7 @@ function sv_TYPPRICE(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = TYPPRICE.typpriceImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = TYPPRICE.typprice({ high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = TYPPRICE.typpriceLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -66457,11 +66324,182 @@ function sv_TYPPRICE(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = TYPPRICE.typpriceImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = TYPPRICE.typprice({ high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
             const stA = TYPPRICE.typpriceOpenInternal(c2, fz_h.slice(0, svN), fz_l.slice(0, svN), fz_c.slice(0, svN), Sidx);
+            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+            if (stA.outRange().begIdx !== begS.value || stA.outRange().count !== nbS.value) rangeOk = false;
+          } catch (e) { svRejected(e); rangeOk = false; if (diag === '') diag = ',"anchoredOpenRejected":1'; }
+        }
+      }
+    }
+  }
+  return `{"retCode":0,"beg":${beg.value},"nb":${nb.value},"legs":${legs},"fill_checked":${fillChecked},"fill_ok":${fillOk ? 1 : 0},"range_checked":${rangeChecked},"range_legs":${rangeLegs},"range_sites":${rangeSites},"range_sites_all":31,"range_ok":${rangeOk ? 1 : 0},"step_ok":${allOk ? 1 : 0},"ok":${allOk && fillOk && rangeOk ? 1 : 0},"peek_ok":${peekAll ? 1 : 0},"peek_reps":${peekReps},"peek_rep_ok":${peekRepAll ? 1 : 0},"peek_rejects":${peekRejects},"benign":${zsign[0]},"round_mask":${roundMask}${diag}${svDigest(svEv, beg.value, nb.value, svHash)}}`;
+}
+
+function sv_ULCER(p: Params): string {
+  const svShape = int(p, 'gen_shape', 0);
+  const svSeed = int(p, 'gen_seed', 0);
+  let svN = int(p, 'gen_n', 0);
+  if (svN < 2) svN = 2;
+  if (svN > 256) svN = 256;
+  const optInTimePeriod = int(p, 'optInTimePeriod', 14);
+  const fz_o = new Float64Array(svN);
+  const fz_h = new Float64Array(svN);
+  const fz_l = new Float64Array(svN);
+  const fz_c = new Float64Array(svN);
+  const fz_v = new Float64Array(svN);
+  const fz_oi = new Float64Array(svN);
+  fuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+  const b0 = new Float64Array(svN);
+  let legs = 0;
+  let roundMask = 0;
+  let allOk = true;
+  let peekAll = true;
+  let peekReps = 0;
+  let peekRejects = 0;
+  let peekRepAll = true;
+  let fillChecked = 0;
+  let fillOk = true;
+  const beg = new MInteger();
+  const nb = new MInteger();
+  let diag = '';
+  let rangeChecked = 0;
+  let rangeOk = true;
+  let rangeLegs = 0;
+  let rangeSites = 0;
+  const zsign = [0];
+  const rounds = 1;
+  let svEv = -1;
+  let svHash = 0n;
+  for (let rd = 0; rd < rounds; rd++) {
+    const c2 = Core.builder().emaVariation(core.emaVariation()).build();
+    let rc: number;
+    try { const _svr = ULCER.ulcer(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
+    catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
+    const lb = ULCER.ulcerLookback({ timePeriod: optInTimePeriod, core: c2 });
+    if (rc !== RetCode.SUCCESS || nb.value === 0) {
+      let openRejects: boolean;
+      try { ULCER.ulcerOpen(fz_c, { timePeriod: optInTimePeriod, core: c2 }); openRejects = false; } catch (e) { openRejects = svRejected(e); }
+      return `{"retCode":${rc},"legs":0,"nb":${nb.value},"openRejects":${openRejects ? 1 : 0},"ok":${openRejects ? 1 : 0},"peek_ok":1}`;
+    }
+    svEv = c2.emaVariation();
+    svHash = fuzzHashInit();
+    svHash = fuzzHashF64(svHash, b0, nb.value);
+    svHash = fuzzHashFin(svHash);
+    fillChecked = 1;
+    try {
+      const f0 = new Float64Array(svN).fill(-1.2345678901234e300);
+      const _fh = ULCER.ulcerOpenAndFill(fz_c, { timePeriod: optInTimePeriod, core: c2, outReal: f0 });
+      const _fr = _fh.stream.outRange();
+      rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+      if (_fr.begIdx !== beg.value || _fr.count !== nb.value) rangeOk = false;
+      if (_fh.begIdx !== _fr.begIdx || _fh.values.length !== _fr.count) fillOk = false;
+      if (_fr.begIdx !== beg.value || _fr.count !== nb.value) fillOk = false;
+      else {
+        for (let i = 0; i < nb.value; i++) if (svXtierNe(f0[i], b0[i], zsign)) fillOk = false;
+        for (let i = nb.value; i < svN; i++) if (f0[i] !== -1.2345678901234e300) fillOk = false;
+      }
+      try { ULCER.ulcerOpenAndFill(fz_c, { timePeriod: optInTimePeriod, core: c2, outReal: fz_c }); fillOk = false; } catch (e) { svRejected(e); }
+    } catch (e) { svRejected(e); fillOk = false; }
+    const pcs = [lb + 1, lb + 13, Math.trunc(svN / 2), svN - 1].sort((x, y) => x - y);
+    let prevP = -1;
+    for (let pi = 0; pi < pcs.length; pi++) {
+      const P = pcs[pi];
+      if (P < lb + 1 || P > svN - 1 || P === prevP) continue;
+      prevP = P;
+      let st: ULCER.UlcerStream;
+      try { st = ULCER.ulcerOpen(fz_c.slice(0, P), { timePeriod: optInTimePeriod, core: c2 }); }
+      catch (e) { svRejected(e); allOk = false; if (diag === '') diag = `,"openRejectP":${P}`; continue; }
+      legs++; roundMask |= 1 << rd;
+      if (svXtierNe(st.value(), b0[P - 1 - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"badBar":${P - 1},"badOut":0,"where":"open"`; }
+      for (let t = P; t < svN; t++) {
+        let pkTook = true;
+        let pk = 0;
+        try { pk = st.peek(fz_c[t]); } catch (e) { svRejected(e); pkTook = false; peekRejects++; }
+        if (t % 7 === 0) {
+          let rpTook = pkTook;
+          try { st.peek(fz_c[t - 1]); } catch (e) { svRejected(e); peekRejects++; }
+          let rp = 0;
+          try { rp = st.peek(fz_c[t]); } catch (e) { svRejected(e); rpTook = false; }
+          if (rpTook) {
+            peekReps++;
+            if (svBne(rp, pk)) peekRepAll = false;
+          } else { peekRejects++; }
+        }
+        const up = st.update(fz_c[t]);
+        if (pkTook && svBne(pk, up)) peekAll = false;
+        try { st.peek(fz_c[t - 1]); } catch (e) { svRejected(e); peekRejects++; }
+        if (svBne(st.value(), up)) allOk = false;
+        if (svXtierNe(up, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"badBar":${t},"badOut":0,"batchv":"${hex64(float64Bits(b0[t - beg.value]))}","streamv":"${hex64(float64Bits(up))}"`; }
+      }
+      if (allOk) {
+        rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+        if (st.outRange().begIdx !== beg.value || st.outRange().count !== nb.value) rangeOk = false;
+        rangeLegs++; rangeSites |= 16;
+        st.advance();
+        if (st.outRange().begIdx !== beg.value || st.outRange().count !== nb.value + 1) rangeOk = false;
+      }
+    }
+    {
+      const p0 = lb + 1;
+      if (p0 <= svN - 1) {
+        try {
+          const f0 = new Float64Array(svN).fill(-1.2345678901234e300);
+          const sA = ULCER.ulcerOpenAndFill(fz_c.slice(0, p0), { timePeriod: optInTimePeriod, core: c2, outReal: f0 }).stream;
+          const mid = Math.trunc((p0 + svN) / 2);
+          for (let t = p0; t < mid; t++) {
+            const uA = sA.update(fz_c[t]);
+            if (svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+          }
+          const sB = sA.clone();
+          sB.advance();
+          sB.advance();
+          const fk0 = new Float64Array(svN);
+          for (let t = mid; t < svN; t++) {
+            const uB = sB.update(fz_c[t]);
+            fk0[t] = uB;
+            if (svXtierNe(uB, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+          }
+          for (let t = mid; t < svN; t++) {
+            const uA = sA.update(fz_c[t]);
+            if (svBne(uA, fk0[t]) || svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+          }
+          if (allOk) {
+            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+            if (sA.outRange().begIdx !== beg.value || sA.outRange().count !== nb.value) { rangeOk = false; if (diag === '') diag = ',"copyRangeSrc":1'; }
+            if (sB.outRange().begIdx !== beg.value || sB.outRange().count !== nb.value + 2) { rangeOk = false; if (diag === '') diag = ',"copyRange":1'; }
+          }
+        } catch (e) { svRejected(e); allOk = false; if (diag === '') diag = ',"copyOpenReject":1'; }
+      }
+    }
+    if (lb >= 1 && lb < svN) {
+      try { ULCER.ulcerOpen(fz_c.slice(0, lb), { timePeriod: optInTimePeriod, core: c2 }); allOk = false; if (diag === '') diag = ',"shortHistoryAccepted":1'; }
+      catch (e) { if (!svShortHistory(e)) { allOk = false; if (diag === '') diag = ',"shortHistoryWrongType":1'; } }
+      {
+        const f0 = new Float64Array(svN).fill(-1.2345678901234e300);
+        try { ULCER.ulcerOpenAndFill(fz_c.slice(0, lb), { timePeriod: optInTimePeriod, core: c2, outReal: f0 }); allOk = false; if (diag === '') diag = ',"shortHistoryFillAccepted":1'; }
+        catch (e) { if (!svShortHistory(e)) { allOk = false; if (diag === '') diag = ',"shortHistoryFillWrongType":1'; } }
+      }
+    }
+    try {
+      const sD = ULCER.ulcerOpen(fz_c, { timePeriod: Core.INTEGER_DEFAULT, core: c2 });
+      const sE = ULCER.ulcerOpen(fz_c, { timePeriod: 14, core: c2 });
+      if (svBne(sD.value(), sE.value())) { allOk = false; if (diag === '') diag = ',"minValueDefault":1'; }
+    } catch (e) { svRejected(e); }
+    {
+      const Sidx = lb + Math.trunc((svN - lb) / 3);
+      if (Sidx > lb && Sidx < svN - 1) {
+        const begS = new MInteger();
+        const nbS = new MInteger();
+        let rcS: number;
+        try { const _svr = ULCER.ulcer(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
+        catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
+        if (rcS === RetCode.SUCCESS && nbS.value > 0) {
+          try {
+            const stA = ULCER.ulcerOpenInternal(c2, fz_c.slice(0, svN), Sidx, optInTimePeriod);
             rangeChecked = 1; rangeLegs++; rangeSites |= 4;
             if (stA.outRange().begIdx !== begS.value || stA.outRange().count !== nbS.value) rangeOk = false;
           } catch (e) { svRejected(e); rangeOk = false; if (diag === '') diag = ',"anchoredOpenRejected":1'; }
@@ -66510,7 +66548,7 @@ function sv_ULCER_ROLL(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = ULCER_ROLL.ulcerRollImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = ULCER_ROLL.ulcerRoll(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = ULCER_ROLL.ulcerRollLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -66628,7 +66666,7 @@ function sv_ULCER_ROLL(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = ULCER_ROLL.ulcerRollImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = ULCER_ROLL.ulcerRoll(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -66683,7 +66721,7 @@ function sv_ULTOSC(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = ULTOSC.ultoscImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, beg, nb, b0); }
+    try { const _svr = ULTOSC.ultosc({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod1: optInTimePeriod1, timePeriod2: optInTimePeriod2, timePeriod3: optInTimePeriod3, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = ULTOSC.ultoscLookback({ timePeriod1: optInTimePeriod1, timePeriod2: optInTimePeriod2, timePeriod3: optInTimePeriod3, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -66801,7 +66839,7 @@ function sv_ULTOSC(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = ULTOSC.ultoscImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, begS, nbS, b0); }
+        try { const _svr = ULTOSC.ultosc({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod1: optInTimePeriod1, timePeriod2: optInTimePeriod2, timePeriod3: optInTimePeriod3, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -66855,7 +66893,7 @@ function sv_VAR(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = VAR.varImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, optInNbDev, beg, nb, b0); }
+    try { const _svr = VAR.var_(fz_c, { timePeriod: optInTimePeriod, nbDev: optInNbDev, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = VAR.varLookback({ timePeriod: optInTimePeriod, nbDev: optInNbDev, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -66973,7 +67011,7 @@ function sv_VAR(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = VAR.varImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDev, begS, nbS, b0); }
+        try { const _svr = VAR.var_(fz_c, { timePeriod: optInTimePeriod, nbDev: optInNbDev, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -67026,7 +67064,7 @@ function sv_VHF(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = VHF.vhfImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = VHF.vhf(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = VHF.vhfLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -67144,7 +67182,7 @@ function sv_VHF(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = VHF.vhfImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = VHF.vhf(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -67201,7 +67239,7 @@ function sv_VIDYA(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(29, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = VIDYA.vidyaImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, optInCMOPeriod, beg, nb, b0); }
+    try { const _svr = VIDYA.vidya(fz_c, { timePeriod: optInTimePeriod, cmoPeriod: optInCMOPeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = VIDYA.vidyaLookback({ timePeriod: optInTimePeriod, cmoPeriod: optInCMOPeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -67319,7 +67357,7 @@ function sv_VIDYA(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = VIDYA.vidyaImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, optInCMOPeriod, begS, nbS, b0); }
+        try { const _svr = VIDYA.vidya(fz_c, { timePeriod: optInTimePeriod, cmoPeriod: optInCMOPeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -67373,7 +67411,7 @@ function sv_VORTEX(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = VORTEX.vortexImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0, b1); }
+    try { const _svr = VORTEX.vortex({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outPlusVi: b0, outMinusVi: b1 }); beg.value = _svr.begIdx; nb.value = _svr.outPlusVi.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = VORTEX.vortexLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -67517,7 +67555,7 @@ function sv_VORTEX(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = VORTEX.vortexImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0, b1); }
+        try { const _svr = VORTEX.vortex({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outPlusVi: b0, outMinusVi: b1 }); begS.value = _svr.begIdx; nbS.value = _svr.outPlusVi.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -67569,7 +67607,7 @@ function sv_VWAP(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = VWAP.vwapImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, fz_v, beg, nb, b0); }
+    try { const _svr = VWAP.vwap({ high: fz_h, low: fz_l, close: fz_c, volume: fz_v }, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = VWAP.vwapLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -67682,7 +67720,7 @@ function sv_VWAP(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = VWAP.vwapImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, begS, nbS, b0); }
+        try { const _svr = VWAP.vwap({ high: fz_h, low: fz_l, close: fz_c, volume: fz_v }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -67735,7 +67773,7 @@ function sv_VWMA(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = VWMA.vwmaImpl(c2, 0, svN - 1, fz_c, fz_v, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = VWMA.vwma(fz_c, { volume: fz_v }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = VWMA.vwmaLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -67853,7 +67891,7 @@ function sv_VWMA(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = VWMA.vwmaImpl(c2, Sidx, svN - 1, fz_c, fz_v, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = VWMA.vwma(fz_c, { volume: fz_v }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -67905,7 +67943,7 @@ function sv_WAD(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = WAD.wadImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = WAD.wad({ high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = WAD.wadLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -68018,7 +68056,7 @@ function sv_WAD(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = WAD.wadImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = WAD.wad({ high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -68077,7 +68115,7 @@ function sv_WAVETREND(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(5, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = WAVETREND.wavetrendImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, beg, nb, b0, b1); }
+    try { const _svr = WAVETREND.wavetrend({ high: fz_h, low: fz_l, close: fz_c }, { channelPeriod: optInChannelPeriod, averagePeriod: optInAveragePeriod, signalPeriod: optInSignalPeriod, startIdx: 0, endIdx: svN - 1, core: c2, outWt1: b0, outWt2: b1 }); beg.value = _svr.begIdx; nb.value = _svr.outWt1.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = WAVETREND.wavetrendLookback({ channelPeriod: optInChannelPeriod, averagePeriod: optInAveragePeriod, signalPeriod: optInSignalPeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -68221,7 +68259,7 @@ function sv_WAVETREND(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = WAVETREND.wavetrendImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, begS, nbS, b0, b1); }
+        try { const _svr = WAVETREND.wavetrend({ high: fz_h, low: fz_l, close: fz_c }, { channelPeriod: optInChannelPeriod, averagePeriod: optInAveragePeriod, signalPeriod: optInSignalPeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outWt1: b0, outWt2: b1 }); begS.value = _svr.begIdx; nbS.value = _svr.outWt1.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -68273,7 +68311,7 @@ function sv_WCLPRICE(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = WCLPRICE.wclpriceImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, beg, nb, b0); }
+    try { const _svr = WCLPRICE.wclprice({ high: fz_h, low: fz_l, close: fz_c }, { startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = WCLPRICE.wclpriceLookback({ core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -68386,7 +68424,7 @@ function sv_WCLPRICE(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = WCLPRICE.wclpriceImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, begS, nbS, b0); }
+        try { const _svr = WCLPRICE.wclprice({ high: fz_h, low: fz_l, close: fz_c }, { startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -68439,7 +68477,7 @@ function sv_WILLR(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = WILLR.willrImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = WILLR.willr({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = WILLR.willrLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -68557,7 +68595,7 @@ function sv_WILLR(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = WILLR.willrImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = WILLR.willr({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -68610,7 +68648,7 @@ function sv_WMA(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = WMA.wmaImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = WMA.wma(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = WMA.wmaLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -68728,7 +68766,7 @@ function sv_WMA(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = WMA.wmaImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = WMA.wma(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -68784,7 +68822,7 @@ function sv_ZIGZAG(p: Params): string {
   for (let rd = 0; rd < rounds; rd++) {
     const c2 = Core.builder().emaVariation(core.emaVariation()).build();
     let rc: number;
-    try { rc = ZIGZAG.zigzagImpl(c2, 0, svN - 1, fz_h, fz_l, optInSensitivity, optInMinTrendLength, beg, nb, b0, b1, b2); }
+    try { const _svr = ZIGZAG.zigzag({ high: fz_h, low: fz_l }, { sensitivity: optInSensitivity, minTrendLength: optInMinTrendLength, startIdx: 0, endIdx: svN - 1, core: c2, outZigZag: b0, outTrend: b1, outPivotIdx: b2 }); beg.value = _svr.begIdx; nb.value = _svr.outZigZag.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = ZIGZAG.zigzagLookback({ sensitivity: optInSensitivity, minTrendLength: optInMinTrendLength, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -68944,7 +68982,7 @@ function sv_ZIGZAG(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = ZIGZAG.zigzagImpl(c2, Sidx, svN - 1, fz_h, fz_l, optInSensitivity, optInMinTrendLength, begS, nbS, b0, b1, b2); }
+        try { const _svr = ZIGZAG.zigzag({ high: fz_h, low: fz_l }, { sensitivity: optInSensitivity, minTrendLength: optInMinTrendLength, startIdx: Sidx, endIdx: svN - 1, core: c2, outZigZag: b0, outTrend: b1, outPivotIdx: b2 }); begS.value = _svr.begIdx; nbS.value = _svr.outZigZag.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -69000,7 +69038,7 @@ function sv_ZLEMA(p: Params): string {
     try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(5, svK).build(); }
     catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
     let rc: number;
-    try { rc = ZLEMA.zlemaImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    try { const _svr = ZLEMA.zlema(fz_c, { timePeriod: optInTimePeriod, startIdx: 0, endIdx: svN - 1, core: c2, outReal: b0 }); beg.value = _svr.begIdx; nb.value = _svr.values.length; rc = RetCode.SUCCESS; }
     catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
     const lb = ZLEMA.zlemaLookback({ timePeriod: optInTimePeriod, core: c2 });
     if (rc !== RetCode.SUCCESS || nb.value === 0) {
@@ -69118,7 +69156,7 @@ function sv_ZLEMA(p: Params): string {
         const begS = new MInteger();
         const nbS = new MInteger();
         let rcS: number;
-        try { rcS = ZLEMA.zlemaImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        try { const _svr = ZLEMA.zlema(fz_c, { timePeriod: optInTimePeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outReal: b0 }); begS.value = _svr.begIdx; nbS.value = _svr.values.length; rcS = RetCode.SUCCESS; }
         catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
@@ -69318,6 +69356,7 @@ function handleStreamVerify(p: Params): string {
     case 'TA_PLUS_DM': return sv_PLUS_DM(p);
     case 'TA_PPO': return sv_PPO(p);
     case 'TA_PSO': return sv_PSO(p);
+    case 'TA_PSY': return sv_PSY(p);
     case 'TA_PVI': return sv_PVI(p);
     case 'TA_PVO': return sv_PVO(p);
     case 'TA_PVT': return sv_PVT(p);
@@ -69368,6 +69407,7 @@ function handleStreamVerify(p: Params): string {
     case 'TA_TSF': return sv_TSF(p);
     case 'TA_TSI': return sv_TSI(p);
     case 'TA_TYPPRICE': return sv_TYPPRICE(p);
+    case 'TA_ULCER': return sv_ULCER(p);
     case 'TA_ULCER_ROLL': return sv_ULCER_ROLL(p);
     case 'TA_ULTOSC': return sv_ULTOSC(p);
     case 'TA_VAR': return sv_VAR(p);
@@ -88258,6 +88298,104 @@ function rideBodyPso(core: Core, p: Params, endIdx: number, inHigh: Float64Array
   }
 }
 
+function ridePsy(core: Core, p: Params, endIdx: number, inReal: Float64Array, optInTimePeriod: number): string {
+  if (!rideGate(p)) return '';
+  const r = new RideResult();
+  rideBodyPsy(core, p, endIdx, inReal, optInTimePeriod, r);
+  return r.emit();
+}
+
+function rideBodyPsy(core: Core, p: Params, endIdx: number, inReal: Float64Array, optInTimePeriod: number, r: RideResult): void {
+  r.lb = PSY.psyLookback({ timePeriod: optInTimePeriod, core });
+  const lb = r.lb;
+  let navail = endIdx + 1;
+  if (inReal.length < navail) navail = inReal.length;
+  let m = lb >= 0 ? 2 * lb + 10 : navail;
+  if (m > navail) m = navail;
+  r.m = m;
+  if (m > RIDE_MAX_BARS) { r.skip = 1; return; }
+  if (m < 1) { r.skip = 2; return; }
+  if (lb >= 0 && m < lb + 2) { r.skip = 3; return; }
+  if (!rideFinite(inReal, m) || false) { r.skip = 4; return; }
+
+  let hash = rideKey();
+  hash = rideMixStr(hash, 'TA_PSY');
+  hash = rideMix(hash, m);
+  hash = rideMix(hash, rideGen);
+  hash = rideMix(hash, int(p, 'unstablePeriod', 0));
+  hash = rideMix(hash, optInTimePeriod);
+  hash = rideMixArr(hash, inReal, m);
+  const slot = hash.a & (RIDE_SEEN_N - 1);
+  if (rideSeenUsed[slot] !== 0 && rideSeenA[slot] === hash.a && rideSeenB[slot] === hash.b) {
+    r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; return;
+  }
+
+  const rb0 = new Float64Array(m);
+  let beg = 0;
+  let nb = 0;
+  let codeB = '';
+  let rejected = false;
+  try { const _rr = PSY.psy(inReal.slice(0, m), { timePeriod: optInTimePeriod, startIdx: 0, endIdx: m - 1, core, outReal: rb0 }); beg = _rr.begIdx; nb = _rr.values.length; }
+  catch (_e) { r.rcBatch = rideCode(_e); codeB = rideCodeName(_e); rejected = true; }
+  if (rejected) {
+    let codeO = '';
+    let codeF = '';
+    try { PSY.psyOpen(inReal.slice(0, m), { timePeriod: optInTimePeriod, core }); } catch (_e) { r.rcOpen = rideCode(_e); codeO = rideCodeName(_e); }
+    const fb0 = new Float64Array(m);
+    try { PSY.psyOpenAndFill(inReal.slice(0, m), { timePeriod: optInTimePeriod, core, outReal: fb0 }); } catch (_e) { r.rcFill = rideCode(_e); codeF = rideCodeName(_e); }
+    const cmpO = r.rcOpen === r.rcBatch && codeO === codeB;
+    if (cmpO) r.rej++;
+    if (!cmpO) { r.ok = false; r.leg = r.rcOpen === r.rcBatch ? 4 : 3; }
+    const cmpF = r.rcFill === r.rcBatch && codeF === codeB;
+    if (cmpF) r.rej++;
+    if (!cmpF) { r.ok = false; r.leg = r.rcFill === r.rcBatch ? 4 : 3; }
+    return;
+  }
+  if (lb < 0) { r.skip = 7; return; }
+  if (nb === 0) { r.skip = 5; return; }
+  if (beg !== lb) { r.skip = 6; return; }
+
+  try {
+    let cmp: boolean;
+    const st = PSY.psyOpen(inReal.slice(0, lb + 1), { timePeriod: optInTimePeriod, core });
+    let uv = st.value();
+    cmp = true;
+    if (cmp && svXtierNe(rb0[lb - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = float64Bits(rb0[lb - beg]); r.stream = float64Bits(uv); }
+    if (cmp) r.openBars++;
+    if (!cmp) { r.ok = false; r.leg = 1; r.bar = lb; }
+    for (let t = lb + 1; r.ok && t < m; t++) {
+      uv = st.update(inReal[t]);
+      cmp = true;
+      if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = float64Bits(rb0[t - beg]); r.stream = float64Bits(uv); }
+      if (cmp) r.openBars++;
+      if (!cmp) { r.ok = false; r.leg = 1; r.bar = t; }
+    }
+  } catch (_e) { r.ok = false; r.leg = 1; }
+
+  if (r.ok) {
+    const fb0 = new Float64Array(m);
+    try {
+      const f2 = PSY.psyOpenAndFill(inReal.slice(0, m), { timePeriod: optInTimePeriod, core, outReal: fb0 });
+      const st2 = f2.stream;
+      if (f2.begIdx !== beg || f2.values.length !== nb) { r.ok = false; r.leg = 2; }
+      if (st2.outRange().begIdx !== beg || st2.outRange().count !== nb) { r.ok = false; r.leg = 2; }
+      if (r.ok) {
+        for (let k = 0; k < nb; k++) {
+          let cmp = true;
+          if (cmp && svXtierNe(rb0[k], fb0[k], r.benign)) { cmp = false; r.out = 0; r.batch = float64Bits(rb0[k]); r.stream = float64Bits(fb0[k]); }
+          if (cmp) r.fillBars++;
+          if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }
+        }
+      }
+    } catch (_e) { r.ok = false; r.leg = 2; }
+  }
+
+  if (r.ok) {
+    rideSeenUsed[slot] = 1; rideSeenA[slot] = hash.a; rideSeenB[slot] = hash.b;
+    rideSeenOpen[slot] = r.openBars; rideSeenFill[slot] = r.fillBars;
+  }
+}
+
 function ridePvi(core: Core, p: Params, endIdx: number, inClose: Float64Array, inVolume: Float64Array): string {
   if (!rideGate(p)) return '';
   const r = new RideResult();
@@ -93259,6 +93397,104 @@ function rideBodyTypprice(core: Core, p: Params, endIdx: number, inHigh: Float64
     const fb0 = new Float64Array(m);
     try {
       const f2 = TYPPRICE.typpriceOpenAndFill({ high: inHigh.slice(0, m), low: inLow.slice(0, m), close: inClose.slice(0, m) }, { core, outReal: fb0 });
+      const st2 = f2.stream;
+      if (f2.begIdx !== beg || f2.values.length !== nb) { r.ok = false; r.leg = 2; }
+      if (st2.outRange().begIdx !== beg || st2.outRange().count !== nb) { r.ok = false; r.leg = 2; }
+      if (r.ok) {
+        for (let k = 0; k < nb; k++) {
+          let cmp = true;
+          if (cmp && svXtierNe(rb0[k], fb0[k], r.benign)) { cmp = false; r.out = 0; r.batch = float64Bits(rb0[k]); r.stream = float64Bits(fb0[k]); }
+          if (cmp) r.fillBars++;
+          if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }
+        }
+      }
+    } catch (_e) { r.ok = false; r.leg = 2; }
+  }
+
+  if (r.ok) {
+    rideSeenUsed[slot] = 1; rideSeenA[slot] = hash.a; rideSeenB[slot] = hash.b;
+    rideSeenOpen[slot] = r.openBars; rideSeenFill[slot] = r.fillBars;
+  }
+}
+
+function rideUlcer(core: Core, p: Params, endIdx: number, inReal: Float64Array, optInTimePeriod: number): string {
+  if (!rideGate(p)) return '';
+  const r = new RideResult();
+  rideBodyUlcer(core, p, endIdx, inReal, optInTimePeriod, r);
+  return r.emit();
+}
+
+function rideBodyUlcer(core: Core, p: Params, endIdx: number, inReal: Float64Array, optInTimePeriod: number, r: RideResult): void {
+  r.lb = ULCER.ulcerLookback({ timePeriod: optInTimePeriod, core });
+  const lb = r.lb;
+  let navail = endIdx + 1;
+  if (inReal.length < navail) navail = inReal.length;
+  let m = lb >= 0 ? 2 * lb + 10 : navail;
+  if (m > navail) m = navail;
+  r.m = m;
+  if (m > RIDE_MAX_BARS) { r.skip = 1; return; }
+  if (m < 1) { r.skip = 2; return; }
+  if (lb >= 0 && m < lb + 2) { r.skip = 3; return; }
+  if (!rideFinite(inReal, m) || false) { r.skip = 4; return; }
+
+  let hash = rideKey();
+  hash = rideMixStr(hash, 'TA_ULCER');
+  hash = rideMix(hash, m);
+  hash = rideMix(hash, rideGen);
+  hash = rideMix(hash, int(p, 'unstablePeriod', 0));
+  hash = rideMix(hash, optInTimePeriod);
+  hash = rideMixArr(hash, inReal, m);
+  const slot = hash.a & (RIDE_SEEN_N - 1);
+  if (rideSeenUsed[slot] !== 0 && rideSeenA[slot] === hash.a && rideSeenB[slot] === hash.b) {
+    r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; return;
+  }
+
+  const rb0 = new Float64Array(m);
+  let beg = 0;
+  let nb = 0;
+  let codeB = '';
+  let rejected = false;
+  try { const _rr = ULCER.ulcer(inReal.slice(0, m), { timePeriod: optInTimePeriod, startIdx: 0, endIdx: m - 1, core, outReal: rb0 }); beg = _rr.begIdx; nb = _rr.values.length; }
+  catch (_e) { r.rcBatch = rideCode(_e); codeB = rideCodeName(_e); rejected = true; }
+  if (rejected) {
+    let codeO = '';
+    let codeF = '';
+    try { ULCER.ulcerOpen(inReal.slice(0, m), { timePeriod: optInTimePeriod, core }); } catch (_e) { r.rcOpen = rideCode(_e); codeO = rideCodeName(_e); }
+    const fb0 = new Float64Array(m);
+    try { ULCER.ulcerOpenAndFill(inReal.slice(0, m), { timePeriod: optInTimePeriod, core, outReal: fb0 }); } catch (_e) { r.rcFill = rideCode(_e); codeF = rideCodeName(_e); }
+    const cmpO = r.rcOpen === r.rcBatch && codeO === codeB;
+    if (cmpO) r.rej++;
+    if (!cmpO) { r.ok = false; r.leg = r.rcOpen === r.rcBatch ? 4 : 3; }
+    const cmpF = r.rcFill === r.rcBatch && codeF === codeB;
+    if (cmpF) r.rej++;
+    if (!cmpF) { r.ok = false; r.leg = r.rcFill === r.rcBatch ? 4 : 3; }
+    return;
+  }
+  if (lb < 0) { r.skip = 7; return; }
+  if (nb === 0) { r.skip = 5; return; }
+  if (beg !== lb) { r.skip = 6; return; }
+
+  try {
+    let cmp: boolean;
+    const st = ULCER.ulcerOpen(inReal.slice(0, lb + 1), { timePeriod: optInTimePeriod, core });
+    let uv = st.value();
+    cmp = true;
+    if (cmp && svXtierNe(rb0[lb - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = float64Bits(rb0[lb - beg]); r.stream = float64Bits(uv); }
+    if (cmp) r.openBars++;
+    if (!cmp) { r.ok = false; r.leg = 1; r.bar = lb; }
+    for (let t = lb + 1; r.ok && t < m; t++) {
+      uv = st.update(inReal[t]);
+      cmp = true;
+      if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = float64Bits(rb0[t - beg]); r.stream = float64Bits(uv); }
+      if (cmp) r.openBars++;
+      if (!cmp) { r.ok = false; r.leg = 1; r.bar = t; }
+    }
+  } catch (_e) { r.ok = false; r.leg = 1; }
+
+  if (r.ok) {
+    const fb0 = new Float64Array(m);
+    try {
+      const f2 = ULCER.ulcerOpenAndFill(inReal.slice(0, m), { timePeriod: optInTimePeriod, core, outReal: fb0 });
       const st2 = f2.stream;
       if (f2.begIdx !== beg || f2.values.length !== nb) { r.ok = false; r.leg = 2; }
       if (st2.outRange().begIdx !== beg || st2.outRange().count !== nb) { r.ok = false; r.leg = 2; }

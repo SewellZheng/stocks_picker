@@ -240,7 +240,7 @@ fn emit_input(o: &mut String, inp: &InputRow) {
     let _ = write!(
         o,
         "InputInfo {{ param_name: {:?}, kind: InputType::{kind}, flags: InputFlags({:#010x}) }}, ",
-        inp.param_name, inp.flags
+        inp.param_name, inp.flags | inp.signs
     );
 }
 
@@ -303,8 +303,10 @@ fn emit_domain(o: &mut String, domain: &OptDomain) {
         OptDomain::IntegerList { values, default } => {
             o.push_str("OptInputType::IntegerList { values: &[");
             for (v, name) in values {
+                let v = i32::try_from(*v).expect("rust_abstract: an integer-list value fits an i32");
                 let _ = write!(o, "({v}, {name:?}), ");
             }
+            let default = i32::try_from(*default).expect("rust_abstract: an integer-list default fits an i32");
             let _ = write!(o, "], default: {default} }}");
         }
         OptDomain::RealList { values, default } => {
@@ -701,10 +703,8 @@ mod binder_tests {
             let explicit = |h: &mut ParamHolder<'_>| {
                 for (k, o) in f.opt_inputs.iter().enumerate() {
                     match o.kind {
-                        OptInputType::IntegerRange { default, .. } => { h.set_opt_input(k, default).unwrap(); }
-                        OptInputType::IntegerList { default, .. } => {
-                            h.set_opt_input(k, i32::try_from(default).unwrap()).unwrap();
-                        }
+                        OptInputType::IntegerRange { default, .. }
+                        | OptInputType::IntegerList { default, .. } => { h.set_opt_input(k, default).unwrap(); }
                         OptInputType::RealRange { default, .. }
                         | OptInputType::RealList { default, .. } => { h.set_opt_input(k, default).unwrap(); }
                     }
@@ -1716,14 +1716,24 @@ flag_newtype!(
     /// between machines. Not set on a function that reaches one only when an
     /// MA-type parameter selects MAMA, ALMA or SSF.
     USES_TRANSCENDENTAL = 0x0000_0004,
-    /// The function assumes its input is positive. A series that reaches or
-    /// crosses zero, such as an oscillator or a spread, gets a successful call
-    /// and an output that may have no meaning: the data is not checked.
+    /// Deprecated: read the sign bits of each input's [`InputInfo::flags`]
+    /// instead. Set on every function with an input that does not admit
+    /// negative values.
     POSITIVE_INPUT = 0x0000_0008,
 });
 flag_newtype!(
-    /// Which OHLCV components an [`InputType::Price`] input reads
-    /// (C: the `TA_IN_PRICE_*` bits).
+    /// An input's flag word (C: `TA_InputFlags`): the OHLCV components an
+    /// [`InputType::Price`] input reads (`PRICE_*`), and the signs any input's
+    /// bars may hold for the result to mean something (`POSITIVE`, `NEGATIVE`,
+    /// `ZERO`). Every input sets at least one sign, so test single bits with
+    /// [`contains`](Self::contains), never compare the word whole.
+    ///
+    /// A sign is admitted only where a bar of it gives the formula's true
+    /// value, not a guarded placeholder; an input that admits every sign sets
+    /// all three. On an [`InputType::Price`] they speak for the open, high, low
+    /// and close; volume is never negative. Declaration only: the data is not
+    /// checked, and a bar outside them gets a successful call and a value that
+    /// may have no meaning.
     InputFlags {
     /// Reads the open price.
     PRICE_OPEN = 0x0000_0001,
@@ -1739,6 +1749,12 @@ flag_newtype!(
     PRICE_OPENINTEREST = 0x0000_0020,
     /// Reads the timestamp. No shipped function sets this.
     PRICE_TIMESTAMP = 0x0000_0040,
+    /// Positive values are admitted.
+    POSITIVE = 0x0000_0100,
+    /// Negative values are admitted.
+    NEGATIVE = 0x0000_0200,
+    /// Zero is admitted.
+    ZERO = 0x0000_0400,
 });
 flag_newtype!(
     /// How a UI should present an optional input (C: the `TA_OPTIN_*` bits).
@@ -1813,7 +1829,8 @@ pub struct InputInfo {
     pub param_name: &'static str,
     /// Which shape the input has.
     pub kind: InputType,
-    /// For an [`InputType::Price`], the OHLCV components it reads; empty otherwise.
+    /// For an [`InputType::Price`], the OHLCV components it reads; for every
+    /// input, the signs its bars may hold.
     pub flags: InputFlags,
 }
 
@@ -1832,8 +1849,7 @@ pub struct OutputInfo {
 ///
 /// C keeps these apart — `TA_OptInputParameterType` names the shape and
 /// `const void *dataSet` carries the values, cast by hand. Here they are fused, so the
-/// pairing is checked by the compiler. Named for the C tag it replaces, matching Java's
-/// `OptInputType`; C# ships this same fused shape under `OptInputDomain`.
+/// pairing is checked by the compiler. Named for the C tag it replaces.
 #[derive(Debug, Clone, Copy)]
 pub enum OptInputType {
     /// A real parameter, valid anywhere in `min..=max`.
@@ -1870,9 +1886,9 @@ pub enum OptInputType {
     /// An integer parameter drawn from a closed list — a moving-average type, say.
     IntegerList {
         /// The accepted values, each with its display string.
-        values: &'static [(i64, &'static str)],
+        values: &'static [(i32, &'static str)],
         /// The value [`Core::INTEGER_DEFAULT`](crate::Core::INTEGER_DEFAULT) selects.
-        default: i64,
+        default: i32,
     },
 }
 

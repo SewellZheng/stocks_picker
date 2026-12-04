@@ -2,7 +2,7 @@ use std::path::Path;
 
 use serde::Deserialize;
 
-use crate::ir::{FuncDef, Input, OptInput, Output, ParamType, PriceComponent, PriceRef, Series};
+use crate::ir::{FuncDef, Input, OptInput, Output, ParamType, PriceComponent, PriceRef, Series, Signs};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -49,6 +49,9 @@ struct YamlInput {
     /// For `real` inputs: see `ir::Input::series` and `ir::Input::domain`.
     series: Option<String>,
     domain: Option<Vec<f64>>,
+    /// The sign classes the input admits; omitted, all three.
+    #[serde(default)]
+    flags: YamlFlags,
 }
 
 #[derive(Deserialize)]
@@ -133,6 +136,29 @@ fn parse_input_type(p: &mut YamlInput, path: &Path) -> (ParamType, Series, Optio
     (pt, series, domain)
 }
 
+/// An input's `flags`: its sign classes, all three when it lists none. Listing all
+/// three is refused, so an unrestricted input has one spelling.
+fn parse_input_signs(p: &mut YamlInput, pt: &ParamType, path: &Path) -> Signs {
+    let tokens = std::mem::take(&mut p.flags).into_vec();
+    let signs = Signs::from_tokens(&tokens)
+        .unwrap_or_else(|e| panic!("{}: input `{}`: {e}", path.display(), p.name));
+    assert!(
+        tokens.is_empty() || signs != Signs::ALL,
+        "{}: input `{}`: an input admitting every sign lists no flags",
+        path.display(),
+        p.name
+    );
+    if let ParamType::Price(components) = pt {
+        assert!(
+            signs == Signs::ALL || components.iter().any(|c| c != "volume"),
+            "{}: input `{}`: the sign flags speak for open, high, low and close; volume takes none",
+            path.display(),
+            p.name
+        );
+    }
+    signs
+}
+
 fn parse_output(p: YamlOutput, path: &Path) -> Output {
     let param_type = parse_param_type(&p.param_type, None);
     let levels = p.levels.map_or_else(Vec::new, |v| {
@@ -165,6 +191,20 @@ fn parse_param_type(s: &str, price_components: Option<Vec<String>>) -> ParamType
     }
 }
 
+/// The abstract API describes a bundle by its component flags alone, so a caller
+/// can only rebuild the argument order from the canonical one.
+fn assert_canonical_bundle(bundle: &[Input], path: &Path, name: &str) {
+    assert!(
+        {
+            let comps: Vec<PriceComponent> = bundle.iter().filter_map(|i| i.price.map(|r| r.component)).collect();
+            crate::backends::price_bundle::canonical(&comps) == comps
+        },
+        "{}: price_components on input {name:?} must list each component once, in the order \
+         open, high, low, close, volume, openInterest",
+        path.display()
+    );
+}
+
 /// True for non-indicator subdirectories of `ta_codegen/input/` (shared
 /// `helpers/`, library scaffolding `lib/`) that never carry a `<name>.yaml`
 /// indicator definition and therefore contribute nothing to generated output.
@@ -185,6 +225,19 @@ fn derive_display_shift_flag(name: &str, outputs: &[Output], flags: &mut Vec<Str
         "{name}: `display_shift` is an output flag; the function flag is derived from it"
     );
     if outputs.iter().any(|o| o.flags.iter().any(|f| f == flag)) {
+        flags.push(flag.to_string());
+    }
+}
+
+/// The deprecated `positive_input` function bit, kept for the programs that read
+/// it: set when some input does not admit negative values.
+fn derive_positive_input_flag(name: &str, inputs: &[Input], flags: &mut Vec<String>) {
+    let flag = crate::ir::POSITIVE_INPUT_FLAG;
+    assert!(
+        !flags.iter().any(|f| f == flag),
+        "{name}: `positive_input` is derived from the inputs' sign flags; give the input `flags: [positive]` instead"
+    );
+    if inputs.iter().any(|i| !i.signs.negative) {
         flags.push(flag.to_string());
     }
 }
@@ -307,11 +360,12 @@ pub fn parse_yaml_str(content: &str, path: &Path) -> FuncDef {
         .into_iter()
         .flat_map(|mut p| {
             let (pt, series, domain) = parse_input_type(&mut p, path);
+            let signs = parse_input_signs(&mut p, &pt, path);
             match pt {
                 ParamType::Price(components) => {
                     let group = next_price_group;
                     next_price_group += 1;
-                    components
+                    let bundle: Vec<Input> = components
                         .into_iter()
                         .map(|c| {
                             let component =
@@ -324,12 +378,15 @@ pub fn parse_yaml_str(content: &str, path: &Path) -> FuncDef {
                                 });
                             Input {
                                 price: Some(PriceRef { group, component }),
+                                signs,
                                 ..Input::new(component.input_name(), ParamType::Real)
                             }
                         })
-                        .collect::<Vec<_>>()
+                        .collect();
+                    assert_canonical_bundle(&bundle, path, &p.name);
+                    bundle
                 }
-                other => vec![Input { name: p.name.clone(), param_type: other, price: None, series, domain }],
+                other => vec![Input { name: p.name.clone(), param_type: other, price: None, series, domain, signs }],
             }
         })
         .collect();
@@ -361,6 +418,7 @@ pub fn parse_yaml_str(content: &str, path: &Path) -> FuncDef {
 
     let mut flags = yaml.flags.into_vec();
     derive_display_shift_flag(&yaml.name, &outputs, &mut flags);
+    derive_positive_input_flag(&yaml.name, &inputs, &mut flags);
     // `stream` in the flags list opts the function into the generated
     // streaming API (it maps to TA_FUNC_FLG_STREAM like every other flag).
     let streaming = flags.iter().any(|f| f == "stream");

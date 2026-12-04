@@ -4,7 +4,7 @@ format 9
 soname libta-lib.so.1
 version-info 4:0:3
 headers ta_abstract.h ta_common.h ta_defs.h ta_func.h ta_libc.h
-function-count 3268
+function-count 3294
 platform pointer=8 long=8 int=4 enum=4
 type TA_FuncInfo sizeof=48 name:const_char_*=0 group:const_char_*=8 hint:const_char_*=16 flags:TA_FuncFlags=24 nbInput:unsigned_int=28 nbOptInput:unsigned_int=32 nbOutput:unsigned_int=36 handle:const_TA_FuncHandle_*=40
 type TA_InputParameterInfo sizeof=24 type:TA_InputParameterType=0 paramName:const_char_*=8 flags:TA_InputFlags=16
@@ -149,6 +149,8 @@ macro TA_INDEX_MAX = 100000000
 macro TA_INTEGER_DEFAULT = -2147483648
 macro TA_INTEGER_MAX = 2147483647
 macro TA_INTEGER_MIN = -2147483647
+macro TA_IN_NEGATIVE = 512
+macro TA_IN_POSITIVE = 256
 macro TA_IN_PRICE_CLOSE = 8
 macro TA_IN_PRICE_HIGH = 2
 macro TA_IN_PRICE_LOW = 4
@@ -156,6 +158,7 @@ macro TA_IN_PRICE_OPEN = 1
 macro TA_IN_PRICE_OPENINTEREST = 32
 macro TA_IN_PRICE_TIMESTAMP = 64
 macro TA_IN_PRICE_VOLUME = 16
+macro TA_IN_ZERO = 1024
 macro TA_MATYPE_MAX = max(TA_MAType)
 macro TA_MATYPE_MIN = min(TA_MAType)
 macro TA_MAX_INDEX = 100000000
@@ -2048,6 +2051,16 @@ function TA_RetCode TA_PSO_OutRange(const TA_PSO_Stream *, int *, int *)
 function TA_RetCode TA_PSO_Peek(const TA_PSO_Stream *, double, double, double, double *)
 function TA_RetCode TA_PSO_Update(TA_PSO_Stream *, double, double, double, double *)
 function TA_RetCode TA_PSO_Value(const TA_PSO_Stream *, double *)
+function TA_RetCode TA_PSY(int, int, const double *, int, int *, int *, double *)
+function TA_RetCode TA_PSY_Advance(TA_PSY_Stream *)
+function TA_RetCode TA_PSY_Clone(const TA_PSY_Stream *, TA_PSY_Stream **)
+function TA_RetCode TA_PSY_Close(TA_PSY_Stream *)
+function TA_RetCode TA_PSY_Open(TA_PSY_Stream **, const double *, int, int, double *)
+function TA_RetCode TA_PSY_OpenAndFill(TA_PSY_Stream **, const double *, int, int, int *, int *, double *)
+function TA_RetCode TA_PSY_OutRange(const TA_PSY_Stream *, int *, int *)
+function TA_RetCode TA_PSY_Peek(const TA_PSY_Stream *, double, double *)
+function TA_RetCode TA_PSY_Update(TA_PSY_Stream *, double, double *)
+function TA_RetCode TA_PSY_Value(const TA_PSY_Stream *, double *)
 function TA_RetCode TA_PVI(int, int, const double *, const double *, int *, int *, double *)
 function TA_RetCode TA_PVI_Advance(TA_PVI_Stream *)
 function TA_RetCode TA_PVI_Clone(const TA_PVI_Stream *, TA_PVI_Stream **)
@@ -2634,6 +2647,7 @@ function TA_RetCode TA_S_PLUS_DI(int, int, const float *, const float *, const f
 function TA_RetCode TA_S_PLUS_DM(int, int, const float *, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_PPO(int, int, const float *, int, int, TA_MAType, int *, int *, double *)
 function TA_RetCode TA_S_PSO(int, int, const float *, const float *, const float *, int, int, int *, int *, double *)
+function TA_RetCode TA_S_PSY(int, int, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_PVI(int, int, const float *, const float *, int *, int *, double *)
 function TA_RetCode TA_S_PVO(int, int, const float *, int, int, TA_MAType, int *, int *, double *)
 function TA_RetCode TA_S_PVT(int, int, const float *, const float *, int *, int *, double *)
@@ -2684,6 +2698,7 @@ function TA_RetCode TA_S_TRIX(int, int, const float *, int, int *, int *, double
 function TA_RetCode TA_S_TSF(int, int, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_TSI(int, int, const float *, int, int, int *, int *, double *)
 function TA_RetCode TA_S_TYPPRICE(int, int, const float *, const float *, const float *, int *, int *, double *)
+function TA_RetCode TA_S_ULCER(int, int, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_ULCER_ROLL(int, int, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_ULTOSC(int, int, const float *, const float *, const float *, int, int, int, int *, int *, double *)
 function TA_RetCode TA_S_VAR(int, int, const float *, int, double, int *, int *, double *)
@@ -2811,6 +2826,14 @@ function TA_RetCode TA_TYPPRICE_OutRange(const TA_TYPPRICE_Stream *, int *, int 
 function TA_RetCode TA_TYPPRICE_Peek(const TA_TYPPRICE_Stream *, double, double, double, double *)
 function TA_RetCode TA_TYPPRICE_Update(TA_TYPPRICE_Stream *, double, double, double, double *)
 function TA_RetCode TA_TYPPRICE_Value(const TA_TYPPRICE_Stream *, double *)
+function TA_RetCode TA_ULCER(int, int, const double *, int, int *, int *, double *)
+function TA_RetCode TA_ULCER_Advance(TA_ULCER_Stream *)
+function TA_RetCode TA_ULCER_Clone(const TA_ULCER_Stream *, TA_ULCER_Stream **)
+function TA_RetCode TA_ULCER_Close(TA_ULCER_Stream *)
+function TA_RetCode TA_ULCER_Open(TA_ULCER_Stream **, const double *, int, int, double *)
+function TA_RetCode TA_ULCER_OpenAndFill(TA_ULCER_Stream **, const double *, int, int, int *, int *, double *)
+function TA_RetCode TA_ULCER_OutRange(const TA_ULCER_Stream *, int *, int *)
+function TA_RetCode TA_ULCER_Peek(const TA_ULCER_Stream *, double, double *)
 function TA_RetCode TA_ULCER_ROLL(int, int, const double *, int, int *, int *, double *)
 function TA_RetCode TA_ULCER_ROLL_Advance(TA_ULCER_ROLL_Stream *)
 function TA_RetCode TA_ULCER_ROLL_Clone(const TA_ULCER_ROLL_Stream *, TA_ULCER_ROLL_Stream **)
@@ -2821,6 +2844,8 @@ function TA_RetCode TA_ULCER_ROLL_OutRange(const TA_ULCER_ROLL_Stream *, int *, 
 function TA_RetCode TA_ULCER_ROLL_Peek(const TA_ULCER_ROLL_Stream *, double, double *)
 function TA_RetCode TA_ULCER_ROLL_Update(TA_ULCER_ROLL_Stream *, double, double *)
 function TA_RetCode TA_ULCER_ROLL_Value(const TA_ULCER_ROLL_Stream *, double *)
+function TA_RetCode TA_ULCER_Update(TA_ULCER_Stream *, double, double *)
+function TA_RetCode TA_ULCER_Value(const TA_ULCER_Stream *, double *)
 function TA_RetCode TA_ULTOSC(int, int, const double *, const double *, const double *, int, int, int, int *, int *, double *)
 function TA_RetCode TA_ULTOSC_Advance(TA_ULTOSC_Stream *)
 function TA_RetCode TA_ULTOSC_Clone(const TA_ULTOSC_Stream *, TA_ULTOSC_Stream **)
@@ -3336,6 +3361,8 @@ function int TA_PPO_DisplayShift(int, int, TA_MAType, int)
 function int TA_PPO_Lookback(int, int, TA_MAType)
 function int TA_PSO_DisplayShift(int, int, int)
 function int TA_PSO_Lookback(int, int)
+function int TA_PSY_DisplayShift(int, int)
+function int TA_PSY_Lookback(int)
 function int TA_PVI_DisplayShift(int)
 function int TA_PVI_Lookback(void)
 function int TA_PVO_DisplayShift(int, int, TA_MAType, int)
@@ -3436,6 +3463,8 @@ function int TA_TSI_DisplayShift(int, int, int)
 function int TA_TSI_Lookback(int, int)
 function int TA_TYPPRICE_DisplayShift(int)
 function int TA_TYPPRICE_Lookback(void)
+function int TA_ULCER_DisplayShift(int, int)
+function int TA_ULCER_Lookback(int)
 function int TA_ULCER_ROLL_DisplayShift(int, int)
 function int TA_ULCER_ROLL_Lookback(int)
 function int TA_ULTOSC_DisplayShift(int, int, int, int)

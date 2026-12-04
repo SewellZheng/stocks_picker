@@ -133,32 +133,11 @@ pub enum InputKind {
     Integer,
 }
 
-impl InputKind {
-    /// The C type code (`TA_Input_Price` = 0, `Real` = 1, `Integer` = 2).
-    pub const fn c_code(self) -> i32 {
-        match self {
-            InputKind::Price => 0,
-            InputKind::Real => 1,
-            InputKind::Integer => 2,
-        }
-    }
-}
-
 /// What an output carries. Mirrors C's `TA_OutputParameterType`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OutputKind {
     Real,
     Integer,
-}
-
-impl OutputKind {
-    /// The C type code (`TA_Output_Real` = 0, `Integer` = 1).
-    pub const fn c_code(self) -> i32 {
-        match self {
-            OutputKind::Real => 0,
-            OutputKind::Integer => 1,
-        }
-    }
 }
 
 /// The domain of an optional parameter — the type-safe replacement for C's
@@ -195,17 +174,6 @@ pub enum OptDomain {
 }
 
 impl OptDomain {
-    /// The C type code (`RealRange` = 0, `RealList` = 1, `IntegerRange` = 2,
-    /// `IntegerList` = 3).
-    pub const fn c_code(&self) -> i32 {
-        match self {
-            OptDomain::RealRange { .. } => 0,
-            OptDomain::RealList { .. } => 1,
-            OptDomain::IntegerRange { .. } => 2,
-            OptDomain::IntegerList { .. } => 3,
-        }
-    }
-
     /// The default value as a `double`, which is how C's
     /// `TA_OptInputParameterInfo.defaultValue` carries every domain's default.
     #[allow(clippy::cast_precision_loss)]
@@ -215,34 +183,6 @@ impl OptDomain {
             OptDomain::IntegerRange { default, .. } => f64::from(*default),
             OptDomain::IntegerList { default, .. } => *default as f64,
         }
-    }
-
-    /// C's `TA_IntegerList`/`TA_RealList` rendered as the `value=name;...` string
-    /// `test_abstract.c` compares, and the shipped Java/C# registries expose.
-    /// Empty for the range domains.
-    pub fn value_list_string(&self) -> String {
-        use std::fmt::Write as _;
-        let mut s = String::new();
-        match self {
-            OptDomain::IntegerList { values, .. } => {
-                for (i, (v, name)) in values.iter().enumerate() {
-                    if i > 0 {
-                        s.push(';');
-                    }
-                    let _ = write!(s, "{v}={name}");
-                }
-            }
-            OptDomain::RealList { values, .. } => {
-                for (i, (v, name)) in values.iter().enumerate() {
-                    if i > 0 {
-                        s.push(';');
-                    }
-                    let _ = write!(s, "{v}={name}");
-                }
-            }
-            OptDomain::RealRange { .. } | OptDomain::IntegerRange { .. } => {}
-        }
-        s
     }
 }
 
@@ -257,6 +197,9 @@ pub struct InputRow {
     pub param_name: String,
     /// For [`InputKind::Price`], the OHLCV component bitmask; otherwise 0.
     pub flags: u32,
+    /// The sign classes the input admits, as C's `TA_IN_POSITIVE` / `TA_IN_NEGATIVE`
+    /// / `TA_IN_ZERO` bits.
+    pub signs: u32,
     /// For [`InputKind::Price`], the components in the order the generated
     /// *signature* takes them — which is the declaration order, not the
     /// canonical OHLCV order [`flags`](Self::flags) is built from. Empty
@@ -425,6 +368,7 @@ fn input_rows(inputs: &[Input]) -> Vec<InputRow> {
                     kind: InputKind::Price,
                     param_name: price_bundle::canonical_name(&components),
                     flags: price_bundle::flags(&components),
+                    signs: bundle[0].signs.bits(),
                     signature_components,
                 });
             }
@@ -433,6 +377,7 @@ fn input_rows(inputs: &[Input]) -> Vec<InputRow> {
                     kind: InputKind::Real,
                     param_name: inp.name.clone(),
                     flags: 0,
+                    signs: inp.signs.bits(),
                     signature_components: Vec::new(),
                 }),
                 // An `Enum` in *input* position is `TA_Input_Integer` to C
@@ -443,6 +388,7 @@ fn input_rows(inputs: &[Input]) -> Vec<InputRow> {
                     kind: InputKind::Integer,
                     param_name: inp.name.clone(),
                     flags: 0,
+                    signs: inp.signs.bits(),
                     signature_components: Vec::new(),
                 }),
                 // A bare `Price` cannot survive the fold; say so rather than

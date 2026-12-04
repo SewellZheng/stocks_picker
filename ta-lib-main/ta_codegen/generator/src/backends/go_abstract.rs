@@ -12,7 +12,7 @@ use std::path::Path;
 use super::abstract_rows::{
     func_flag_bits, opt_flag_bits, output_flag_bits, rows, FuncRow, Group, InputKind, OptDomain, OutputKind,
 };
-use crate::ir::{EnumDef, FuncDef, ParamType, PriceComponent};
+use crate::ir::{EnumDef, FuncDef, ParamType, PriceComponent, Signs};
 
 /// The package's import path.
 pub const IMPORT_PATH: &str = "ta-lib.github.io/go/abstract";
@@ -38,7 +38,7 @@ pub fn render_all(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>) -> Vec<(&
     vec![
         ("doc.go", format!("{}\n\n{}{DOC}", super::go::GENERATED_HEADER, super::ta_abstract_c::LICENSE)),
         ("vocabulary.go", vocabulary()),
-        ("model.go", head(&["\"strconv\"", "", "talib \"ta-lib.github.io/go\""]) + MODEL),
+        ("model.go", head(&["talib \"ta-lib.github.io/go\""]) + MODEL),
         ("paramholder.go", render_param_holder()),
         ("functions.go", functions(&rows, &by_name)),
         ("description.go", description(funcs)),
@@ -180,13 +180,6 @@ const FUNC_FLAGS: &[(&str, &str, &str)] = &[
          languages, between a stream and a batch call, and between machines. Not set on a function that \
          reaches one only when an MA-type parameter selects MAMA, ALMA or SSF.",
     ),
-    (
-        "positive_input",
-        "FuncPositiveInput",
-        "the function assumes its input is positive. A series that reaches or crosses zero, such as an \
-         oscillator or a spread, gets a successful call and an output that may have no meaning: the data is \
-         not checked.",
-    ),
 ];
 
 const OPT_FLAGS: &[(&str, &str, &str)] = &[
@@ -314,7 +307,7 @@ fn vocabulary() -> String {
         "InputKind",
         "InputKind says what an input carries. The values are C's TA_InputParameterType.",
         &[
-            ("InputPrice", "Price", "a bundle of price components; [InputInfo.Components] says which."),
+            ("InputPrice", "Price", "a bundle of price components; [InputInfo.Flags] says which."),
             ("InputReal", "Real", "one real series."),
             ("InputInteger", "Integer", "one integer series."),
         ],
@@ -348,8 +341,32 @@ fn vocabulary() -> String {
     flag_block(
         &mut s,
         "PriceComponents",
-        "PriceComponents are the components a price input consumes. The values are C's TA_IN_PRICE_*.",
+        "PriceComponents are price components, as [InputInfo.Requires] and\n\
+         // [ParamHolder.SetPriceInputComponent] take them. The values are C's TA_IN_PRICE_*, the price\n\
+         // bits of [InputFlags].",
         &price,
+    );
+    let sign = |positive, negative, zero| Signs { positive, negative, zero }.bits();
+    let price_flags: Vec<String> = PRICE_COMPONENTS.iter().map(|(_, n, _)| format!("In{n}")).collect();
+    let mut input: Vec<(&str, u32, &str)> =
+        price_flags.iter().zip(&price).map(|(n, (_, bits, doc))| (n.as_str(), *bits, *doc)).collect();
+    input.extend([
+        ("InPositive", sign(true, false, false), "positive values are admitted."),
+        ("InNegative", sign(false, true, false), "negative values are admitted."),
+        ("InZero", sign(false, false, true), "zero is admitted."),
+    ]);
+    flag_block(
+        &mut s,
+        "InputFlags",
+        "InputFlags are an input's flag word, [InputInfo.Flags]: the components a price input consumes\n\
+         // (InPrice*), and the signs any input's bars may hold for the result to mean something\n\
+         // (InPositive, InNegative, InZero). The values are C's TA_IN_*. Every input sets at least one\n\
+         // sign, so test single bits, never compare the word whole. A sign is admitted only where a bar\n\
+         // of it gives the formula's true value, not a guarded placeholder; an input admitting every sign\n\
+         // sets all three. On a price input they speak for the open, high, low and close; volume is never\n\
+         // negative. Declaration only: the data is not checked, and a bar outside them gets a successful\n\
+         // call and a value that may have no meaning.",
+        &input,
     );
     let opt: Vec<(&str, u32, &str)> = OPT_FLAGS.iter().map(|(t, n, d)| (*n, token(opt_flag_bits, t), *d)).collect();
     flag_block(
@@ -417,15 +434,9 @@ func (f FuncInfo) UnstableID() (talib.FuncUnstId, bool) {
 }
 
 // Inputs returns the inputs, in call order. The components of a price input
-// are one input, so ADX has one input, not three: see
-// [InputInfo.SignatureOrder].
+// are one input, so ADX has one input, not three: see [InputInfo.Requires].
 func (f FuncInfo) Inputs() []InputInfo {
-	out := make([]InputInfo, len(f.inputs))
-	for i, in := range f.inputs {
-		in.SignatureOrder = append([]PriceComponents(nil), in.SignatureOrder...)
-		out[i] = in
-	}
-	return out
+	return append([]InputInfo(nil), f.inputs...)
 }
 
 // OptInputs returns the optional parameters, in call order.
@@ -490,17 +501,13 @@ type InputInfo struct {
 	Kind InputKind
 	// ParamName is the parameter's name, such as inReal or inPriceHLC.
 	ParamName string
-	// Components are, for a price input, the components it consumes, and 0
-	// otherwise.
-	Components PriceComponents
-	// SignatureOrder lists, for a price input, its components in the order the
-	// [talib.Core] method takes them as separate slices, and is empty
-	// otherwise.
-	SignatureOrder []PriceComponents
+	// Flags are C's whole flag word for the input: for a price input the
+	// components it consumes, and for every input its signs.
+	Flags InputFlags
 }
 
 // Requires reports whether the input consumes every component of c.
-func (i InputInfo) Requires(c PriceComponents) bool { return i.Components&c == c }
+func (i InputInfo) Requires(c PriceComponents) bool { return i.Flags&InputFlags(c) == InputFlags(c) }
 
 // OutputInfo is one output of a function.
 type OutputInfo struct {
@@ -559,28 +566,6 @@ type RealRange struct {
 
 func (RealRange) domain() {}
 
-// Sweep returns the suggested sweep values, low to high: Default alone when
-// SuggestedIncrement is not positive, otherwise SuggestedStart plus each
-// multiple of SuggestedIncrement that does not pass SuggestedEnd. Each value
-// is computed from its index, so the step cannot drift.
-func (d RealRange) Sweep() []float64 {
-	if !(d.SuggestedIncrement > 0) {
-		return []float64{d.Default}
-	}
-	// The slack absorbs representation error and no more: SAREXT's
-	// 0.01..0.15 step 0.01 lands 2.8e-17 past its end, while half a step would
-	// admit T3's 1.01, outside its own range.
-	limit := d.SuggestedEnd + d.SuggestedIncrement*1e-9
-	var out []float64
-	for i := 0; ; i++ {
-		v := d.SuggestedStart + float64(i)*d.SuggestedIncrement
-		if v > limit {
-			return out
-		}
-		out = append(out, v)
-	}
-}
-
 // IntegerRange is a domain of integers within [Min, Max].
 type IntegerRange struct {
 	// Min is the smallest accepted value.
@@ -598,19 +583,6 @@ type IntegerRange struct {
 }
 
 func (IntegerRange) domain() {}
-
-// Sweep returns the suggested sweep values, low to high: Default alone when
-// SuggestedIncrement is not positive.
-func (d IntegerRange) Sweep() []int {
-	if d.SuggestedIncrement <= 0 {
-		return []int{d.Default}
-	}
-	var out []int
-	for v := d.SuggestedStart; v <= d.SuggestedEnd; v += d.SuggestedIncrement {
-		out = append(out, v)
-	}
-	return out
-}
 
 // NamedValue is one choice of an [IntegerList].
 type NamedValue struct {
@@ -630,18 +602,6 @@ type IntegerList struct {
 
 func (IntegerList) domain() {}
 
-// ValueList returns the list in C's form, "0=SMA;1=EMA;...".
-func (d IntegerList) ValueList() string {
-	s := ""
-	for i, v := range d.Values {
-		if i > 0 {
-			s += ";"
-		}
-		s += strconv.Itoa(v.Value) + "=" + v.Name
-	}
-	return s
-}
-
 // NamedRealValue is one choice of a [RealList].
 type NamedRealValue struct {
 	// Value is the value to pass.
@@ -660,18 +620,6 @@ type RealList struct {
 }
 
 func (RealList) domain() {}
-
-// ValueList returns the list in C's form, "value=name;...".
-func (d RealList) ValueList() string {
-	s := ""
-	for i, v := range d.Values {
-		if i > 0 {
-			s += ";"
-		}
-		s += strconv.FormatFloat(v.Value, 'g', -1, 64) + "=" + v.Name
-	}
-	return s
-}
 "#;
 
 // ---------------------------------------------------------------------------
@@ -777,7 +725,7 @@ func (h *ParamHolder) SetPriceInput(idx int, p PriceInput) error {
 	}
 	given := [6][]float64{p.Open, p.High, p.Low, p.Close, p.Volume, p.OpenInterest}
 	for k, s := range given {
-		if in.Components&(1<<k) != 0 && s == nil {
+		if in.Flags&(1<<k) != 0 && s == nil {
 			return talib.BadParam
 		}
 	}
@@ -858,26 +806,6 @@ func (h *ParamHolder) SetOptInputMAType(idx int, value talib.MAType) error {
 	return nil
 }
 
-// SetOptInputByName binds the optional parameter named name, such as
-// optInTimePeriod, converting value to its domain: an integer domain takes an
-// integral value within the int32 range, so [talib.IntegerDefault] selects the
-// default there. A name the function does not declare is [talib.BadParam].
-func (h *ParamHolder) SetOptInputByName(name string, value float64) error {
-	for idx, o := range h.info.optInputs {
-		if o.ParamName != name {
-			continue
-		}
-		if o.Kind == OptRealRange || o.Kind == OptRealList {
-			return h.SetOptInputReal(idx, value)
-		}
-		if value != math.Trunc(value) || value < math.MinInt32 || value > math.MaxInt32 {
-			return talib.BadParam
-		}
-		return h.SetOptInputInteger(idx, int(value))
-	}
-	return talib.BadParam
-}
-
 func (h *ParamHolder) output(idx int, want OutputKind) error {
 	if idx < 0 || idx >= len(h.info.outputs) {
 		return talib.BadParam
@@ -952,7 +880,7 @@ func (h *ParamHolder) Call(startIdx, endIdx int) (talib.OutRange, error) {
 			bound = h.ints[i] != nil
 		default:
 			for k := 0; k < 6; k++ {
-				if in.Components&(1<<k) != 0 && h.prices[i][k] == nil {
+				if in.Flags&(1<<k) != 0 && h.prices[i][k] == nil {
 					bound = false
 				}
 			}
@@ -1043,17 +971,7 @@ fn emit_row(s: &mut String, r: &FuncRow) {
                 InputKind::Real => "InputReal",
                 InputKind::Integer => "InputInteger",
             };
-            let order = if i.signature_components.is_empty() {
-                "nil".to_string()
-            } else {
-                let c: Vec<&str> = i
-                    .signature_components
-                    .iter()
-                    .map(|c| PRICE_COMPONENTS.iter().find(|(p, _, _)| p == c).expect("component").1)
-                    .collect();
-                format!("[]PriceComponents{{{}}}", c.join(", "))
-            };
-            format!("{{{kind}, {}, 0x{:08X}, {order}}}", lit(&i.param_name), i.flags)
+            format!("{{{kind}, {}, 0x{:08X}}}", lit(&i.param_name), i.flags | i.signs)
         })
         .collect();
     let opts: Vec<String> = r

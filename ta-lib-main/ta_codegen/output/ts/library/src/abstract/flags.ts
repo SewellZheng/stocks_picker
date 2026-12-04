@@ -92,11 +92,9 @@ export const FuncFlags = Object.freeze({
   DISPLAY_SHIFT: 0x00000002,
   /** The function calls a transcendental math function, so a value may differ slightly between languages, between a stream and a batch call, and between JavaScript engines. Not set on a function that reaches one only when an MA-type parameter selects MAMA, ALMA or SSF. */
   USES_TRANSCENDENTAL: 0x00000004,
-  /** The function assumes its input is positive. A series that reaches or crosses zero, such as an oscillator or a spread, gets a successful call and an output that may have no meaning: the data is not checked. */
-  POSITIVE_INPUT: 0x00000008,
 } as const);
 
-/** Which OHLCV components a price input consumes. Values match C's `TA_IN_PRICE_*`. */
+/** An input's flag word (`InputInfo.flags`): the components a price input consumes (`PRICE_*`), and the signs any input's bars may hold for the result to mean something (`POSITIVE`, `NEGATIVE`, `ZERO`). Values match C's `TA_IN_*`. Every input sets at least one sign, so test single bits, never compare the word whole. On a price input the signs speak for the open, high, low and close; volume is never negative. */
 export const InputFlags = Object.freeze({
   /** Open. */
   PRICE_OPEN: 0x00000001,
@@ -110,6 +108,12 @@ export const InputFlags = Object.freeze({
   PRICE_VOLUME: 0x00000010,
   /** Open interest. */
   PRICE_OPENINTEREST: 0x00000020,
+  /** Positive values are admitted. */
+  POSITIVE: 0x00000100,
+  /** Negative values are admitted. */
+  NEGATIVE: 0x00000200,
+  /** Zero is admitted. */
+  ZERO: 0x00000400,
 } as const);
 
 /** Display hints of an optional parameter. Values match C's `TA_OPTIN_*`. */

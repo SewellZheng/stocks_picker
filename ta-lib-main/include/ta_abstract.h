@@ -261,18 +261,11 @@ typedef int TA_FuncFlags;
                                           * e.g. SIN, LN, HT_SINE.
                                           */
 #define TA_FUNC_FLG_POSITIVE_INPUT 0x00000008
-                                         /* The function assumes its input is
-                                          * positive: it divides by the input,
-                                          * takes its logarithm or root, or
-                                          * measures a percent of it. A series
-                                          * that reaches or crosses zero, such
-                                          * as an oscillator or a spread, gets
-                                          * TA_SUCCESS and an output that may
-                                          * have no meaning. Declaration only:
-                                          * the data is not checked. The
-                                          * function's page on ta-lib.org says
-                                          * what a zero or a negative value does.
-                                          * e.g. ROC, NATR, ZIGZAG, LN.
+                                         /* Deprecated: read each input's sign
+                                          * flags (TA_IN_POSITIVE, TA_IN_ZERO,
+                                          * TA_IN_NEGATIVE) instead. Set on
+                                          * every function with an input that
+                                          * does not admit negative values.
                                           */
 
 typedef struct TA_FuncInfo
@@ -429,6 +422,21 @@ typedef int TA_InputFlags;
 #define TA_IN_PRICE_VOLUME       0x00000010
 #define TA_IN_PRICE_OPENINTEREST 0x00000020
 #define TA_IN_PRICE_TIMESTAMP    0x00000040
+
+/* The signs an input's bars may hold for the result to mean something, in
+ * TA_InputParameterInfo.flags beside the price components. Every input sets
+ * at least one, so test single bits, and mask with the TA_IN_PRICE_* bits
+ * before reading a price input's components as a set. A class is admitted
+ * only where a bar of it gives the formula's true value, not a guarded
+ * placeholder. An input that admits every sign sets all three. On a
+ * TA_Input_Price they speak for the open, high, low and close; volume is
+ * never negative. Declaration only: the data is not checked, and a bar
+ * outside them gets TA_SUCCESS and a value that may have no meaning. The bits
+ * are the same as TA_OUT_POSITIVE, TA_OUT_NEGATIVE and TA_OUT_ZERO.
+ */
+#define TA_IN_POSITIVE           0x00000100
+#define TA_IN_NEGATIVE           0x00000200
+#define TA_IN_ZERO               0x00000400
 
 /* The following are flags for optional inputs.
  *

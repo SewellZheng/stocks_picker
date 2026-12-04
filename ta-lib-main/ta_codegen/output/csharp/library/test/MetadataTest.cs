@@ -175,6 +175,14 @@ public static class MetadataTest
         return o;
     }
 
+    private static readonly PriceComponents[] AllComponents =
+    [
+        PriceComponents.Open, PriceComponents.High, PriceComponents.Low,
+        PriceComponents.Close, PriceComponents.Volume, PriceComponents.OpenInterest,
+    ];
+
+    private static IEnumerable<PriceComponents> Components(InputInfo info) => AllComponents.Where(info.Requires);
+
     private static double[] ComponentSeries(PriceComponents c) => c switch
     {
         PriceComponents.Open => Open,
@@ -395,26 +403,31 @@ public static class MetadataTest
                         ranges++;
                         Check(r.Min <= r.Default && r.Default <= r.Max,
                             $"{where}: default {r.Default} is inside [{r.Min}, {r.Max}]");
-                        CheckSweep(where, r.Sweep().Select(v => (double)v), r.Min, r.Max, r.Default);
-                        CheckSweepReachesTheEnd(where, r.Sweep().Select(v => (double)v),
-                            r.SuggestedStart, r.SuggestedEnd, r.SuggestedIncrement);
+                        if (r.SuggestedIncrement > 0)
+                        {
+                            int last = r.SuggestedStart + ((r.SuggestedEnd - r.SuggestedStart) / r.SuggestedIncrement * r.SuggestedIncrement);
+                            Check(r.Min <= r.SuggestedStart && r.SuggestedStart <= r.SuggestedEnd && last <= r.Max,
+                                $"{where}: suggested {r.SuggestedStart}..{r.SuggestedEnd} step {r.SuggestedIncrement} stays inside [{r.Min}, {r.Max}]");
+                        }
                         break;
                     case OptInputDomain.RealRange r:
                         ranges++;
                         Check(r.Min <= r.Default && r.Default <= r.Max,
                             $"{where}: default {r.Default} is inside [{r.Min}, {r.Max}]");
                         Check(r.Precision >= 0, $"{where}: precision is not negative");
-                        CheckSweep(where, r.Sweep(), r.Min, r.Max, r.Default);
-                        CheckSweepReachesTheEnd(where, r.Sweep(),
-                            r.SuggestedStart, r.SuggestedEnd, r.SuggestedIncrement);
+                        if (r.SuggestedIncrement > 0)
+                        {
+                            double steps = Math.Floor(((r.SuggestedEnd - r.SuggestedStart) / r.SuggestedIncrement) + 1e-9);
+                            double last = r.SuggestedStart + (steps * r.SuggestedIncrement);
+                            Check(r.Min <= r.SuggestedStart && r.SuggestedStart <= r.SuggestedEnd && last <= r.Max + 1e-12,
+                                $"{where}: suggested {r.SuggestedStart}..{r.SuggestedEnd} step {r.SuggestedIncrement} stays inside [{r.Min}, {r.Max}]");
+                        }
                         break;
                     case OptInputDomain.IntegerList l:
                         lists++;
                         Check(l.Values.Length > 0, $"{where}: the choice list is populated");
                         Check(l.Values.Any(v => v.Value == l.Default),
                             $"{where}: the default {l.Default} is one of the choices");
-                        Check(l.ToValueListString().StartsWith("0=", StringComparison.Ordinal),
-                            $"{where}: renders C's value list");
                         break;
                     default:
                         Check(false, $"{where}: unexpected domain {o.Domain.GetType().Name}");
@@ -427,55 +440,21 @@ public static class MetadataTest
         }
 
         // Non-vacuity: the loops above must actually have run.
-        Check(ranges > 100, $"swept {ranges} range parameters");
+        Check(ranges > 100, $"checked {ranges} range parameters");
         Check(lists > 10, $"checked {lists} choice-list parameters");
-    }
-
-    /// <summary>A sweep must terminate, stay inside the domain, and never be empty.</summary>
-    private static void CheckSweep(string where, IEnumerable<double> sweep, double min, double max, double def)
-    {
-        // Take() bounds a non-terminating sweep so a bug here fails the test
-        // instead of hanging the suite.
-        double[] values = sweep.Take(100_001).ToArray();
-        Check(values.Length > 0 && values.Length <= 100_000, $"{where}: sweep is non-empty and terminates");
-        Check(values.All(v => v >= min && v <= max), $"{where}: every swept value is inside the domain");
-        if (values.Length == 1)
-        {
-            Check(Math.Abs(values[0] - def) < 1e-12,
-                $"{where}: a degenerate sweep yields exactly the default");
-        }
-    }
-
-    /// <summary>A sweep must actually reach the endpoint it advertises.</summary>
-    /// <remarks>Asserting only "non-empty, in range, terminates" let SAREXT's
-    /// <c>optInOffsetOnReverse</c> (0.01..0.15 step 0.01) silently stop at 0.14,
-    /// because <c>0.01 + 14 * 0.01</c> is one ULP above 0.15.</remarks>
-    private static void CheckSweepReachesTheEnd(string where, IEnumerable<double> sweep,
-                                                double start, double end, double inc)
-    {
-        if (inc <= 0)
-        {
-            return;   // degenerate: yields the default, covered above
-        }
-
-        double[] values = sweep.Take(100_001).ToArray();
-        double last = values[^1];
-        Check(last > end - inc,
-            $"{where}: sweep ends at {last}, within one step of the advertised end {end}");
-        Check(Math.Abs(values[0] - start) < 1e-12, $"{where}: sweep starts at {start}");
     }
 
     /* -------------------------------------------------------- the flag census */
 
     private static void FlagsAreExact()
     {
-        uint func = 0, price = 0, opt = 0, output = 0;
+        uint func = 0, input = 0, opt = 0, output = 0;
         foreach (FuncInfo f in FunctionCatalog.Default)
         {
             func |= (uint)f.Flags;
             foreach (InputInfo i in f.Inputs)
             {
-                price |= (uint)i.Components;
+                input |= (uint)i.Flags;
             }
             foreach (OptInputInfo o in f.OptInputs)
             {
@@ -492,8 +471,8 @@ public static class MetadataTest
         // would pass a presence test and fails this one.
         Check(func == CatalogFacts.AllFunctionFlags,
             $"function flags OR to 0x{CatalogFacts.AllFunctionFlags:X8} (got 0x{func:X8})");
-        Check(price == CatalogFacts.AllPriceComponents,
-            $"price components OR to 0x{CatalogFacts.AllPriceComponents:X8} (got 0x{price:X8})");
+        Check(input == CatalogFacts.AllInputFlags,
+            $"input flags OR to 0x{CatalogFacts.AllInputFlags:X8} (got 0x{input:X8})");
         Check(opt == CatalogFacts.AllOptInputFlags,
             $"optional-parameter flags OR to 0x{CatalogFacts.AllOptInputFlags:X8} (got 0x{opt:X8})");
         Check(output == CatalogFacts.AllOutputFlags,
@@ -539,17 +518,41 @@ public static class MetadataTest
         Check(price.Requires(PriceComponents.High | PriceComponents.Low | PriceComponents.Close),
             "ADX consumes high, low and close");
         Check(!price.Requires(PriceComponents.Volume), "ADX does not consume volume");
-        Check(price.SignatureOrder.Length == 3, "the typed method takes three arrays");
-
-        // SignatureOrder must be the order Core.Adx actually declares them in.
-        Check(price.SignatureOrder.SequenceEqual(
+        Check(Components(price).SequenceEqual(
                 new[] { PriceComponents.High, PriceComponents.Low, PriceComponents.Close }),
-            "ADX's signature order is high, low, close");
+            "ADX consumes exactly high, low and close");
 
         FuncInfo sma = FunctionCatalog.Default["SMA"];
         Check(sma.Inputs[0].Kind == InputKind.Real, "SMA takes a plain real series");
-        Check(sma.Inputs[0].Components == PriceComponents.None, "a real input carries no components");
-        Check(sma.Inputs[0].SignatureOrder.IsEmpty, "a real input has an empty signature order");
+        Check((sma.Inputs[0].Flags & ~(InputFlags.Positive | InputFlags.Negative | InputFlags.Zero)) == InputFlags.None,
+            "a real input carries no components");
+        Check(!Components(sma.Inputs[0]).Any(), "a real input requires no component");
+    }
+
+    private static void InputFlagsCarryComponentsAndSigns()
+    {
+        const InputFlags all = InputFlags.Positive | InputFlags.Negative | InputFlags.Zero;
+        const InputFlags prices = InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow
+                                  | InputFlags.PriceClose | InputFlags.PriceVolume | InputFlags.PriceOpenInterest;
+        foreach (FuncInfo f in FunctionCatalog.Default)
+        {
+            foreach (InputInfo i in f.Inputs)
+            {
+                Check((i.Flags & all) != InputFlags.None && (i.Flags & ~(all | prices)) == 0,
+                    $"{f.Name}.{i.ParamName}: flags are price bits and a non-empty set of the three signs ({i.Flags})");
+                Check((i.Kind == InputKind.Price) == ((i.Flags & prices) != InputFlags.None),
+                    $"{f.Name}.{i.ParamName}: price bits exactly on a price input ({i.Flags})");
+            }
+        }
+
+        FunctionCatalog c = FunctionCatalog.Default;
+        Check(c["SMA"].Inputs[0].Flags == all, "SMA admits every sign");
+        Check(c["SQRT"].Inputs[0].Flags == (InputFlags.Positive | InputFlags.Zero), "SQRT admits positive and zero");
+        Check(c["ROC"].Inputs[0].Flags == InputFlags.Positive, "ROC admits positive only");
+        Check(c["NATR"].Inputs[0].Flags
+                == (InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive),
+            "NATR's price bundle admits positive only");
+        Check(c["BETA"].Inputs.All(i => i.Flags == InputFlags.Positive), "both BETA inputs admit positive only");
     }
 
     /* ------------------------------------------------------------ binder misuse */
@@ -793,7 +796,7 @@ public static class MetadataTest
                     }
                     else
                     {
-                        foreach (PriceComponents comp in info.SignatureOrder)
+                        foreach (PriceComponents comp in Components(info))
                         {
                             call.SetPriceInput(i, comp, ComponentSeries(comp));
                         }
@@ -919,7 +922,7 @@ public static class MetadataTest
             InputInfo info = f.Inputs[i];
             if (info.Kind == InputKind.Price)
             {
-                foreach (PriceComponents comp in info.SignatureOrder)
+                foreach (PriceComponents comp in Components(info))
                 {
                     _ = comp;
                     types.Add(typeof(ReadOnlySpan<double>));
@@ -977,7 +980,7 @@ public static class MetadataTest
             InputInfo info = f.Inputs[i];
             if (info.Kind == InputKind.Price)
             {
-                foreach (PriceComponents comp in info.SignatureOrder)
+                foreach (PriceComponents comp in Components(info))
                 {
                     call.SetPriceInput(i, comp, ComponentSeries(comp));
                 }
@@ -1133,7 +1136,7 @@ public static class MetadataTest
                     continue;
                 }
                 PriceComponents[] comps = info.Kind == InputKind.Price
-                    ? info.SignatureOrder.ToArray()
+                    ? Components(info).ToArray()
                     : new[] { default(PriceComponents) };
                 foreach (PriceComponents comp in comps)
                 {
@@ -1205,7 +1208,7 @@ public static class MetadataTest
             InputInfo info = f.Inputs[i];
             if (info.Kind == InputKind.Price)
             {
-                foreach (PriceComponents c in info.SignatureOrder)
+                foreach (PriceComponents c in Components(info))
                 {
                     call.SetPriceInput(i, c, i == slot && c == comp ? shared! : ComponentSeries(c));
                 }
@@ -1242,7 +1245,7 @@ public static class MetadataTest
             InputInfo info = f.Inputs[i];
             if (info.Kind == InputKind.Price)
             {
-                foreach (PriceComponents comp in info.SignatureOrder)
+                foreach (PriceComponents comp in Components(info))
                 {
                     call.SetPriceInput(i, comp, ComponentSeries(comp));
                 }
@@ -1514,16 +1517,8 @@ public static class MetadataTest
 
             foreach (InputInfo i in f.Inputs)
             {
-                string printed = i.ToString();
                 inputs++;
-                Check(!printed.Contains("ImmutableArray", StringComparison.Ordinal),
-                    $"{f.Name}.{i.ParamName}: InputInfo prints its SignatureOrder, not the array type ({printed})");
-                PrintsEveryProperty(i, printed, $"{f.Name}.{i.ParamName}");
-                foreach (PriceComponents c in i.SignatureOrder)
-                {
-                    Check(printed.Contains(c.ToString(), StringComparison.Ordinal),
-                        $"{f.Name}.{i.ParamName}: SignatureOrder lists {c}");
-                }
+                PrintsEveryProperty(i, i.ToString(), $"{f.Name}.{i.ParamName}");
             }
 
             foreach (OptInputInfo o in f.OptInputs)
@@ -1572,6 +1567,7 @@ public static class MetadataTest
         FlagsAreExact();
         UnstableIdAgreesWithTheFlag();
         PriceBundlesAreOneInput();
+        InputFlagsCarryComponentsAndSigns();
         BinderRejectsMisuse();
         ARejectedSetterLeavesTheCallAsItFoundIt();
         CreateCallCarriesTheGivenCore();

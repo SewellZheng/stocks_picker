@@ -445,6 +445,12 @@ export function accbandsDisplayShift(outputIdx: number, options?: AccbandsOption
  * Formula and more info at
  * [ta-lib.org/functions/accbands](https://ta-lib.org/functions/accbands).
  *
+ * **Notes**
+ * - **The input is assumed positive or zero.** A bar whose high and low cancel,
+ *   with the low below zero and the high above, adds its raw high and low to the
+ *   bands in place of the scaled terms, and one that nearly cancels sends the
+ *   bands far out. No error is returned.
+ *
  * `outUpperBand[k]` is the value at input bar `begIdx + k`; every output is
  * exactly as long as the number of values written, and nothing is padded. A range
  * that ends before {@link accbandsLookback} is a success with empty outputs.

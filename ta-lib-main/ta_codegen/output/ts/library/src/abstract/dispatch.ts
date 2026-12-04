@@ -220,6 +220,7 @@ import * as PLUS_DI from '../func/plusDi.ts';
 import * as PLUS_DM from '../func/plusDm.ts';
 import * as PPO from '../func/ppo.ts';
 import * as PSO from '../func/pso.ts';
+import * as PSY from '../func/psy.ts';
 import * as PVI from '../func/pvi.ts';
 import * as PVO from '../func/pvo.ts';
 import * as PVT from '../func/pvt.ts';
@@ -270,6 +271,7 @@ import * as TRIX from '../func/trix.ts';
 import * as TSF from '../func/tsf.ts';
 import * as TSI from '../func/tsi.ts';
 import * as TYPPRICE from '../func/typprice.ts';
+import * as ULCER from '../func/ulcer.ts';
 import * as ULCER_ROLL from '../func/ulcerRoll.ts';
 import * as ULTOSC from '../func/ultosc.ts';
 import * as VAR from '../func/var.ts';
@@ -1210,6 +1212,11 @@ export const DISPATCH: ReadonlyMap<string, Thunks> = new Map<string, Thunks>([
     displayShift: (h, o) => PSO.psoDisplayShiftPositional(h.opts[0], h.opts[1], o, h.core),
     call: (h, s, e) => PSO.psoPositional(s, e, h.prices[0]![1]!, h.prices[0]![2]!, h.prices[0]![3]!, h.opts[0], h.opts[1], h.outputs[0] as Float64Array, h.core),
   }],
+  ['PSY', {
+    lookback: (h) => PSY.psyLookbackPositional(h.opts[0], h.core),
+    displayShift: (h, o) => PSY.psyDisplayShiftPositional(h.opts[0], o, h.core),
+    call: (h, s, e) => PSY.psyPositional(s, e, h.inputs[0]!, h.opts[0], h.outputs[0] as Float64Array, h.core),
+  }],
   ['PVI', {
     lookback: (h) => PVI.pviLookbackPositional(h.core),
     displayShift: (h, o) => PVI.pviDisplayShiftPositional(o, h.core),
@@ -1459,6 +1466,11 @@ export const DISPATCH: ReadonlyMap<string, Thunks> = new Map<string, Thunks>([
     lookback: (h) => TYPPRICE.typpriceLookbackPositional(h.core),
     displayShift: (h, o) => TYPPRICE.typpriceDisplayShiftPositional(o, h.core),
     call: (h, s, e) => TYPPRICE.typpricePositional(s, e, h.prices[0]![1]!, h.prices[0]![2]!, h.prices[0]![3]!, h.outputs[0] as Float64Array, h.core),
+  }],
+  ['ULCER', {
+    lookback: (h) => ULCER.ulcerLookbackPositional(h.opts[0], h.core),
+    displayShift: (h, o) => ULCER.ulcerDisplayShiftPositional(h.opts[0], o, h.core),
+    call: (h, s, e) => ULCER.ulcerPositional(s, e, h.inputs[0]!, h.opts[0], h.outputs[0] as Float64Array, h.core),
   }],
   ['ULCER_ROLL', {
     lookback: (h) => ULCER_ROLL.ulcerRollLookbackPositional(h.opts[0], h.core),

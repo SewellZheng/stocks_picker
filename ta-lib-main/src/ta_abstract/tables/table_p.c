@@ -385,9 +385,12 @@ const TA_OptInputParameterInfo TA_DEF_UI_D_PPO_MAType =
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_PPO_Default =
                                { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
 
+static const TA_InputParameterInfo TA_PPO_Input0 =
+                               { TA_Input_Real, "inReal", TA_IN_POSITIVE };
+
 static const TA_InputParameterInfo    *TA_PPO_Inputs[]    =
 {
-  &TA_DEF_UI_Input_Real,
+  &TA_PPO_Input0,
   NULL
 };
 
@@ -469,13 +472,59 @@ DEF_FUNCTION_ATTRIBUTES( PSO,
                        );
 /* PSO END */
 
+/* PSY BEGIN */
+static const TA_OptInputParameterInfo TA_DEF_UI_D_PSY_TimePeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInTimePeriod",
+   0,
+
+   "Time Period",
+   (const void *)&TA_DEF_TimePeriod_Positive,
+   12,
+   "Time period",
+
+   NULL
+};
+
+const TA_OutputParameterInfo TA_DEF_UI_Output_Real_PSY_Default =
+                               { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE };
+
+static const TA_InputParameterInfo    *TA_PSY_Inputs[]    =
+{
+  &TA_DEF_UI_Input_Real,
+  NULL
+};
+
+static const TA_OutputParameterInfo   *TA_PSY_Outputs[]   =
+{
+  &TA_DEF_UI_Output_Real_PSY_Default,
+  NULL
+};
+
+static const TA_OptInputParameterInfo *TA_PSY_OptInputs[] =
+{ &TA_DEF_UI_D_PSY_TimePeriod,
+  NULL
+};
+
+DEF_FUNCTION_ATTRIBUTES( PSY,
+                         TA_GroupId_MomentumIndicators,
+                         "Psychological Line",
+                         TA_FUNC_FLG_STREAM,
+                         "{\"outputs\":{\"outReal\":{\"levels\":[25,75]}}}"
+                       );
+/* PSY END */
+
 /* PVI BEGIN */
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_PVI_Default =
                                { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE };
 
+static const TA_InputParameterInfo TA_PVI_Input0 =
+                               { TA_Input_Price, "inPriceCV", TA_IN_PRICE_CLOSE | TA_IN_PRICE_VOLUME | TA_IN_POSITIVE };
+
 static const TA_InputParameterInfo    *TA_PVI_Inputs[]    =
 {
-  &TA_DEF_UI_Input_Price_CV,
+  &TA_PVI_Input0,
   NULL
 };
 
@@ -589,9 +638,12 @@ DEF_FUNCTION( PVO,
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_PVT_Default =
                                { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
 
+static const TA_InputParameterInfo TA_PVT_Input0 =
+                               { TA_Input_Price, "inPriceCV", TA_IN_PRICE_CLOSE | TA_IN_PRICE_VOLUME | TA_IN_POSITIVE };
+
 static const TA_InputParameterInfo    *TA_PVT_Inputs[]    =
 {
-  &TA_DEF_UI_Input_Price_CV,
+  &TA_PVT_Input0,
   NULL
 };
 
@@ -624,6 +676,7 @@ const TA_FuncDef *TA_DEF_TableP[] =
    ADD_TO_TABLE(PLUS_DM),
    ADD_TO_TABLE(PPO),
    ADD_TO_TABLE(PSO),
+   ADD_TO_TABLE(PSY),
    ADD_TO_TABLE(PVI),
    ADD_TO_TABLE(PVO),
    ADD_TO_TABLE(PVT),

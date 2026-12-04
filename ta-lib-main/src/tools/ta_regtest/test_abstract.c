@@ -172,6 +172,7 @@ static ErrorNumber callWithDefaults( const char *funcName,
 static double inputNegData[200];
 static double inputZeroData[200];
 static int    g_positiveInputZero = 0;
+static int    g_everyInputNegative = 0;
 static double inputRandFltEpsilon[200];
 static double inputRandDblEpsilon[200];
 static double inputRandomData[2000];
@@ -293,8 +294,8 @@ static const double *abstract_volume_view( const double *input, unsigned int siz
  * Sign- and zero-preserving by construction (min/max pick real samples and the
  * padding never exceeds the magnitude it pads), so it stays meaningful on every
  * dataset here: a ]0,1[ ramp, negatives, and the +/-epsilon noise. A positive
- * dataset must stay positive in every component, or a
- * TA_FUNC_FLG_POSITIVE_INPUT function is fed a negative low. Close keeps the identity so
+ * dataset must stay positive in every component, or an input that does not
+ * admit negative values is fed a negative low. Close keeps the identity so
  * single-input and close-only functions see exactly what they did. Volume is
  * excluded — it has its own magnitude view for a separate reason.
  *
@@ -378,25 +379,6 @@ static const double *abstract_real_view( const double *input, unsigned int size,
     for( i = 0; i < size; i++ )
         slotBuf[slot][i] = input[i] * (1.0 - 0.07 * (double)slot);
     return slotBuf[slot];
-}
-
-static int abstract_json_write_double_array(char *buf, int buf_size, int pos,
-                                            const double *data, int count)
-{
-    pos = codegen_appendc(buf, buf_size, pos, '[');
-    for( int i = 0; i < count; i++ )
-    {
-        if( i > 0 ) pos = codegen_appendc(buf, buf_size, pos, ',');
-        /* %.17g, not %.15g: 17 significant digits is what round-trips a double.
-         * At 15 the server computed on subtly different inputs from the C arm,
-         * which is invisible while every price component carries the SAME array
-         * (both sides round identically and the degenerate high==low comparisons
-         * hold either way) and becomes a false mismatch the moment they differ —
-         * a threshold function like a CDL* pattern flips its whole output on one
-         * ULP. Value parity here is a claim about the code, not about printf. */
-        pos = codegen_appendf(buf, buf_size, pos, "%.17g", data[i]);
-    }
-    return codegen_appendc(buf, buf_size, pos, ']');
 }
 
 static int abstract_json_is_error(const char *json)
@@ -1203,31 +1185,31 @@ static ErrorNumber abstract_verify_server_call(
             TA_InputFlags flags = inputInfo->flags;
             if( flags & TA_IN_PRICE_OPEN ) {
                 pos = codegen_appendf(buf, bufSize, pos, ",\"inOpen\":");
-                pos = abstract_json_write_double_array(buf, bufSize, pos,
+                pos = codegen_write_hexbits_array(buf, bufSize, pos,
                         abstract_price_view(input, (unsigned int)size, TA_IN_PRICE_OPEN), size);
             }
             if( flags & TA_IN_PRICE_HIGH ) {
                 pos = codegen_appendf(buf, bufSize, pos, ",\"inHigh\":");
-                pos = abstract_json_write_double_array(buf, bufSize, pos,
+                pos = codegen_write_hexbits_array(buf, bufSize, pos,
                         abstract_price_view(input, (unsigned int)size, TA_IN_PRICE_HIGH), size);
             }
             if( flags & TA_IN_PRICE_LOW ) {
                 pos = codegen_appendf(buf, bufSize, pos, ",\"inLow\":");
-                pos = abstract_json_write_double_array(buf, bufSize, pos,
+                pos = codegen_write_hexbits_array(buf, bufSize, pos,
                         abstract_price_view(input, (unsigned int)size, TA_IN_PRICE_LOW), size);
             }
             if( flags & TA_IN_PRICE_CLOSE ) {
                 pos = codegen_appendf(buf, bufSize, pos, ",\"inClose\":");
-                pos = abstract_json_write_double_array(buf, bufSize, pos,
+                pos = codegen_write_hexbits_array(buf, bufSize, pos,
                         abstract_price_view(input, (unsigned int)size, TA_IN_PRICE_CLOSE), size);
             }
             if( flags & TA_IN_PRICE_VOLUME ) {
                 pos = codegen_appendf(buf, bufSize, pos, ",\"inVolume\":");
-                pos = abstract_json_write_double_array(buf, bufSize, pos, volInput, size);
+                pos = codegen_write_hexbits_array(buf, bufSize, pos, volInput, size);
             }
             if( flags & TA_IN_PRICE_OPENINTEREST ) {
                 pos = codegen_appendf(buf, bufSize, pos, ",\"inOpenInterest\":");
-                pos = abstract_json_write_double_array(buf, bufSize, pos,
+                pos = codegen_write_hexbits_array(buf, bufSize, pos,
                         abstract_price_view(input, (unsigned int)size, TA_IN_PRICE_OPENINTEREST), size);
             }
             break;
@@ -1237,7 +1219,7 @@ static ErrorNumber abstract_verify_server_call(
                 pos = codegen_appendf(buf, bufSize, pos, ",\"inReal\":");
             else
                 pos = codegen_appendf(buf, bufSize, pos, ",\"inReal%d\":", realInputCount);
-            pos = abstract_json_write_double_array(buf, bufSize, pos,
+            pos = codegen_write_hexbits_array(buf, bufSize, pos,
                     abstract_real_view(input, (unsigned int)size, realInputCount), size);
             realInputCount++;
             break;
@@ -1266,7 +1248,7 @@ static ErrorNumber abstract_verify_server_call(
         {
         case TA_OptInput_RealRange:
         case TA_OptInput_RealList:
-            /* %.17g for the same round-trip reason as the input arrays. */
+            /* %.17g: 17 significant digits is what round-trips a double. */
             pos = codegen_appendf(buf, bufSize, pos, "%.17g",
                                   optVals ? optVals[i] : optInfo->defaultValue);
             break;
@@ -1416,8 +1398,13 @@ static ErrorNumber abstract_verify_server_call(
                 }
                 for( int j = 0; j < n && j < crefNbElement; j++ )
                 {
-                    /* Skip sentinel values — callWithDefaults inits to TA_REAL_MIN */
-                    if( crefOutReal[oi][j] <= TA_REAL_MIN ) continue;
+                    if( !isfinite(crefOutReal[oi][j]) || !isfinite(srvOut[j]) )
+                    {
+                        if( codegen_scaled_dev(crefOutReal[oi][j], srvOut[j]) == 0.0 ) continue;
+                        printf("  ABSTRACT ERROR [%s]: real output[%u][%d] C=%.15g server=%.15g\n",
+                               funcName, oi, j, crefOutReal[oi][j], srvOut[j]);
+                        return TA_ABSTRACT_CALL_MISMATCH;
+                    }
                     double diff = crefOutReal[oi][j] - srvOut[j];
                     if( diff < 0 ) diff = -diff;
                     double tol = CODEGEN_EPSILON;
@@ -3153,6 +3140,18 @@ static int isCandlePattern( const TA_FuncInfo *funcInfo )
 }
 #endif
 
+static int every_input_admits_negative( const TA_FuncInfo *funcInfo )
+{
+   const TA_InputParameterInfo *in;
+   unsigned int i;
+
+   for( i = 0; i < funcInfo->nbInput; i++ )
+      if( TA_GetInputParameterInfo( funcInfo->handle, i, &in ) != TA_SUCCESS ||
+          !(in->flags & TA_IN_NEGATIVE) )
+         return 0;
+   return 1;
+}
+
 static void testDefault( const TA_FuncInfo *funcInfo, void *opaqueData )
 {
    ErrorNumber *errorNumber;
@@ -3182,16 +3181,27 @@ static void testDefault( const TA_FuncInfo *funcInfo, void *opaqueData )
        return; \
 	} \
 }
-   if( !(funcInfo->flags & TA_FUNC_FLG_POSITIVE_INPUT) )
+   if( every_input_admits_negative( funcInfo ) == ((funcInfo->flags & TA_FUNC_FLG_POSITIVE_INPUT) != 0) )
    {
+      printf( "Failed [%s]: TA_FUNC_FLG_POSITIVE_INPUT is %s but %s input admits negative "
+              "values\n", funcInfo->name,
+              (funcInfo->flags & TA_FUNC_FLG_POSITIVE_INPUT) ? "set" : "clear",
+              every_input_admits_negative( funcInfo ) ? "every" : "not every" );
+      *errorNumber = TA_ABS_TST_FAIL_POSITIVE_INPUT_FLAG;
+      return;
+   }
+
+   if( every_input_admits_negative( funcInfo ) )
+   {
+      g_everyInputNegative++;
       CALL( inputNegData );
       CALL( inputZeroData );
       CALL( inputRandFltEpsilon );
       CALL( inputRandDblEpsilon );
    }
 
-   /* Zero is the boundary of a declared positive input, where the call must
-    * still succeed. */
+   /* Zero bounds an input that does not admit negative values: the call must
+    * still succeed there. */
    else
    {
       CALL( inputZeroData );
@@ -4900,37 +4910,41 @@ static void testHolderErrorContract( const TA_FuncInfo *funcInfo, void *opaqueDa
 #define SIGN_SWEEP_N     512
 #define SIGN_SWEEP_SLOTS 4
 #define SIGN_SWEEP_OPT   16
-#define SIGN_SWEEP_REJECT_CEILING 55
+#define SIGN_SWEEP_INPUTS 16
+#define SIGN_SWEEP_REJECT_CEILING (5 * SIGN_SWEEP_SETS)
 
-enum { SHAPE_RANDOM, SHAPE_FLAT, SHAPE_DOWN, SHAPE_TENT, SHAPE_CLIFF };
+enum { SHAPE_RANDOM, SHAPE_FLAT, SHAPE_DOWN, SHAPE_TENT, SHAPE_CLIFF, SHAPE_FLOOR };
 enum { BARS_SHADOW, BARS_FLAT, BARS_CHAIN };
 
 typedef struct
 {
    int shape, bars;
    double scale, offset;
-   int positive;
 } SignSweepSet;
 
-/* Every shape but the cliff takes multiples of 1/8 from 1/8 up. Less 2 the random one
- * crosses zero through 0, 1 and -1 exactly; at 1024 times it reaches past exp's
+/* Every shape but the cliff and the floor takes multiples of 1/8 from 1/8 up; the
+ * floor is the random one with an eighth of its bars at 0. Less 2 the random one
+ * crosses zero through 0, 1 and -1 exactly; less 33/16 it crosses with no bar at
+ * 0, for an input admitting both signs and not zero; at 1024 times it reaches past exp's
  * underflow. A monotone run from the first bar is what a recursive smoother
  * needs to reach its bound exactly, and chained bars (each opening at the last
  * close, no shadow) are a straight run with no box to spare. A close falling by
  * 2^60 makes its relative change exactly -1. Volume is its own series, with
  * zeros, so it rises and falls on bars of either kind. */
 static const SignSweepSet signSweepSets[] = {
-   { SHAPE_RANDOM, BARS_SHADOW,    1.0,   0.0, 1 },
-   { SHAPE_RANDOM, BARS_SHADOW, 1024.0,   0.0, 1 },
-   { SHAPE_FLAT,   BARS_FLAT,      1.0,   0.0, 1 },
-   { SHAPE_DOWN,   BARS_CHAIN,     1.0,   0.0, 1 },
-   { SHAPE_TENT,   BARS_CHAIN,     1.0,   0.0, 1 },
-   { SHAPE_CLIFF,  BARS_SHADOW,    1.0,   0.0, 1 },
-   { SHAPE_RANDOM, BARS_SHADOW,   -1.0,   0.0, 0 },
-   { SHAPE_RANDOM, BARS_SHADOW,    1.0,  -2.0, 0 },
-   { SHAPE_RANDOM, BARS_SHADOW, 1024.0, -2048.0, 0 },
-   { SHAPE_FLAT,   BARS_FLAT,      0.0,   0.0, 0 },
-   { SHAPE_DOWN,   BARS_CHAIN,     1.0, -32.0, 0 },
+   { SHAPE_RANDOM, BARS_SHADOW,    1.0,   0.0 },
+   { SHAPE_RANDOM, BARS_SHADOW, 1024.0,   0.0 },
+   { SHAPE_FLAT,   BARS_FLAT,      1.0,   0.0 },
+   { SHAPE_DOWN,   BARS_CHAIN,     1.0,   0.0 },
+   { SHAPE_TENT,   BARS_CHAIN,     1.0,   0.0 },
+   { SHAPE_CLIFF,  BARS_SHADOW,    1.0,   0.0 },
+   { SHAPE_FLOOR,  BARS_SHADOW,    1.0,   0.0 },
+   { SHAPE_RANDOM, BARS_SHADOW,   -1.0,   0.0 },
+   { SHAPE_RANDOM, BARS_SHADOW,    1.0,  -2.0 },
+   { SHAPE_RANDOM, BARS_SHADOW,    1.0,  -2.0625 },
+   { SHAPE_RANDOM, BARS_SHADOW, 1024.0, -2048.0 },
+   { SHAPE_FLAT,   BARS_FLAT,      0.0,   0.0 },
+   { SHAPE_DOWN,   BARS_CHAIN,     1.0, -32.0 },
 };
 #define SIGN_SWEEP_SETS ((int)(sizeof(signSweepSets) / sizeof(signSweepSets[0])))
 
@@ -4941,6 +4955,7 @@ typedef struct
    double volume[SIGN_SWEEP_N], openInterest[SIGN_SWEEP_N];
 } SignSweepBars;
 static SignSweepBars signSweepBars[SIGN_SWEEP_SETS];
+static int signSweepSigns[SIGN_SWEEP_SETS]; /* the TA_IN_* signs its non-volume bars hold */
 static int signSweepRejected;
 static const char *signSweepRejectedBy[256];
 
@@ -4971,6 +4986,7 @@ static void signSweepInit( void )
             case SHAPE_FLAT:   b = 8.0;                                                  break;
             case SHAPE_DOWN:   b = (double)(SIGN_SWEEP_N - i);                           break;
             case SHAPE_TENT:   b = (double)(i < SIGN_SWEEP_N/2 ? i + 1 : SIGN_SWEEP_N - i); break;
+            case SHAPE_FLOOR:  b = h < 8u ? 0.0 : (double)(h - 7u);                     break;
             default:           b = ((i >> 3) & 1) ? ldexp( 1.0, -27 ) : ldexp( 1.0, 33 ); break;
             }
             signSweepBars[d].real[k][i] = b / 8.0 * set->scale + set->offset;
@@ -5011,13 +5027,27 @@ static void signSweepInit( void )
       else
          memcpy( s->volume, volume, sizeof(s->volume) );
       memcpy( s->openInterest, s->real[1], sizeof(s->openInterest) );
+      signSweepSigns[d] = 0;
+      for( i = 0; i < SIGN_SWEEP_N; i++ )
+      {
+         double x[SIGN_SWEEP_SLOTS + 4];
+         unsigned int j;
+         for( k = 0; k < SIGN_SWEEP_SLOTS; k++ )
+            x[k] = s->real[k][i];
+         x[k++] = s->open[i]; x[k++] = s->high[i]; x[k++] = s->low[i];
+         x[k] = s->openInterest[i];
+         for( j = 0; j < sizeof(x) / sizeof(x[0]); j++ )
+            signSweepSigns[d] |= x[j] > 0.0 ? TA_IN_POSITIVE :
+                                 x[j] < 0.0 ? TA_IN_NEGATIVE : TA_IN_ZERO;
+      }
    }
 }
 
-static void signSweepCall( const TA_FuncInfo *funcInfo, int set, const double *opt, int ends )
+/* set[i]: the series input i is fed. */
+static void signSweepCall( const TA_FuncInfo *funcInfo, const int set[], const double *opt,
+                           int ends )
 {
    const TA_FuncHandle *handle = funcInfo->handle;
-   const SignSweepBars *bars = &signSweepBars[set];
    TA_ParamHolder *paramHolder;
    TA_Integer outBegIdx, outNbElement;
    unsigned int i;
@@ -5027,6 +5057,7 @@ static void signSweepCall( const TA_FuncInfo *funcInfo, int set, const double *o
       return;
    for( i = 0; i < funcInfo->nbInput && ok; i++ )
    {
+      const SignSweepBars *bars = &signSweepBars[set[i]];
       const TA_InputParameterInfo *in;
       TA_GetInputParameterInfo( handle, i, &in );
       if( in->type == TA_Input_Price )
@@ -5111,16 +5142,27 @@ static unsigned int signSweepValues( const TA_OptInputParameterInfo *oi, double 
 static void testSignSweep( const TA_FuncInfo *funcInfo, void *opaqueData )
 {
    double opt[SIGN_SWEEP_OPT], moved[SIGN_SWEEP_OPT], ends[2][SIGN_SWEEP_OPT];
-   int positive = (funcInfo->flags & TA_FUNC_FLG_POSITIVE_INPUT) != 0;
+   int signs[SIGN_SWEEP_INPUTS], fallback[SIGN_SWEEP_INPUTS], set[SIGN_SWEEP_INPUTS];
    unsigned int k, v, n, nbEnds = 0;
-   int d, e;
+   int d, e, fed, stuck;
 
-   if( funcInfo->nbOptInput > SIGN_SWEEP_OPT )
+   if( funcInfo->nbOptInput > SIGN_SWEEP_OPT || funcInfo->nbInput > SIGN_SWEEP_INPUTS )
    {
-      printf( "Failed: the sign sweep holds %d optional parameters, %s has %u\n",
-              SIGN_SWEEP_OPT, funcInfo->name, funcInfo->nbOptInput );
+      printf( "Failed: the sign sweep holds %d optional parameters and %d inputs, %s has "
+              "%u and %u\n", SIGN_SWEEP_OPT, SIGN_SWEEP_INPUTS, funcInfo->name,
+              funcInfo->nbOptInput, funcInfo->nbInput );
       *(ErrorNumber *)opaqueData = TA_META_RIDE_SWEEP;
       return;
+   }
+   /* An input that does not admit a series holds the first one it admits, so every
+    * call stays inside the domain while the other inputs range over theirs. */
+   for( k = 0; k < funcInfo->nbInput; k++ )
+   {
+      const TA_InputParameterInfo *in;
+      TA_GetInputParameterInfo( funcInfo->handle, k, &in );
+      signs[k] = in->flags & (TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO);
+      for( d = 0; d < SIGN_SWEEP_SETS && (signSweepSigns[d] & ~signs[k]); d++ ) {}
+      fallback[k] = d;
    }
    for( k = 0; k < funcInfo->nbOptInput; k++ )
    {
@@ -5138,9 +5180,18 @@ static void testSignSweep( const TA_FuncInfo *funcInfo, void *opaqueData )
    }
    for( d = 0; d < SIGN_SWEEP_SETS; d++ )
    {
-      if( positive && !signSweepSets[d].positive )
+      fed = 0;
+      stuck = 0;
+      for( k = 0; k < funcInfo->nbInput; k++ )
+      {
+         int admitted = !(signSweepSigns[d] & ~signs[k]);
+         fed |= admitted;
+         set[k] = admitted ? d : fallback[k];
+         stuck |= set[k] == SIGN_SWEEP_SETS;
+      }
+      if( !fed || stuck )
          continue;
-      signSweepCall( funcInfo, d, opt, 0 );
+      signSweepCall( funcInfo, set, opt, 0 );
       for( k = 0; k < funcInfo->nbOptInput; k++ )
       {
          const TA_OptInputParameterInfo *oi;
@@ -5154,12 +5205,684 @@ static void testSignSweep( const TA_FuncInfo *funcInfo, void *opaqueData )
                continue;
             memcpy( moved, opt, sizeof(moved) );
             moved[k] = values[v];
-            signSweepCall( funcInfo, d, moved, 0 );
+            signSweepCall( funcInfo, set, moved, 0 );
          }
       }
       for( e = 0; e < 2 && nbEnds > 1; e++ )
-         signSweepCall( funcInfo, d, ends[e], 1 );
+         signSweepCall( funcInfo, set, ends[e], 1 );
    }
+}
+
+/* The sign probes: each input in turn, the others at home, held to what its sign flags
+ * claim. A class is admitted only if no probe of it shows a symptom, and dropped only if
+ * one does. Series and parameters come from metadata alone, never from a function name. */
+#define SIGN_PROBE_N   384
+#define SIGN_PROBE_OUT 10
+/* A guarded placeholder jumps by its output's scale; a square root, the steepest output
+ * continuous at zero, moves 2^-15 of it for a bar 2^-30 of its own from zero. */
+#define SIGN_PROBE_TOL 1e-3
+
+typedef struct
+{
+   double c[SIGN_PROBE_N], o[SIGN_PROBE_N], h[SIGN_PROBE_N], l[SIGN_PROBE_N];
+   double v[SIGN_PROBE_N], oi[SIGN_PROBE_N];
+} SignProbeBars;
+
+typedef struct
+{
+   int ok, nb;
+   double out[SIGN_PROBE_OUT][SIGN_PROBE_N];
+} SignProbeOut;
+
+enum { PROBE_ZERO_ADMITTED, PROBE_OTHER_ADMITTED, PROBE_ZERO_DROPPED, PROBE_OTHER_DROPPED,
+       PROBE_STRADDLE, PROBE_STRADDLE_ADMITTED, PROBE_MIRROR_ADMITTED, PROBE_HOMOGENEOUS,
+       PROBE_AXES };
+
+static SignProbeBars signProbeHome[2][SIGN_SWEEP_SLOTS]; /* positive, and mirrored through zero */
+static SignProbeBars signProbeIn[SIGN_SWEEP_INPUTS];
+static SignProbeOut signProbeBase, signProbeAlt, signProbeA, signProbeB;
+static double signProbeScale[SIGN_PROBE_OUT];
+static int signProbeFailed, signProbeInput, signProbeDomainOff;
+static unsigned long long signProbeJudged[PROBE_AXES], signProbeLaterOutside;
+
+/* A walk in [0.5, 1) with narrow shadows: smooth enough that a relative threshold
+ * (a reversal percent) still sees legs, small enough that ACOS, ASIN, EXP and TAN
+ * stay finite. Volume peaks on odd bars, so of two adjacent bars one is a peak and
+ * one a trough, whichever way a function conditions a bar on volume. */
+static void signProbeInit( void )
+{
+   unsigned int state = 0x9E3779B9u;
+   int k, i;
+
+   for( k = 0; k < SIGN_SWEEP_SLOTS; k++ )
+   {
+      SignProbeBars *p = &signProbeHome[0][k];
+      double x = 0.75, step;
+      for( i = 0; i < SIGN_PROBE_N; i++ )
+      {
+         state = state * 1103515245u + 12345u;
+         step = (double)(2u * ((state >> 16) & 63u)) / 2048.0 - 63.0 / 2048.0;
+         x += (x + step < 0.5 || x + step >= 1.0) ? -step : step;
+         p->c[i] = x;
+         state = state * 1103515245u + 12345u;
+         p->v[i] = (double)(((state >> 16) & 31u) + 1u + (i & 1 ? 32u : 0u));
+      }
+      for( i = 0; i < SIGN_PROBE_N; i++ )
+      {
+         double c = p->c[i], o = p->c[(i+1) % SIGN_PROBE_N];
+         p->o[i] = o;
+         p->h[i] = (c > o ? c : o) + p->c[(i+2) % SIGN_PROBE_N] / 64.0;
+         p->l[i] = (c < o ? c : o) - p->c[(i+3) % SIGN_PROBE_N] / 64.0;
+      }
+   }
+   for( k = 0; k < SIGN_SWEEP_SLOTS; k++ )
+   {
+      SignProbeBars *p = &signProbeHome[0][k], *q = &signProbeHome[1][k];
+      memcpy( p->oi, signProbeHome[0][(k+1) % SIGN_SWEEP_SLOTS].c, sizeof(p->oi) );
+      for( i = 0; i < SIGN_PROBE_N; i++ )
+      {
+         q->c[i] = -p->c[i]; q->o[i] = -p->o[i]; q->oi[i] = -p->oi[i];
+         q->h[i] = -p->l[i]; q->l[i] = -p->h[i]; q->v[i] = p->v[i];
+      }
+   }
+}
+
+static void signProbeFeed( int k, int sign, int slot )
+{
+   signProbeIn[k] = signProbeHome[sign == TA_IN_NEGATIVE][slot];
+   if( !sign )
+   {
+      memset( &signProbeIn[k], 0, sizeof(signProbeIn[k]) );
+      memcpy( signProbeIn[k].v, signProbeHome[0][slot].v, sizeof(signProbeIn[k].v) );
+   }
+}
+
+static void signProbeFail( const TA_FuncInfo *funcInfo, const char *input )
+{
+   signProbeFailed++;
+   printf( "Failed [TA_%s]: %s ", funcInfo->name, input );
+}
+
+/* inside: whether the probe built every bar inside the input sign flags' domain, which
+ * the metadata ride must agree with. */
+static int signProbeCall( const TA_FuncInfo *funcInfo, SignProbeOut *r, int inside )
+{
+   const TA_FuncHandle *handle = funcInfo->handle;
+   TA_ParamHolder *paramHolder;
+   TA_Integer outBegIdx, outNbElement;
+   unsigned int i;
+   int ok = 1, j;
+
+   r->ok = 0;
+   if( TA_ParamHolderAlloc( handle, &paramHolder ) != TA_SUCCESS )
+      return 0;
+   for( i = 0; i < funcInfo->nbInput && ok; i++ )
+   {
+      const SignProbeBars *bars = &signProbeIn[i];
+      const TA_InputParameterInfo *in;
+      TA_GetInputParameterInfo( handle, i, &in );
+      if( in->type == TA_Input_Price )
+         ok = TA_SetInputParamPricePtr( paramHolder, i,
+                 in->flags&TA_IN_PRICE_OPEN ? bars->o : NULL,
+                 in->flags&TA_IN_PRICE_HIGH ? bars->h : NULL,
+                 in->flags&TA_IN_PRICE_LOW ? bars->l : NULL,
+                 in->flags&TA_IN_PRICE_CLOSE ? bars->c : NULL,
+                 in->flags&TA_IN_PRICE_VOLUME ? bars->v : NULL,
+                 in->flags&TA_IN_PRICE_OPENINTEREST ? bars->oi : NULL ) == TA_SUCCESS;
+      else
+         ok = in->type == TA_Input_Real &&
+              TA_SetInputParamRealPtr( paramHolder, i, bars->c ) == TA_SUCCESS;
+   }
+   for( i = 0; i < funcInfo->nbOutput && ok; i++ )
+   {
+      const TA_OutputParameterInfo *out;
+      TA_GetOutputParameterInfo( handle, i, &out );
+      if( out->type == TA_Output_Real )
+         ok = TA_SetOutputParamRealPtr( paramHolder, i, output[i] ) == TA_SUCCESS;
+      else
+         ok = TA_SetOutputParamIntegerPtr( paramHolder, i, output_int[i] ) == TA_SUCCESS;
+   }
+   if( ok && TA_CallFunc( paramHolder, 0, SIGN_PROBE_N-1, &outBegIdx, &outNbElement ) == TA_SUCCESS )
+   {
+      const TA_InputParameterInfo *in;
+      int judged = meta_ride_last_domain();
+
+      r->ok = 1;
+      r->nb = outNbElement;
+      for( i = 0; i < funcInfo->nbOutput; i++ )
+      {
+         const TA_OutputParameterInfo *out;
+         TA_GetOutputParameterInfo( handle, i, &out );
+         for( j = 0; j < outNbElement; j++ )
+            r->out[i][j] = out->type == TA_Output_Real ? output[i][j] : (double)output_int[i][j];
+      }
+      TA_GetInputParameterInfo( handle, (unsigned int)signProbeInput, &in );
+      if( judged != inside && signProbeDomainOff++ == 0 )
+      {
+         signProbeFail( funcInfo, in->paramName );
+         printf( "probed with bars %s its sign flags' domain, which the metadata ride "
+                 "judged %s\n", inside ? "inside" : "outside",
+                 judged < 0 ? "not at all" : judged ? "inside" : "outside" );
+      }
+      else if( judged == inside && !inside && signProbeInput > 0 )
+         signProbeLaterOutside++;
+   }
+   TA_ParamHolderFree( paramHolder );
+   return r->ok;
+}
+
+enum { PROBE_FLAT, PROBE_EXTREME };
+
+/* Bar i of input k at x: the whole bar, or only its extreme nearest zero. */
+static void signProbeBar( const TA_FuncInfo *funcInfo, int k, int home, int variant, int i,
+                          double x, int inside, SignProbeOut *r )
+{
+   SignProbeBars *b = &signProbeIn[k];
+   SignProbeBars keep = *b;
+
+   if( variant == PROBE_FLAT )
+      b->c[i] = b->o[i] = b->h[i] = b->l[i] = b->oi[i] = x;
+   else if( home == TA_IN_POSITIVE )
+      b->l[i] = x;
+   else
+      b->h[i] = x;
+   signProbeCall( funcInfo, r, inside );
+   *b = keep;
+}
+
+/* Bar i of input k straddling zero: high m + e, low -m + e, open and close e. */
+static void signProbeStraddle( const TA_FuncInfo *funcInfo, int k, int i, double m, double e,
+                               int inside, SignProbeOut *r )
+{
+   SignProbeBars *b = &signProbeIn[k];
+   SignProbeBars keep = *b;
+
+   b->h[i] = m + e;
+   b->l[i] = -m + e;
+   b->o[i] = b->c[i] = e;
+   signProbeCall( funcInfo, r, inside );
+   *b = keep;
+}
+
+/* Input k at L plus t times its home series. */
+static void signProbeLevel( const TA_FuncInfo *funcInfo, int k, int home, int slot, double L,
+                            double t, int inside, SignProbeOut *r )
+{
+   const SignProbeBars *h = &signProbeHome[home == TA_IN_NEGATIVE][slot];
+   SignProbeBars *b = &signProbeIn[k];
+   int i;
+
+   for( i = 0; i < SIGN_PROBE_N; i++ )
+   {
+      b->c[i] = L + t * h->c[i]; b->o[i] = L + t * h->o[i]; b->h[i] = L + t * h->h[i];
+      b->l[i] = L + t * h->l[i]; b->oi[i] = L + t * h->oi[i];
+   }
+   signProbeCall( funcInfo, r, inside );
+   signProbeFeed( k, home, slot );
+}
+
+static int signProbeFinite( const TA_FuncInfo *funcInfo, const SignProbeOut *r )
+{
+   unsigned int o;
+   int j;
+   for( o = 0; o < funcInfo->nbOutput; o++ )
+      for( j = 0; j < r->nb; j++ )
+         if( r->out[o][j] - r->out[o][j] != 0.0 )
+            return 0;
+   return 1;
+}
+
+/* The outputs, one bit each, where a and b differ by more than the tolerance of the
+ * larger of the two values and the output's scale; at[o]: the first such index. */
+static unsigned int signProbeApart( const TA_FuncInfo *funcInfo, const SignProbeOut *a,
+                                    const SignProbeOut *b, int at[] )
+{
+   unsigned int o, apart = 0;
+   int j;
+
+   for( o = 0; o < SIGN_PROBE_OUT; o++ )
+      at[o] = 0;
+   if( !a->ok || !b->ok || a->nb != b->nb )
+      return ~0u;
+   for( o = 0; o < funcInfo->nbOutput; o++ )
+      for( j = 0; j < a->nb; j++ )
+      {
+         double x = a->out[o][j], y = b->out[o][j], m = signProbeScale[o];
+         if( x == y || (x != x && y != y) )
+            continue;
+         if( fabs( x ) > m ) m = fabs( x );
+         if( fabs( y ) > m ) m = fabs( y );
+         if( x - x != 0.0 || y - y != 0.0 || !(fabs( x - y ) <= SIGN_PROBE_TOL * m) )
+         {
+            at[o] = j;
+            apart |= 1u << o;
+            break;
+         }
+      }
+   return apart;
+}
+
+/* 1 when the outputs in mask hold the same values in a and b. */
+static int signProbeSame( const TA_FuncInfo *funcInfo, const SignProbeOut *a,
+                          const SignProbeOut *b, unsigned int mask )
+{
+   unsigned int o;
+   int j;
+   if( !a->ok || !b->ok || a->nb != b->nb )
+      return 0;
+   for( o = 0; o < funcInfo->nbOutput; o++ )
+      for( j = 0; j < a->nb && (mask & (1u << o)); j++ )
+         if( a->out[o][j] != b->out[o][j] &&
+             (a->out[o][j] == a->out[o][j] || b->out[o][j] == b->out[o][j]) )
+            return 0;
+   return 1;
+}
+
+/* 1 when an output declaring signs holds one it does not declare, past running-sum drift. */
+static int signProbeUndeclared( const TA_FuncInfo *funcInfo, const SignProbeOut *r )
+{
+   unsigned int o;
+   int j;
+
+   for( o = 0; o < funcInfo->nbOutput && r->ok; o++ )
+   {
+      const TA_OutputParameterInfo *out;
+      int declared;
+      double slack = 0.0;
+
+      TA_GetOutputParameterInfo( funcInfo->handle, o, &out );
+      declared = out->flags & (TA_OUT_POSITIVE | TA_OUT_NEGATIVE | TA_OUT_ZERO);
+      if( !declared || (out->type == TA_Output_Integer &&
+                        (out->flags & (TA_OUT_PATTERN_BOOL | TA_OUT_PATTERN_BULL_BEAR |
+                                       TA_OUT_PATTERN_COLOR))) )
+         continue;
+      for( j = 0; j < r->nb; j++ )
+         if( r->out[o][j] - r->out[o][j] == 0.0 && fabs( r->out[o][j] ) > slack )
+            slack = fabs( r->out[o][j] );
+      slack *= 64.0 * DBL_EPSILON;
+      for( j = 0; j < r->nb; j++ )
+      {
+         double x = r->out[o][j];
+         int s = x > 0.0 ? TA_OUT_POSITIVE : x < 0.0 ? TA_OUT_NEGATIVE : x == 0.0 ? TA_OUT_ZERO : 0;
+         if( s && !(s & declared) && (x == 0.0 || fabs( x ) > slack) )
+            return 1;
+      }
+   }
+   return 0;
+}
+
+/* 1 when input k's home series doubled, volume aside, leaves each real output alike or
+ * doubled and each integer output alike. */
+static int signProbeHomogeneous( const TA_FuncInfo *funcInfo, int k, int home, int slot,
+                                 unsigned int realOut )
+{
+   SignProbeBars *b = &signProbeIn[k];
+   unsigned int o, apart;
+   int i, at[SIGN_PROBE_OUT];
+
+   for( i = 0; i < SIGN_PROBE_N; i++ )
+   {
+      b->c[i] *= 2.0; b->o[i] *= 2.0; b->h[i] *= 2.0; b->l[i] *= 2.0; b->oi[i] *= 2.0;
+   }
+   signProbeCall( funcInfo, &signProbeA, 1 );
+   signProbeFeed( k, home, slot );
+   if( !signProbeA.ok || signProbeA.nb != signProbeBase.nb )
+      return 0;
+   signProbeJudged[PROBE_HOMOGENEOUS]++;
+   if( !signProbeSame( funcInfo, &signProbeA, &signProbeBase, ~realOut ) )
+      return 0;
+   apart = signProbeApart( funcInfo, &signProbeBase, &signProbeA, at ) & realOut;
+   signProbeAlt = signProbeBase;
+   for( o = 0; o < funcInfo->nbOutput; o++ )
+      for( i = 0; i < signProbeAlt.nb; i++ )
+         signProbeAlt.out[o][i] *= 2.0;
+   return !(apart & signProbeApart( funcInfo, &signProbeAlt, &signProbeA, at ));
+}
+
+static const char *signProbeName( int sign )
+{
+   return sign == TA_IN_POSITIVE ? "positive" : "negative";
+}
+
+static unsigned int signProbeFirst( unsigned int apart )
+{
+   unsigned int o;
+   for( o = 0; o + 1 < SIGN_PROBE_OUT && !(apart & (1u << o)); o++ ) {}
+   return o;
+}
+
+static const char *signProbeOutName( const TA_FuncInfo *funcInfo, unsigned int o )
+{
+   const TA_OutputParameterInfo *out;
+   TA_GetOutputParameterInfo( funcInfo->handle, o, &out );
+   return out->paramName;
+}
+
+static void testSignProbe( const TA_FuncInfo *funcInfo, void *opaqueData )
+{
+   int signs[SIGN_SWEEP_INPUTS], home[SIGN_SWEEP_INPUTS];
+   TA_ParamHolder *paramHolder;
+   TA_Integer lookback = 0;
+   unsigned int k, o, realOut = 0;
+   int i0, j[SIGN_PROBE_OUT], baseFinite;
+   (void)opaqueData;
+
+   if( funcInfo->nbInput > SIGN_SWEEP_INPUTS || funcInfo->nbOutput > SIGN_PROBE_OUT )
+   {
+      signProbeFail( funcInfo, "" );
+      printf( "has more inputs or outputs than the sign probes hold\n" );
+      return;
+   }
+   for( k = 0; k < funcInfo->nbInput; k++ )
+   {
+      const TA_InputParameterInfo *in;
+      TA_GetInputParameterInfo( funcInfo->handle, k, &in );
+      signs[k] = in->flags & (TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO);
+      home[k] = (signs[k] & TA_IN_POSITIVE) ? TA_IN_POSITIVE :
+                (signs[k] & TA_IN_NEGATIVE) ? TA_IN_NEGATIVE : 0;
+      signProbeFeed( (int)k, home[k], (int)k % SIGN_SWEEP_SLOTS );
+   }
+   signProbeInput = signProbeDomainOff = 0;
+   if( !signProbeCall( funcInfo, &signProbeBase, 1 ) || signProbeBase.nb <= 0 )
+   {
+      signProbeFail( funcInfo, "" );
+      printf( "rejects or writes nothing on the sign probes' series\n" );
+      return;
+   }
+   for( o = 0; o < funcInfo->nbOutput; o++ )
+   {
+      const TA_OutputParameterInfo *out;
+      TA_GetOutputParameterInfo( funcInfo->handle, o, &out );
+      realOut |= out->type == TA_Output_Real ? 1u << o : 0u;
+      signProbeScale[o] = 0.0;
+      for( i0 = 0; i0 < signProbeBase.nb; i0++ )
+         if( fabs( signProbeBase.out[o][i0] ) > signProbeScale[o] )
+            signProbeScale[o] = fabs( signProbeBase.out[o][i0] );
+   }
+   if( TA_ParamHolderAlloc( funcInfo->handle, &paramHolder ) == TA_SUCCESS )
+   {
+      TA_GetLookback( paramHolder, &lookback );
+      TA_ParamHolderFree( paramHolder );
+   }
+   i0 = ((int)lookback + SIGN_PROBE_N - 1) / 2;
+   baseFinite = signProbeFinite( funcInfo, &signProbeBase );
+
+   for( k = 0; k < funcInfo->nbInput; k++ )
+   {
+      const TA_InputParameterInfo *in;
+      int s0 = home[k], s1 = s0 == TA_IN_POSITIVE ? TA_IN_NEGATIVE : TA_IN_POSITIVE;
+      int zeroIn = (signs[k] & TA_IN_ZERO) != 0, otherIn = (signs[k] & s1) != 0;
+      int slot = (int)k % SIGN_SWEEP_SLOTS, extreme, v, p, bar = i0, nonFiniteBar = i0;
+      int at[SIGN_PROBE_OUT], atLevel[SIGN_PROBE_OUT], barIdx = 0;
+      int zeroUndeclared = 0, zeroNonFinite = 0, barVariant = PROBE_FLAT;
+      int otherBad, otherUndeclared, otherIgnored, straddle, straddleBar = i0, zeroAt;
+      unsigned int ignoredOut = 0;
+      unsigned int otherStraddle = 0, straddleOut = 0;
+      double straddleZero = 0.0, straddleSide = 0.0, straddleE = 0.0;
+      unsigned int zeroBar = 0, zeroLevel, side, jump, barOut = 0, levelOut;
+      double t = ldexp( 1.0, -30 ), c0 = s0 == TA_IN_POSITIVE ? 0.75 : -0.75, x0, d = 0.0;
+      double barZero = 0.0, barSide = 0.0, barD = 0.0;
+      double levelZero[SIGN_PROBE_OUT], levelSide[SIGN_PROBE_OUT];
+
+      if( !s0 )
+         continue;
+      TA_GetInputParameterInfo( funcInfo->handle, k, &in );
+      extreme = in->type == TA_Input_Price &&
+                (in->flags & (s0 == TA_IN_POSITIVE ? TA_IN_PRICE_LOW : TA_IN_PRICE_HIGH));
+      straddle = in->type == TA_Input_Price && (in->flags & TA_IN_PRICE_HIGH) &&
+                 (in->flags & TA_IN_PRICE_LOW);
+      signProbeInput = (int)k;
+
+      /* A zero bar: each output must be the limit from an admitted side, and finite.
+       * One side suffices: a step at zero, such as a ceiling, is the formula's true
+       * value, and a guard that misreads the other side fails that side's own probes.
+       * An integer output's jump may be a decision at zero, the formula's true value,
+       * so it justifies refusing zero but never fails admitting it. */
+      for( v = PROBE_FLAT; v <= (extreme ? PROBE_EXTREME : PROBE_FLAT); v++ )
+         for( p = i0; p <= i0 + 1; p++ )
+         {
+            x0 = fabs( signProbeIn[k].c[p] );
+            d = ldexp( s0 == TA_IN_POSITIVE ? x0 : -x0, -30 );
+            signProbeBar( funcInfo, (int)k, s0, v, p, 0.0, zeroIn, &signProbeA );
+            signProbeBar( funcInfo, (int)k, s0, v, p, d, 1, &signProbeB );
+            jump = signProbeApart( funcInfo, &signProbeA, &signProbeB, at );
+            if( jump && otherIn )
+            {
+               signProbeBar( funcInfo, (int)k, s0, v, p, -d, 1, &signProbeAlt );
+               jump &= signProbeApart( funcInfo, &signProbeA, &signProbeAlt, j );
+            }
+            if( baseFinite && !signProbeFinite( funcInfo, &signProbeA ) && !zeroNonFinite )
+            {
+               zeroNonFinite = 1;
+               nonFiniteBar = p;
+            }
+            zeroUndeclared |= signProbeUndeclared( funcInfo, &signProbeA );
+            if( (jump & realOut) && !(zeroBar & realOut) )
+            {
+               barOut = signProbeFirst( jump & realOut );
+               barVariant = v;
+               bar = p;
+               barIdx = at[barOut];
+               barZero = signProbeA.out[barOut][barIdx];
+               barSide = signProbeB.out[barOut][barIdx];
+               barD = d;
+            }
+            zeroBar |= jump;
+         }
+
+      /* An all-zero series: an output jumping from t times the series, from every
+       * admitted side, where a flat series at c0 does not jump from c0 plus that. */
+      signProbeLevel( funcInfo, (int)k, s0, slot, 0.0, 0.0, zeroIn, &signProbeA );
+      signProbeLevel( funcInfo, (int)k, s0, slot, 0.0, t, 1, &signProbeB );
+      zeroLevel = signProbeApart( funcInfo, &signProbeA, &signProbeB, atLevel );
+      for( o = 0; o < SIGN_PROBE_OUT; o++ )
+      {
+         levelZero[o] = signProbeA.out[o][atLevel[o]];
+         levelSide[o] = signProbeB.out[o][atLevel[o]];
+      }
+      if( zeroLevel && otherIn )
+      {
+         signProbeLevel( funcInfo, (int)k, s1, slot, 0.0, t, 1, &signProbeB );
+         signProbeFeed( (int)k, s0, slot );
+         zeroLevel &= signProbeApart( funcInfo, &signProbeA, &signProbeB, j );
+      }
+      if( zeroLevel )
+      {
+         signProbeLevel( funcInfo, (int)k, s0, slot, c0, 0.0, 1, &signProbeA );
+         signProbeLevel( funcInfo, (int)k, s0, slot, c0, t, 1, &signProbeB );
+         side = signProbeApart( funcInfo, &signProbeA, &signProbeB, j );
+         zeroLevel &= side == ~0u ? 0u : ~side;
+      }
+      levelOut = signProbeFirst( zeroLevel & realOut );
+
+      if( zeroIn )
+      {
+         signProbeJudged[PROBE_ZERO_ADMITTED]++;
+         if( zeroNonFinite )
+         {
+            signProbeFail( funcInfo, in->paramName );
+            printf( "admits zero, but bar %d at zero writes NaN or Inf\n", nonFiniteBar );
+         }
+         else if( zeroBar & realOut )
+         {
+            signProbeFail( funcInfo, in->paramName );
+            printf( "admits zero, but bar %d at zero%s writes %s[%d] = %g where %g writes "
+                    "%g\n", bar, barVariant == PROBE_EXTREME ? " (its extreme nearest zero)" : "",
+                    signProbeOutName( funcInfo, barOut ), barIdx, barZero, barD, barSide );
+         }
+         else if( zeroLevel & realOut )
+         {
+            signProbeFail( funcInfo, in->paramName );
+            printf( "admits zero, but an all-zero series writes %s[%d] = %g where %g times "
+                    "a %s one writes %g, a jump no flat %s series makes\n",
+                    signProbeOutName( funcInfo, levelOut ), atLevel[levelOut], levelZero[levelOut], t,
+                    signProbeName( s0 ), levelSide[levelOut], signProbeName( s0 ) );
+         }
+      }
+      else
+      {
+         signProbeJudged[PROBE_ZERO_DROPPED]++;
+         if( !zeroBar && !zeroNonFinite && !zeroLevel && !zeroUndeclared )
+         {
+            signProbeFail( funcInfo, in->paramName );
+            printf( "declares narrower than the function behaves: no zero bar or series "
+                    "writes NaN, Inf, a jump or an undeclared output sign\n" );
+         }
+      }
+
+      /* The other sign: a bar of it, and the series mirrored through zero. */
+      otherBad = otherUndeclared = 0;
+      for( p = i0; p <= i0 + 1; p++ )
+      {
+         signProbeBar( funcInfo, (int)k, s0, PROBE_FLAT, p, -signProbeIn[k].c[p], otherIn,
+                       &signProbeA );
+         otherBad |= baseFinite && !signProbeFinite( funcInfo, &signProbeA );
+         otherUndeclared |= signProbeUndeclared( funcInfo, &signProbeA );
+      }
+      signProbeFeed( (int)k, s1, slot );
+      signProbeCall( funcInfo, &signProbeB, otherIn );
+      otherBad |= baseFinite && !signProbeFinite( funcInfo, &signProbeB );
+      otherUndeclared |= signProbeUndeclared( funcInfo, &signProbeB );
+
+      /* A guard that ignores the other sign: two mirrored series alike where the two
+       * they mirror differ. Refused, every output must be alike; admitted, every real
+       * output that tells the two mirrored series apart, since one output may be a
+       * positive or negative part (a pattern, an upside deviation) and stay alike. */
+      signProbeFeed( (int)k, s1, (slot + 1) % SIGN_SWEEP_SLOTS );
+      signProbeCall( funcInfo, &signProbeA, otherIn );
+      signProbeFeed( (int)k, s0, (slot + 1) % SIGN_SWEEP_SLOTS );
+      signProbeCall( funcInfo, &signProbeAlt, 1 );
+      otherIgnored = 0;
+      ignoredOut = 0;
+      if( !otherIn )
+         otherIgnored = signProbeSame( funcInfo, &signProbeA, &signProbeB, ~0u ) &&
+                        !signProbeSame( funcInfo, &signProbeAlt, &signProbeBase, ~0u );
+      else
+      {
+         unsigned int judged = 0;
+         for( o = 0; o < funcInfo->nbOutput; o++ )
+            if( (realOut & (1u << o)) &&
+                !signProbeSame( funcInfo, &signProbeAlt, &signProbeBase, 1u << o ) )
+               judged |= 1u << o;
+         if( judged )
+         {
+            signProbeJudged[PROBE_MIRROR_ADMITTED]++;
+            otherIgnored = signProbeSame( funcInfo, &signProbeA, &signProbeB, judged );
+            ignoredOut = signProbeFirst( judged );
+         }
+      }
+
+      /* A bar whose high and low cancel: a real output jumping from the same bar
+       * shifted 2^-30 either way. */
+      signProbeFeed( (int)k, s0, slot );
+      zeroAt = (in->flags & (TA_IN_PRICE_OPEN | TA_IN_PRICE_CLOSE)) != 0;
+      for( p = i0; p <= i0 + 1 && straddle && !(otherIn && zeroAt && !zeroIn) && !otherStraddle;
+           p++ )
+      {
+         double m = fabs( signProbeIn[k].c[p] ), e = ldexp( m, -30 );
+         signProbeStraddle( funcInfo, (int)k, p, m, 0.0, otherIn, &signProbeA );
+         signProbeStraddle( funcInfo, (int)k, p, m, e, otherIn, &signProbeAlt );
+         otherStraddle = signProbeApart( funcInfo, &signProbeA, &signProbeAlt, at ) & realOut;
+         straddleSide = 0.0;
+         if( otherStraddle )
+         {
+            signProbeStraddle( funcInfo, (int)k, p, m, -e, otherIn, &signProbeB );
+            otherStraddle &= signProbeApart( funcInfo, &signProbeA, &signProbeB, j );
+            if( otherStraddle )
+            {
+               straddleOut = signProbeFirst( otherStraddle );
+               straddleSide = signProbeAlt.out[straddleOut][at[straddleOut]];
+            }
+         }
+         straddleBar = p;
+         straddleE = e;
+         if( otherStraddle )
+            straddleZero = signProbeA.out[straddleOut][at[straddleOut]];
+         if( otherIn )
+            signProbeJudged[PROBE_STRADDLE_ADMITTED]++;
+      }
+
+      if( otherIn )
+      {
+         signProbeJudged[PROBE_OTHER_ADMITTED]++;
+         if( otherBad || otherUndeclared || otherIgnored || otherStraddle )
+         {
+            signProbeFail( funcInfo, in->paramName );
+            printf( "admits %s, but ", signProbeName( s1 ) );
+         }
+         if( otherBad )
+            printf( "a %s bar or series writes NaN or Inf\n", signProbeName( s1 ) );
+         else if( otherUndeclared )
+            printf( "a %s bar or series writes an undeclared output sign\n",
+                    signProbeName( s1 ) );
+         else if( otherIgnored )
+            printf( "two different %s series write the same real outputs (first: %s)\n",
+                    signProbeName( s1 ), signProbeOutName( funcInfo, ignoredOut ) );
+         else if( otherStraddle )
+         {
+            signProbeJudged[PROBE_STRADDLE]++;
+            printf( "bar %d with its high and low cancelling writes %s[%d] = %g where it "
+                    "shifted by %g writes %g\n", straddleBar,
+                    signProbeOutName( funcInfo, straddleOut ), at[straddleOut], straddleZero,
+                    straddleE, straddleSide );
+         }
+      }
+      else
+      {
+         signProbeJudged[PROBE_OTHER_DROPPED]++;
+         /* A series reaches the other sign only through zero, so a refused zero
+          * with a symptom refuses what lies past it, when each output is a level or
+          * a ratio of the input: a reciprocal's far side is its own branch. */
+         if( !otherBad && !otherUndeclared && !otherIgnored &&
+             !(!zeroIn && (zeroBar || zeroNonFinite || zeroLevel) &&
+               signProbeHomogeneous( funcInfo, (int)k, s0, slot, realOut )) )
+         {
+            if( otherStraddle )
+               signProbeJudged[PROBE_STRADDLE]++;
+            else
+            {
+               signProbeFail( funcInfo, in->paramName );
+               printf( "declares narrower than the function behaves: no %s bar or series "
+                       "writes NaN, Inf, an undeclared output sign or a jump, or is ignored\n",
+                       signProbeName( s1 ) );
+            }
+         }
+      }
+      signProbeFeed( (int)k, s0, slot );
+   }
+}
+
+static ErrorNumber test_sign_probe( void )
+{
+   static const char *const axis[] = { "an input admitting zero", "an input admitting both signs",
+                                       "an input refusing zero", "an input refusing a sign",
+                                       "a bar straddling zero",
+                                       "an admitted sign on a straddling bar",
+                                       "an admitted sign on two mirrored series",
+                                       "a refused sign past a pole" };
+   unsigned int a;
+
+   signProbeInit();
+   signProbeFailed = 0;
+   signProbeLaterOutside = 0;
+   memset( signProbeJudged, 0, sizeof(signProbeJudged) );
+   meta_ride_probe( 1 );
+   TA_ForEachFunc( testSignProbe, NULL );
+   meta_ride_probe( 0 );
+   if( signProbeFailed )
+      return TA_SIGN_PROBE;
+   for( a = 0; a < sizeof(axis) / sizeof(axis[0]); a++ )
+      if( signProbeJudged[a] == 0 )
+      {
+         printf( "Failed: the sign probes judged no case of %s\n", axis[a] );
+         return TA_SIGN_PROBE_VACUOUS;
+      }
+   if( signProbeLaterOutside == 0 )
+   {
+      printf( "Failed: the sign probes fed no input after the first a bar outside its domain\n" );
+      return TA_SIGN_PROBE_VACUOUS;
+   }
+   return TA_TEST_PASS;
 }
 
 static ErrorNumber test_default_calls(void)
@@ -5214,12 +5937,13 @@ static ErrorNumber test_default_calls(void)
        inputRandDblEpsilon_int[i] = sign?1:-1;
    }
 
-   g_positiveInputZero = 0;
+   g_positiveInputZero = g_everyInputNegative = 0;
    TA_ForEachFunc( testDefault, &errNumber );
-   if( errNumber == TA_TEST_PASS && g_positiveInputZero == 0 )
+   if( errNumber == TA_TEST_PASS && (g_positiveInputZero == 0 || g_everyInputNegative == 0) )
    {
-      printf( "Failed: no function declaring TA_FUNC_FLG_POSITIVE_INPUT was "
-              "called on the zero dataset\n" );
+      printf( "Failed: %d function(s) have an input that does not admit negative values, "
+              "%d have none; the TA_FUNC_FLG_POSITIVE_INPUT check needs both\n",
+              g_positiveInputZero, g_everyInputNegative );
       errNumber = TA_ABS_TST_FAIL_POSITIVE_INPUT_VACUOUS;
    }
 
@@ -5442,6 +6166,9 @@ static ErrorNumber test_default_calls(void)
    /* A rejected SETTER leaves the holder as it found it (#266). */
    if( errNumber == TA_TEST_PASS )
       errNumber = testHolderStaysReusable();
+
+   if( errNumber == TA_TEST_PASS )
+      errNumber = test_sign_probe();
 
    return errNumber;
 }

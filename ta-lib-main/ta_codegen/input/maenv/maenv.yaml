@@ -1,7 +1,7 @@
 name: MAENV
 group: Overlap Studies
 hint: Moving Average Envelope
-flags: [overlap, stream, positive_input]
+flags: [overlap, stream]
 inputs:
   - name: inReal
     type: real

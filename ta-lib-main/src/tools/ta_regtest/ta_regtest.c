@@ -1018,7 +1018,7 @@ static ErrorNumber testTAFunction_ALL( void )
                                 "All Moving Averages (SMA..T3, MA)" );
    DO_TEST( test_func_wma,      "WMA,HMA/RESEED" );
    DO_TEST( test_func_per_hl,   "AROON,AROONOSC,CORREL,BETA,MIDPRICE" );
-   DO_TEST( test_func_per_hlc,  "CCI,WILLR,ULTOSC,NATR,ACCBANDS,WAD" );
+   DO_TEST( test_func_per_hlc,  "CCI,WILLR,ULTOSC,NATR,ACCBANDS,WAD,TYPPRICE,WCLPRICE" );
    DO_TEST( test_func_per_ohlc, "BOP,AVGPRICE" );
    DO_TEST( test_func_rsi,      "RSI,CMO" );
    DO_TEST( test_func_imi, "IMI" );
@@ -1075,6 +1075,7 @@ static ErrorNumber testTAFunction_ALL( void )
    DO_TEST( test_func_mavp,     "MAVP/GROUPING" );
    DO_TEST( test_func_s_overflow, "MATH,ADD,SUB,MULT,DIV" );
    DO_TEST( test_func_div_zero, "DIV,DIVZERO" );
+   DO_TEST( test_func_flat_decay, "FLAT-DECAY,PLUS_DI,MINUS_DI,DX,ADX,TSI,SMI,RSI,CMO,DOSC,CVI,MASSI" );
    /* CDL* is a prefix claim: this one group covers every candlestick, so
     * naming any of them reaches it without the tag listing all 61. */
    DO_TEST( test_candlestick,   "All Candlesticks,CDL*" );
@@ -1151,6 +1152,8 @@ static ErrorNumber testTAFunction_ALL( void )
    DO_TEST( test_func_massi,     "MASSI" );
    DO_TEST( test_func_rvol,      "RVOL" );
    DO_TEST( test_func_ulcer_roll, "ULCER_ROLL" );
+   DO_TEST( test_func_ulcer,      "ULCER" );
+   DO_TEST( test_func_psy,       "PSY" );
    DO_TEST_LBL( test_func_ema_variation,
             "EMAVARIATION,FIRST_BAR_SEED,EMA,DEMA,TEMA,TRIX,MACD,MACDFIX,MACDEXT,MACDV,"
             "APO,PPO,PVO,TSI,DOSC,CVI,SMI,EFI,ERI,MASSI,STC,WAVETREND,PSO,ZLEMA,KC,KSTEXT,"

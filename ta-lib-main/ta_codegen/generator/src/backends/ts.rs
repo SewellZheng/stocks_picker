@@ -733,8 +733,10 @@ impl<'a> TsCtx<'a> {
 
     /// `e` as a JS number: a `Bool` becomes 0 or 1.
     pub(crate) fn num(&self, e: &Expr) -> String {
+        // `b ? 1 : 0` stays a branch in V8, a mispredict on every bar where `b`
+        // follows the data; a boolean to number is a setcc.
         if self.ty(e) == CType::Bool {
-            format!("({} ? 1 : 0)", self.expr(e))
+            format!("+({})", self.expr(e))
         } else {
             self.expr(e)
         }
@@ -1017,8 +1019,7 @@ pub(crate) fn emit_opt_param_validation(func: &FuncDef, fail: &str, enums: &Hash
 /// `rest`. Retyping a passed real keeps a loop value derived from it unboxed in
 /// TurboFan; leave the default path alone so the default stays a compiled-in
 /// constant, and do not retype integers or unread reals: it shifts unrelated
-/// loops' layout. Keep the retype value-preserving for every number: the
-/// servers' timed path hands a body any JSON number unvalidated.
+/// loops' layout. Keep the retype value-preserving for every number.
 pub(crate) fn emit_impl_opt_param_validation(func: &FuncDef, enums: &HashMap<String, EnumDef>, rest: &str) -> String {
     let code = strip_ts_comments(rest);
     opt_param_validation(func, "RetCode.BAD_PARAM", enums, &|name| mentions(&code, name))

@@ -407,6 +407,8 @@ export { ppo, ppoLookback, ppoDisplayShift, ppoOpen, ppoOpenAndFill, PpoStream }
 export type { PpoOptions, PpoResult } from '../func/ppo.ts';
 export { pso, psoLookback, psoDisplayShift, psoOpen, psoOpenAndFill, PsoStream } from '../func/pso.ts';
 export type { PsoOptions, PsoResult } from '../func/pso.ts';
+export { psy, psyLookback, psyDisplayShift, psyOpen, psyOpenAndFill, PsyStream } from '../func/psy.ts';
+export type { PsyOptions, PsyResult } from '../func/psy.ts';
 export { pvi, pviLookback, pviDisplayShift, pviOpen, pviOpenAndFill, PviStream } from '../func/pvi.ts';
 export type { PviOptions, PviResult } from '../func/pvi.ts';
 export { pvo, pvoLookback, pvoDisplayShift, pvoOpen, pvoOpenAndFill, PvoStream } from '../func/pvo.ts';
@@ -507,6 +509,8 @@ export { tsi, tsiLookback, tsiDisplayShift, tsiOpen, tsiOpenAndFill, TsiStream }
 export type { TsiOptions, TsiResult } from '../func/tsi.ts';
 export { typprice, typpriceLookback, typpriceDisplayShift, typpriceOpen, typpriceOpenAndFill, TyppriceStream } from '../func/typprice.ts';
 export type { TyppriceOptions, TyppriceResult } from '../func/typprice.ts';
+export { ulcer, ulcerLookback, ulcerDisplayShift, ulcerOpen, ulcerOpenAndFill, UlcerStream } from '../func/ulcer.ts';
+export type { UlcerOptions, UlcerResult } from '../func/ulcer.ts';
 export { ulcerRoll, ulcerRollLookback, ulcerRollDisplayShift, ulcerRollOpen, ulcerRollOpenAndFill, UlcerRollStream } from '../func/ulcerRoll.ts';
 export type { UlcerRollOptions, UlcerRollResult } from '../func/ulcerRoll.ts';
 export { ultosc, ultoscLookback, ultoscDisplayShift, ultoscOpen, ultoscOpenAndFill, UltoscStream } from '../func/ultosc.ts';

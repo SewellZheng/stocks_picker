@@ -9,7 +9,8 @@
  *
  * Series stay inside the documented input domain: finite, within
  * [TA_REAL_MIN, TA_REAL_MAX], well-formed bars (low <= open, close <= high,
- * volume >= 0) and positive where TA_FUNC_FLG_POSITIVE_INPUT is set. Out of
+ * volume >= 0) and every other bar in a sign its input admits (the
+ * TA_IN_POSITIVE, TA_IN_NEGATIVE and TA_IN_ZERO bits of its flags). Out of
  * that domain nothing is promised, so a finding there is not a bug.
  *
  * TA_FUZZ_STATS set in the environment prints, at exit, how many functions
@@ -287,16 +288,31 @@ typedef struct
 static const double kMag[] = { 1e-9, 1e-3, 0.5, 1.0, 37.25, 1e3, 1e6, 1e12, 1e24, 1e37 };
 #define NB_MAG (sizeof(kMag) / sizeof(kMag[0]))
 
-static void walk_init( Walk *w, Bytes *b, int positive )
+#define IN_SIGNS (TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO)
+
+/* An input admitting every sign walks freely; any other holds one admitted sign
+ * throughout: a positive or negative walk that never reaches zero, or all zero. */
+static void walk_init( Walk *w, Bytes *b, int signs )
 {
    static const double kRel[] = { 0.0, 1e-6, 0.01, 0.1, 0.5 };
    unsigned int c = u8( b );
    w->shape = (int)(u8( b ) % 4);
    w->w = 0.0;
    w->center = kMag[c % NB_MAG];
-   if( positive )
+   if( signs != IN_SIGNS )
    {
+      int kind[3], nb = 0;
+      if( signs & TA_IN_POSITIVE ) kind[nb++] = TA_IN_POSITIVE;
+      if( signs & TA_IN_NEGATIVE ) kind[nb++] = TA_IN_NEGATIVE;
+      if( signs & TA_IN_ZERO )     kind[nb++] = TA_IN_ZERO;
+      REQUIRE( nb > 0, "an input admits no sign" );
       w->amp = w->center * kRel[(c / NB_MAG) % 5];
+      switch( kind[(c / NB_MAG / 5) % (unsigned int)nb] )
+      {
+      case TA_IN_NEGATIVE: w->center = -w->center; break;
+      case TA_IN_ZERO:     w->center = w->amp = 0.0; break;
+      default:             break;
+      }
       return;
    }
    switch( (c / NB_MAG) % 4 )
@@ -324,25 +340,26 @@ static double walk_next( Walk *w, Bytes *b )
    return w->center + w->amp * w->w;
 }
 
-static void fill_real( double *x, int n, Bytes *b, int positive )
+static void fill_real( double *x, int n, Bytes *b, int signs )
 {
    Walk w;
    int i;
-   walk_init( &w, b, positive );
+   walk_init( &w, b, signs );
    for( i = 0; i < n; i++ )
       x[i] = walk_next( &w, b );
 }
 
-/* Spreads are at most 0.8 * amp below the lower of open and close, and amp is
- * at most half the center on a positive series, so its low stays above 0. */
-static void fill_price( double *const comp[6], int n, Bytes *b, int positive )
+/* Spreads are at most 0.8 * amp past the lower of open and close or the higher,
+ * and amp is at most half the center on a one-sign series, so its bars keep the
+ * center's sign. */
+static void fill_price( double *const comp[6], int n, Bytes *b, int signs )
 {
    static const double kVol[] = { 0.0, 1.0, 1e3, 1e6, 1e9 };
    Walk w;
    double prevClose, vol;
    int i, ownOpen;
 
-   walk_init( &w, b, positive );
+   walk_init( &w, b, signs );
    ownOpen = (int)(u8( b ) & 1);
    vol = kVol[u8( b ) % 5];
    prevClose = w.center;
@@ -474,12 +491,11 @@ int LLVMFuzzerTestOneInput( const uint8_t *data, size_t size )
    for( i = 0; i < fi->nbInput; i++ )
    {
       const TA_InputParameterInfo *info;
-      int positive = (fi->flags & TA_FUNC_FLG_POSITIVE_INPUT) != 0;
       REQUIRE( TA_GetInputParameterInfo( fi->handle, i, &info ) == TA_SUCCESS, "input info %u", i );
       if( info->type == TA_Input_Real )
       {
          Series *s = new_series( series, &nbSeries, (size_t)len * sizeof(double) );
-         fill_real( (double *)s->buf, len, &b, positive );
+         fill_real( (double *)s->buf, len, &b, info->flags & IN_SIGNS );
          REQUIRE( TA_SetInputParamRealPtr( ph, i, (const double *)s->buf ) == TA_SUCCESS, "bind input %u", i );
       }
       else if( info->type == TA_Input_Integer )
@@ -500,7 +516,7 @@ int LLVMFuzzerTestOneInput( const uint8_t *data, size_t size )
             comp[c] = (info->flags & kComp[c])
                     ? (double *)new_series( series, &nbSeries, (size_t)len * sizeof(double) )->buf
                     : NULL;
-         fill_price( comp, len, &b, positive );
+         fill_price( comp, len, &b, info->flags & IN_SIGNS );
          REQUIRE( TA_SetInputParamPricePtr( ph, i, comp[0], comp[1], comp[2], comp[3], comp[4],
                                             comp[5] ) == TA_SUCCESS, "bind price input %u", i );
       }

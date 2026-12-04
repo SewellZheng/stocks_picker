@@ -40,7 +40,7 @@ use super::abstract_rows::{
     OptDomain, OptRow, OutputKind, OutputRow,
 };
 use super::csharp_doc::xml_escape_raw;
-use crate::ir::{EnumDef, FuncDef, ParamType, PriceComponent};
+use crate::ir::{EnumDef, FuncDef, ParamType, PriceComponent, Signs};
 
 /// Namespace (and directory) the registry is emitted into.
 const NAMESPACE: &str = "TALib.Metadata";
@@ -373,9 +373,8 @@ const FUNC_FLAGS: &[(&str, &str, &str)] = &[
     (
         "positive_input",
         "PositiveInput",
-        "The function assumes its input is positive. A series that reaches or crosses zero, such \
-         as an oscillator or a spread, gets a successful call and an output that may have no \
-         meaning: the data is not checked.",
+        "Deprecated: read each input's <see cref=\"InputInfo.Flags\"/> instead. Set on \
+         every function with an input that does not admit negative values.",
     ),
 ];
 
@@ -423,6 +422,21 @@ const OUTPUT_FLAGS: &[(&str, &str, &str)] = &[
     ("pattern_color", "PatternColor", "The sign is the color of the bar the value is for: positive when close >= open, negative otherwise."),
 ];
 
+/// `(yaml_token, C# member name, doc sentence)` for every input sign class.
+const INPUT_SIGNS: &[(&str, &str, &str)] = &[
+    ("positive", "Positive", "Positive values are admitted."),
+    ("negative", "Negative", "Negative values are admitted."),
+    ("zero", "Zero", "Zero is admitted."),
+];
+
+/// The bit of one input sign token; 0 for anything else.
+fn input_sign_bits(tokens: &[String]) -> u32 {
+    match tokens {
+        [t] => Signs::from_tokens(std::slice::from_ref(t)).map_or(0, Signs::bits),
+        _ => 0,
+    }
+}
+
 /// Output members kept for compatibility: the C value stays defined, no output sets it.
 const OUTPUT_RETIRED: &[(&str, u32)] = &[("Nullable", 0x0000_2000)];
 
@@ -441,16 +455,18 @@ const PRICE_COMPONENTS: &[(PriceComponent, &str, &str)] = &[
 struct FlagCensus {
     func: u32,
     input: u32,
+    signs: u32,
     opt: u32,
     output: u32,
 }
 
 fn census(rows: &[FuncRow]) -> FlagCensus {
-    let mut c = FlagCensus { func: 0, input: 0, opt: 0, output: 0 };
+    let mut c = FlagCensus { func: 0, input: 0, signs: 0, opt: 0, output: 0 };
     for r in rows {
         c.func |= r.flags;
         for i in &r.inputs {
             c.input |= i.flags;
+            c.signs |= i.signs;
         }
         for o in &r.opt_inputs {
             c.opt |= o.flags;
@@ -496,6 +512,63 @@ fn flags_enum(
         let _ = write!(s, "\n    /// <summary>Never set: every output is required.</summary>\n    [Obsolete(\"Never set: every output is required.\")]\n    {member} = 0x{bit:08X},\n");
     }
     s.push_str("}\n\n");
+}
+
+/// `PriceComponents`, the component selector, and `InputFlags`: C's whole word,
+/// its price bits under the same values.
+fn input_vocabularies(s: &mut String, c: &FlagCensus) {
+    // Price components are their own vocabulary: the bits come from
+    // `price_bundle`, which is also what the C abstract tables use.
+    s.push_str(
+        "/// <summary>OHLCV components, as <see cref=\"InputInfo.Requires\"/> \
+         and the price setter take them. Values match C's <c>TA_IN_PRICE_*</c>, the price bits of \
+         <see cref=\"InputFlags\"/>.</summary>\n",
+    );
+    s.push_str("[Flags]\npublic enum PriceComponents : uint\n{\n");
+    s.push_str("    /// <summary>Not a price input.</summary>\n    None = 0,\n");
+    for (comp, member, doc) in PRICE_COMPONENTS {
+        let bit = super::price_bundle::flags(&[*comp]);
+        let _ = write!(
+            s,
+            "\n    /// <summary>{doc}{}</summary>\n    {member} = 0x{bit:08X},\n",
+            dead_remark(bit, c.input)
+        );
+    }
+    s.push_str("}\n\n");
+
+    s.push_str(
+        "/// <summary>An input's flag word, <see cref=\"InputInfo.Flags\"/>: the OHLCV components a \
+         <see cref=\"InputKind.Price\"/> input consumes (<c>Price*</c>), and the signs any input's bars \
+         may hold for the result to mean something (<see cref=\"Positive\"/>, <see cref=\"Negative\"/>, \
+         <see cref=\"Zero\"/>). Values match C's <c>TA_IN_*</c>. Every input sets at least one sign, so \
+         test single bits, never compare the word whole.</summary>\n\
+         /// <remarks>A sign is admitted only where a bar of it gives the formula's true value, not a \
+         guarded placeholder; an input admitting every sign sets all three. On a \
+         <see cref=\"InputKind.Price\"/> input they speak for the open, high, low and close; volume is \
+         never negative. Declaration only: the data is not checked, and a bar outside them gets a \
+         successful call and a value that may have no meaning.</remarks>\n\
+         [Flags]\npublic enum InputFlags : uint\n{\n\
+         \x20   /// <summary>No flags.</summary>\n    None = 0,\n",
+    );
+    for (member, bit, doc, seen) in input_flag_members(c) {
+        let _ = write!(
+            s,
+            "\n    /// <summary>{doc}{}</summary>\n    {member} = 0x{bit:08X},\n",
+            dead_remark(bit, seen)
+        );
+    }
+    s.push_str("}\n\n");
+}
+
+/// `(member, bit, doc, census)` for every `InputFlags` member, price bits first.
+fn input_flag_members(c: &FlagCensus) -> Vec<(String, u32, &'static str, u32)> {
+    let price = PRICE_COMPONENTS
+        .iter()
+        .map(|(comp, member, doc)| (format!("Price{member}"), super::price_bundle::flags(&[*comp]), *doc, c.input));
+    let signs = INPUT_SIGNS
+        .iter()
+        .map(|(token, member, doc)| ((*member).to_string(), input_sign_bits(&[(*token).to_string()]), *doc, c.signs));
+    price.chain(signs).collect()
 }
 
 fn vocabulary(rows: &[FuncRow]) -> String {
@@ -550,20 +623,7 @@ fn vocabulary(rows: &[FuncRow]) -> String {
         &[],
     );
 
-    // Price components are their own vocabulary: the bits come from
-    // `price_bundle`, which is also what the C abstract tables use.
-    s.push_str("/// <summary>Which OHLCV components a price input consumes. Values match C's <c>TA_IN_PRICE_*</c>.</summary>\n");
-    s.push_str("[Flags]\npublic enum PriceComponents : uint\n{\n");
-    s.push_str("    /// <summary>Not a price input.</summary>\n    None = 0,\n");
-    for (comp, member, doc) in PRICE_COMPONENTS {
-        let bit = super::price_bundle::flags(&[*comp]);
-        let _ = write!(
-            s,
-            "\n    /// <summary>{doc}{}</summary>\n    {member} = 0x{bit:08X},\n",
-            dead_remark(bit, c.input)
-        );
-    }
-    s.push_str("}\n\n");
+    input_vocabularies(&mut s, &c);
 
     flags_enum(
         &mut s,
@@ -588,7 +648,7 @@ fn vocabulary(rows: &[FuncRow]) -> String {
     s.push_str(
         "/// <summary>What a required input carries. Mirrors C's <c>TA_InputParameterType</c>.</summary>\n\
          public enum InputKind\n{\n\
-         \x20   /// <summary>An OHLCV bundle; see <see cref=\"InputInfo.Components\"/>.</summary>\n\
+         \x20   /// <summary>An OHLCV bundle; see <see cref=\"InputInfo.Flags\"/>.</summary>\n\
          \x20   Price = 0,\n\n\
          \x20   /// <summary>A single <c>double[]</c> series.</summary>\n\
          \x20   Real = 1,\n\n\
@@ -676,6 +736,7 @@ fn catalog(rows: &[FuncRow], by_name: &HashMap<&str, &FuncDef>) -> String {
     if let Some(values) = lists.first().map(|v| (*v).clone()) {
         s.push_str("    private static readonly ImmutableArray<NamedValue> MATypeValues =\n    [\n");
         for (v, name) in &values {
+            let v = i32::try_from(*v).expect("csharp_metadata: an integer-list value fits an int");
             let _ = writeln!(s, "        new({v}, {}),", cs(name));
         }
         s.push_str("    ];\n\n");
@@ -743,6 +804,27 @@ fn func_flags_expr(bits: u32) -> String {
     flag_expr("FuncFlags", bits, FUNC_FLAGS, func_flag_bits)
 }
 
+/// An input's whole word, its price bits and its signs, as an OR of `InputFlags` members.
+fn input_flags_expr(price: u32, signs: u32) -> String {
+    let mut named = Vec::new();
+    let mut covered = 0u32;
+    for (comp, member, _) in PRICE_COMPONENTS {
+        let b = super::price_bundle::flags(&[*comp]);
+        if price & b != 0 {
+            named.push(format!("InputFlags.Price{member}"));
+            covered |= b;
+        }
+    }
+    assert_eq!(covered, price, "csharp_metadata: price bits {price:#010x} carry an unnamed component");
+    named.push(flag_expr("InputFlags", signs, INPUT_SIGNS, input_sign_bits));
+    named.retain(|m| m != "InputFlags.None");
+    if named.is_empty() {
+        "InputFlags.None".to_string()
+    } else {
+        named.join(" | ")
+    }
+}
+
 fn opt_flags_expr(bits: u32) -> String {
     flag_expr("OptInputFlags", bits, OPT_FLAGS, opt_flag_bits)
 }
@@ -779,24 +861,6 @@ fn flag_expr(
     }
 }
 
-fn price_components_expr(bits: u32) -> String {
-    let mut named = Vec::new();
-    let mut covered = 0u32;
-    for (comp, member, _) in PRICE_COMPONENTS {
-        let b = super::price_bundle::flags(&[*comp]);
-        if bits & b != 0 {
-            named.push(format!("PriceComponents.{member}"));
-            covered |= b;
-        }
-    }
-    assert_eq!(covered, bits, "csharp_metadata: price bits {bits:#010x} carry an unnamed component");
-    if named.is_empty() {
-        "PriceComponents.None".to_string()
-    } else {
-        named.join(" | ")
-    }
-}
-
 fn component_member(c: PriceComponent) -> &'static str {
     match c {
         PriceComponent::Open => "Open",
@@ -809,27 +873,15 @@ fn component_member(c: PriceComponent) -> &'static str {
 }
 
 fn input_expr(inp: &InputRow) -> String {
-    let order = if inp.signature_components.is_empty() {
-        "[]".to_string()
-    } else {
-        format!(
-            "[{}]",
-            inp.signature_components
-                .iter()
-                .map(|c| format!("PriceComponents.{}", component_member(*c)))
-                .collect::<Vec<_>>()
-                .join(", ")
-        )
-    };
     let kind = match inp.kind {
         InputKind::Price => "Price",
         InputKind::Real => "Real",
         InputKind::Integer => "Integer",
     };
     format!(
-        "new InputInfo(InputKind.{kind}, {}, {}, {order})",
+        "new InputInfo(InputKind.{kind}, {}, {})",
         cs(&inp.param_name),
-        price_components_expr(inp.flags)
+        input_flags_expr(inp.flags, inp.signs)
     )
 }
 
@@ -861,6 +913,7 @@ fn domain_expr(domain: &OptDomain) -> String {
             suggested.0, suggested.1, suggested.2
         ),
         OptDomain::IntegerList { default, .. } => {
+            let default = i32::try_from(*default).expect("csharp_metadata: an integer-list default fits an int");
             format!("new OptInputDomain.IntegerList(MATypeValues, {default})")
         }
         // Unreachable on the shipped corpus; emitted rather than folded into a
@@ -1061,7 +1114,7 @@ fn catalog_facts(rows: &[FuncRow]) -> String {
     s.push_str("internal static class CatalogFacts\n{\n");
     let _ = writeln!(s, "    internal const int FunctionCount = {};", rows.len());
     let _ = writeln!(s, "    internal const uint AllFunctionFlags = 0x{:08X}U;", c.func);
-    let _ = writeln!(s, "    internal const uint AllPriceComponents = 0x{:08X}U;", c.input);
+    let _ = writeln!(s, "    internal const uint AllInputFlags = 0x{:08X}U;", c.input | c.signs);
     let _ = writeln!(s, "    internal const uint AllOptInputFlags = 0x{:08X}U;", c.opt);
     let _ = writeln!(s, "    internal const uint AllOutputFlags = 0x{:08X}U;", c.output);
 
@@ -1074,6 +1127,11 @@ fn catalog_facts(rows: &[FuncRow]) -> String {
     for (comp, member, _) in PRICE_COMPONENTS {
         if super::price_bundle::flags(&[*comp]) & c.input == 0 {
             dead.push(format!("PriceComponents.{member}"));
+        }
+    }
+    for (member, bit, _, seen) in input_flag_members(&c) {
+        if bit & seen == 0 {
+            dead.push(format!("InputFlags.{member}"));
         }
     }
     for (token, member, _) in OPT_FLAGS {
@@ -1169,11 +1227,8 @@ const CATALOG_MEMBERS: &str = r#"    /// <summary>How many functions the catalog
 
 "#;
 
-const MODEL: &str = r#"using System;
-using System.Collections.Generic;
-using System.Collections.Immutable;
+const MODEL: &str = r#"using System.Collections.Immutable;
 using System.Globalization;
-using System.Linq;
 using System.Text;
 
 namespace TALib.Metadata;
@@ -1203,10 +1258,10 @@ internal delegate OutRange InvokeThunk(Core core, ParamHolder call, int startIdx
 /// <summary>One entry of a named choice list.</summary>
 public sealed record NamedValue
 {
-    internal NamedValue(long value, string name) => (Value, Name) = (value, name);
+    internal NamedValue(int value, string name) => (Value, Name) = (value, name);
 
     /// <summary>The numeric value the function is given.</summary>
-    public long Value { get; }
+    public int Value { get; }
 
     /// <summary>The short label, for example <c>"SMA"</c>.</summary>
     public string Name { get; }
@@ -1280,39 +1335,6 @@ public abstract record OptInputDomain
         public override double DefaultValue => Default;
 
         private protected override void Closed() { }
-
-        /// <summary>The suggested sweep values, low to high.</summary>
-        /// <returns><see cref="Default"/> alone when <see cref="SuggestedIncrement"/>
-        /// is not positive; otherwise <c>SuggestedStart + i * SuggestedIncrement</c>
-        /// while that does not exceed <see cref="SuggestedEnd"/>. Computed from the
-        /// index rather than accumulated, so the step cannot drift.</returns>
-        public IEnumerable<double> Sweep()
-        {
-            if (SuggestedIncrement <= 0)
-            {
-                yield return Default;
-                yield break;
-            }
-
-            /* The slack absorbs accumulated representation error and nothing
-               more. SAREXT's 0.01..0.15 step 0.01 computes its endpoint as
-               0.15000000000000002 — 2.8e-17 over — so a bare `v > SuggestedEnd`
-               silently drops the last value the metadata advertises. It must
-               NOT be a half-step: T3's optInVFactor is 0.01..1.0 step 0.05,
-               whose grid overshoots to 1.01, and half a step would admit a
-               value outside the parameter's own [0, 1] range. */
-            double limit = SuggestedEnd + (Math.Abs(SuggestedIncrement) * 1e-9);
-            for (int i = 0; ; i++)
-            {
-                double v = SuggestedStart + (i * SuggestedIncrement);
-                if (v > limit)
-                {
-                    yield break;
-                }
-
-                yield return v;
-            }
-        }
     }
 
     /// <summary>A range of integer values.</summary>
@@ -1351,23 +1373,6 @@ public abstract record OptInputDomain
         public override double DefaultValue => Default;
 
         private protected override void Closed() { }
-
-        /// <summary>The suggested sweep values, low to high.</summary>
-        /// <returns><see cref="Default"/> alone when <see cref="SuggestedIncrement"/>
-        /// is not positive.</returns>
-        public IEnumerable<int> Sweep()
-        {
-            if (SuggestedIncrement <= 0)
-            {
-                yield return Default;
-                yield break;
-            }
-
-            for (long v = SuggestedStart; v <= SuggestedEnd; v += SuggestedIncrement)
-            {
-                yield return (int)v;
-            }
-        }
     }
 
     /// <summary>A fixed set of named integer choices.</summary>
@@ -1375,23 +1380,19 @@ public abstract record OptInputDomain
     /// are equal only when they share the array, as the catalogue's do.</remarks>
     public sealed record IntegerList : OptInputDomain
     {
-        internal IntegerList(ImmutableArray<NamedValue> values, long defaultValue)
+        internal IntegerList(ImmutableArray<NamedValue> values, int defaultValue)
             => (Values, Default) = (values, defaultValue);
 
         /// <summary>The choices, in declaration order.</summary>
         public ImmutableArray<NamedValue> Values { get; }
 
         /// <summary>The documented default value (a value, not an index).</summary>
-        public long Default { get; }
+        public int Default { get; }
 
         /// <inheritdoc/>
         public override double DefaultValue => Default;
 
         private protected override void Closed() { }
-
-        /// <summary>The list in C's <c>"0=SMA;1=EMA;..."</c> form.</summary>
-        /// <returns>Semicolon-separated <c>value=name</c> pairs.</returns>
-        public string ToValueListString() => string.Join(";", Values.Select(v => FormattableString.Invariant($"{v.Value}={v.Name}")));
 
         /// <inheritdoc/>
         protected override bool PrintMembers(StringBuilder builder)
@@ -1429,10 +1430,6 @@ public abstract record OptInputDomain
 
         private protected override void Closed() { }
 
-        /// <summary>The list in C's <c>"value=name;..."</c> form.</summary>
-        /// <returns>Semicolon-separated <c>value=name</c> pairs.</returns>
-        public string ToValueListString() => string.Join(";", Values.Select(v => FormattableString.Invariant($"{v.Value}={v.Name}")));
-
         /// <inheritdoc/>
         protected override bool PrintMembers(StringBuilder builder)
         {
@@ -1449,17 +1446,13 @@ public abstract record OptInputDomain
 }
 
 /// <summary>One required input of a function.</summary>
-/// <remarks>Equality compares <see cref="SignatureOrder"/> by reference: two
-/// instances are equal only when they share the array, as the catalogue's do.</remarks>
 public sealed record InputInfo
 {
-    internal InputInfo(InputKind kind, string paramName, PriceComponents components,
-                       ImmutableArray<PriceComponents> signatureOrder)
+    internal InputInfo(InputKind kind, string paramName, InputFlags flags)
     {
         Kind = kind;
         ParamName = paramName;
-        Components = components;
-        SignatureOrder = signatureOrder;
+        Flags = flags;
     }
 
     /// <summary>What the input carries.</summary>
@@ -1468,33 +1461,14 @@ public sealed record InputInfo
     /// <summary>The parameter's name, for example <c>inReal</c> or <c>inPriceHLC</c>.</summary>
     public string ParamName { get; }
 
-    /// <summary>For a <see cref="InputKind.Price"/> input, the components it
-    /// consumes; otherwise <see cref="PriceComponents.None"/>.</summary>
-    public PriceComponents Components { get; }
-
-    /// <summary>The components in the order the typed method takes them as
-    /// separate arrays. Empty for a non-price input.</summary>
-    public ImmutableArray<PriceComponents> SignatureOrder { get; }
+    /// <summary>C's whole flag word for the input: for a <see cref="InputKind.Price"/>
+    /// input the components it consumes, and for every input its signs.</summary>
+    public InputFlags Flags { get; }
 
     /// <summary>Whether this input requires a given price component.</summary>
     /// <param name="component">The component to test for.</param>
     /// <returns><see langword="true"/> when the function needs it.</returns>
-    public bool Requires(PriceComponents component) => (Components & component) == component;
-
-    /// <summary>Prints every member, with <see cref="SignatureOrder"/> expanded.</summary>
-    /// <param name="builder">The buffer the record printer is building.</param>
-    /// <returns>Always <see langword="true"/>: this record has members to print.</returns>
-    /// <remarks>This record has no base record, so declaring a printer replaces the
-    /// generated one outright rather than extending it, and every member is listed
-    /// here.</remarks>
-    private bool PrintMembers(StringBuilder builder)
-    {
-        builder.Append("Kind = ").Append(Kind)
-               .Append(", ParamName = ").Append(ParamName)
-               .Append(", Components = ").Append(Components)
-               .Append(", SignatureOrder = ").Append(MemberPrinter.List(SignatureOrder));
-        return true;
-    }
+    public bool Requires(PriceComponents component) => ((uint)Flags & (uint)component) == (uint)component;
 }
 
 /// <summary>One optional parameter of a function.</summary>
@@ -1597,7 +1571,7 @@ public sealed record FuncInfo
 
     /// <summary>The required inputs, in call order. Price components are folded
     /// into one bundle, so <c>ADX</c> has <b>one</b> input, not three — see
-    /// <see cref="InputInfo.SignatureOrder"/>.</summary>
+    /// <see cref="InputInfo.Requires"/>.</summary>
     public ImmutableArray<InputInfo> Inputs { get; }
 
     /// <summary>The optional parameters, in call order.</summary>

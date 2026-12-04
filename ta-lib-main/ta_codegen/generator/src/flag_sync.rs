@@ -6,8 +6,8 @@
 //!
 //! 1. `backends/ta_abstract_c.rs` — C constant names (`TA_FUNC_FLG_STREAM`)
 //! 2. `backends/abstract_rows.rs` — the numeric bits every registry-shaped
-//!    backend renders (Rust's `abstract_api`, the Java server table, the shipped
-//!    Java and C# registries all read them from there)
+//!    backend renders (Rust's `abstract_api` and the shipped Java, C#, TS and Go
+//!    registries all read them from there)
 //! 3. `backends/func_api_xml.rs` — XML display labels
 //! 4. `include/ta_abstract.h` — the C ABI's authoritative `#define`s
 //!
@@ -54,6 +54,24 @@ mod tests {
                 .unwrap_or_else(|| panic!("ta_abstract_c does not know output flag `{key}`"));
             assert!(out.contains_key(c), "stale output flag `{key}` -> `{c}` not in header");
             assert_ne!(crate::backends::abstract_rows::output_flag_bits(&one(key)), 0, "stale `{key}` in abstract_rows");
+        }
+    }
+
+    /// The input sign flags: every `TA_IN_*` define but the price components is one,
+    /// with the bit `ir::Signs` and the output flag of the same name carry.
+    #[test]
+    fn input_signs_match_the_header() {
+        let header = header_flags("TA_IN_");
+        let out = header_flags("TA_OUT_");
+        let signs: Vec<_> = header.iter().filter(|(k, _)| !k.starts_with("TA_IN_PRICE_")).collect();
+        assert_eq!(signs.len(), crate::ir::Signs::TOKENS.len(), "TA_IN_ sign defines: {signs:?}");
+        for token in crate::ir::Signs::TOKENS {
+            let c = crate::backends::ta_abstract_c::input_sign_to_c(token)
+                .unwrap_or_else(|| panic!("ta_abstract_c does not know input flag `{token}`"));
+            let only = crate::ir::Signs::from_tokens(&[token.to_string()]).unwrap();
+            assert_eq!(header.get(c), Some(&only.bits()), "`{c}` and ir::Signs disagree");
+            let twin = format!("TA_OUT_{}", token.to_uppercase());
+            assert_eq!(out.get(&twin), Some(&only.bits()), "`{c}` and `{twin}` disagree");
         }
     }
 
@@ -182,7 +200,7 @@ mod tests {
             assert_eq!(
                 crate::backends::abstract_rows::func_flag_bits(&one(key)),
                 bits,
-                "abstract_rows::func_flag_bits out of sync for `{key}` (also feeds java_abstract)"
+                "abstract_rows::func_flag_bits out of sync for `{key}`"
             );
             assert!(
                 crate::backends::func_api_xml::FUNC_FLAGS.iter().any(|(k, _)| *k == key),
@@ -211,7 +229,7 @@ mod tests {
             assert_eq!(
                 crate::backends::abstract_rows::opt_flag_bits(&one(key)),
                 bits,
-                "abstract_rows::opt_flag_bits out of sync for `{key}` (also feeds java_abstract)"
+                "abstract_rows::opt_flag_bits out of sync for `{key}`"
             );
             assert!(
                 crate::backends::func_api_xml::OPT_INPUT_FLAGS.iter().any(|(k, _)| *k == key),
@@ -254,7 +272,7 @@ mod tests {
             assert_eq!(
                 crate::backends::abstract_rows::output_flag_bits(&one(key)),
                 bits,
-                "abstract_rows::output_flag_bits out of sync for `{key}` (also feeds java_abstract)"
+                "abstract_rows::output_flag_bits out of sync for `{key}`"
             );
             assert!(
                 crate::backends::func_api_xml::OUTPUT_FLAGS.iter().any(|(k, _)| *k == key),

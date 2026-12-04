@@ -7923,6 +7923,45 @@ static const TA_VOptSpec TA_VOpt_PSO[] = {
    { "optInEMAPeriod", TA_VOPT_INT, 1.0, 100000.0, 5.0 },
 };
 
+static TA_RetCode TA_PSY_VFrameD( int startIdx, int endIdx,
+                  const double *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_PSY(
+               startIdx,
+               endIdx,
+               in[0] /* inReal */,
+               (int)optIn[0] /* optInTimePeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_PSY_VFrameS( int startIdx, int endIdx,
+                  const float *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_S_PSY(
+               startIdx,
+               endIdx,
+               in[0] /* inReal */,
+               (int)optIn[0] /* optInTimePeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+
+static const TA_VInputKind TA_VIn_PSY[] = { TA_VIN_REAL };
+static const int TA_VOutIsInt_PSY[] = { 0 };
+static const TA_VOptSpec TA_VOpt_PSY[] = {
+   { "optInTimePeriod", TA_VOPT_INT, 1.0, 100000.0, 12.0 },
+};
+
 static TA_RetCode TA_PVI_VFrameD( int startIdx, int endIdx,
                   const double *const in[], const double optIn[],
                   int *outBegIdx, int *outNBElement,
@@ -10028,6 +10067,45 @@ static TA_RetCode TA_TYPPRICE_VFrameS( int startIdx, int endIdx,
 static const TA_VInputKind TA_VIn_TYPPRICE[] = { TA_VIN_HIGH, TA_VIN_LOW, TA_VIN_CLOSE };
 static const int TA_VOutIsInt_TYPPRICE[] = { 0 };
 
+static TA_RetCode TA_ULCER_VFrameD( int startIdx, int endIdx,
+                  const double *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ULCER(
+               startIdx,
+               endIdx,
+               in[0] /* inReal */,
+               (int)optIn[0] /* optInTimePeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_ULCER_VFrameS( int startIdx, int endIdx,
+                  const float *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_S_ULCER(
+               startIdx,
+               endIdx,
+               in[0] /* inReal */,
+               (int)optIn[0] /* optInTimePeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+
+static const TA_VInputKind TA_VIn_ULCER[] = { TA_VIN_REAL };
+static const int TA_VOutIsInt_ULCER[] = { 0 };
+static const TA_VOptSpec TA_VOpt_ULCER[] = {
+   { "optInTimePeriod", TA_VOPT_INT, 2.0, 10000.0, 14.0 },
+};
+
 static TA_RetCode TA_ULCER_ROLL_VFrameD( int startIdx, int endIdx,
                   const double *const in[], const double optIn[],
                   int *outBegIdx, int *outNBElement,
@@ -11032,6 +11110,8 @@ static const TA_VariantEntry TA_VariantTable[] = {
      1, TA_VIn_PPO, 3, TA_VOpt_PPO, 1, TA_VOutIsInt_PPO, 0 },
    { "PSO", TA_PSO_VFrameD, TA_PSO_VFrameS,
      3, TA_VIn_PSO, 2, TA_VOpt_PSO, 1, TA_VOutIsInt_PSO, 0 },
+   { "PSY", TA_PSY_VFrameD, TA_PSY_VFrameS,
+     1, TA_VIn_PSY, 1, TA_VOpt_PSY, 1, TA_VOutIsInt_PSY, 0 },
    { "PVI", TA_PVI_VFrameD, TA_PVI_VFrameS,
      2, TA_VIn_PVI, 0, NULL, 1, TA_VOutIsInt_PVI, 0 },
    { "PVO", TA_PVO_VFrameD, TA_PVO_VFrameS,
@@ -11132,6 +11212,8 @@ static const TA_VariantEntry TA_VariantTable[] = {
      1, TA_VIn_TSI, 2, TA_VOpt_TSI, 1, TA_VOutIsInt_TSI, 0 },
    { "TYPPRICE", TA_TYPPRICE_VFrameD, TA_TYPPRICE_VFrameS,
      3, TA_VIn_TYPPRICE, 0, NULL, 1, TA_VOutIsInt_TYPPRICE, 0 },
+   { "ULCER", TA_ULCER_VFrameD, TA_ULCER_VFrameS,
+     1, TA_VIn_ULCER, 1, TA_VOpt_ULCER, 1, TA_VOutIsInt_ULCER, 0 },
    { "ULCER_ROLL", TA_ULCER_ROLL_VFrameD, TA_ULCER_ROLL_VFrameS,
      1, TA_VIn_ULCER_ROLL, 1, TA_VOpt_ULCER_ROLL, 1, TA_VOutIsInt_ULCER_ROLL, 0 },
    { "ULTOSC", TA_ULTOSC_VFrameD, TA_ULTOSC_VFrameS,
@@ -11164,6 +11246,6 @@ static const TA_VariantEntry TA_VariantTable[] = {
      1, TA_VIn_ZLEMA, 1, TA_VOpt_ZLEMA, 1, TA_VOutIsInt_ZLEMA, 0 },
 };
 
-#define TA_VARIANT_TABLE_SIZE 248
+#define TA_VARIANT_TABLE_SIZE 250
 
 #endif /* TA_VARIANT_FRAME_H */

@@ -241,6 +241,7 @@ typedef enum
   TA_ABS_TST_FAIL_FIRST_BAR                 = 635,
   TA_ABS_TST_FAIL_FIRST_BAR_VACUOUS         = 636,
   TA_ABS_TST_FAIL_POSITIVE_INPUT_VACUOUS    = 637,
+  TA_ABS_TST_FAIL_POSITIVE_INPUT_FLAG       = 638,
 
   /* Error code related to internal tests. */
   TA_INTERNAL_CIRC_BUFF_FAIL_0      = 700,
@@ -651,6 +652,10 @@ typedef enum
 
   /* The sign sweep failed. */
   TA_META_RIDE_SWEEP           = 1742,
+
+  /* The sign probes, test_abstract.c. */
+  TA_SIGN_PROBE                = 1743,
+  TA_SIGN_PROBE_VACUOUS        = 1744,
 
   /* Error code related to bug fix documentented on SourceForge. */
   TA_TEST_FAIL_BUG1359452_1  = 2000,

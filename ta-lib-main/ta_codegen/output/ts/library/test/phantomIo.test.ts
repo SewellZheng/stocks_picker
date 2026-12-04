@@ -223,6 +223,7 @@ import * as m_plusDi from '../src/func/plusDi.ts';
 import * as m_plusDm from '../src/func/plusDm.ts';
 import * as m_ppo from '../src/func/ppo.ts';
 import * as m_pso from '../src/func/pso.ts';
+import * as m_psy from '../src/func/psy.ts';
 import * as m_pvi from '../src/func/pvi.ts';
 import * as m_pvo from '../src/func/pvo.ts';
 import * as m_pvt from '../src/func/pvt.ts';
@@ -273,6 +274,7 @@ import * as m_trix from '../src/func/trix.ts';
 import * as m_tsf from '../src/func/tsf.ts';
 import * as m_tsi from '../src/func/tsi.ts';
 import * as m_typprice from '../src/func/typprice.ts';
+import * as m_ulcer from '../src/func/ulcer.ts';
 import * as m_ulcerRoll from '../src/func/ulcerRoll.ts';
 import * as m_ultosc from '../src/func/ultosc.ts';
 import * as m_var from '../src/func/var.ts';
@@ -3478,6 +3480,20 @@ const PROBES: Probe[] = [
     ],
   },
   {
+    name: 'PSY',
+    batch: m_psy.psyPositional,
+    body: m_psy.psyImpl,
+    lookback: m_psy.psyLookbackPositional,
+    open: m_psy.psyOpenPositional,
+    fill: m_psy.psyOpenAndFillPositional,
+    ins: ['real'],
+    outs: ['f'],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT],
+      ['minimums', 1],
+    ],
+  },
+  {
     name: 'PVI',
     batch: m_pvi.pviPositional,
     body: m_pvi.pviImpl,
@@ -4338,6 +4354,20 @@ const PROBES: Probe[] = [
     ],
   },
   {
+    name: 'ULCER',
+    batch: m_ulcer.ulcerPositional,
+    body: m_ulcer.ulcerImpl,
+    lookback: m_ulcer.ulcerLookbackPositional,
+    open: m_ulcer.ulcerOpenPositional,
+    fill: m_ulcer.ulcerOpenAndFillPositional,
+    ins: ['real'],
+    outs: ['f'],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT],
+      ['minimums', 2],
+    ],
+  },
+  {
     name: 'ULCER_ROLL',
     batch: m_ulcerRoll.ulcerRollPositional,
     body: m_ulcerRoll.ulcerRollImpl,
@@ -4546,7 +4576,7 @@ const PROBES: Probe[] = [
   },
 ];
 
-const CORPUS = 248;
+const CORPUS = 250;
 
 test('the sweep covers every function module', () => {
   const modules = readdirSync(new URL('../src/func/', import.meta.url)).filter((f) => f.endsWith('.ts')).length;

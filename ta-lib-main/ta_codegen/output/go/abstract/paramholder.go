@@ -132,7 +132,7 @@ func (h *ParamHolder) SetPriceInput(idx int, p PriceInput) error {
 	}
 	given := [6][]float64{p.Open, p.High, p.Low, p.Close, p.Volume, p.OpenInterest}
 	for k, s := range given {
-		if in.Components&(1<<k) != 0 && s == nil {
+		if in.Flags&(1<<k) != 0 && s == nil {
 			return talib.BadParam
 		}
 	}
@@ -213,26 +213,6 @@ func (h *ParamHolder) SetOptInputMAType(idx int, value talib.MAType) error {
 	return nil
 }
 
-// SetOptInputByName binds the optional parameter named name, such as
-// optInTimePeriod, converting value to its domain: an integer domain takes an
-// integral value within the int32 range, so [talib.IntegerDefault] selects the
-// default there. A name the function does not declare is [talib.BadParam].
-func (h *ParamHolder) SetOptInputByName(name string, value float64) error {
-	for idx, o := range h.info.optInputs {
-		if o.ParamName != name {
-			continue
-		}
-		if o.Kind == OptRealRange || o.Kind == OptRealList {
-			return h.SetOptInputReal(idx, value)
-		}
-		if value != math.Trunc(value) || value < math.MinInt32 || value > math.MaxInt32 {
-			return talib.BadParam
-		}
-		return h.SetOptInputInteger(idx, int(value))
-	}
-	return talib.BadParam
-}
-
 func (h *ParamHolder) output(idx int, want OutputKind) error {
 	if idx < 0 || idx >= len(h.info.outputs) {
 		return talib.BadParam
@@ -307,7 +287,7 @@ func (h *ParamHolder) Call(startIdx, endIdx int) (talib.OutRange, error) {
 			bound = h.ints[i] != nil
 		default:
 			for k := 0; k < 6; k++ {
-				if in.Components&(1<<k) != 0 && h.prices[i][k] == nil {
+				if in.Flags&(1<<k) != 0 && h.prices[i][k] == nil {
 					bound = false
 				}
 			}

@@ -2071,6 +2071,10 @@ public final class Core {
     * by an intraday-range factor.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/accbands">ta-lib.org/functions/accbands</a>.
+    * <p><b>Notes</b>
+    * <ul>
+    * <li><b>The input is assumed positive or zero.</b> A bar whose high and low cancel, with the low below zero and the high above, adds its raw high and low to the bands in place of the scaled terms, and one that nearly cancels sends the bands far out. No error is returned.</li>
+    * </ul>
     * <p>Values are written only where the indicator is defined. The returned
     * {@link OutRange} says where they start and how many there are, and the
     * library never pads with NaN. A valid range that ends before
@@ -2143,6 +2147,10 @@ public final class Core {
     * by an intraday-range factor.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/accbands">ta-lib.org/functions/accbands</a>.
+    * <p><b>Notes</b>
+    * <ul>
+    * <li><b>The input is assumed positive or zero.</b> A bar whose high and low cancel, with the low below zero and the high above, adds its raw high and low to the bands in place of the scaled terms, and one that nearly cancels sends the bands far out. No error is returned.</li>
+    * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
     * {@code double} before being written to the {@code double[]} output, so a
     * result beyond {@code float} range is still representable.
@@ -5846,6 +5854,8 @@ public final class Core {
  *               instrument quoted small enough to fall under it.
  *  091326 MF,CC #411 Wilder steps without a divide or a branch.
  *  120126 MF,CC Drop an outIdx store the next one overwrites unread.
+ *  120226 MF,CC Hold once the true-range sum decays below the smallest normal
+ *               double (#633).
  */
 
    /**
@@ -6155,16 +6165,14 @@ public final class Core {
          prevClose = inClose[today];
          /* Calculate the DX. The value is rounded (see Wilder book).
           *
-          * prevTR is a running sum of true ranges: non-negative by construction
-          * and built only by adding, so it carries no cancellation residue and
-          * reaches zero only for a window whose every range is exactly zero. Test
-          * it exactly. A true range carries the quote unit, so the fixed
-          * TA_IS_ZERO band it used to be compared against was a constant in some
-          * arbitrary unit, and zeroed the index for any instrument quoted below
-          * it (issue #253). The DI legs it feeds are ratios -- dimensionless --
+          * prevTR is tested against the smallest normal double, not a band: a
+          * true range carries the quote unit, so a fixed TA_IS_ZERO band zeroes
+          * the index for any instrument quoted below it (issue #253). Not against
+          * 0 either: in a flat run prevTR and the DM sums only decay, and on their
+          * subnormal floor the DI legs are rounding noise. The legs are ratios,
           * so the fixed band on THEIR sum is scale-invariant and stays.
           */
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
             /* This loop is just to accumulate the initial DX */
@@ -6212,7 +6220,7 @@ public final class Core {
          tempReal = _true_range_2;
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = inClose[today];
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             /* Calculate the DX. The value is rounded (see Wilder book). */
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
@@ -6262,7 +6270,7 @@ public final class Core {
          tempReal = _true_range_3;
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = inClose[today];
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             /* Calculate the DX. The value is rounded (see Wilder book). */
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
@@ -6403,7 +6411,7 @@ public final class Core {
          tempReal = _true_range_1;
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = (double)inClose[today];
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
             tempReal = minusDI + plusDI;
@@ -6444,7 +6452,7 @@ public final class Core {
          tempReal = _true_range_2;
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = (double)inClose[today];
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
             tempReal = minusDI + plusDI;
@@ -6486,7 +6494,7 @@ public final class Core {
          tempReal = _true_range_3;
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = (double)inClose[today];
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
             tempReal = minusDI + plusDI;
@@ -6822,7 +6830,7 @@ public final class Core {
          _true_range_0 = range_0;
          tempReal = _true_range_0;
          prevTR = prevTR - prevTR * sp.invPeriod + tempReal;
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             /* Calculate the DX. The value is rounded (see Wilder book). */
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
@@ -6907,7 +6915,7 @@ public final class Core {
       tempReal = _true_range_1;
       sp.prevTR = sp.prevTR - sp.prevTR * sp.invPeriod + tempReal;
       sp.prevClose = inClose;
-      if( sp.prevTR > 0.0 ) {
+      if( sp.prevTR >= 2.2250738585072014e-308 ) {
          /* Calculate the DX. The value is rounded (see Wilder book). */
          minusDI = (100.0 * (sp.prevMinusDM / sp.prevTR));
          plusDI = (100.0 * (sp.prevPlusDM / sp.prevTR));
@@ -7179,16 +7187,14 @@ public final class Core {
          prevClose = inClose[today];
          /* Calculate the DX. The value is rounded (see Wilder book).
           *
-          * prevTR is a running sum of true ranges: non-negative by construction
-          * and built only by adding, so it carries no cancellation residue and
-          * reaches zero only for a window whose every range is exactly zero. Test
-          * it exactly. A true range carries the quote unit, so the fixed
-          * TA_IS_ZERO band it used to be compared against was a constant in some
-          * arbitrary unit, and zeroed the index for any instrument quoted below
-          * it (issue #253). The DI legs it feeds are ratios -- dimensionless --
+          * prevTR is tested against the smallest normal double, not a band: a
+          * true range carries the quote unit, so a fixed TA_IS_ZERO band zeroes
+          * the index for any instrument quoted below it (issue #253). Not against
+          * 0 either: in a flat run prevTR and the DM sums only decay, and on their
+          * subnormal floor the DI legs are rounding noise. The legs are ratios,
           * so the fixed band on THEIR sum is scale-invariant and stays.
           */
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
             /* This loop is just to accumulate the initial DX */
@@ -7236,7 +7242,7 @@ public final class Core {
          tempReal = _true_range_4;
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = inClose[today];
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             /* Calculate the DX. The value is rounded (see Wilder book). */
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
@@ -7286,7 +7292,7 @@ public final class Core {
          tempReal = _true_range_5;
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = inClose[today];
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             /* Calculate the DX. The value is rounded (see Wilder book). */
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
@@ -94627,6 +94633,8 @@ public final class Core {
  *                 instrument quoted small enough to fall under it.
  *  091326 MF,CC   #411 Wilder step without a divide or a branch.
  *  092826 MF,CC   #466 Drop the period-1 copy-through; the range starts at 2.
+ *  120226 MF,CC   0 once the smoothed total decays below the smallest normal
+ *                 double (#633).
  */
 
    /**
@@ -94759,15 +94767,15 @@ public final class Core {
        *
        * The second equation is used here for speed optimization.
        *
-       * prevGain+prevLoss is a sum of non-negative magnitudes, so it is zero only
-       * when every change since the seed was exactly zero -- test it exactly, never
-       * against a fixed band. A gain carries the quote unit, so a constant put
-       * against it zeroes a healthy oscillator for an instrument quoted below it
-       * (issue #253).
+       * prevGain+prevLoss is tested against the smallest normal double, never a
+       * fixed band: a gain carries the quote unit, so a constant put against it
+       * zeroes a healthy oscillator for an instrument quoted below it (issue
+       * #253). Not against 0 either: in a flat run both only decay, and on their
+       * subnormal floor the quotient is rounding noise.
        */
       if( today > startIdx ) {
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx++] = 100.0 * ((prevGain - prevLoss) / tempValue1);
          } else {
             outReal[outIdx++] = 0.0;
@@ -94797,7 +94805,7 @@ public final class Core {
          prevGain += gainDelta * invPeriod - prevGain * invPeriod;
          prevLoss += (gainDelta - tempValue2) * invPeriod - prevLoss * invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx++] = 100.0 * ((prevGain - prevLoss) / tempValue1);
          } else {
             outReal[outIdx++] = 0.0;
@@ -94865,7 +94873,7 @@ public final class Core {
       prevGain /= optInTimePeriod;
       if( today > startIdx ) {
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx++] = 100.0 * ((prevGain - prevLoss) / tempValue1);
          } else {
             outReal[outIdx++] = 0.0;
@@ -94889,7 +94897,7 @@ public final class Core {
          prevGain += gainDelta * invPeriod - prevGain * invPeriod;
          prevLoss += (gainDelta - tempValue2) * invPeriod - prevLoss * invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx++] = 100.0 * ((prevGain - prevLoss) / tempValue1);
          } else {
             outReal[outIdx++] = 0.0;
@@ -95150,7 +95158,7 @@ public final class Core {
          prevGain += gainDelta * sp.invPeriod - prevGain * sp.invPeriod;
          prevLoss += (gainDelta - tempValue2) * sp.invPeriod - prevLoss * sp.invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             cur_outReal = 100.0 * ((prevGain - prevLoss) / tempValue1);
          } else {
             cur_outReal = 0.0;
@@ -95196,7 +95204,7 @@ public final class Core {
       sp.prevGain += gainDelta * sp.invPeriod - sp.prevGain * sp.invPeriod;
       sp.prevLoss += (gainDelta - tempValue2) * sp.invPeriod - sp.prevLoss * sp.invPeriod;
       tempValue1 = sp.prevGain + sp.prevLoss;
-      if( tempValue1 > 0.0 ) {
+      if( tempValue1 >= 2.2250738585072014e-308 ) {
          sp.cur_outReal = 100.0 * ((sp.prevGain - sp.prevLoss) / tempValue1);
       } else {
          sp.cur_outReal = 0.0;
@@ -95284,15 +95292,15 @@ public final class Core {
        *
        * The second equation is used here for speed optimization.
        *
-       * prevGain+prevLoss is a sum of non-negative magnitudes, so it is zero only
-       * when every change since the seed was exactly zero -- test it exactly, never
-       * against a fixed band. A gain carries the quote unit, so a constant put
-       * against it zeroes a healthy oscillator for an instrument quoted below it
-       * (issue #253).
+       * prevGain+prevLoss is tested against the smallest normal double, never a
+       * fixed band: a gain carries the quote unit, so a constant put against it
+       * zeroes a healthy oscillator for an instrument quoted below it (issue
+       * #253). Not against 0 either: in a flat run both only decay, and on their
+       * subnormal floor the quotient is rounding noise.
        */
       if( today > startIdx ) {
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx++ * outStride] = 100.0 * ((prevGain - prevLoss) / tempValue1);
          } else {
             outReal[outIdx++ * outStride] = 0.0;
@@ -95322,7 +95330,7 @@ public final class Core {
          prevGain += gainDelta * invPeriod - prevGain * invPeriod;
          prevLoss += (gainDelta - tempValue2) * invPeriod - prevLoss * invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx++ * outStride] = 100.0 * ((prevGain - prevLoss) / tempValue1);
          } else {
             outReal[outIdx++ * outStride] = 0.0;
@@ -101013,6 +101021,7 @@ public final class Core {
     * <p><b>Notes</b>
     * <ul>
     * <li>CRSI has no unstable period of its own: both RSI legs take {@code TA_FUNC_UNST_RSI}. They start warming up on the first bar the call reads (the streak's RSI one bar later, the streak being a change), so a leg that needs fewer bars than the lookback warms up over the spare ones.</li>
+    * <li><b>The input is assumed positive.</b> A close of 0 makes the next bar's one-bar return, which the percent-rank leg ranks, 0 in place of a division by zero, and a negative close reverses the sign of that return; no error is returned.</li>
     * <li>Finite input is a precondition. A NaN close does not propagate: the output stays finite and no error is reported, but the values that follow it are wrong.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
@@ -101089,6 +101098,7 @@ public final class Core {
     * <p><b>Notes</b>
     * <ul>
     * <li>CRSI has no unstable period of its own: both RSI legs take {@code TA_FUNC_UNST_RSI}. They start warming up on the first bar the call reads (the streak's RSI one bar later, the streak being a change), so a leg that needs fewer bars than the lookback warms up over the spare ones.</li>
+    * <li><b>The input is assumed positive.</b> A close of 0 makes the next bar's one-bar return, which the percent-rank leg ranks, 0 in place of a division by zero, and a negative close reverses the sign of that return; no error is returned.</li>
     * <li>Finite input is a precondition. A NaN close does not propagate: the output stays finite and no error is reported, but the values that follow it are wrong.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
@@ -103302,6 +103312,8 @@ public final class Core {
  *  -------------------------------------------------------------------
  *  090426 MF,CC  First version (issue #358).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120226 MF,CC  0 once the lagged EMA decays below the smallest normal double
+ *                (#633).
  */
 
    /**
@@ -103470,7 +103482,11 @@ public final class Core {
          emaRing[emaRing_Idx] = prevEMA;
          emaRing_Idx++;
          if( emaRing_Idx > maxIdx_emaRing ) { emaRing_Idx = 0; }
-         if( laggedEMA != 0.0 ) {
+         /* In a flat run the EMA decays to a subnormal floor, where the ROC is
+          * rounding noise: below the smallest normal double it answers 0. A NaN
+          * still reaches the divide.
+          */
+         if( !(Math.abs(laggedEMA) < 2.2250738585072014e-308) ) {
             outReal[outIdx++] = 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
          } else {
             outReal[outIdx++] = 0.0;
@@ -103569,7 +103585,7 @@ public final class Core {
          emaRing[emaRing_Idx] = prevEMA;
          emaRing_Idx++;
          if( emaRing_Idx > maxIdx_emaRing ) { emaRing_Idx = 0; }
-         if( laggedEMA != 0.0 ) {
+         if( !(Math.abs(laggedEMA) < 2.2250738585072014e-308) ) {
             outReal[outIdx++] = 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
          } else {
             outReal[outIdx++] = 0.0;
@@ -103875,7 +103891,11 @@ public final class Core {
          tempReal = inHigh - inLow;
          prevEMA = Math.fma(sp.emaBeta, prevEMA, sp.optInK_1 * tempReal);
          laggedEMA = sp.cb_emaRing[emaRing_Idx];
-         if( laggedEMA != 0.0 ) {
+         /* In a flat run the EMA decays to a subnormal floor, where the ROC is
+          * rounding noise: below the smallest normal double it answers 0. A NaN
+          * still reaches the divide.
+          */
+         if( !(Math.abs(laggedEMA) < 2.2250738585072014e-308) ) {
             cur_outReal = 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
          } else {
             cur_outReal = 0.0;
@@ -103921,7 +103941,11 @@ public final class Core {
       if( sp.emaRing_Idx > sp.maxIdx_emaRing ) {
          sp.emaRing_Idx = 0;
       }
-      if( laggedEMA != 0.0 ) {
+      /* In a flat run the EMA decays to a subnormal floor, where the ROC is
+       * rounding noise: below the smallest normal double it answers 0. A NaN
+       * still reaches the divide.
+       */
+      if( !(Math.abs(laggedEMA) < 2.2250738585072014e-308) ) {
          sp.cur_outReal = 100.0 * ((sp.prevEMA - laggedEMA) / laggedEMA);
       } else {
          sp.cur_outReal = 0.0;
@@ -104036,7 +104060,11 @@ public final class Core {
          emaRing[emaRing_Idx] = prevEMA;
          emaRing_Idx++;
          if( emaRing_Idx > maxIdx_emaRing ) { emaRing_Idx = 0; }
-         if( laggedEMA != 0.0 ) {
+         /* In a flat run the EMA decays to a subnormal floor, where the ROC is
+          * rounding noise: below the smallest normal double it answers 0. A NaN
+          * still reaches the divide.
+          */
+         if( !(Math.abs(laggedEMA) < 2.2250738585072014e-308) ) {
             outReal[outIdx++ * outStride] = 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
          } else {
             outReal[outIdx++ * outStride] = 0.0;
@@ -106445,6 +106473,8 @@ public final class Core {
  *  101026 MF,CC  The EMA betas stay as the divide wrote them above a
  *                period of 2.
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120226 MF,CC  RSI's 50 once its smoothed total decays below the smallest
+ *                normal double (#633).
  */
 
    /**
@@ -106681,7 +106711,7 @@ public final class Core {
       prevLoss *= invPeriod;
       prevGain *= invPeriod;
       tempValue1 = prevGain + prevLoss;
-      if( tempValue1 > 0.0 ) {
+      if( tempValue1 >= 2.2250738585072014e-308 ) {
          rsiValue = 100.0 * (prevGain / tempValue1);
       } else {
          rsiValue = 50.0;
@@ -106726,7 +106756,7 @@ public final class Core {
             prevLoss *= invPeriod;
             prevGain *= invPeriod;
             tempValue1 = prevGain + prevLoss;
-            if( tempValue1 > 0.0 ) {
+            if( tempValue1 >= 2.2250738585072014e-308 ) {
                rsiValue = 100.0 * (prevGain / tempValue1);
             } else {
                rsiValue = 50.0;
@@ -106781,7 +106811,7 @@ public final class Core {
             prevLoss *= invPeriod;
             prevGain *= invPeriod;
             tempValue1 = prevGain + prevLoss;
-            if( tempValue1 > 0.0 ) {
+            if( tempValue1 >= 2.2250738585072014e-308 ) {
                rsiValue = 100.0 * (prevGain / tempValue1);
             } else {
                rsiValue = 50.0;
@@ -106817,7 +106847,7 @@ public final class Core {
          prevLoss *= invPeriod;
          prevGain *= invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             rsiValue = 100.0 * (prevGain / tempValue1);
          } else {
             rsiValue = 50.0;
@@ -106957,7 +106987,7 @@ public final class Core {
       prevLoss *= invPeriod;
       prevGain *= invPeriod;
       tempValue1 = prevGain + prevLoss;
-      if( tempValue1 > 0.0 ) {
+      if( tempValue1 >= 2.2250738585072014e-308 ) {
          rsiValue = 100.0 * (prevGain / tempValue1);
       } else {
          rsiValue = 50.0;
@@ -106999,7 +107029,7 @@ public final class Core {
             prevLoss *= invPeriod;
             prevGain *= invPeriod;
             tempValue1 = prevGain + prevLoss;
-            if( tempValue1 > 0.0 ) {
+            if( tempValue1 >= 2.2250738585072014e-308 ) {
                rsiValue = 100.0 * (prevGain / tempValue1);
             } else {
                rsiValue = 50.0;
@@ -107049,7 +107079,7 @@ public final class Core {
             prevLoss *= invPeriod;
             prevGain *= invPeriod;
             tempValue1 = prevGain + prevLoss;
-            if( tempValue1 > 0.0 ) {
+            if( tempValue1 >= 2.2250738585072014e-308 ) {
                rsiValue = 100.0 * (prevGain / tempValue1);
             } else {
                rsiValue = 50.0;
@@ -107079,7 +107109,7 @@ public final class Core {
          prevLoss *= invPeriod;
          prevGain *= invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             rsiValue = 100.0 * (prevGain / tempValue1);
          } else {
             rsiValue = 50.0;
@@ -107427,7 +107457,7 @@ public final class Core {
          prevLoss *= sp.invPeriod;
          prevGain *= sp.invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             rsiValue = 100.0 * (prevGain / tempValue1);
          } else {
             rsiValue = 50.0;
@@ -107482,7 +107512,7 @@ public final class Core {
       sp.prevLoss *= sp.invPeriod;
       sp.prevGain *= sp.invPeriod;
       tempValue1 = sp.prevGain + sp.prevLoss;
-      if( tempValue1 > 0.0 ) {
+      if( tempValue1 >= 2.2250738585072014e-308 ) {
          rsiValue = 100.0 * (sp.prevGain / tempValue1);
       } else {
          rsiValue = 50.0;
@@ -107647,7 +107677,7 @@ public final class Core {
       prevLoss *= invPeriod;
       prevGain *= invPeriod;
       tempValue1 = prevGain + prevLoss;
-      if( tempValue1 > 0.0 ) {
+      if( tempValue1 >= 2.2250738585072014e-308 ) {
          rsiValue = 100.0 * (prevGain / tempValue1);
       } else {
          rsiValue = 50.0;
@@ -107692,7 +107722,7 @@ public final class Core {
             prevLoss *= invPeriod;
             prevGain *= invPeriod;
             tempValue1 = prevGain + prevLoss;
-            if( tempValue1 > 0.0 ) {
+            if( tempValue1 >= 2.2250738585072014e-308 ) {
                rsiValue = 100.0 * (prevGain / tempValue1);
             } else {
                rsiValue = 50.0;
@@ -107747,7 +107777,7 @@ public final class Core {
             prevLoss *= invPeriod;
             prevGain *= invPeriod;
             tempValue1 = prevGain + prevLoss;
-            if( tempValue1 > 0.0 ) {
+            if( tempValue1 >= 2.2250738585072014e-308 ) {
                rsiValue = 100.0 * (prevGain / tempValue1);
             } else {
                rsiValue = 50.0;
@@ -107783,7 +107813,7 @@ public final class Core {
          prevLoss *= invPeriod;
          prevGain *= invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             rsiValue = 100.0 * (prevGain / tempValue1);
          } else {
             rsiValue = 50.0;
@@ -108635,6 +108665,8 @@ public final class Core {
  *               instrument quoted small enough to fall under it.
  *  091326 MF,CC #411 Wilder steps without a divide or a branch.
  *  120126 MF,CC Drop an outIdx store the next one overwrites unread.
+ *  120226 MF,CC Hold once the true-range sum decays below the smallest normal
+ *               double (#633).
  */
 
    /**
@@ -108930,16 +108962,14 @@ public final class Core {
       }
       /* Write the first DX output.
        *
-       * prevTR is a running sum of true ranges: non-negative by construction and
-       * built only by adding, so it carries no cancellation residue and reaches
-       * zero only for a window whose every range is exactly zero. Test it exactly.
-       * A true range carries the quote unit, so the fixed TA_IS_ZERO band it used
-       * to be compared against was a constant in some arbitrary unit, and zeroed
-       * the index for any instrument quoted below it (issue #253). The DI legs it
-       * feeds are ratios -- dimensionless -- so the fixed band on THEIR sum is
-       * scale-invariant and stays.
+       * prevTR is tested against the smallest normal double, not a band: a true
+       * range carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index
+       * for any instrument quoted below it (issue #253). Not against 0 either: in
+       * a flat run prevTR and the DM sums only decay, and on their subnormal floor
+       * the DI legs are rounding noise. The legs are ratios, so the fixed band on
+       * THEIR sum is scale-invariant and stays.
        */
-      if( prevTR > 0.0 ) {
+      if( prevTR >= 2.2250738585072014e-308 ) {
          minusDI = (100.0 * (prevMinusDM / prevTR));
          plusDI = (100.0 * (prevPlusDM / prevTR));
          tempReal = minusDI + plusDI;
@@ -108987,7 +109017,7 @@ public final class Core {
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = inClose[today];
          /* Calculate the DX. The value is rounded (see Wilder book). */
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
             /* This loop is just to accumulate the initial DX */
@@ -109126,7 +109156,7 @@ public final class Core {
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = (double)inClose[today];
       }
-      if( prevTR > 0.0 ) {
+      if( prevTR >= 2.2250738585072014e-308 ) {
          minusDI = (100.0 * (prevMinusDM / prevTR));
          plusDI = (100.0 * (prevPlusDM / prevTR));
          tempReal = minusDI + plusDI;
@@ -109169,7 +109199,7 @@ public final class Core {
          tempReal = _true_range_2;
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = (double)inClose[today];
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
             tempReal = minusDI + plusDI;
@@ -109506,7 +109536,7 @@ public final class Core {
          tempReal = _true_range_0;
          prevTR = prevTR - prevTR * sp.invPeriod + tempReal;
          /* Calculate the DX. The value is rounded (see Wilder book). */
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
             /* This loop is just to accumulate the initial DX */
@@ -109592,7 +109622,7 @@ public final class Core {
       sp.prevTR = sp.prevTR - sp.prevTR * sp.invPeriod + tempReal;
       sp.prevClose = inClose;
       /* Calculate the DX. The value is rounded (see Wilder book). */
-      if( sp.prevTR > 0.0 ) {
+      if( sp.prevTR >= 2.2250738585072014e-308 ) {
          minusDI = (100.0 * (sp.prevMinusDM / sp.prevTR));
          plusDI = (100.0 * (sp.prevPlusDM / sp.prevTR));
          /* This loop is just to accumulate the initial DX */
@@ -109849,16 +109879,14 @@ public final class Core {
       }
       /* Write the first DX output.
        *
-       * prevTR is a running sum of true ranges: non-negative by construction and
-       * built only by adding, so it carries no cancellation residue and reaches
-       * zero only for a window whose every range is exactly zero. Test it exactly.
-       * A true range carries the quote unit, so the fixed TA_IS_ZERO band it used
-       * to be compared against was a constant in some arbitrary unit, and zeroed
-       * the index for any instrument quoted below it (issue #253). The DI legs it
-       * feeds are ratios -- dimensionless -- so the fixed band on THEIR sum is
-       * scale-invariant and stays.
+       * prevTR is tested against the smallest normal double, not a band: a true
+       * range carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index
+       * for any instrument quoted below it (issue #253). Not against 0 either: in
+       * a flat run prevTR and the DM sums only decay, and on their subnormal floor
+       * the DI legs are rounding noise. The legs are ratios, so the fixed band on
+       * THEIR sum is scale-invariant and stays.
        */
-      if( prevTR > 0.0 ) {
+      if( prevTR >= 2.2250738585072014e-308 ) {
          minusDI = (100.0 * (prevMinusDM / prevTR));
          plusDI = (100.0 * (prevPlusDM / prevTR));
          tempReal = minusDI + plusDI;
@@ -109906,7 +109934,7 @@ public final class Core {
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = inClose[today];
          /* Calculate the DX. The value is rounded (see Wilder book). */
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
             /* This loop is just to accumulate the initial DX */
@@ -160058,7 +160086,7 @@ public final class Core {
     * <ul>
     * <li>The percentages are in percent: 10, not 0.1, places a band 10% from the moving average.</li>
     * <li>Each band has its own percentage; the usual single-percentage envelope is the case where both are equal. A negative percentage puts its band on the other side of the average.</li>
-    * <li><b>The input is assumed positive.</b> Each band sits a percent of the moving average away from it. Where the average is 0 both bands equal it, and where it is negative the two bands trade places; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</li>
+    * <li>Each band sits a percent of the moving average's own value away from it: where the average is 0 both bands equal it, and where it is negative the two bands trade places.</li>
     * <li>A displaced envelope is a shift of the plot by a number of bars. The outputs are not displaced.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
@@ -160149,7 +160177,7 @@ public final class Core {
     * <ul>
     * <li>The percentages are in percent: 10, not 0.1, places a band 10% from the moving average.</li>
     * <li>Each band has its own percentage; the usual single-percentage envelope is the case where both are equal. A negative percentage puts its band on the other side of the average.</li>
-    * <li><b>The input is assumed positive.</b> Each band sits a percent of the moving average away from it. Where the average is 0 both bands equal it, and where it is negative the two bands trade places; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</li>
+    * <li>Each band sits a percent of the moving average's own value away from it: where the average is 0 both bands equal it, and where it is negative the two bands trade places.</li>
     * <li>A displaced envelope is a shift of the plot by a number of bars. The outputs are not displaced.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
@@ -163544,6 +163572,8 @@ public final class Core {
  *  -------------------------------------------------------------------
  *  090426 MF,CC  First version (issue #359).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120226 MF,CC  Ratio 1 once ema2 decays below the smallest normal double
+ *                (#633).
  */
 
    /**
@@ -163708,7 +163738,7 @@ public final class Core {
                }
             }
             if( today >= startIdx - lookbackTotal + lookbackEma2 ) {
-               if( ema2 == 0.0 ) {
+               if( Math.abs(ema2) < 2.2250738585072014e-308 ) {
                   ratio = 1.0;
                } else {
                   ratio = ema1 / ema2;
@@ -163759,12 +163789,14 @@ public final class Core {
             if( nBar >= lookbackEma2 ) {
                /* A flat market is the ratio's continuous limit, 1.0, not the zero
                 * that an oscillator centred on zero would report: MASSI's own
-                * neutral is optInSlowPeriod. Test ema2 exactly and never through an
-                * epsilon band -- a smoothed price range carries the quote unit, so a
-                * fixed band would pin the whole index at optInSlowPeriod for any
-                * instrument quoted under it (issue #253).
+                * neutral is optInSlowPeriod. ema2 is tested against the smallest
+                * normal double, never an epsilon band -- a smoothed price range
+                * carries the quote unit, so a fixed band would pin the whole index
+                * at optInSlowPeriod for any instrument quoted under it (issue
+                * #253) -- because in a flat run both EMAs decay to a subnormal
+                * floor where their quotient is noise.
                 */
-               if( ema2 == 0.0 ) {
+               if( Math.abs(ema2) < 2.2250738585072014e-308 ) {
                   ratio = 1.0;
                } else {
                   ratio = ema1 / ema2;
@@ -163795,7 +163827,7 @@ public final class Core {
          hl = inHigh[today] - inLow[today];
          ema1 = Math.fma(emaBeta, ema1, optInK_1 * hl);
          ema2 = Math.fma(emaBeta, ema2, optInK_1 * ema1);
-         if( ema2 == 0.0 ) {
+         if( Math.abs(ema2) < 2.2250738585072014e-308 ) {
             ratio = 1.0;
          } else {
             ratio = ema1 / ema2;
@@ -163903,7 +163935,7 @@ public final class Core {
                }
             }
             if( today >= startIdx - lookbackTotal + lookbackEma2 ) {
-               if( ema2 == 0.0 ) {
+               if( Math.abs(ema2) < 2.2250738585072014e-308 ) {
                   ratio = 1.0;
                } else {
                   ratio = ema1 / ema2;
@@ -163944,7 +163976,7 @@ public final class Core {
                }
             }
             if( nBar >= lookbackEma2 ) {
-               if( ema2 == 0.0 ) {
+               if( Math.abs(ema2) < 2.2250738585072014e-308 ) {
                   ratio = 1.0;
                } else {
                   ratio = ema1 / ema2;
@@ -163968,7 +164000,7 @@ public final class Core {
          hl = (double)inHigh[today] - (double)inLow[today];
          ema1 = Math.fma(emaBeta, ema1, optInK_1 * hl);
          ema2 = Math.fma(emaBeta, ema2, optInK_1 * ema1);
-         if( ema2 == 0.0 ) {
+         if( Math.abs(ema2) < 2.2250738585072014e-308 ) {
             ratio = 1.0;
          } else {
             ratio = ema1 / ema2;
@@ -164290,7 +164322,7 @@ public final class Core {
          hl = inHigh - inLow;
          ema1 = Math.fma(sp.emaBeta, ema1, sp.optInK_1 * hl);
          ema2 = Math.fma(sp.emaBeta, ema2, sp.optInK_1 * ema1);
-         if( ema2 == 0.0 ) {
+         if( Math.abs(ema2) < 2.2250738585072014e-308 ) {
             ratio = 1.0;
          } else {
             ratio = ema1 / ema2;
@@ -164335,7 +164367,7 @@ public final class Core {
       hl = inHigh - inLow;
       sp.ema1 = Math.fma(sp.emaBeta, sp.ema1, sp.optInK_1 * hl);
       sp.ema2 = Math.fma(sp.emaBeta, sp.ema2, sp.optInK_1 * sp.ema1);
-      if( sp.ema2 == 0.0 ) {
+      if( Math.abs(sp.ema2) < 2.2250738585072014e-308 ) {
          ratio = 1.0;
       } else {
          ratio = sp.ema1 / sp.ema2;
@@ -164453,7 +164485,7 @@ public final class Core {
                }
             }
             if( today >= startIdx - lookbackTotal + lookbackEma2 ) {
-               if( ema2 == 0.0 ) {
+               if( Math.abs(ema2) < 2.2250738585072014e-308 ) {
                   ratio = 1.0;
                } else {
                   ratio = ema1 / ema2;
@@ -164504,12 +164536,14 @@ public final class Core {
             if( nBar >= lookbackEma2 ) {
                /* A flat market is the ratio's continuous limit, 1.0, not the zero
                 * that an oscillator centred on zero would report: MASSI's own
-                * neutral is optInSlowPeriod. Test ema2 exactly and never through an
-                * epsilon band -- a smoothed price range carries the quote unit, so a
-                * fixed band would pin the whole index at optInSlowPeriod for any
-                * instrument quoted under it (issue #253).
+                * neutral is optInSlowPeriod. ema2 is tested against the smallest
+                * normal double, never an epsilon band -- a smoothed price range
+                * carries the quote unit, so a fixed band would pin the whole index
+                * at optInSlowPeriod for any instrument quoted under it (issue
+                * #253) -- because in a flat run both EMAs decay to a subnormal
+                * floor where their quotient is noise.
                 */
-               if( ema2 == 0.0 ) {
+               if( Math.abs(ema2) < 2.2250738585072014e-308 ) {
                   ratio = 1.0;
                } else {
                   ratio = ema1 / ema2;
@@ -164540,7 +164574,7 @@ public final class Core {
          hl = inHigh[today] - inLow[today];
          ema1 = Math.fma(emaBeta, ema1, optInK_1 * hl);
          ema2 = Math.fma(emaBeta, ema2, optInK_1 * ema1);
-         if( ema2 == 0.0 ) {
+         if( Math.abs(ema2) < 2.2250738585072014e-308 ) {
             ratio = 1.0;
          } else {
             ratio = ema1 / ema2;
@@ -170272,6 +170306,7 @@ public final class Core {
     * href="https://ta-lib.org/functions/mfi">ta-lib.org/functions/mfi</a>.
     * <p><b>Notes</b>
     * <ul>
+    * <li><b>The prices are assumed positive or zero.</b> A negative typical price makes its bar's money flow negative, which can drive the window's total money flow to zero or below; the index is then written as 0, and no error is returned.</li>
     * <li>When the typical price is unchanged from the prior bar, that bar's money flow is counted as neither positive nor negative.</li>
     * <li>A window in which no bar contributed any money flow — every typical price unchanged, or no volume traded — leaves the index undefined (0/0); 0 is returned. The result does not otherwise depend on the size of the money flow: scaling every volume, or quoting the instrument in a different unit, leaves the index unchanged.</li>
     * </ul>
@@ -170343,6 +170378,7 @@ public final class Core {
     * href="https://ta-lib.org/functions/mfi">ta-lib.org/functions/mfi</a>.
     * <p><b>Notes</b>
     * <ul>
+    * <li><b>The prices are assumed positive or zero.</b> A negative typical price makes its bar's money flow negative, which can drive the window's total money flow to zero or below; the index is then written as 0, and no error is returned.</li>
     * <li>When the typical price is unchanged from the prior bar, that bar's money flow is counted as neither positive nor negative.</li>
     * <li>A window in which no bar contributed any money flow — every typical price unchanged, or no volume traded — leaves the index undefined (0/0); 0 is returned. The result does not otherwise depend on the size of the money flow: scaling every volume, or quoting the instrument in a different unit, leaves the index unchanged.</li>
     * </ul>
@@ -177252,6 +177288,8 @@ public final class Core {
  *               fixed TA_IS_ZERO band, which zeroed the index for any
  *               instrument quoted small enough to fall under it.
  *  091326 MF,CC #411 Wilder steps without a divide or a branch.
+ *  120226 MF,CC 0 once the true-range sum decays below the smallest normal
+ *               double (#633).
  */
 
    /**
@@ -177585,14 +177623,13 @@ public final class Core {
       /* Now start to write the output in
        * the caller provided outReal.
        */
-      /* prevTR is a running sum of true ranges: non-negative by construction and
-       * built only by adding, so it carries no cancellation residue and reaches
-       * zero only for a window whose every range is exactly zero. Test it exactly.
-       * A true range carries the quote unit, so the fixed TA_IS_ZERO band it used
-       * to be compared against was a constant in some arbitrary unit, and zeroed
-       * the index for any instrument quoted below it (issue #253).
+      /* prevTR is tested against the smallest normal double, not a band: a true
+       * range carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index
+       * for any instrument quoted below it (issue #253). Not against 0 either: in
+       * a flat run prevTR and the DM sum only decay, and on their subnormal floor
+       * the quotient is rounding noise.
        */
-      if( prevTR > 0.0 ) {
+      if( prevTR >= 2.2250738585072014e-308 ) {
          outReal[0] = (100.0 * (prevMinusDM / prevTR));
       } else {
          outReal[0] = 0.0;
@@ -177630,7 +177667,7 @@ public final class Core {
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = inClose[today];
          /* Calculate the DI. The value is rounded (see Wilder book). */
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             outReal[outIdx++] = (100.0 * (prevMinusDM / prevTR));
          } else {
             outReal[outIdx++] = 0.0;
@@ -177790,7 +177827,7 @@ public final class Core {
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = (double)inClose[today];
       }
-      if( prevTR > 0.0 ) {
+      if( prevTR >= 2.2250738585072014e-308 ) {
          outReal[0] = (100.0 * (prevMinusDM / prevTR));
       } else {
          outReal[0] = 0.0;
@@ -177823,7 +177860,7 @@ public final class Core {
          tempReal = _true_range_3;
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = (double)inClose[today];
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             outReal[outIdx++] = (100.0 * (prevMinusDM / prevTR));
          } else {
             outReal[outIdx++] = 0.0;
@@ -178172,7 +178209,7 @@ public final class Core {
             tempReal = _true_range_1;
             prevTR = prevTR - prevTR * sp.invPeriod + tempReal;
             /* Calculate the DI. The value is rounded (see Wilder book). */
-            if( prevTR > 0.0 ) {
+            if( prevTR >= 2.2250738585072014e-308 ) {
                cur_outReal = (100.0 * (prevMinusDM / prevTR));
             } else {
                cur_outReal = 0.0;
@@ -178279,7 +178316,7 @@ public final class Core {
          sp.prevTR = sp.prevTR - sp.prevTR * sp.invPeriod + tempReal;
          sp.prevClose = inClose;
          /* Calculate the DI. The value is rounded (see Wilder book). */
-         if( sp.prevTR > 0.0 ) {
+         if( sp.prevTR >= 2.2250738585072014e-308 ) {
             sp.cur_outReal = (100.0 * (sp.prevMinusDM / sp.prevTR));
          } else {
             sp.cur_outReal = 0.0;
@@ -178692,14 +178729,13 @@ public final class Core {
          /* Now start to write the output in
           * the caller provided outReal.
           */
-         /* prevTR is a running sum of true ranges: non-negative by construction and
-          * built only by adding, so it carries no cancellation residue and reaches
-          * zero only for a window whose every range is exactly zero. Test it exactly.
-          * A true range carries the quote unit, so the fixed TA_IS_ZERO band it used
-          * to be compared against was a constant in some arbitrary unit, and zeroed
-          * the index for any instrument quoted below it (issue #253).
+         /* prevTR is tested against the smallest normal double, not a band: a true
+          * range carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index
+          * for any instrument quoted below it (issue #253). Not against 0 either: in
+          * a flat run prevTR and the DM sum only decay, and on their subnormal floor
+          * the quotient is rounding noise.
           */
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             outReal[0 * outStride] = (100.0 * (prevMinusDM / prevTR));
          } else {
             outReal[0 * outStride] = 0.0;
@@ -178737,7 +178773,7 @@ public final class Core {
             prevTR = prevTR - prevTR * invPeriod + tempReal;
             prevClose = inClose[today];
             /* Calculate the DI. The value is rounded (see Wilder book). */
-            if( prevTR > 0.0 ) {
+            if( prevTR >= 2.2250738585072014e-308 ) {
                outReal[outIdx++ * outStride] = (100.0 * (prevMinusDM / prevTR));
             } else {
                outReal[outIdx++ * outStride] = 0.0;
@@ -186238,6 +186274,8 @@ public final class Core {
  *               fixed TA_IS_ZERO band, which zeroed the index for any
  *               instrument quoted small enough to fall under it.
  *  091326 MF,CC #411 Wilder steps without a divide or a branch.
+ *  120226 MF,CC 0 once the true-range sum decays below the smallest normal
+ *               double (#633).
  */
 
    /**
@@ -186571,14 +186609,13 @@ public final class Core {
       /* Now start to write the output in
        * the caller provided outReal.
        */
-      /* prevTR is a running sum of true ranges: non-negative by construction and
-       * built only by adding, so it carries no cancellation residue and reaches
-       * zero only for a window whose every range is exactly zero. Test it exactly.
-       * A true range carries the quote unit, so the fixed TA_IS_ZERO band it used
-       * to be compared against was a constant in some arbitrary unit, and zeroed
-       * the index for any instrument quoted below it (issue #253).
+      /* prevTR is tested against the smallest normal double, not a band: a true
+       * range carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index
+       * for any instrument quoted below it (issue #253). Not against 0 either: in
+       * a flat run prevTR and the DM sum only decay, and on their subnormal floor
+       * the quotient is rounding noise.
        */
-      if( prevTR > 0.0 ) {
+      if( prevTR >= 2.2250738585072014e-308 ) {
          outReal[0] = (100.0 * (prevPlusDM / prevTR));
       } else {
          outReal[0] = 0.0;
@@ -186616,7 +186653,7 @@ public final class Core {
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = inClose[today];
          /* Calculate the DI. The value is rounded (see Wilder book). */
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             outReal[outIdx++] = (100.0 * (prevPlusDM / prevTR));
          } else {
             outReal[outIdx++] = 0.0;
@@ -186776,7 +186813,7 @@ public final class Core {
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = (double)inClose[today];
       }
-      if( prevTR > 0.0 ) {
+      if( prevTR >= 2.2250738585072014e-308 ) {
          outReal[0] = (100.0 * (prevPlusDM / prevTR));
       } else {
          outReal[0] = 0.0;
@@ -186809,7 +186846,7 @@ public final class Core {
          tempReal = _true_range_3;
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = (double)inClose[today];
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             outReal[outIdx++] = (100.0 * (prevPlusDM / prevTR));
          } else {
             outReal[outIdx++] = 0.0;
@@ -187158,7 +187195,7 @@ public final class Core {
             tempReal = _true_range_1;
             prevTR = prevTR - prevTR * sp.invPeriod + tempReal;
             /* Calculate the DI. The value is rounded (see Wilder book). */
-            if( prevTR > 0.0 ) {
+            if( prevTR >= 2.2250738585072014e-308 ) {
                cur_outReal = (100.0 * (prevPlusDM / prevTR));
             } else {
                cur_outReal = 0.0;
@@ -187265,7 +187302,7 @@ public final class Core {
          sp.prevTR = sp.prevTR - sp.prevTR * sp.invPeriod + tempReal;
          sp.prevClose = inClose;
          /* Calculate the DI. The value is rounded (see Wilder book). */
-         if( sp.prevTR > 0.0 ) {
+         if( sp.prevTR >= 2.2250738585072014e-308 ) {
             sp.cur_outReal = (100.0 * (sp.prevPlusDM / sp.prevTR));
          } else {
             sp.cur_outReal = 0.0;
@@ -187678,14 +187715,13 @@ public final class Core {
          /* Now start to write the output in
           * the caller provided outReal.
           */
-         /* prevTR is a running sum of true ranges: non-negative by construction and
-          * built only by adding, so it carries no cancellation residue and reaches
-          * zero only for a window whose every range is exactly zero. Test it exactly.
-          * A true range carries the quote unit, so the fixed TA_IS_ZERO band it used
-          * to be compared against was a constant in some arbitrary unit, and zeroed
-          * the index for any instrument quoted below it (issue #253).
+         /* prevTR is tested against the smallest normal double, not a band: a true
+          * range carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index
+          * for any instrument quoted below it (issue #253). Not against 0 either: in
+          * a flat run prevTR and the DM sum only decay, and on their subnormal floor
+          * the quotient is rounding noise.
           */
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             outReal[0 * outStride] = (100.0 * (prevPlusDM / prevTR));
          } else {
             outReal[0 * outStride] = 0.0;
@@ -187723,7 +187759,7 @@ public final class Core {
             prevTR = prevTR - prevTR * invPeriod + tempReal;
             prevClose = inClose[today];
             /* Calculate the DI. The value is rounded (see Wilder book). */
-            if( prevTR > 0.0 ) {
+            if( prevTR >= 2.2250738585072014e-308 ) {
                outReal[outIdx++ * outStride] = (100.0 * (prevPlusDM / prevTR));
             } else {
                outReal[outIdx++ * outStride] = 0.0;
@@ -188982,6 +189018,8 @@ public final class Core {
  *                Bit-identical.
  *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120226 MF,CC  In place, the windowed MA types count zero bars before the
+ *                input is overwritten (#633).
  */
 
    /**
@@ -189327,15 +189365,57 @@ public final class Core {
          optInSlowPeriod = optInFastPeriod;
          optInFastPeriod = tempInteger;
       }
+      if( inReal == outReal ) {
+         /* In place, the slow MA in outReal would overwrite the bars the
+          * dead-window count reads. So the slow MA goes to tempBuffer and a dead
+          * bar's slow MA is zeroed there, which the combine answers with 0 as the
+          * count would, before the fast MA overwrites the input. Same bits as the
+          * path below.
+          */
+         OutRange _xr0 = ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, tempBuffer);
+         outBegIdx.value = _xr0.begIdx();
+         outNBElement.value = _xr0.count();
+         retCode = RetCode.SUCCESS;
+         slowLookback = maLookback(optInSlowPeriod, optInMAType);
+         windowed = (optInMAType == MAType.SMA || optInMAType == MAType.WMA || optInMAType == MAType.TRIMA || optInMAType == MAType.HMA) ? 1 : 0;
+         if( windowed != 0 ) {
+            zeroRun = 0;
+            for( i = outBegIdx.value - slowLookback; i < outBegIdx.value; i += 1 ) {
+               zeroRun = (Math.abs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
+            }
+            for( i = 0; i < outNBElement.value; i += 1 ) {
+               zeroRun = (Math.abs(inReal[outBegIdx.value + i]) <= 0.0) ? zeroRun + 1 : 0;
+               if( zeroRun > slowLookback ) {
+                  zeroRun = slowLookback;
+                  tempBuffer[i] = 0.0;
+               }
+            }
+         }
+         OutRange _xr1 = ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, outReal);
+         fastBeg.value = _xr1.begIdx();
+         fastNb.value = _xr1.count();
+         retCode = RetCode.SUCCESS;
+         /* outReal[i+offset] is read before any write reaches it: offset >= 0. */
+         offset = fastNb.value - outNBElement.value;
+         for( i = 0; i < outNBElement.value; i += 1 ) {
+            tempReal = tempBuffer[i];
+            if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
+               outReal[i] = (outReal[i + offset] - tempReal) / tempReal * 100.0;
+            } else {
+               outReal[i] = 0.0;
+            }
+         }
+         return RetCode.SUCCESS ;
+      }
       /* Calculate the fast MA into the tempBuffer. */
-      OutRange _xr0 = ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, tempBuffer);
-      fastBeg.value = _xr0.begIdx();
-      fastNb.value = _xr0.count();
+      OutRange _xr2 = ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, tempBuffer);
+      fastBeg.value = _xr2.begIdx();
+      fastNb.value = _xr2.count();
       retCode = RetCode.SUCCESS;
       /* Calculate the slow MA into the output. */
-      OutRange _xr1 = ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, outReal);
-      outBegIdx.value = _xr1.begIdx();
-      outNBElement.value = _xr1.count();
+      OutRange _xr3 = ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, outReal);
+      outBegIdx.value = _xr3.begIdx();
+      outNBElement.value = _xr3.count();
       retCode = RetCode.SUCCESS;
       /* fastNb - *outNBElement == slowBeg - fastBeg (the fast MA has at least as
        * many outputs), so tempBuffer[i+offset] is the fast MA at the same bar as
@@ -189593,13 +189673,48 @@ public final class Core {
          optInSlowPeriod = optInFastPeriod;
          optInFastPeriod = tempInteger;
       }
-      OutRange _xr0 = ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, tempBuffer);
-      fastBeg.value = _xr0.begIdx();
-      fastNb.value = _xr0.count();
+      if( false ) {
+         OutRange _xr0 = ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, tempBuffer);
+         outBegIdx.value = _xr0.begIdx();
+         outNBElement.value = _xr0.count();
+         retCode = RetCode.SUCCESS;
+         slowLookback = maLookback(optInSlowPeriod, optInMAType);
+         windowed = (optInMAType == MAType.SMA || optInMAType == MAType.WMA || optInMAType == MAType.TRIMA || optInMAType == MAType.HMA) ? 1 : 0;
+         if( windowed != 0 ) {
+            zeroRun = 0;
+            for( i = outBegIdx.value - slowLookback; i < outBegIdx.value; i += 1 ) {
+               zeroRun = (Math.abs((double)inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
+            }
+            for( i = 0; i < outNBElement.value; i += 1 ) {
+               zeroRun = (Math.abs((double)inReal[outBegIdx.value + i]) <= 0.0) ? zeroRun + 1 : 0;
+               if( zeroRun > slowLookback ) {
+                  zeroRun = slowLookback;
+                  tempBuffer[i] = 0.0;
+               }
+            }
+         }
+         OutRange _xr1 = ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, outReal);
+         fastBeg.value = _xr1.begIdx();
+         fastNb.value = _xr1.count();
+         retCode = RetCode.SUCCESS;
+         offset = fastNb.value - outNBElement.value;
+         for( i = 0; i < outNBElement.value; i += 1 ) {
+            tempReal = tempBuffer[i];
+            if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
+               outReal[i] = (outReal[i + offset] - tempReal) / tempReal * 100.0;
+            } else {
+               outReal[i] = 0.0;
+            }
+         }
+         return RetCode.SUCCESS ;
+      }
+      OutRange _xr2 = ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, tempBuffer);
+      fastBeg.value = _xr2.begIdx();
+      fastNb.value = _xr2.count();
       retCode = RetCode.SUCCESS;
-      OutRange _xr1 = ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, outReal);
-      outBegIdx.value = _xr1.begIdx();
-      outNBElement.value = _xr1.count();
+      OutRange _xr3 = ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, outReal);
+      outBegIdx.value = _xr3.begIdx();
+      outNBElement.value = _xr3.count();
       retCode = RetCode.SUCCESS;
       offset = fastNb.value - outNBElement.value;
       slowLookback = maLookback(optInSlowPeriod, optInMAType);
@@ -192149,6 +192264,684 @@ public final class Core {
  *
  *  Initial  Name/description
  *  -------------------------------------------------------------------
+ *  NL       Nimesh Lokhande
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  112926 NL     Initial version (#625).
+ *  120226 NL     Branch-free integer count and hoisted period cast (#625).
+ */
+
+   /**
+    * Number of leading input bars {@link Core#psy} consumes before it can
+    * produce its first value.
+    * <p>Equivalently, the index of the first bar with a value when the whole
+    * series is requested. Feed at least {@code lookback + 1} bars to get any
+    * output.
+    *
+    * @param optInTimePeriod Number of trailing bar-to-bar changes counted
+    *        (default 12; range 1..100000; {@code Integer.MIN_VALUE} selects the
+    *        default).
+    * @return The lookback, or {@code -1} if a parameter is out of range.
+    */
+   public int psyLookback( int optInTimePeriod )
+   {
+      if( optInTimePeriod == Integer.MIN_VALUE ) {
+         optInTimePeriod = 12;
+      } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+         return -1;
+      }
+      return optInTimePeriod ;
+
+   }
+   /**
+    * How many bars ahead (positive) or behind (negative) of the bar that
+    * computed it a chart draws one output of {@link Core#psy}.
+    * <p>Every output of this function is drawn at its own bar, so the answer is
+    * 0.
+    *
+    * @param optInTimePeriod Number of trailing bar-to-bar changes counted
+    *        (default 12; range 1..100000; {@code Integer.MIN_VALUE} selects the
+    *        default).
+    * @param outputIdx Position of the output in the batch signature, from 0.
+    * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
+    *        out of range or the index names no output.
+    */
+   public int psyDisplayShift( int optInTimePeriod, int outputIdx )
+   {
+      if( psyLookback( optInTimePeriod ) < 0 ) {
+         return Integer.MIN_VALUE;
+      }
+      if( outputIdx < 0 || outputIdx >= 1 ) {
+         return Integer.MIN_VALUE;
+      }
+      return 0;
+   }
+   RetCode psyImpl( int startIdx,
+                    int endIdx,
+                    double inReal[],
+                    int optInTimePeriod,
+                    MInteger outBegIdx,
+                    MInteger outNBElement,
+                    double outReal[] )
+   {
+      int outIdx;
+      int today;
+      int trailingIdx;
+      int lookbackTotal;
+      int i;
+      int count;
+      double period;
+      double tempReal;
+      double prevValue;
+      double trailingValue;
+      if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+         return RetCode.OUT_OF_RANGE_START_INDEX ;
+      }
+      if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+         return RetCode.OUT_OF_RANGE_END_INDEX ;
+      }
+      if( optInTimePeriod == Integer.MIN_VALUE ) {
+         optInTimePeriod = 12;
+      } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+         return RetCode.BAD_PARAM;
+      }
+      outBegIdx.value = 0;
+      outNBElement.value = 0;
+      lookbackTotal = psyLookback(optInTimePeriod);
+      if( startIdx < lookbackTotal ) {
+         startIdx = lookbackTotal;
+      }
+      if( startIdx > endIdx ) {
+         return RetCode.SUCCESS ;
+      }
+      /* `trailingValue` caches the oldest price so dropping the oldest change
+       * reads only inReal[trailingIdx] (a slot not yet written when outReal ==
+       * inReal). Comparisons use branch-free selects because bar-to-bar direction
+       * is ~50/50 unpredictable on price series.
+       */
+      period = (double)optInTimePeriod;
+      today = startIdx - lookbackTotal;
+      trailingIdx = today + 1;
+      prevValue = inReal[today];
+      trailingValue = prevValue;
+      count = 0;
+      for( i = 0; i < optInTimePeriod; i += 1 ) {
+         today += 1;
+         tempReal = inReal[today];
+         count += (tempReal > prevValue) ? 1 : 0;
+         prevValue = tempReal;
+      }
+      /* Scale before dividing: 100*count is exact over the full period range, so
+       * (100.0 * (double)count) / period is a single correctly-rounded division.
+       */
+      outIdx = 0;
+      outReal[outIdx++] = 100.0 * (double)count / period;
+      today += 1;
+      while( today <= endIdx ) {
+         tempReal = inReal[trailingIdx];
+         count -= (tempReal > trailingValue) ? 1 : 0;
+         trailingValue = tempReal;
+         trailingIdx += 1;
+         tempReal = inReal[today];
+         count += (tempReal > prevValue) ? 1 : 0;
+         prevValue = tempReal;
+         outReal[outIdx++] = 100.0 * (double)count / period;
+         today += 1;
+      }
+      outBegIdx.value = startIdx;
+      outNBElement.value = outIdx;
+      return RetCode.SUCCESS ;
+   }
+   RetCode psyImpl( int startIdx,
+                    int endIdx,
+                    float inReal[],
+                    int optInTimePeriod,
+                    MInteger outBegIdx,
+                    MInteger outNBElement,
+                    double outReal[] )
+   {
+      int outIdx;
+      int today;
+      int trailingIdx;
+      int lookbackTotal;
+      int i;
+      int count;
+      double period;
+      double tempReal;
+      double prevValue;
+      double trailingValue;
+      if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+         return RetCode.OUT_OF_RANGE_START_INDEX ;
+      }
+      if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+         return RetCode.OUT_OF_RANGE_END_INDEX ;
+      }
+      if( optInTimePeriod == Integer.MIN_VALUE ) {
+         optInTimePeriod = 12;
+      } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+         return RetCode.BAD_PARAM;
+      }
+      outBegIdx.value = 0;
+      outNBElement.value = 0;
+      lookbackTotal = psyLookback(optInTimePeriod);
+      if( startIdx < lookbackTotal ) {
+         startIdx = lookbackTotal;
+      }
+      if( startIdx > endIdx ) {
+         return RetCode.SUCCESS ;
+      }
+      period = (double)optInTimePeriod;
+      today = startIdx - lookbackTotal;
+      trailingIdx = today + 1;
+      prevValue = (double)inReal[today];
+      trailingValue = prevValue;
+      count = 0;
+      for( i = 0; i < optInTimePeriod; i += 1 ) {
+         today += 1;
+         tempReal = (double)inReal[today];
+         count += (tempReal > prevValue) ? 1 : 0;
+         prevValue = tempReal;
+      }
+      outIdx = 0;
+      outReal[outIdx++] = 100.0 * (double)count / period;
+      today += 1;
+      while( today <= endIdx ) {
+         tempReal = (double)inReal[trailingIdx];
+         count -= (tempReal > trailingValue) ? 1 : 0;
+         trailingValue = tempReal;
+         trailingIdx += 1;
+         tempReal = (double)inReal[today];
+         count += (tempReal > prevValue) ? 1 : 0;
+         prevValue = tempReal;
+         outReal[outIdx++] = 100.0 * (double)count / period;
+         today += 1;
+      }
+      outBegIdx.value = startIdx;
+      outNBElement.value = outIdx;
+      return RetCode.SUCCESS ;
+   }
+   /**
+    * Psychological Line (PSY) measures the percentage of bars in a trailing
+    * window that closed strictly higher than the previous bar. Bounded in [0,
+    * 100], it tracks short-term buying sentiment: readings above 75 are
+    * commonly treated as overbought and readings below 25 as oversold.
+    * <p>Formula and more info at <a
+    * href="https://ta-lib.org/functions/psy">ta-lib.org/functions/psy</a>.
+    * <p><b>Notes</b>
+    * <ul>
+    * <li>A flat bar ({@code x[i] == x[i-1]}) is not counted as an up bar.</li>
+    * <li>Because each comparison uses the previous bar, the first output requires {@code optInTimePeriod + 1} input values.</li>
+    * </ul>
+    * <p>Values are written only where the indicator is defined. The returned
+    * {@link OutRange} says where they start and how many there are, and the
+    * library never pads with NaN. A valid range that ends before
+    * {@link Core#psyLookback} is a <b>success with no values</b>
+    * ({@code count() == 0}), not an error.
+    *
+    * @param startIdx First bar of the requested range (inclusive).
+    * @param endIdx Last bar of the requested range (inclusive).
+    * @param inReal Source price series.
+    * @param optInTimePeriod Number of trailing bar-to-bar changes counted
+    *        (default 12; range 1..100000; {@code Integer.MIN_VALUE} selects the
+    *        default).
+    * @param outReal Psychological Line value in [0, 100]. Must hold at least
+    *        {@code endIdx - max(startIdx, psyLookback(...)) + 1} values, and never be
+    *        empty: an empty array is an absent output.
+    * @return The range written: {@code begIdx} is the first bar with a value,
+    *        {@code count} how many were written.
+    * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+    *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+    * @throws IllegalArgumentException if an optional parameter is outside its
+    *        documented range, two outputs share one array, or an array is absent or
+    *        too short for the range requested — any input this function
+    *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+    *        cannot hold the values produced. Declared, not read: a few candlestick
+    *        patterns take an OHLC series they never index, and it is required all the
+    *        same. Checked before anything is written, so a rejected call leaves every
+    *        buffer untouched.
+    *
+    * @see Core#cmou
+    * @see Core#rsi
+    * @see Core#mom
+    */
+   public OutRange psy( int startIdx,
+                        int endIdx,
+                        double inReal[],
+                        int optInTimePeriod,
+                        double outReal[] )
+   {
+      requireIndexRange("PSY", startIdx, endIdx);
+      int guardStart = clampedStart("PSY", startIdx, psyLookback(optInTimePeriod));
+      int guardInLen = endIdx + 1;
+      int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+      requireLength("PSY", "inReal", inReal, guardInLen);
+      requireLength("PSY", "outReal", outReal, guardOutLen);
+      MInteger outBegIdx = new MInteger();
+      MInteger outNBElement = new MInteger();
+      RetCode retCode = psyImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal);
+      if( retCode != RetCode.SUCCESS ) {
+         throw failure("PSY", retCode);
+      }
+      return new OutRange(outBegIdx.value, outNBElement.value);
+   }
+   /**
+    * Psychological Line (PSY) measures the percentage of bars in a trailing
+    * window that closed strictly higher than the previous bar. Bounded in [0,
+    * 100], it tracks short-term buying sentiment: readings above 75 are
+    * commonly treated as overbought and readings below 25 as oversold.
+    * <p>Formula and more info at <a
+    * href="https://ta-lib.org/functions/psy">ta-lib.org/functions/psy</a>.
+    * <p><b>Notes</b>
+    * <ul>
+    * <li>A flat bar ({@code x[i] == x[i-1]}) is not counted as an up bar.</li>
+    * <li>Because each comparison uses the previous bar, the first output requires {@code optInTimePeriod + 1} input values.</li>
+    * </ul>
+    * <p>This is the {@code float[]} overload. The arithmetic is performed in
+    * {@code double} before being written to the {@code double[]} output, so a
+    * result beyond {@code float} range is still representable.
+    * <p>Values are written only where the indicator is defined. The returned
+    * {@link OutRange} says where they start and how many there are, and the
+    * library never pads with NaN. A valid range that ends before
+    * {@link Core#psyLookback} is a <b>success with no values</b>
+    * ({@code count() == 0}), not an error.
+    *
+    * @param startIdx First bar of the requested range (inclusive).
+    * @param endIdx Last bar of the requested range (inclusive).
+    * @param inReal Source price series.
+    * @param optInTimePeriod Number of trailing bar-to-bar changes counted
+    *        (default 12; range 1..100000; {@code Integer.MIN_VALUE} selects the
+    *        default).
+    * @param outReal Psychological Line value in [0, 100]. Must hold at least
+    *        {@code endIdx - max(startIdx, psyLookback(...)) + 1} values, and never be
+    *        empty: an empty array is an absent output.
+    * @return The range written: {@code begIdx} is the first bar with a value,
+    *        {@code count} how many were written.
+    * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+    *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+    * @throws IllegalArgumentException if an optional parameter is outside its
+    *        documented range, two outputs share one array, or an array is absent or
+    *        too short for the range requested — any input this function
+    *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+    *        cannot hold the values produced. Declared, not read: a few candlestick
+    *        patterns take an OHLC series they never index, and it is required all the
+    *        same. Checked before anything is written, so a rejected call leaves every
+    *        buffer untouched.
+    *
+    * @see Core#cmou
+    * @see Core#rsi
+    * @see Core#mom
+    */
+   public OutRange psy( int startIdx,
+                        int endIdx,
+                        float inReal[],
+                        int optInTimePeriod,
+                        double outReal[] )
+   {
+      requireIndexRange("PSY", startIdx, endIdx);
+      int guardStart = clampedStart("PSY", startIdx, psyLookback(optInTimePeriod));
+      int guardInLen = endIdx + 1;
+      int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+      requireLength("PSY", "inReal", inReal, guardInLen);
+      requireLength("PSY", "outReal", outReal, guardOutLen);
+      MInteger outBegIdx = new MInteger();
+      MInteger outNBElement = new MInteger();
+      RetCode retCode = psyImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal);
+      if( retCode != RetCode.SUCCESS ) {
+         throw failure("PSY", retCode);
+      }
+      return new OutRange(outBegIdx.value, outNBElement.value);
+   }
+/**** Streaming API *****/
+
+   /**
+    * A live PSY stream (unrelated to {@code java.util.stream}): one value per
+    * closed bar, bit-identical to {@link Core#psy} over the same series.
+    * Open with {@link Core#psyOpen}; there is no close — the handle is
+    * ordinary heap state, unreferenced handles are simply garbage-collected.
+    * <p>Concurrency: a handle is single-writer — {@code update}, {@code peek},
+    * {@code value} and {@code clone} must not race with an {@code update} on
+    * the same handle. With no concurrent {@code update}, {@code peek}/
+    * {@code value}/{@code clone} never write the stream and may be called
+    * concurrently after safe publication. Independent streams (a
+    * {@code clone()} result included) are fully independent.
+    * <p>Not serializable by design: to checkpoint, retain the history and
+    * re-open — the result is bit-identical by contract.
+    */
+   public static final class PsyStream {
+      private Core core;
+      private int optInTimePeriod;
+      private int count;
+      private double period;
+      private double prevValue;
+      private double trailingValue;
+      private int ringPos_trailingIdx;
+      private int ringCap_trailingIdx;
+      private double[] ring_trailingIdx_inReal;
+      private double cur_outReal;
+      private int outRangeBegIdx;
+      private int outRangeCount;
+
+      private PsyStream( Core core ) { this.core = core; }
+
+      /**
+       * The bars this stream has an output for, in the input series'
+       * coordinates: {@code [begIdx, begIdx + count)}.
+       * <p>It is what {@link Core#psy} reports over the same bars: the
+       * opener sets it to {@code (lookback, historyLen - lookback)}, every
+       * accepted {@code update} adds one to the count — a rejected one
+       * changes nothing, and neither does {@code peek} — and
+       * {@code clone()} carries it verbatim. A plain
+       * {@code open} hands back only the last value, a subset of this range,
+       * because the caller chose not to take the fill.
+       * <p>The last bar it can reach is {@link Core#INDEX_MAX}; past that
+       * {@code update} and {@code advance} throw
+       * {@link IndexOutOfBoundsException}.
+       */
+      public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+
+      /**
+       * Count one bar this stream was not fed: {@link #outRange()} advances
+       * by one and nothing else moves — {@link #value()} keeps answering the previous
+       * output, which is this bar's output too.
+       * <p>For a bar the caller leaves out: one an {@code update} rejected
+       * and that will not be re-fed, or a session with no print. Without it
+       * two handles on one feed drift a bar apart when only one of them skips.
+       * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+       * has reached bar {@link Core#INDEX_MAX}, the last one the batch tier
+       * can address and the last this handle will count. {@code update}
+       * throws the same there.
+       */
+      public void advance() {
+         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+            throw failure("PSY advance", RetCode.OUT_OF_RANGE_END_INDEX);
+         this.outRangeCount++;
+      }
+
+      private PsyStream( PsyStream other ) {
+         this.core = other.core;
+         this.optInTimePeriod = other.optInTimePeriod;
+         this.count = other.count;
+         this.period = other.period;
+         this.prevValue = other.prevValue;
+         this.trailingValue = other.trailingValue;
+         this.ringPos_trailingIdx = other.ringPos_trailingIdx;
+         this.ringCap_trailingIdx = other.ringCap_trailingIdx;
+         this.ring_trailingIdx_inReal = other.ring_trailingIdx_inReal.clone();
+         this.cur_outReal = other.cur_outReal;
+         this.outRangeBegIdx = other.outRangeBegIdx;
+         this.outRangeCount = other.outRangeCount;
+      }
+
+      /**
+       * Commit one closed bar, returning the new current value.
+       * <p>Throws {@link IllegalArgumentException} if any bar value is not
+       * finite (NaN or an infinity). That check runs before anything is
+       * written, so nothing moves — {@link #outRange()} included — and
+       * {@link #value()} still answers the previous value. Re-feed the bar when a
+       * corrected value arrives, or call {@link #advance()} to count it and
+       * carry on; two handles on one feed drift a bar apart if neither
+       * happens.
+       * This is the one place the streaming tier is stricter than
+       * the batch API, which computes on whatever it is given: a handle
+       * retains its state, so a single non-finite bar would poison every
+       * later value it produces.
+       * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+       * has reached bar {@link Core#INDEX_MAX}, which no re-feed clears: the
+       * handle has run out of index domain and only a shorter history can
+       * start a new one.
+       */
+      public double update( double inReal ) {
+         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+            throw failure("PSY update", RetCode.OUT_OF_RANGE_END_INDEX);
+         if( !Double.isFinite(inReal) )
+            throw nonFiniteBar("PSY update", "inReal");
+         core.psyStepImpl(this, inReal);
+         this.outRangeCount++;
+         return this.cur_outReal;
+      }
+
+      /**
+       * Evaluate a forming bar without committing — bit-identical to what the
+       * next {@code update} with the same bar would return — the same
+       * transition, with every store it would make carried in a local instead.
+       * Never writes this handle, so peeks may run concurrently with each other.
+       * <p>It counts no bar, so it keeps answering past the
+       * {@link Core#INDEX_MAX} ceiling {@code update} stops at.
+       */
+      public double peek( double inReal ) {
+         if( !Double.isFinite(inReal) )
+            throw nonFiniteBar("PSY peek", "inReal");
+         PsyStream sp = this;
+         double tempReal;
+         int count = sp.count;
+         double cur_outReal;
+         double prevValue = sp.prevValue;
+         double trailingValue = sp.trailingValue;
+         tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+         count -= (tempReal > trailingValue) ? 1 : 0;
+         tempReal = inReal;
+         count += (tempReal > prevValue) ? 1 : 0;
+         cur_outReal = 100.0 * (double)count / sp.period;
+         return cur_outReal;
+      }
+
+      /**
+       * The value at the last bar this stream counted — the bar
+       * {@link #outRange()} ends on. The last history bar right after open,
+       * then whatever the latest accepted {@code update} returned.
+       * A pure field read; {@code peek} does not change it.
+       */
+      public double value() {
+         return this.cur_outReal;
+      }
+
+      /**
+       * An independent fork of this stream: both evolve separately from here
+       * on. Buffers are copied and sub-streams cloned recursively; the
+       * {@link Core} reference is shared, since a {@code Core} is immutable
+       * for a stream's lifetime.
+       *
+       * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
+       * never {@code super.clone()}, so it throws nothing.
+       *
+       * @return an independent stream at the same bar
+       */
+      @Override
+      public PsyStream clone() {
+         return new PsyStream(this);
+      }
+   }
+   private void psyStepImpl( PsyStream sp, double inReal )
+   {
+      double tempReal;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
+      tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+      sp.count -= (tempReal > sp.trailingValue) ? 1 : 0;
+      sp.trailingValue = tempReal;
+      tempReal = inReal;
+      sp.count += (tempReal > sp.prevValue) ? 1 : 0;
+      sp.prevValue = tempReal;
+      sp.cur_outReal = 100.0 * (double)sp.count / sp.period;
+      ringCapL_trailingIdx = sp.ringCap_trailingIdx;
+      ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+      sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
+      ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
+      ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
+      sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+   }
+   private RetCode psyOpenImpl( PsyStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
+   {
+      int outIdx;
+      int today;
+      int trailingIdx;
+      int lookbackTotal;
+      int i;
+      int count;
+      double period;
+      double tempReal = 0;
+      double prevValue;
+      double trailingValue;
+      int historyLen = inReal.length;
+      int endIdx = historyLen - 1;
+      if( historyLen > INDEX_MAX + 1 ) {
+         return RetCode.OUT_OF_RANGE_END_INDEX;
+      }
+      if( optInTimePeriod == Integer.MIN_VALUE ) {
+         optInTimePeriod = 12;
+      } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+         return RetCode.BAD_PARAM;
+      }
+      if( startIdx >= historyLen ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.INSUFFICIENT_HISTORY;
+      }
+      outBegIdx.value = 0;
+      outNBElement.value = 0;
+      lookbackTotal = psyLookback(optInTimePeriod);
+      if( startIdx < lookbackTotal ) {
+         startIdx = lookbackTotal;
+      }
+      if( startIdx > endIdx ) {
+         return RetCode.INSUFFICIENT_HISTORY ;
+      }
+      /* `trailingValue` caches the oldest price so dropping the oldest change
+       * reads only inReal[trailingIdx] (a slot not yet written when outReal ==
+       * inReal). Comparisons use branch-free selects because bar-to-bar direction
+       * is ~50/50 unpredictable on price series.
+       */
+      period = (double)optInTimePeriod;
+      today = startIdx - lookbackTotal;
+      trailingIdx = today + 1;
+      prevValue = inReal[today];
+      trailingValue = prevValue;
+      count = 0;
+      for( i = 0; i < optInTimePeriod; i += 1 ) {
+         today += 1;
+         tempReal = inReal[today];
+         count += (tempReal > prevValue) ? 1 : 0;
+         prevValue = tempReal;
+      }
+      /* Scale before dividing: 100*count is exact over the full period range, so
+       * (100.0 * (double)count) / period is a single correctly-rounded division.
+       */
+      outIdx = 0;
+      outReal[outIdx++ * outStride] = 100.0 * (double)count / period;
+      today += 1;
+      while( today <= endIdx ) {
+         tempReal = inReal[trailingIdx];
+         count -= (tempReal > trailingValue) ? 1 : 0;
+         trailingValue = tempReal;
+         trailingIdx += 1;
+         tempReal = inReal[today];
+         count += (tempReal > prevValue) ? 1 : 0;
+         prevValue = tempReal;
+         outReal[outIdx++ * outStride] = 100.0 * (double)count / period;
+         today += 1;
+      }
+      outBegIdx.value = startIdx;
+      outNBElement.value = outIdx;
+      /* Capture the live batch state into the handle. */
+      int cap_trailingIdx = today - trailingIdx;
+      if( cap_trailingIdx < 1 || cap_trailingIdx > historyLen ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
+      double[] capRing_trailingIdx_inReal = new double[allocN_trailingIdx];
+      System.arraycopy(inReal, historyLen - cap_trailingIdx, capRing_trailingIdx_inReal, 0, cap_trailingIdx);
+      sp.optInTimePeriod = optInTimePeriod;
+      sp.count = count;
+      sp.period = period;
+      sp.prevValue = prevValue;
+      sp.trailingValue = trailingValue;
+      sp.ringPos_trailingIdx = 0;
+      sp.ringCap_trailingIdx = cap_trailingIdx;
+      sp.ring_trailingIdx_inReal = capRing_trailingIdx_inReal;
+      sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
+      return RetCode.SUCCESS;
+   }
+   /* psyOpenAndFill anchored at startIdx — the composed-open fusion seam. */
+   PsyStream psyOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+   {
+      PsyStream sp = new PsyStream(this);
+      RetCode retCode = psyOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+      sp.outRangeBegIdx = outBegIdx.value;
+      sp.outRangeCount = outNBElement.value;
+      if( retCode == RetCode.SUCCESS ) {
+         return sp;
+      }
+      if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+         throw insufficientHistory("PSY openAndFill", inReal.length, startIdx, psyLookback(optInTimePeriod));
+      }
+      throw streamFailure("PSY openAndFill", retCode);
+   }
+   /* Internal startIdx-anchored open behind psyOpen (composition seam). */
+   PsyStream psyOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
+   {
+      PsyStream sp = new PsyStream(this);
+      MInteger outBegIdx = new MInteger();
+      MInteger outNBElement = new MInteger();
+      double[] sink_outReal = new double[1];
+      RetCode retCode = psyOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+      sp.outRangeBegIdx = outBegIdx.value;
+      sp.outRangeCount = outNBElement.value;
+      if( retCode == RetCode.SUCCESS ) {
+         return sp;
+      }
+      if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+         throw insufficientHistory("PSY open", inReal.length, startIdx, psyLookback(optInTimePeriod));
+      }
+      throw streamFailure("PSY open", retCode);
+   }
+   /**
+    * Open a live PSY stream over the warm-up history; the handle's
+    * {@code value()} starts at the last history bar's value — bit-identical
+    * to {@link Core#psy} at that bar.
+    * <p>The history must hold at least {@code psyLookback(...) + 1} bars
+    * (unstable-period aware), or {@link InsufficientHistoryException} is
+    * thrown, an empty history included. Out-of-range parameters throw {@link IllegalArgumentException}
+    * ({@link Integer#MIN_VALUE} selects a parameter's documented default,
+    * as in the batch API). A null argument throws
+    * {@link IllegalArgumentException}, ahead of everything above.
+    */
+   public PsyStream psyOpen( double inReal[], int optInTimePeriod )
+   {
+      requireArgument("PSY open", "inReal", inReal);
+      requireHistory("PSY open", inReal.length);
+      return psyOpenInternal(inReal, 0, optInTimePeriod);
+   }
+   /**
+    * {@link Core#psyOpen} that also fills the output array(s) bit-identically
+    * to {@link Core#psy} over the whole history in the same single pass
+    * (no separate batch call needed for the warm-up plot). Output arrays must
+    * not alias the inputs or each other, and must hold
+    * {@code historyLen - lookback} values — both checked before anything is
+    * written, so an undersized array is an {@link IllegalArgumentException}
+    * naming it rather than a fault from inside the fill.
+    * <p>The range written is on the returned handle:
+    * {@link PsyStream#outRange()}.
+    */
+   public PsyStream psyOpenAndFill( double inReal[], int optInTimePeriod, double outReal[] )
+   {
+      requireArgument("PSY openAndFill", "inReal", inReal);
+      requireHistory("PSY openAndFill", inReal.length);
+      int guardOutLen = openFillCount("PSY openAndFill", inReal.length, psyLookback(optInTimePeriod));
+      requireLength("PSY openAndFill", "outReal", outReal, guardOutLen);
+      if( outReal == inReal ) {
+         throw streamFailure("PSY openAndFill", RetCode.BAD_PARAM);
+      }
+      MInteger outBegIdx = new MInteger();
+      MInteger outNBElement = new MInteger();
+      return psyOpenAndFillInternal(inReal, 0, optInTimePeriod, outBegIdx, outNBElement, outReal);
+   }
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
  *  MF       Mario Fortier
  *  MF,CC    Mario Fortier, Claude Code
  *
@@ -192786,6 +193579,8 @@ public final class Core {
  *                Bit-identical.
  *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120226 MF,CC  In place, the windowed MA types count zero bars before the
+ *                input is overwritten (#633).
  */
 
    /**
@@ -193131,15 +193926,57 @@ public final class Core {
          optInSlowPeriod = optInFastPeriod;
          optInFastPeriod = tempInteger;
       }
+      if( inVolume == outReal ) {
+         /* In place, the slow MA in outReal would overwrite the bars the
+          * dead-window count reads. So the slow MA goes to tempBuffer and a dead
+          * bar's slow MA is zeroed there, which the combine answers with 0 as the
+          * count would, before the fast MA overwrites the input. Same bits as the
+          * path below.
+          */
+         OutRange _xr0 = ma(startIdx, endIdx, inVolume, optInSlowPeriod, optInMAType, tempBuffer);
+         outBegIdx.value = _xr0.begIdx();
+         outNBElement.value = _xr0.count();
+         retCode = RetCode.SUCCESS;
+         slowLookback = maLookback(optInSlowPeriod, optInMAType);
+         windowed = (optInMAType == MAType.SMA || optInMAType == MAType.WMA || optInMAType == MAType.TRIMA || optInMAType == MAType.HMA) ? 1 : 0;
+         if( windowed != 0 ) {
+            zeroRun = 0;
+            for( i = outBegIdx.value - slowLookback; i < outBegIdx.value; i += 1 ) {
+               zeroRun = (Math.abs(inVolume[i]) <= 0.0) ? zeroRun + 1 : 0;
+            }
+            for( i = 0; i < outNBElement.value; i += 1 ) {
+               zeroRun = (Math.abs(inVolume[outBegIdx.value + i]) <= 0.0) ? zeroRun + 1 : 0;
+               if( zeroRun > slowLookback ) {
+                  zeroRun = slowLookback;
+                  tempBuffer[i] = 0.0;
+               }
+            }
+         }
+         OutRange _xr1 = ma(startIdx, endIdx, inVolume, optInFastPeriod, optInMAType, outReal);
+         fastBeg.value = _xr1.begIdx();
+         fastNb.value = _xr1.count();
+         retCode = RetCode.SUCCESS;
+         /* outReal[i+offset] is read before any write reaches it: offset >= 0. */
+         offset = fastNb.value - outNBElement.value;
+         for( i = 0; i < outNBElement.value; i += 1 ) {
+            tempReal = tempBuffer[i];
+            if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
+               outReal[i] = (outReal[i + offset] - tempReal) / tempReal * 100.0;
+            } else {
+               outReal[i] = 0.0;
+            }
+         }
+         return RetCode.SUCCESS ;
+      }
       /* Calculate the fast MA into the tempBuffer. */
-      OutRange _xr0 = ma(startIdx, endIdx, inVolume, optInFastPeriod, optInMAType, tempBuffer);
-      fastBeg.value = _xr0.begIdx();
-      fastNb.value = _xr0.count();
+      OutRange _xr2 = ma(startIdx, endIdx, inVolume, optInFastPeriod, optInMAType, tempBuffer);
+      fastBeg.value = _xr2.begIdx();
+      fastNb.value = _xr2.count();
       retCode = RetCode.SUCCESS;
       /* Calculate the slow MA into the output. */
-      OutRange _xr1 = ma(startIdx, endIdx, inVolume, optInSlowPeriod, optInMAType, outReal);
-      outBegIdx.value = _xr1.begIdx();
-      outNBElement.value = _xr1.count();
+      OutRange _xr3 = ma(startIdx, endIdx, inVolume, optInSlowPeriod, optInMAType, outReal);
+      outBegIdx.value = _xr3.begIdx();
+      outNBElement.value = _xr3.count();
       retCode = RetCode.SUCCESS;
       /* fastNb - *outNBElement == slowBeg - fastBeg (the fast MA has at least as
        * many outputs), so tempBuffer[i+offset] is the fast MA at the same bar as
@@ -193397,13 +194234,48 @@ public final class Core {
          optInSlowPeriod = optInFastPeriod;
          optInFastPeriod = tempInteger;
       }
-      OutRange _xr0 = ma(startIdx, endIdx, inVolume, optInFastPeriod, optInMAType, tempBuffer);
-      fastBeg.value = _xr0.begIdx();
-      fastNb.value = _xr0.count();
+      if( false ) {
+         OutRange _xr0 = ma(startIdx, endIdx, inVolume, optInSlowPeriod, optInMAType, tempBuffer);
+         outBegIdx.value = _xr0.begIdx();
+         outNBElement.value = _xr0.count();
+         retCode = RetCode.SUCCESS;
+         slowLookback = maLookback(optInSlowPeriod, optInMAType);
+         windowed = (optInMAType == MAType.SMA || optInMAType == MAType.WMA || optInMAType == MAType.TRIMA || optInMAType == MAType.HMA) ? 1 : 0;
+         if( windowed != 0 ) {
+            zeroRun = 0;
+            for( i = outBegIdx.value - slowLookback; i < outBegIdx.value; i += 1 ) {
+               zeroRun = (Math.abs((double)inVolume[i]) <= 0.0) ? zeroRun + 1 : 0;
+            }
+            for( i = 0; i < outNBElement.value; i += 1 ) {
+               zeroRun = (Math.abs((double)inVolume[outBegIdx.value + i]) <= 0.0) ? zeroRun + 1 : 0;
+               if( zeroRun > slowLookback ) {
+                  zeroRun = slowLookback;
+                  tempBuffer[i] = 0.0;
+               }
+            }
+         }
+         OutRange _xr1 = ma(startIdx, endIdx, inVolume, optInFastPeriod, optInMAType, outReal);
+         fastBeg.value = _xr1.begIdx();
+         fastNb.value = _xr1.count();
+         retCode = RetCode.SUCCESS;
+         offset = fastNb.value - outNBElement.value;
+         for( i = 0; i < outNBElement.value; i += 1 ) {
+            tempReal = tempBuffer[i];
+            if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
+               outReal[i] = (outReal[i + offset] - tempReal) / tempReal * 100.0;
+            } else {
+               outReal[i] = 0.0;
+            }
+         }
+         return RetCode.SUCCESS ;
+      }
+      OutRange _xr2 = ma(startIdx, endIdx, inVolume, optInFastPeriod, optInMAType, tempBuffer);
+      fastBeg.value = _xr2.begIdx();
+      fastNb.value = _xr2.count();
       retCode = RetCode.SUCCESS;
-      OutRange _xr1 = ma(startIdx, endIdx, inVolume, optInSlowPeriod, optInMAType, outReal);
-      outBegIdx.value = _xr1.begIdx();
-      outNBElement.value = _xr1.count();
+      OutRange _xr3 = ma(startIdx, endIdx, inVolume, optInSlowPeriod, optInMAType, outReal);
+      outBegIdx.value = _xr3.begIdx();
+      outNBElement.value = _xr3.count();
       retCode = RetCode.SUCCESS;
       offset = fastNb.value - outNBElement.value;
       slowLookback = maLookback(optInSlowPeriod, optInMAType);
@@ -199757,6 +200629,8 @@ public final class Core {
  *               a loss has been seen; 0 read as extremely oversold.
  *  111726 MF,CC #573 Compute the gain select ahead of the stores to prevValue and
  *               the carried sums.
+ *  120226 MF,CC 50 once the smoothed total decays below the smallest normal
+ *               double (#633).
  */
 
    /**
@@ -199891,11 +200765,11 @@ public final class Core {
        *
        * The second equation is used here for speed optimization.
        *
-       * prevGain+prevLoss is a sum of non-negative magnitudes, so it is zero when
-       * every change since the seed was exactly zero, or once both have decayed to
-       * zero. Test it exactly, never against a fixed band: a gain carries the
-       * quote unit, so a constant put against it zeroes a healthy oscillator for
-       * an instrument quoted below it (issue #253).
+       * prevGain+prevLoss is tested against the smallest normal double, never a
+       * fixed band: a gain carries the quote unit, so a constant put against it
+       * zeroes a healthy oscillator for an instrument quoted below it (issue
+       * #253). Not against 0 either: in a flat run both only decay, and on their
+       * subnormal floor the quotient is rounding noise.
        *
        * A zero total is 0/0, no gain against no loss, so it answers the neutral
        * 50 (issue #480). Keep it apart from the one-sided cases, which are 0 and
@@ -199903,7 +200777,7 @@ public final class Core {
        */
       if( today > startIdx ) {
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx] = 100.0 * (prevGain / tempValue1);
             outIdx = outIdx + 1;
          } else {
@@ -199944,7 +200818,7 @@ public final class Core {
          prevLoss *= invPeriod;
          prevGain *= invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx] = 100.0 * (prevGain / tempValue1);
             outIdx = outIdx + 1;
          } else {
@@ -200015,7 +200889,7 @@ public final class Core {
       prevGain *= invPeriod;
       if( today > startIdx ) {
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx] = 100.0 * (prevGain / tempValue1);
             outIdx = outIdx + 1;
          } else {
@@ -200050,7 +200924,7 @@ public final class Core {
          prevLoss *= invPeriod;
          prevGain *= invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx] = 100.0 * (prevGain / tempValue1);
             outIdx = outIdx + 1;
          } else {
@@ -200319,7 +201193,7 @@ public final class Core {
          prevLoss *= sp.invPeriod;
          prevGain *= sp.invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             cur_outReal = 100.0 * (prevGain / tempValue1);
          } else {
             cur_outReal = 50.0;
@@ -200369,7 +201243,7 @@ public final class Core {
       sp.prevLoss *= sp.invPeriod;
       sp.prevGain *= sp.invPeriod;
       tempValue1 = sp.prevGain + sp.prevLoss;
-      if( tempValue1 > 0.0 ) {
+      if( tempValue1 >= 2.2250738585072014e-308 ) {
          sp.cur_outReal = 100.0 * (sp.prevGain / tempValue1);
       } else {
          sp.cur_outReal = 50.0;
@@ -200459,11 +201333,11 @@ public final class Core {
        *
        * The second equation is used here for speed optimization.
        *
-       * prevGain+prevLoss is a sum of non-negative magnitudes, so it is zero when
-       * every change since the seed was exactly zero, or once both have decayed to
-       * zero. Test it exactly, never against a fixed band: a gain carries the
-       * quote unit, so a constant put against it zeroes a healthy oscillator for
-       * an instrument quoted below it (issue #253).
+       * prevGain+prevLoss is tested against the smallest normal double, never a
+       * fixed band: a gain carries the quote unit, so a constant put against it
+       * zeroes a healthy oscillator for an instrument quoted below it (issue
+       * #253). Not against 0 either: in a flat run both only decay, and on their
+       * subnormal floor the quotient is rounding noise.
        *
        * A zero total is 0/0, no gain against no loss, so it answers the neutral
        * 50 (issue #480). Keep it apart from the one-sided cases, which are 0 and
@@ -200471,7 +201345,7 @@ public final class Core {
        */
       if( today > startIdx ) {
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx * outStride] = 100.0 * (prevGain / tempValue1);
             outIdx = outIdx + 1;
          } else {
@@ -200512,7 +201386,7 @@ public final class Core {
          prevLoss *= invPeriod;
          prevGain *= invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx * outStride] = 100.0 * (prevGain / tempValue1);
             outIdx = outIdx + 1;
          } else {
@@ -211575,6 +212449,8 @@ public final class Core {
  *                the fixed TA_IS_ZERO band, which zeroed the oscillator for
  *                any instrument quoted small enough to fall under it.
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120226 MF,CC  0 once the denominator decays below the smallest normal double
+ *                (#633).
  */
 
    /**
@@ -211858,7 +212734,7 @@ public final class Core {
             }
             if( nBar >= startIdx - lookbackTotal + lookbackSlow + lookbackFast ) {
                halfDen = 0.5 * emaFastDen;
-               if( halfDen > 0.0 ) {
+               if( halfDen >= 2.2250738585072014e-308 ) {
                   smiValue = 100.0 * emaFastNum / halfDen;
                } else {
                   smiValue = 0.0;
@@ -211960,7 +212836,7 @@ public final class Core {
             if( nBar >= lookbackSlow + lookbackFast ) {
                nSignal = nBar - lookbackSlow - lookbackFast;
                halfDen = 0.5 * emaFastDen;
-               if( halfDen > 0.0 ) {
+               if( halfDen >= 2.2250738585072014e-308 ) {
                   smiValue = 100.0 * emaFastNum / halfDen;
                } else {
                   smiValue = 0.0;
@@ -212024,19 +212900,16 @@ public final class Core {
          emaSlowDen = Math.fma(betaSlow, emaSlowDen, kSlow * den);
          emaFastNum = Math.fma(betaFast, emaFastNum, kFast * emaSlowNum);
          emaFastDen = Math.fma(betaFast, emaFastDen, kFast * emaSlowDen);
-         /* The denominator is an EMA of an EMA of the high-low range: every term
-          * is non-negative and every weight is positive, so it carries no
-          * cancellation residue and is zero only when every range that reached it
-          * was exactly zero -- 0/0, since a window of H == L bars makes num zero
-          * too, reported as the neutral 0.0 by the CCI (#7) and IMI (#112)
-          * convention. Test it exactly: the range carries the quote unit, so the
-          * fixed TA_IS_ZERO band this used to be zeroed the oscillator for any
-          * instrument quoted below it (issue #253). Issue #107's machine-flat
-          * window is caught by the exact test as well, since the residue an
-          * EMA leaves there is zero, not sub-epsilon.
+         /* A denominator of zero means every range that reached it was zero, and
+          * so is num: 0/0, reported as the neutral 0.0 by the CCI (#7) and IMI
+          * (#112) convention. The test is against the smallest normal double, not
+          * a band: the range carries the quote unit, and TA_IS_ZERO zeroes the
+          * oscillator for any instrument quoted below it (issue #253). Not
+          * against 0 either: in a flat run both EMAs only decay, and on their
+          * subnormal floor the quotient is rounding noise, up to +/-200.
           */
          halfDen = 0.5 * emaFastDen;
-         if( halfDen > 0.0 ) {
+         if( halfDen >= 2.2250738585072014e-308 ) {
             smiValue = 100.0 * emaFastNum / halfDen;
          } else {
             smiValue = 0.0;
@@ -212228,7 +213101,7 @@ public final class Core {
             }
             if( nBar >= startIdx - lookbackTotal + lookbackSlow + lookbackFast ) {
                halfDen = 0.5 * emaFastDen;
-               if( halfDen > 0.0 ) {
+               if( halfDen >= 2.2250738585072014e-308 ) {
                   smiValue = 100.0 * emaFastNum / halfDen;
                } else {
                   smiValue = 0.0;
@@ -212310,7 +213183,7 @@ public final class Core {
             if( nBar >= lookbackSlow + lookbackFast ) {
                nSignal = nBar - lookbackSlow - lookbackFast;
                halfDen = 0.5 * emaFastDen;
-               if( halfDen > 0.0 ) {
+               if( halfDen >= 2.2250738585072014e-308 ) {
                   smiValue = 100.0 * emaFastNum / halfDen;
                } else {
                   smiValue = 0.0;
@@ -212372,7 +213245,7 @@ public final class Core {
          emaFastNum = Math.fma(betaFast, emaFastNum, kFast * emaSlowNum);
          emaFastDen = Math.fma(betaFast, emaFastDen, kFast * emaSlowDen);
          halfDen = 0.5 * emaFastDen;
-         if( halfDen > 0.0 ) {
+         if( halfDen >= 2.2250738585072014e-308 ) {
             smiValue = 100.0 * emaFastNum / halfDen;
          } else {
             smiValue = 0.0;
@@ -212801,19 +213674,16 @@ public final class Core {
          emaSlowDen = Math.fma(sp.betaSlow, emaSlowDen, sp.kSlow * den);
          emaFastNum = Math.fma(sp.betaFast, emaFastNum, sp.kFast * emaSlowNum);
          emaFastDen = Math.fma(sp.betaFast, emaFastDen, sp.kFast * emaSlowDen);
-         /* The denominator is an EMA of an EMA of the high-low range: every term
-          * is non-negative and every weight is positive, so it carries no
-          * cancellation residue and is zero only when every range that reached it
-          * was exactly zero -- 0/0, since a window of H == L bars makes num zero
-          * too, reported as the neutral 0.0 by the CCI (#7) and IMI (#112)
-          * convention. Test it exactly: the range carries the quote unit, so the
-          * fixed TA_IS_ZERO band this used to be zeroed the oscillator for any
-          * instrument quoted below it (issue #253). Issue #107's machine-flat
-          * window is caught by the exact test as well, since the residue an
-          * EMA leaves there is zero, not sub-epsilon.
+         /* A denominator of zero means every range that reached it was zero, and
+          * so is num: 0/0, reported as the neutral 0.0 by the CCI (#7) and IMI
+          * (#112) convention. The test is against the smallest normal double, not
+          * a band: the range carries the quote unit, and TA_IS_ZERO zeroes the
+          * oscillator for any instrument quoted below it (issue #253). Not
+          * against 0 either: in a flat run both EMAs only decay, and on their
+          * subnormal floor the quotient is rounding noise, up to +/-200.
           */
          halfDen = 0.5 * emaFastDen;
-         if( halfDen > 0.0 ) {
+         if( halfDen >= 2.2250738585072014e-308 ) {
             smiValue = 100.0 * emaFastNum / halfDen;
          } else {
             smiValue = 0.0;
@@ -212925,19 +213795,16 @@ public final class Core {
       sp.emaSlowDen = Math.fma(sp.betaSlow, sp.emaSlowDen, sp.kSlow * den);
       sp.emaFastNum = Math.fma(sp.betaFast, sp.emaFastNum, sp.kFast * sp.emaSlowNum);
       sp.emaFastDen = Math.fma(sp.betaFast, sp.emaFastDen, sp.kFast * sp.emaSlowDen);
-      /* The denominator is an EMA of an EMA of the high-low range: every term
-       * is non-negative and every weight is positive, so it carries no
-       * cancellation residue and is zero only when every range that reached it
-       * was exactly zero -- 0/0, since a window of H == L bars makes num zero
-       * too, reported as the neutral 0.0 by the CCI (#7) and IMI (#112)
-       * convention. Test it exactly: the range carries the quote unit, so the
-       * fixed TA_IS_ZERO band this used to be zeroed the oscillator for any
-       * instrument quoted below it (issue #253). Issue #107's machine-flat
-       * window is caught by the exact test as well, since the residue an
-       * EMA leaves there is zero, not sub-epsilon.
+      /* A denominator of zero means every range that reached it was zero, and
+       * so is num: 0/0, reported as the neutral 0.0 by the CCI (#7) and IMI
+       * (#112) convention. The test is against the smallest normal double, not
+       * a band: the range carries the quote unit, and TA_IS_ZERO zeroes the
+       * oscillator for any instrument quoted below it (issue #253). Not
+       * against 0 either: in a flat run both EMAs only decay, and on their
+       * subnormal floor the quotient is rounding noise, up to +/-200.
        */
       halfDen = 0.5 * sp.emaFastDen;
-      if( halfDen > 0.0 ) {
+      if( halfDen >= 2.2250738585072014e-308 ) {
          smiValue = 100.0 * sp.emaFastNum / halfDen;
       } else {
          smiValue = 0.0;
@@ -213141,7 +214008,7 @@ public final class Core {
             }
             if( nBar >= startIdx - lookbackTotal + lookbackSlow + lookbackFast ) {
                halfDen = 0.5 * emaFastDen;
-               if( halfDen > 0.0 ) {
+               if( halfDen >= 2.2250738585072014e-308 ) {
                   smiValue = 100.0 * emaFastNum / halfDen;
                } else {
                   smiValue = 0.0;
@@ -213243,7 +214110,7 @@ public final class Core {
             if( nBar >= lookbackSlow + lookbackFast ) {
                nSignal = nBar - lookbackSlow - lookbackFast;
                halfDen = 0.5 * emaFastDen;
-               if( halfDen > 0.0 ) {
+               if( halfDen >= 2.2250738585072014e-308 ) {
                   smiValue = 100.0 * emaFastNum / halfDen;
                } else {
                   smiValue = 0.0;
@@ -213307,19 +214174,16 @@ public final class Core {
          emaSlowDen = Math.fma(betaSlow, emaSlowDen, kSlow * den);
          emaFastNum = Math.fma(betaFast, emaFastNum, kFast * emaSlowNum);
          emaFastDen = Math.fma(betaFast, emaFastDen, kFast * emaSlowDen);
-         /* The denominator is an EMA of an EMA of the high-low range: every term
-          * is non-negative and every weight is positive, so it carries no
-          * cancellation residue and is zero only when every range that reached it
-          * was exactly zero -- 0/0, since a window of H == L bars makes num zero
-          * too, reported as the neutral 0.0 by the CCI (#7) and IMI (#112)
-          * convention. Test it exactly: the range carries the quote unit, so the
-          * fixed TA_IS_ZERO band this used to be zeroed the oscillator for any
-          * instrument quoted below it (issue #253). Issue #107's machine-flat
-          * window is caught by the exact test as well, since the residue an
-          * EMA leaves there is zero, not sub-epsilon.
+         /* A denominator of zero means every range that reached it was zero, and
+          * so is num: 0/0, reported as the neutral 0.0 by the CCI (#7) and IMI
+          * (#112) convention. The test is against the smallest normal double, not
+          * a band: the range carries the quote unit, and TA_IS_ZERO zeroes the
+          * oscillator for any instrument quoted below it (issue #253). Not
+          * against 0 either: in a flat run both EMAs only decay, and on their
+          * subnormal floor the quotient is rounding noise, up to +/-200.
           */
          halfDen = 0.5 * emaFastDen;
-         if( halfDen > 0.0 ) {
+         if( halfDen >= 2.2250738585072014e-308 ) {
             smiValue = 100.0 * emaFastNum / halfDen;
          } else {
             smiValue = 0.0;
@@ -236857,6 +237721,8 @@ public final class Core {
  *  -------------------------------------------------------------------
  *  090426 MF,CC  First version (#360).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120226 MF,CC  0 once the denominator decays below the smallest normal double
+ *                (#633).
  */
 
    /**
@@ -237098,15 +237964,15 @@ public final class Core {
             today = today + 1;
          }
       }
-      /* The denominator is an EMA of an EMA of |momentum|: every term is
-       * non-negative and every weight positive, so it is zero only when every
-       * change that reached it was exactly zero -- 0/0, since the numerator is
-       * zero with it, reported as the neutral 0.0 by the CCI (#7) and IMI (#112)
-       * convention. Tested exactly rather than against a fixed band: a price
-       * change carries the quote unit, and TA_IS_ZERO zeroes the oscillator for
-       * any instrument quoted below it (issue #253).
+      /* A denominator of zero means every change that reached it was zero, and
+       * so is the numerator: 0/0, reported as the neutral 0.0 by the CCI (#7) and
+       * IMI (#112) convention. The test is against the smallest normal double,
+       * not a band: a price change carries the quote unit, and TA_IS_ZERO zeroes
+       * the oscillator for any instrument quoted below it (issue #253). Not
+       * against 0 either: in a flat run both EMAs only decay, and on their
+       * subnormal floor the quotient is rounding noise.
        */
-      if( emaSecondDen > 0.0 ) {
+      if( emaSecondDen >= 2.2250738585072014e-308 ) {
          tsiValue = 100.0 * emaSecondNum / emaSecondDen;
       } else {
          tsiValue = 0.0;
@@ -237122,7 +237988,7 @@ public final class Core {
          emaFirstDen = Math.fma(betaFirst, emaFirstDen, kFirst * absMom);
          emaSecondNum = Math.fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
          emaSecondDen = Math.fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
-         if( emaSecondDen > 0.0 ) {
+         if( emaSecondDen >= 2.2250738585072014e-308 ) {
             tsiValue = 100.0 * emaSecondNum / emaSecondDen;
          } else {
             tsiValue = 0.0;
@@ -237274,7 +238140,7 @@ public final class Core {
             today = today + 1;
          }
       }
-      if( emaSecondDen > 0.0 ) {
+      if( emaSecondDen >= 2.2250738585072014e-308 ) {
          tsiValue = 100.0 * emaSecondNum / emaSecondDen;
       } else {
          tsiValue = 0.0;
@@ -237289,7 +238155,7 @@ public final class Core {
          emaFirstDen = Math.fma(betaFirst, emaFirstDen, kFirst * absMom);
          emaSecondNum = Math.fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
          emaSecondDen = Math.fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
-         if( emaSecondDen > 0.0 ) {
+         if( emaSecondDen >= 2.2250738585072014e-308 ) {
             tsiValue = 100.0 * emaSecondNum / emaSecondDen;
          } else {
             tsiValue = 0.0;
@@ -237606,7 +238472,7 @@ public final class Core {
          emaFirstDen = Math.fma(sp.betaFirst, emaFirstDen, sp.kFirst * absMom);
          emaSecondNum = Math.fma(sp.betaSecond, emaSecondNum, sp.kSecond * emaFirstNum);
          emaSecondDen = Math.fma(sp.betaSecond, emaSecondDen, sp.kSecond * emaFirstDen);
-         if( emaSecondDen > 0.0 ) {
+         if( emaSecondDen >= 2.2250738585072014e-308 ) {
             tsiValue = 100.0 * emaSecondNum / emaSecondDen;
          } else {
             tsiValue = 0.0;
@@ -237653,7 +238519,7 @@ public final class Core {
       sp.emaFirstDen = Math.fma(sp.betaFirst, sp.emaFirstDen, sp.kFirst * absMom);
       sp.emaSecondNum = Math.fma(sp.betaSecond, sp.emaSecondNum, sp.kSecond * sp.emaFirstNum);
       sp.emaSecondDen = Math.fma(sp.betaSecond, sp.emaSecondDen, sp.kSecond * sp.emaFirstDen);
-      if( sp.emaSecondDen > 0.0 ) {
+      if( sp.emaSecondDen >= 2.2250738585072014e-308 ) {
          tsiValue = 100.0 * sp.emaSecondNum / sp.emaSecondDen;
       } else {
          tsiValue = 0.0;
@@ -237835,15 +238701,15 @@ public final class Core {
             today = today + 1;
          }
       }
-      /* The denominator is an EMA of an EMA of |momentum|: every term is
-       * non-negative and every weight positive, so it is zero only when every
-       * change that reached it was exactly zero -- 0/0, since the numerator is
-       * zero with it, reported as the neutral 0.0 by the CCI (#7) and IMI (#112)
-       * convention. Tested exactly rather than against a fixed band: a price
-       * change carries the quote unit, and TA_IS_ZERO zeroes the oscillator for
-       * any instrument quoted below it (issue #253).
+      /* A denominator of zero means every change that reached it was zero, and
+       * so is the numerator: 0/0, reported as the neutral 0.0 by the CCI (#7) and
+       * IMI (#112) convention. The test is against the smallest normal double,
+       * not a band: a price change carries the quote unit, and TA_IS_ZERO zeroes
+       * the oscillator for any instrument quoted below it (issue #253). Not
+       * against 0 either: in a flat run both EMAs only decay, and on their
+       * subnormal floor the quotient is rounding noise.
        */
-      if( emaSecondDen > 0.0 ) {
+      if( emaSecondDen >= 2.2250738585072014e-308 ) {
          tsiValue = 100.0 * emaSecondNum / emaSecondDen;
       } else {
          tsiValue = 0.0;
@@ -237859,7 +238725,7 @@ public final class Core {
          emaFirstDen = Math.fma(betaFirst, emaFirstDen, kFirst * absMom);
          emaSecondNum = Math.fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
          emaSecondDen = Math.fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
-         if( emaSecondDen > 0.0 ) {
+         if( emaSecondDen >= 2.2250738585072014e-308 ) {
             tsiValue = 100.0 * emaSecondNum / emaSecondDen;
          } else {
             tsiValue = 0.0;
@@ -238430,6 +239296,865 @@ public final class Core {
  *
  *  Initial  Name/description
  *  -------------------------------------------------------------------
+ *  KM       Kartik Maheshwari
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  120226 KM     Initial Version (#627).
+ *  120226 MF,CC  One division per new peak; 4 bars per batch pass (#627).
+ */
+
+/* Using ulcer_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
+
+   /**
+    * Number of leading input bars {@link Core#ulcer} consumes before it can
+    * produce its first value.
+    * <p>Equivalently, the index of the first bar with a value when the whole
+    * series is requested. Feed at least {@code lookback + 1} bars to get any
+    * output.
+    *
+    * @param optInTimePeriod Bars in each window (default 14; range 2..10000;
+    *        {@code Integer.MIN_VALUE} selects the default).
+    * @return The lookback, or {@code -1} if a parameter is out of range.
+    */
+   public int ulcerLookback( int optInTimePeriod )
+   {
+      if( optInTimePeriod == Integer.MIN_VALUE ) {
+         optInTimePeriod = 14;
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+         return -1;
+      }
+      return optInTimePeriod - 1 ;
+
+   }
+   /**
+    * How many bars ahead (positive) or behind (negative) of the bar that
+    * computed it a chart draws one output of {@link Core#ulcer}.
+    * <p>Every output of this function is drawn at its own bar, so the answer is
+    * 0.
+    *
+    * @param optInTimePeriod Bars in each window (default 14; range 2..10000;
+    *        {@code Integer.MIN_VALUE} selects the default).
+    * @param outputIdx Position of the output in the batch signature, from 0.
+    * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
+    *        out of range or the index names no output.
+    */
+   public int ulcerDisplayShift( int optInTimePeriod, int outputIdx )
+   {
+      if( ulcerLookback( optInTimePeriod ) < 0 ) {
+         return Integer.MIN_VALUE;
+      }
+      if( outputIdx < 0 || outputIdx >= 1 ) {
+         return Integer.MIN_VALUE;
+      }
+      return 0;
+   }
+   RetCode ulcerImpl( int startIdx,
+                      int endIdx,
+                      double inReal[],
+                      int optInTimePeriod,
+                      MInteger outBegIdx,
+                      MInteger outNBElement,
+                      double outReal[] )
+   {
+      double peak;
+      double scale;
+      double value;
+      double drawdown;
+      double sumSq;
+      double p0;
+      double p1;
+      double p2;
+      double p3;
+      double c0;
+      double c1;
+      double c2;
+      double c3;
+      double s0;
+      double s1;
+      double s2;
+      double s3;
+      int lookback;
+      int today;
+      int outIdx;
+      int i;
+      int j;
+      int b;
+      if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+         return RetCode.OUT_OF_RANGE_START_INDEX ;
+      }
+      if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+         return RetCode.OUT_OF_RANGE_END_INDEX ;
+      }
+      if( optInTimePeriod == Integer.MIN_VALUE ) {
+         optInTimePeriod = 14;
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+         return RetCode.BAD_PARAM;
+      }
+      lookback = optInTimePeriod - 1;
+      if( startIdx < lookback ) {
+         startIdx = lookback;
+      }
+      if( startIdx > endIdx ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.SUCCESS ;
+      }
+      outBegIdx.value = startIdx;
+      outIdx = 0;
+      today = startIdx;
+      /* 4 bars per pass, each lane with its own peak, scale and sum, scanned in
+       * the base's order: the same bits, with 4 independent chains in flight.
+       * Every window of a pass is read before any of its outputs is written, and
+       * the next pass reads past them, so outReal may alias inReal.
+       */
+      while( today + 3 <= endIdx ) {
+         b = today - lookback;
+         p0 = inReal[b];
+         p1 = inReal[b + 1];
+         p2 = inReal[b + 2];
+         p3 = inReal[b + 3];
+         c0 = 0.0;
+         if( p0 != 0.0 ) {
+            c0 = 100.0 / p0;
+         }
+         c1 = 0.0;
+         if( p1 != 0.0 ) {
+            c1 = 100.0 / p1;
+         }
+         c2 = 0.0;
+         if( p2 != 0.0 ) {
+            c2 = 100.0 / p2;
+         }
+         c3 = 0.0;
+         if( p3 != 0.0 ) {
+            c3 = 100.0 / p3;
+         }
+         s0 = 0.0;
+         s1 = 0.0;
+         s2 = 0.0;
+         s3 = 0.0;
+         for( j = 1; j < optInTimePeriod; j += 1 ) {
+            value = inReal[b + j];
+            if( value > p0 ) {
+               p0 = value;
+               c0 = 0.0;
+               if( p0 != 0.0 ) {
+                  c0 = 100.0 / p0;
+               }
+            }
+            drawdown = (value - p0) * c0;
+            s0 += drawdown * drawdown;
+            value = inReal[b + j + 1];
+            if( value > p1 ) {
+               p1 = value;
+               c1 = 0.0;
+               if( p1 != 0.0 ) {
+                  c1 = 100.0 / p1;
+               }
+            }
+            drawdown = (value - p1) * c1;
+            s1 += drawdown * drawdown;
+            value = inReal[b + j + 2];
+            if( value > p2 ) {
+               p2 = value;
+               c2 = 0.0;
+               if( p2 != 0.0 ) {
+                  c2 = 100.0 / p2;
+               }
+            }
+            drawdown = (value - p2) * c2;
+            s2 += drawdown * drawdown;
+            value = inReal[b + j + 3];
+            if( value > p3 ) {
+               p3 = value;
+               c3 = 0.0;
+               if( p3 != 0.0 ) {
+                  c3 = 100.0 / p3;
+               }
+            }
+            drawdown = (value - p3) * c3;
+            s3 += drawdown * drawdown;
+         }
+         outReal[outIdx] = Math.sqrt(s0 / optInTimePeriod);
+         outReal[outIdx + 1] = Math.sqrt(s1 / optInTimePeriod);
+         outReal[outIdx + 2] = Math.sqrt(s2 / optInTimePeriod);
+         outReal[outIdx + 3] = Math.sqrt(s3 / optInTimePeriod);
+         outIdx += 4;
+         today += 4;
+      }
+      while( today <= endIdx ) {
+         peak = 0.0;
+         scale = 0.0;
+         sumSq = 0.0;
+         for( i = optInTimePeriod; i-- != 0;  ) {
+            value = inReal[today - i];
+            if( i == optInTimePeriod - 1 || value > peak ) {
+               peak = value;
+               scale = 0.0;
+               if( peak != 0.0 ) {
+                  scale = 100.0 / peak;
+               }
+            }
+            drawdown = (value - peak) * scale;
+            sumSq += drawdown * drawdown;
+         }
+         outReal[outIdx++] = Math.sqrt(sumSq / optInTimePeriod);
+         today += 1;
+      }
+      outNBElement.value = outIdx;
+      return RetCode.SUCCESS ;
+   }
+   RetCode ulcerImpl( int startIdx,
+                      int endIdx,
+                      float inReal[],
+                      int optInTimePeriod,
+                      MInteger outBegIdx,
+                      MInteger outNBElement,
+                      double outReal[] )
+   {
+      double peak;
+      double scale;
+      double value;
+      double drawdown;
+      double sumSq;
+      double p0;
+      double p1;
+      double p2;
+      double p3;
+      double c0;
+      double c1;
+      double c2;
+      double c3;
+      double s0;
+      double s1;
+      double s2;
+      double s3;
+      int lookback;
+      int today;
+      int outIdx;
+      int i;
+      int j;
+      int b;
+      if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+         return RetCode.OUT_OF_RANGE_START_INDEX ;
+      }
+      if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+         return RetCode.OUT_OF_RANGE_END_INDEX ;
+      }
+      if( optInTimePeriod == Integer.MIN_VALUE ) {
+         optInTimePeriod = 14;
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+         return RetCode.BAD_PARAM;
+      }
+      lookback = optInTimePeriod - 1;
+      if( startIdx < lookback ) {
+         startIdx = lookback;
+      }
+      if( startIdx > endIdx ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.SUCCESS ;
+      }
+      outBegIdx.value = startIdx;
+      outIdx = 0;
+      today = startIdx;
+      while( today + 3 <= endIdx ) {
+         b = today - lookback;
+         p0 = (double)inReal[b];
+         p1 = (double)inReal[b + 1];
+         p2 = (double)inReal[b + 2];
+         p3 = (double)inReal[b + 3];
+         c0 = 0.0;
+         if( p0 != 0.0 ) {
+            c0 = 100.0 / p0;
+         }
+         c1 = 0.0;
+         if( p1 != 0.0 ) {
+            c1 = 100.0 / p1;
+         }
+         c2 = 0.0;
+         if( p2 != 0.0 ) {
+            c2 = 100.0 / p2;
+         }
+         c3 = 0.0;
+         if( p3 != 0.0 ) {
+            c3 = 100.0 / p3;
+         }
+         s0 = 0.0;
+         s1 = 0.0;
+         s2 = 0.0;
+         s3 = 0.0;
+         for( j = 1; j < optInTimePeriod; j += 1 ) {
+            value = (double)inReal[b + j];
+            if( value > p0 ) {
+               p0 = value;
+               c0 = 0.0;
+               if( p0 != 0.0 ) {
+                  c0 = 100.0 / p0;
+               }
+            }
+            drawdown = (value - p0) * c0;
+            s0 += drawdown * drawdown;
+            value = (double)inReal[b + j + 1];
+            if( value > p1 ) {
+               p1 = value;
+               c1 = 0.0;
+               if( p1 != 0.0 ) {
+                  c1 = 100.0 / p1;
+               }
+            }
+            drawdown = (value - p1) * c1;
+            s1 += drawdown * drawdown;
+            value = (double)inReal[b + j + 2];
+            if( value > p2 ) {
+               p2 = value;
+               c2 = 0.0;
+               if( p2 != 0.0 ) {
+                  c2 = 100.0 / p2;
+               }
+            }
+            drawdown = (value - p2) * c2;
+            s2 += drawdown * drawdown;
+            value = (double)inReal[b + j + 3];
+            if( value > p3 ) {
+               p3 = value;
+               c3 = 0.0;
+               if( p3 != 0.0 ) {
+                  c3 = 100.0 / p3;
+               }
+            }
+            drawdown = (value - p3) * c3;
+            s3 += drawdown * drawdown;
+         }
+         outReal[outIdx] = Math.sqrt(s0 / optInTimePeriod);
+         outReal[outIdx + 1] = Math.sqrt(s1 / optInTimePeriod);
+         outReal[outIdx + 2] = Math.sqrt(s2 / optInTimePeriod);
+         outReal[outIdx + 3] = Math.sqrt(s3 / optInTimePeriod);
+         outIdx += 4;
+         today += 4;
+      }
+      while( today <= endIdx ) {
+         peak = 0.0;
+         scale = 0.0;
+         sumSq = 0.0;
+         for( i = optInTimePeriod; i-- != 0;  ) {
+            value = (double)inReal[today - i];
+            if( i == optInTimePeriod - 1 || value > peak ) {
+               peak = value;
+               scale = 0.0;
+               if( peak != 0.0 ) {
+                  scale = 100.0 / peak;
+               }
+            }
+            drawdown = (value - peak) * scale;
+            sumSq += drawdown * drawdown;
+         }
+         outReal[outIdx++] = Math.sqrt(sumSq / optInTimePeriod);
+         today += 1;
+      }
+      outNBElement.value = outIdx;
+      return RetCode.SUCCESS ;
+   }
+   /**
+    * Peter Martin's Ulcer Index: the root mean square of the percent drawdowns
+    * from the highest earlier value in each N-bar window. It reads downside
+    * volatility only: 0 while the series keeps making new highs, rising with
+    * the depth and the duration of declines; upside swings do not count. The
+    * Ulcer Index is the denominator of the Martin ratio (Ulcer Performance
+    * Index).
+    * <p>Formula and more info at <a
+    * href="https://ta-lib.org/functions/ulcer">ta-lib.org/functions/ulcer</a>.
+    * <p><b>Notes</b>
+    * <ul>
+    * <li><b>The input is assumed positive.</b> The highest earlier value in the window is the divisor. Where it is exactly 0 the bar counts as no drawdown. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here: a peak near zero is a small divisor and the output can be very large; no error is returned.</li>
+    * <li>The peak starts over at the first bar of each window, as in Martin's own computation, so the first value needs N bars. ULCER_ROLL measures each bar from the high of the N bars ending at it instead, the form StockCharts and TradingView publish.</li>
+    * <li>Every bar of the window counts in the mean, new highs included.</li>
+    * <li>The result is in percent, between 0 and 100 on positive input: 5 is a root-mean-square drawdown of 5% of the peak.</li>
+    * </ul>
+    * <p>Values are written only where the indicator is defined. The returned
+    * {@link OutRange} says where they start and how many there are, and the
+    * library never pads with NaN. A valid range that ends before
+    * {@link Core#ulcerLookback} is a <b>success with no values</b>
+    * ({@code count() == 0}), not an error.
+    *
+    * @param startIdx First bar of the requested range (inclusive).
+    * @param endIdx Last bar of the requested range (inclusive).
+    * @param inReal Input price series.
+    * @param optInTimePeriod Bars in each window (default 14; range 2..10000;
+    *        {@code Integer.MIN_VALUE} selects the default).
+    * @param outReal Root mean square of the percent drawdowns from the window's
+    *        running peak. Must hold at least
+    *        {@code endIdx - max(startIdx, ulcerLookback(...)) + 1} values, and never
+    *        be empty: an empty array is an absent output.
+    * @return The range written: {@code begIdx} is the first bar with a value,
+    *        {@code count} how many were written.
+    * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+    *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+    * @throws IllegalArgumentException if an optional parameter is outside its
+    *        documented range, two outputs share one array, or an array is absent or
+    *        too short for the range requested — any input this function
+    *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+    *        cannot hold the values produced. Declared, not read: a few candlestick
+    *        patterns take an OHLC series they never index, and it is required all the
+    *        same. Checked before anything is written, so a rejected call leaves every
+    *        buffer untouched.
+    *
+    * @see Core#ulcerRoll
+    * @see Core#stddev
+    * @see Core#sortino
+    */
+   public OutRange ulcer( int startIdx,
+                          int endIdx,
+                          double inReal[],
+                          int optInTimePeriod,
+                          double outReal[] )
+   {
+      requireIndexRange("ULCER", startIdx, endIdx);
+      int guardStart = clampedStart("ULCER", startIdx, ulcerLookback(optInTimePeriod));
+      int guardInLen = endIdx + 1;
+      int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+      requireLength("ULCER", "inReal", inReal, guardInLen);
+      requireLength("ULCER", "outReal", outReal, guardOutLen);
+      MInteger outBegIdx = new MInteger();
+      MInteger outNBElement = new MInteger();
+      RetCode retCode = ulcerImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal);
+      if( retCode != RetCode.SUCCESS ) {
+         throw failure("ULCER", retCode);
+      }
+      return new OutRange(outBegIdx.value, outNBElement.value);
+   }
+   /**
+    * Peter Martin's Ulcer Index: the root mean square of the percent drawdowns
+    * from the highest earlier value in each N-bar window. It reads downside
+    * volatility only: 0 while the series keeps making new highs, rising with
+    * the depth and the duration of declines; upside swings do not count. The
+    * Ulcer Index is the denominator of the Martin ratio (Ulcer Performance
+    * Index).
+    * <p>Formula and more info at <a
+    * href="https://ta-lib.org/functions/ulcer">ta-lib.org/functions/ulcer</a>.
+    * <p><b>Notes</b>
+    * <ul>
+    * <li><b>The input is assumed positive.</b> The highest earlier value in the window is the divisor. Where it is exactly 0 the bar counts as no drawdown. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here: a peak near zero is a small divisor and the output can be very large; no error is returned.</li>
+    * <li>The peak starts over at the first bar of each window, as in Martin's own computation, so the first value needs N bars. ULCER_ROLL measures each bar from the high of the N bars ending at it instead, the form StockCharts and TradingView publish.</li>
+    * <li>Every bar of the window counts in the mean, new highs included.</li>
+    * <li>The result is in percent, between 0 and 100 on positive input: 5 is a root-mean-square drawdown of 5% of the peak.</li>
+    * </ul>
+    * <p>This is the {@code float[]} overload. The arithmetic is performed in
+    * {@code double} before being written to the {@code double[]} output, so a
+    * result beyond {@code float} range is still representable.
+    * <p>Values are written only where the indicator is defined. The returned
+    * {@link OutRange} says where they start and how many there are, and the
+    * library never pads with NaN. A valid range that ends before
+    * {@link Core#ulcerLookback} is a <b>success with no values</b>
+    * ({@code count() == 0}), not an error.
+    *
+    * @param startIdx First bar of the requested range (inclusive).
+    * @param endIdx Last bar of the requested range (inclusive).
+    * @param inReal Input price series.
+    * @param optInTimePeriod Bars in each window (default 14; range 2..10000;
+    *        {@code Integer.MIN_VALUE} selects the default).
+    * @param outReal Root mean square of the percent drawdowns from the window's
+    *        running peak. Must hold at least
+    *        {@code endIdx - max(startIdx, ulcerLookback(...)) + 1} values, and never
+    *        be empty: an empty array is an absent output.
+    * @return The range written: {@code begIdx} is the first bar with a value,
+    *        {@code count} how many were written.
+    * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+    *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+    * @throws IllegalArgumentException if an optional parameter is outside its
+    *        documented range, two outputs share one array, or an array is absent or
+    *        too short for the range requested — any input this function
+    *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+    *        cannot hold the values produced. Declared, not read: a few candlestick
+    *        patterns take an OHLC series they never index, and it is required all the
+    *        same. Checked before anything is written, so a rejected call leaves every
+    *        buffer untouched.
+    *
+    * @see Core#ulcerRoll
+    * @see Core#stddev
+    * @see Core#sortino
+    */
+   public OutRange ulcer( int startIdx,
+                          int endIdx,
+                          float inReal[],
+                          int optInTimePeriod,
+                          double outReal[] )
+   {
+      requireIndexRange("ULCER", startIdx, endIdx);
+      int guardStart = clampedStart("ULCER", startIdx, ulcerLookback(optInTimePeriod));
+      int guardInLen = endIdx + 1;
+      int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+      requireLength("ULCER", "inReal", inReal, guardInLen);
+      requireLength("ULCER", "outReal", outReal, guardOutLen);
+      MInteger outBegIdx = new MInteger();
+      MInteger outNBElement = new MInteger();
+      RetCode retCode = ulcerImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal);
+      if( retCode != RetCode.SUCCESS ) {
+         throw failure("ULCER", retCode);
+      }
+      return new OutRange(outBegIdx.value, outNBElement.value);
+   }
+/**** Streaming API *****/
+
+   /**
+    * A live ULCER stream (unrelated to {@code java.util.stream}): one value per
+    * closed bar, bit-identical to {@link Core#ulcer} over the same series.
+    * Open with {@link Core#ulcerOpen}; there is no close — the handle is
+    * ordinary heap state, unreferenced handles are simply garbage-collected.
+    * <p>Concurrency: a handle is single-writer — {@code update}, {@code peek},
+    * {@code value} and {@code clone} must not race with an {@code update} on
+    * the same handle. With no concurrent {@code update}, {@code peek}/
+    * {@code value}/{@code clone} never write the stream and may be called
+    * concurrently after safe publication. Independent streams (a
+    * {@code clone()} result included) are fully independent.
+    * <p>Not serializable by design: to checkpoint, retain the history and
+    * re-open — the result is bit-identical by contract.
+    */
+   public static final class UlcerStream {
+      private Core core;
+      private int optInTimePeriod;
+      private int winPos_i;
+      private int winCap_i;
+      private double[] win_i_inReal;
+      private double cur_outReal;
+      private int outRangeBegIdx;
+      private int outRangeCount;
+
+      private UlcerStream( Core core ) { this.core = core; }
+
+      /**
+       * The bars this stream has an output for, in the input series'
+       * coordinates: {@code [begIdx, begIdx + count)}.
+       * <p>It is what {@link Core#ulcer} reports over the same bars: the
+       * opener sets it to {@code (lookback, historyLen - lookback)}, every
+       * accepted {@code update} adds one to the count — a rejected one
+       * changes nothing, and neither does {@code peek} — and
+       * {@code clone()} carries it verbatim. A plain
+       * {@code open} hands back only the last value, a subset of this range,
+       * because the caller chose not to take the fill.
+       * <p>The last bar it can reach is {@link Core#INDEX_MAX}; past that
+       * {@code update} and {@code advance} throw
+       * {@link IndexOutOfBoundsException}.
+       */
+      public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+
+      /**
+       * Count one bar this stream was not fed: {@link #outRange()} advances
+       * by one and nothing else moves — {@link #value()} keeps answering the previous
+       * output, which is this bar's output too.
+       * <p>For a bar the caller leaves out: one an {@code update} rejected
+       * and that will not be re-fed, or a session with no print. Without it
+       * two handles on one feed drift a bar apart when only one of them skips.
+       * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+       * has reached bar {@link Core#INDEX_MAX}, the last one the batch tier
+       * can address and the last this handle will count. {@code update}
+       * throws the same there.
+       */
+      public void advance() {
+         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+            throw failure("ULCER advance", RetCode.OUT_OF_RANGE_END_INDEX);
+         this.outRangeCount++;
+      }
+
+      private UlcerStream( UlcerStream other ) {
+         this.core = other.core;
+         this.optInTimePeriod = other.optInTimePeriod;
+         this.winPos_i = other.winPos_i;
+         this.winCap_i = other.winCap_i;
+         this.win_i_inReal = other.win_i_inReal.clone();
+         this.cur_outReal = other.cur_outReal;
+         this.outRangeBegIdx = other.outRangeBegIdx;
+         this.outRangeCount = other.outRangeCount;
+      }
+
+      /**
+       * Commit one closed bar, returning the new current value.
+       * <p>Throws {@link IllegalArgumentException} if any bar value is not
+       * finite (NaN or an infinity). That check runs before anything is
+       * written, so nothing moves — {@link #outRange()} included — and
+       * {@link #value()} still answers the previous value. Re-feed the bar when a
+       * corrected value arrives, or call {@link #advance()} to count it and
+       * carry on; two handles on one feed drift a bar apart if neither
+       * happens.
+       * This is the one place the streaming tier is stricter than
+       * the batch API, which computes on whatever it is given: a handle
+       * retains its state, so a single non-finite bar would poison every
+       * later value it produces.
+       * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+       * has reached bar {@link Core#INDEX_MAX}, which no re-feed clears: the
+       * handle has run out of index domain and only a shorter history can
+       * start a new one.
+       */
+      public double update( double inReal ) {
+         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+            throw failure("ULCER update", RetCode.OUT_OF_RANGE_END_INDEX);
+         if( !Double.isFinite(inReal) )
+            throw nonFiniteBar("ULCER update", "inReal");
+         core.ulcerStepImpl(this, inReal);
+         this.outRangeCount++;
+         return this.cur_outReal;
+      }
+
+      /**
+       * Evaluate a forming bar without committing — bit-identical to what the
+       * next {@code update} with the same bar would return — the same
+       * transition, with every store it would make carried in a local instead.
+       * Never writes this handle, so peeks may run concurrently with each other.
+       * <p>It counts no bar, so it keeps answering past the
+       * {@link Core#INDEX_MAX} ceiling {@code update} stops at.
+       */
+      public double peek( double inReal ) {
+         if( !Double.isFinite(inReal) )
+            throw nonFiniteBar("ULCER peek", "inReal");
+         UlcerStream sp = this;
+         double peak;
+         double scale;
+         double value;
+         double drawdown;
+         double sumSq;
+         int i;
+         double cur_outReal;
+         int pkSlot0;
+         double pkVal0;
+         int pkIdx0;
+         pkSlot0 = sp.winPos_i;
+         pkVal0 = inReal;
+         peak = 0.0;
+         scale = 0.0;
+         sumSq = 0.0;
+         for( i = sp.optInTimePeriod; i-- != 0;  ) {
+            pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+            value = (pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
+            if( i == sp.optInTimePeriod - 1 || value > peak ) {
+               peak = value;
+               scale = 0.0;
+               if( peak != 0.0 ) {
+                  scale = 100.0 / peak;
+               }
+            }
+            drawdown = (value - peak) * scale;
+            sumSq += drawdown * drawdown;
+         }
+         cur_outReal = Math.sqrt(sumSq / sp.optInTimePeriod);
+         return cur_outReal;
+      }
+
+      /**
+       * The value at the last bar this stream counted — the bar
+       * {@link #outRange()} ends on. The last history bar right after open,
+       * then whatever the latest accepted {@code update} returned.
+       * A pure field read; {@code peek} does not change it.
+       */
+      public double value() {
+         return this.cur_outReal;
+      }
+
+      /**
+       * An independent fork of this stream: both evolve separately from here
+       * on. Buffers are copied and sub-streams cloned recursively; the
+       * {@link Core} reference is shared, since a {@code Core} is immutable
+       * for a stream's lifetime.
+       *
+       * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
+       * never {@code super.clone()}, so it throws nothing.
+       *
+       * @return an independent stream at the same bar
+       */
+      @Override
+      public UlcerStream clone() {
+         return new UlcerStream(this);
+      }
+   }
+   private void ulcerStepImpl( UlcerStream sp, double inReal )
+   {
+      double peak;
+      double scale;
+      double value;
+      double drawdown;
+      double sumSq;
+      int i;
+      sp.win_i_inReal[sp.winPos_i] = inReal;
+      peak = 0.0;
+      scale = 0.0;
+      sumSq = 0.0;
+      for( i = sp.optInTimePeriod; i-- != 0;  ) {
+         value = sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+         if( i == sp.optInTimePeriod - 1 || value > peak ) {
+            peak = value;
+            scale = 0.0;
+            if( peak != 0.0 ) {
+               scale = 100.0 / peak;
+            }
+         }
+         drawdown = (value - peak) * scale;
+         sumSq += drawdown * drawdown;
+      }
+      sp.cur_outReal = Math.sqrt(sumSq / sp.optInTimePeriod);
+      sp.winPos_i = sp.winPos_i + 1;
+      if( sp.winPos_i >= sp.winCap_i ) {
+         sp.winPos_i = 0;
+      }
+   }
+   private RetCode ulcerOpenImpl( UlcerStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
+   {
+      int lookback;
+      int today;
+      int outIdx;
+      int historyLen = inReal.length;
+      int endIdx = historyLen - 1;
+      if( historyLen > INDEX_MAX + 1 ) {
+         return RetCode.OUT_OF_RANGE_END_INDEX;
+      }
+      if( optInTimePeriod == Integer.MIN_VALUE ) {
+         optInTimePeriod = 14;
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+         return RetCode.BAD_PARAM;
+      }
+      if( startIdx >= historyLen ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.INSUFFICIENT_HISTORY;
+      }
+      lookback = optInTimePeriod - 1;
+      if( startIdx < lookback ) {
+         startIdx = lookback;
+      }
+      if( startIdx > endIdx ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.INSUFFICIENT_HISTORY ;
+      }
+      outBegIdx.value = startIdx;
+      outIdx = 0;
+      today = startIdx;
+      /* Each window is summed afresh, oldest bar first, so a value does not
+       * depend on startIdx. Keep the term unconditional: at a new peak or a tie
+       * it is +0.0, a zero peak gives a zero scale, and a test around it is a
+       * second branch per bar.
+       */
+      while( today <= endIdx ) {
+         double peak;
+         double scale;
+         double value;
+         double drawdown;
+         double sumSq;
+         int i;
+         peak = 0.0;
+         scale = 0.0;
+         sumSq = 0.0;
+         for( i = optInTimePeriod; i-- != 0;  ) {
+            value = inReal[today - i];
+            if( i == optInTimePeriod - 1 || value > peak ) {
+               peak = value;
+               scale = 0.0;
+               if( peak != 0.0 ) {
+                  scale = 100.0 / peak;
+               }
+            }
+            drawdown = (value - peak) * scale;
+            sumSq += drawdown * drawdown;
+         }
+         outReal[outIdx++ * outStride] = Math.sqrt(sumSq / optInTimePeriod);
+         today += 1;
+      }
+      outNBElement.value = outIdx;
+      /* Capture the live batch state into the handle. */
+      int cap_i = (int)(optInTimePeriod);
+      if( cap_i < 1 || cap_i > historyLen ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      double[] capWin_i_inReal = new double[cap_i];
+      System.arraycopy(inReal, historyLen - cap_i, capWin_i_inReal, 0, cap_i);
+      sp.optInTimePeriod = optInTimePeriod;
+      sp.winPos_i = 0;
+      sp.winCap_i = cap_i;
+      sp.win_i_inReal = capWin_i_inReal;
+      sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
+      return RetCode.SUCCESS;
+   }
+   /* ulcerOpenAndFill anchored at startIdx — the composed-open fusion seam. */
+   UlcerStream ulcerOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+   {
+      UlcerStream sp = new UlcerStream(this);
+      RetCode retCode = ulcerOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+      sp.outRangeBegIdx = outBegIdx.value;
+      sp.outRangeCount = outNBElement.value;
+      if( retCode == RetCode.SUCCESS ) {
+         return sp;
+      }
+      if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+         throw insufficientHistory("ULCER openAndFill", inReal.length, startIdx, ulcerLookback(optInTimePeriod));
+      }
+      throw streamFailure("ULCER openAndFill", retCode);
+   }
+   /* Internal startIdx-anchored open behind ulcerOpen (composition seam). */
+   UlcerStream ulcerOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
+   {
+      UlcerStream sp = new UlcerStream(this);
+      MInteger outBegIdx = new MInteger();
+      MInteger outNBElement = new MInteger();
+      double[] sink_outReal = new double[1];
+      RetCode retCode = ulcerOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+      sp.outRangeBegIdx = outBegIdx.value;
+      sp.outRangeCount = outNBElement.value;
+      if( retCode == RetCode.SUCCESS ) {
+         return sp;
+      }
+      if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+         throw insufficientHistory("ULCER open", inReal.length, startIdx, ulcerLookback(optInTimePeriod));
+      }
+      throw streamFailure("ULCER open", retCode);
+   }
+   /**
+    * Open a live ULCER stream over the warm-up history; the handle's
+    * {@code value()} starts at the last history bar's value — bit-identical
+    * to {@link Core#ulcer} at that bar.
+    * <p>The history must hold at least {@code ulcerLookback(...) + 1} bars
+    * (unstable-period aware), or {@link InsufficientHistoryException} is
+    * thrown, an empty history included. Out-of-range parameters throw {@link IllegalArgumentException}
+    * ({@link Integer#MIN_VALUE} selects a parameter's documented default,
+    * as in the batch API). A null argument throws
+    * {@link IllegalArgumentException}, ahead of everything above.
+    */
+   public UlcerStream ulcerOpen( double inReal[], int optInTimePeriod )
+   {
+      requireArgument("ULCER open", "inReal", inReal);
+      requireHistory("ULCER open", inReal.length);
+      return ulcerOpenInternal(inReal, 0, optInTimePeriod);
+   }
+   /**
+    * {@link Core#ulcerOpen} that also fills the output array(s) bit-identically
+    * to {@link Core#ulcer} over the whole history in the same single pass
+    * (no separate batch call needed for the warm-up plot). Output arrays must
+    * not alias the inputs or each other, and must hold
+    * {@code historyLen - lookback} values — both checked before anything is
+    * written, so an undersized array is an {@link IllegalArgumentException}
+    * naming it rather than a fault from inside the fill.
+    * <p>The range written is on the returned handle:
+    * {@link UlcerStream#outRange()}.
+    */
+   public UlcerStream ulcerOpenAndFill( double inReal[], int optInTimePeriod, double outReal[] )
+   {
+      requireArgument("ULCER openAndFill", "inReal", inReal);
+      requireHistory("ULCER openAndFill", inReal.length);
+      int guardOutLen = openFillCount("ULCER openAndFill", inReal.length, ulcerLookback(optInTimePeriod));
+      requireLength("ULCER openAndFill", "outReal", outReal, guardOutLen);
+      if( outReal == inReal ) {
+         throw streamFailure("ULCER openAndFill", RetCode.BAD_PARAM);
+      }
+      MInteger outBegIdx = new MInteger();
+      MInteger outNBElement = new MInteger();
+      return ulcerOpenAndFillInternal(inReal, 0, optInTimePeriod, outBegIdx, outNBElement, outReal);
+   }
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
  *  MF       Mario Fortier
  *  CC       Claude Code (AI assistant)
  *
@@ -238727,6 +240452,7 @@ public final class Core {
     *        same. Checked before anything is written, so a rejected call leaves every
     *        buffer untouched.
     *
+    * @see Core#ulcer
     * @see Core#max
     * @see Core#stddev
     * @see Core#sortino
@@ -238799,6 +240525,7 @@ public final class Core {
     *        same. Checked before anything is written, so a rejected call leaves every
     *        buffer untouched.
     *
+    * @see Core#ulcer
     * @see Core#max
     * @see Core#stddev
     * @see Core#sortino
