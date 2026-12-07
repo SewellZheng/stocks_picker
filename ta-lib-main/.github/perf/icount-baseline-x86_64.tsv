@@ -6,8 +6,8 @@
 #policy	monotone
 #toolchain	x86_64/x86_64-linux-gnu/15.2.0
 #corpus	points=20000 regime_period=14 seed=42 shape=randwalk stream_iters=1024 trend_strength=0.500000
-#commit	921fb1d22b22d795331039ab24432717098852d7
-#generated	2026-12-03T04:29:08Z
+#commit	33486c957cca56b0383ea52d18547662833b1ea2
+#generated	2026-12-06T21:00:08Z
 AC	batch	0	647497
 AC	open	0	564093
 AC	openfill	0	604575
@@ -114,8 +114,8 @@ AVGPRICE	openfill	0	45198
 AVGPRICE	peek	0	48141
 AVGPRICE	update	0	57359
 BBANDS	batch	0	770425
-BBANDS	open	0	939136
-BBANDS	openfill	0	937770
+BBANDS	open	0	938403
+BBANDS	openfill	0	937195
 BBANDS	peek	0	200718
 BBANDS	update	0	311753
 BBW	batch	0	706165
@@ -798,6 +798,11 @@ MAX	open	0	647604
 MAX	openfill	0	669681
 MAX	peek	0	35856
 MAX	update	0	78375
+MAXDD	batch	0	1955750
+MAXDD	open	0	2936389
+MAXDD	openfill	0	3036315
+MAXDD	peek	0	324736
+MAXDD	update	0	338806
 MAXINDEX	batch	0	645078
 MAXINDEX	open	0	708846
 MAXINDEX	openfill	0	728826

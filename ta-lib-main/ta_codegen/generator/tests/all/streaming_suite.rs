@@ -2731,12 +2731,17 @@ fn composed_sub_call_destination_funcs() {
     // Membership alone would not tell the next author WHICH invariant to keep:
     // no two of these are safe for the same reason. The reason is recorded with
     // each entry and printed on failure. (Reasons proved by kevinlincg, #205.)
-    let expected: [(&str, &str); 19] = [
+    let expected: [(&str, &str); 20] = [
         ("ALLIGATOR", "each rma writes one of the three lines and is entered at lookbackTotal \
                  over a median buffer that begins lookbackTotal bars before startIdx, so it \
                  clamps nothing: its count is endIdx-startIdx+1, the count ALLIGATOR returns"),
         ("APO", "sub-call uses optInSlowPeriod and the body swaps so slow == max(slow,fast); \
                  the swap is load-bearing -- see apo_family_period_swap_is_a_write_bound_precondition"),
+        ("BBANDS", "stddev is entered at the MA's begIdx and the bands are combined over the \
+                 count it sets, so its count is endIdx - max(startIdx, ma_lookback, \
+                 stddev_lookback) + 1, BBANDS' final count because bbands_lookback = \
+                 max(ma_lookback, stddev_lookback). The MA, whose count is larger when it \
+                 begins first, writes a buffer of its own, never an output"),
         ("BBW", "as KDJ -- var is handed outBegIdx/outNBElement themselves and BBW returns them \
                  unmodified. Entered at the MA's begIdx its count is endIdx - max(startIdx, \
                  ma_lookback, var_lookback) + 1, which is BBW's final count because bbw_lookback \

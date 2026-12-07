@@ -4,12 +4,16 @@
  *  -------------------------------------------------------------------
  *  MF       Mario Fortier
  *  CC       Claude Code (AI assistant)
+ *  KM       Kartik Maheshwari
  *
  * Change history:
  *
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092526 MF,CC  First version (issue #449).
+ *  120526 KM     Avoid input scratch copy when output is separate.
+ *  120526 MF,CC  #655 the Java batch arm copies x again, which C2
+ *                vectorizes. Bit-identical.
  */
 
 /* Using percentb_ALT1 for TA_ALT={BATCH,JAVA} */

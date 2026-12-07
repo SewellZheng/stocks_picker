@@ -39,6 +39,7 @@
  *  MF       Mario Fortier
  *  JV       Jesus Viver <324122@cienz.unizar.es>
  *  CC       Claude Code (AI assistant)
+ *  KM       Kartik Maheshwari
  *
  *
  * Change history:
@@ -66,13 +67,16 @@
  *                by var.c's scale-relative reseed floor; the square root is
  *                unconditional. Bands no longer collapse on a fine tick.
  *  092226 MF,CC  #434 the SMA path's variance step follows var.c.
+ *  120526 KM     Avoid scratch allocations when output buffers are separate.
+ *  120526 MF,CC  #655 in place, the general path needs no buffer either, and
+ *                the stream composes it again. Bit-identical.
  */
 
 import { MAType, MATypes } from '../enums.ts';
 import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
-import { fma } from '../runtime/fma.ts';
+import { fma, fmaSlow } from '../runtime/fma.ts';
 import { MInteger } from '../runtime/mInteger.ts';
 import { OutRange } from '../runtime/outRange.ts';
 import { MaStream, maLookbackPositional, maOpenAndFillInternal, maPositional } from './ma.ts';
@@ -372,7 +376,21 @@ export function bbandsImpl(
       for (i = 0; i < outNBElement.value; i += 1) {
         tempReal = tempBuffer2[i];
         tempReal2 = outRealMiddleBand[i];
-        outRealUpperBand[i] = fma(tempReal, optInNbDevUp, tempReal2);
+        {
+          const _a: number = tempReal, _b: number = optInNbDevUp, _c: number = tempReal2;
+          const _p = _a * _b;
+          let _t = 134217729 * _a;
+          const _ah = _t - (_t - _a), _al = _a - _ah;
+          _t = 134217729 * _b;
+          const _bh = _t - (_t - _b), _bl = _b - _bh;
+          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+          const _v = _tl + _pl, _v2 = _v + _v;
+          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+          outRealUpperBand[i] = _w && (_pl === 0 || _v === 0) ? _th
+            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+        }
         outRealLowerBand[i] = tempReal2 - tempReal * optInNbDevDn;
       }
     }
@@ -380,8 +398,7 @@ export function bbandsImpl(
   }
   /* General path (every MA type other than SMA): the middle band is the moving
    * average and the deviation is the standard deviation of the input, combined
-   * at the same bar. Two intermediate buffers are allocated so the input may
-   * safely alias an output (it is only read here).
+   * at the same bar.
    */
   /* Nothing to produce: the range ends before the lookback. Return before
    * touching anything.
@@ -403,12 +420,79 @@ export function bbandsImpl(
     outNBElement.value = 0;
     return RetCode.SUCCESS;
   }
+  /* The moving average begins no earlier than the deviation, so both fit the
+   * outputs and are computed straight into them. Both read the input before
+   * anything writes the output that may be it: the lower band is written last,
+   * and the upper band is the deviation's own in-place call.
+   */
+  if (startIdx >= stddevLookbackPositional(optInTimePeriod, 1.0, core) || maLookbackPositional(optInTimePeriod, (optInMAType as MAType), core) >= stddevLookbackPositional(optInTimePeriod, 1.0, core)) {
+    if ((inReal.buffer === outRealMiddleBand.buffer && inReal.byteOffset === outRealMiddleBand.byteOffset)) {
+      const _xr1 = maPositional(startIdx, endIdx, inReal, optInTimePeriod, (optInMAType as MAType), outRealLowerBand, core);
+      outBegIdx.value = _xr1.begIdx;
+      outNBElement.value = _xr1.count;
+      retCode = RetCode.SUCCESS;
+      if (outNBElement.value === 0) {
+        outNBElement.value = 0;
+        return retCode;
+      }
+      const _xr2 = stddevPositional(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outRealUpperBand, core);
+      outBegIdx.value = _xr2.begIdx;
+      outNBElement.value = _xr2.count;
+      retCode = RetCode.SUCCESS;
+      outRealMiddleBand.set(outRealLowerBand.subarray(0, outNBElement.value), 0);
+    } else {
+      const _xr3 = maPositional(startIdx, endIdx, inReal, optInTimePeriod, (optInMAType as MAType), outRealMiddleBand, core);
+      outBegIdx.value = _xr3.begIdx;
+      outNBElement.value = _xr3.count;
+      retCode = RetCode.SUCCESS;
+      if (outNBElement.value === 0) {
+        outNBElement.value = 0;
+        return retCode;
+      }
+      const _xr4 = stddevPositional(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outRealUpperBand, core);
+      outBegIdx.value = _xr4.begIdx;
+      outNBElement.value = _xr4.count;
+      retCode = RetCode.SUCCESS;
+    }
+    if (optInNbDevUp === optInNbDevDn) {
+      for (i = 0; i < outNBElement.value; i += 1) {
+        tempReal = outRealUpperBand[i] * optInNbDevUp;
+        tempReal2 = outRealMiddleBand[i];
+        outRealUpperBand[i] = tempReal2 + tempReal;
+        outRealLowerBand[i] = tempReal2 - tempReal;
+      }
+    } else {
+      for (i = 0; i < outNBElement.value; i += 1) {
+        tempReal = outRealUpperBand[i];
+        tempReal2 = outRealMiddleBand[i];
+        {
+          const _a: number = tempReal, _b: number = optInNbDevUp, _c: number = tempReal2;
+          const _p = _a * _b;
+          let _t = 134217729 * _a;
+          const _ah = _t - (_t - _a), _al = _a - _ah;
+          _t = 134217729 * _b;
+          const _bh = _t - (_t - _b), _bl = _b - _bh;
+          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+          const _v = _tl + _pl, _v2 = _v + _v;
+          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+          outRealUpperBand[i] = _w && (_pl === 0 || _v === 0) ? _th
+            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+        }
+        outRealLowerBand[i] = tempReal2 - tempReal * optInNbDevDn;
+      }
+    }
+    return RetCode.SUCCESS;
+  }
+  /* The moving average begins earlier and has more values than the outputs
+   * hold, so it alone gets a buffer. The middle band is written only after
+   * the deviation has read the input it may be.
+   */
   tempBuffer1 = new Float64Array(endIdx - startIdx + 1);
-  tempBuffer2 = new Float64Array(endIdx - startIdx + 1);
-  /* Calculate the middle band moving average. */
-  const _xr0 = maPositional(startIdx, endIdx, inReal, optInTimePeriod, (optInMAType as MAType), tempBuffer1, core);
-  outBegIdx.value = _xr0.begIdx;
-  outNBElement.value = _xr0.count;
+  const _xr6 = maPositional(startIdx, endIdx, inReal, optInTimePeriod, (optInMAType as MAType), tempBuffer1, core);
+  outBegIdx.value = _xr6.begIdx;
+  outNBElement.value = _xr6.count;
   retCode = RetCode.SUCCESS;
   if (outNBElement.value === 0) {
     outNBElement.value = 0;
@@ -416,19 +500,18 @@ export function bbandsImpl(
   }
   /* Remember where the moving average begins, to realign it below. */
   maBegIdx = outBegIdx.value;
-  /* Calculate the Standard Deviation into tempBuffer2. */
-  const _xr1 = stddevPositional(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2, core);
-  outBegIdx.value = _xr1.begIdx;
-  outNBElement.value = _xr1.count;
+  const _xr7 = stddevPositional(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outRealUpperBand, core);
+  outBegIdx.value = _xr7.begIdx;
+  outNBElement.value = _xr7.count;
   retCode = RetCode.SUCCESS;
-  /* When the standard deviation (lookback optInTimePeriod-1) clamps to a later
+  /* The standard deviation (lookback optInTimePeriod-1) clamps to a later
    * begIdx than the moving average did - as with TA_MAType_MAMA (constant
-   * lookback 32) and optInTimePeriod >= 34 - the MA in tempBuffer1 still starts
-   * at the earlier maBegIdx. Copy it forward from that shift into the middle
-   * band so each band value pairs the moving average and standard deviation of
-   * the same bar. The guarded subtraction keeps shiftIdx non-negative even when
-   * the standard deviation produced no output (an empty range leaves *outBegIdx
-   * at 0), which the unconditional copy below then handles as a zero-length move.
+   * lookback 32) and optInTimePeriod >= 34 - so copy the moving average forward
+   * from that shift, pairing each band value's moving average and standard
+   * deviation at the same bar. The guarded subtraction keeps shiftIdx
+   * non-negative even when the standard deviation produced no output (an empty
+   * range leaves *outBegIdx at 0), which the unconditional copy below then
+   * handles as a zero-length move.
    */
   if (outBegIdx.value > maBegIdx) {
     shiftIdx = outBegIdx.value - maBegIdx;
@@ -436,19 +519,36 @@ export function bbandsImpl(
     shiftIdx = 0;
   }
   outRealMiddleBand.set(tempBuffer1.subarray(shiftIdx, shiftIdx + outNBElement.value), 0);
-  /* Now do a tight loop to calculate the upper/lower band at the same time. */
+  /* The deviation is read before either band is written: it is the upper
+   * band.
+   */
   if (optInNbDevUp === optInNbDevDn) {
     for (i = 0; i < outNBElement.value; i += 1) {
-      tempReal = tempBuffer2[i] * optInNbDevUp;
+      tempReal = outRealUpperBand[i] * optInNbDevUp;
       tempReal2 = outRealMiddleBand[i];
       outRealUpperBand[i] = tempReal2 + tempReal;
       outRealLowerBand[i] = tempReal2 - tempReal;
     }
   } else {
     for (i = 0; i < outNBElement.value; i += 1) {
+      tempReal = outRealUpperBand[i];
       tempReal2 = outRealMiddleBand[i];
-      outRealUpperBand[i] = fma(tempBuffer2[i], optInNbDevUp, tempReal2);
-      outRealLowerBand[i] = tempReal2 - tempBuffer2[i] * optInNbDevDn;
+      {
+        const _a: number = tempReal, _b: number = optInNbDevUp, _c: number = tempReal2;
+        const _p = _a * _b;
+        let _t = 134217729 * _a;
+        const _ah = _t - (_t - _a), _al = _a - _ah;
+        _t = 134217729 * _b;
+        const _bh = _t - (_t - _b), _bl = _b - _bh;
+        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+        const _v = _tl + _pl, _v2 = _v + _v;
+        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+        outRealUpperBand[i] = _w && (_pl === 0 || _v === 0) ? _th
+          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      }
+      outRealLowerBand[i] = tempReal2 - tempReal * optInNbDevDn;
     }
   }
   return RetCode.SUCCESS;
@@ -853,21 +953,21 @@ export class BbandsStream {
     let tempReal = 0;
     let tempReal2 = 0;
     let cur_tempBuffer1 = 0;
-    let cur_tempBuffer2 = 0;
     let cur_outRealUpperBand = 0;
     let cur_outRealLowerBand = 0;
     let cur_outRealMiddleBand = 0;
     cur_tempBuffer1 = sp.sub0.peek(inReal);
-    cur_tempBuffer2 = sp.sub1.peek(inReal);
+    cur_outRealUpperBand = sp.sub1.peek(inReal);
     if (sp.optInNbDevUp === sp.optInNbDevDn) {
-      tempReal = cur_tempBuffer2 * sp.optInNbDevUp;
+      tempReal = cur_outRealUpperBand * sp.optInNbDevUp;
       tempReal2 = cur_tempBuffer1;
       cur_outRealUpperBand = tempReal2 + tempReal;
       cur_outRealLowerBand = tempReal2 - tempReal;
     } else {
+      tempReal = cur_outRealUpperBand;
       tempReal2 = cur_tempBuffer1;
-      cur_outRealUpperBand = fma(cur_tempBuffer2, sp.optInNbDevUp, tempReal2);
-      cur_outRealLowerBand = tempReal2 - cur_tempBuffer2 * sp.optInNbDevDn;
+      cur_outRealUpperBand = fma(tempReal, sp.optInNbDevUp, tempReal2);
+      cur_outRealLowerBand = tempReal2 - tempReal * sp.optInNbDevDn;
     }
     cur_outRealMiddleBand = cur_tempBuffer1;
     if (out === undefined) {
@@ -943,20 +1043,20 @@ function bbandsStepImpl(sp: BbandsStream, inReal: number): void {
   let tempReal = 0;
   let tempReal2 = 0;
   let cur_tempBuffer1 = 0;
-  let cur_tempBuffer2 = 0;
   let cur_outRealUpperBand = 0;
   let cur_outRealLowerBand = 0;
   cur_tempBuffer1 = sp.sub0.update(inReal);
-  cur_tempBuffer2 = sp.sub1.update(inReal);
+  cur_outRealUpperBand = sp.sub1.update(inReal);
   if (sp.optInNbDevUp === sp.optInNbDevDn) {
-    tempReal = cur_tempBuffer2 * sp.optInNbDevUp;
+    tempReal = cur_outRealUpperBand * sp.optInNbDevUp;
     tempReal2 = cur_tempBuffer1;
     cur_outRealUpperBand = tempReal2 + tempReal;
     cur_outRealLowerBand = tempReal2 - tempReal;
   } else {
+    tempReal = cur_outRealUpperBand;
     tempReal2 = cur_tempBuffer1;
-    cur_outRealUpperBand = fma(cur_tempBuffer2, sp.optInNbDevUp, tempReal2);
-    cur_outRealLowerBand = tempReal2 - cur_tempBuffer2 * sp.optInNbDevDn;
+    cur_outRealUpperBand = fma(tempReal, sp.optInNbDevUp, tempReal2);
+    cur_outRealLowerBand = tempReal2 - tempReal * sp.optInNbDevDn;
   }
   sp.cur_outRealUpperBand = cur_outRealUpperBand;
   sp.cur_outRealMiddleBand = cur_tempBuffer1;
@@ -985,7 +1085,6 @@ function bbandsOpenImpl(
   let tempReal = 0;
   let tempReal2 = 0;
   let tempBuffer1!: Float64Array;
-  let tempBuffer2!: Float64Array;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -1025,8 +1124,7 @@ function bbandsOpenImpl(
   let lagNb0 = 0;
   /* General path (every MA type other than SMA): the middle band is the moving
    * average and the deviation is the standard deviation of the input, combined
-   * at the same bar. Two intermediate buffers are allocated so the input may
-   * safely alias an output (it is only read here).
+   * at the same bar.
    */
   /* Nothing to produce: the range ends before the lookback. Return before
    * touching anything.
@@ -1048,9 +1146,16 @@ function bbandsOpenImpl(
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
+  /* The moving average begins no earlier than the deviation, so both fit the
+   * outputs and are computed straight into them. Both read the input before
+   * anything writes the output that may be it: the lower band is written last,
+   * and the upper band is the deviation's own in-place call.
+   */
+  /* The moving average begins earlier and has more values than the outputs
+   * hold, so it alone gets a buffer. The middle band is written only after
+   * the deviation has read the input it may be.
+   */
   tempBuffer1 = new Float64Array(endIdx - startIdx + 1);
-  tempBuffer2 = new Float64Array(endIdx - startIdx + 1);
-  /* Calculate the middle band moving average. */
   const sub0 = maOpenAndFillInternal(core, inReal, startIdx, optInTimePeriod, (optInMAType as MAType), outBegIdx, outNBElement, tempBuffer1);
   if (outNBElement.value === 0) {
     outNBElement.value = 0;
@@ -1059,16 +1164,15 @@ function bbandsOpenImpl(
   lagNb0 = outNBElement.value;
   /* Remember where the moving average begins, to realign it below. */
   maBegIdx = outBegIdx.value;
-  /* Calculate the Standard Deviation into tempBuffer2. */
-  const sub1 = stddevOpenAndFillInternal(core, inReal, outBegIdx.value, optInTimePeriod, 1.0, outBegIdx, outNBElement, tempBuffer2);
-  /* When the standard deviation (lookback optInTimePeriod-1) clamps to a later
+  const sub1 = stddevOpenAndFillInternal(core, inReal, outBegIdx.value, optInTimePeriod, 1.0, outBegIdx, outNBElement, sc_outRealUpperBand);
+  /* The standard deviation (lookback optInTimePeriod-1) clamps to a later
    * begIdx than the moving average did - as with TA_MAType_MAMA (constant
-   * lookback 32) and optInTimePeriod >= 34 - the MA in tempBuffer1 still starts
-   * at the earlier maBegIdx. Copy it forward from that shift into the middle
-   * band so each band value pairs the moving average and standard deviation of
-   * the same bar. The guarded subtraction keeps shiftIdx non-negative even when
-   * the standard deviation produced no output (an empty range leaves *outBegIdx
-   * at 0), which the unconditional copy below then handles as a zero-length move.
+   * lookback 32) and optInTimePeriod >= 34 - so copy the moving average forward
+   * from that shift, pairing each band value's moving average and standard
+   * deviation at the same bar. The guarded subtraction keeps shiftIdx
+   * non-negative even when the standard deviation produced no output (an empty
+   * range leaves *outBegIdx at 0), which the unconditional copy below then
+   * handles as a zero-length move.
    */
   if (outBegIdx.value > maBegIdx) {
     shiftIdx = outBegIdx.value - maBegIdx;
@@ -1082,19 +1186,22 @@ function bbandsOpenImpl(
     return RetCode.INTERNAL_ERROR;
   }
   sc_outRealMiddleBand.set(tempBuffer1.subarray(shiftIdx, shiftIdx + outNBElement.value), 0);
-  /* Now do a tight loop to calculate the upper/lower band at the same time. */
+  /* The deviation is read before either band is written: it is the upper
+   * band.
+   */
   if (optInNbDevUp === optInNbDevDn) {
     for (i = 0; i < outNBElement.value; i += 1) {
-      tempReal = tempBuffer2[i] * optInNbDevUp;
+      tempReal = sc_outRealUpperBand[i] * optInNbDevUp;
       tempReal2 = sc_outRealMiddleBand[i];
       sc_outRealUpperBand[i] = tempReal2 + tempReal;
       sc_outRealLowerBand[i] = tempReal2 - tempReal;
     }
   } else {
     for (i = 0; i < outNBElement.value; i += 1) {
+      tempReal = sc_outRealUpperBand[i];
       tempReal2 = sc_outRealMiddleBand[i];
-      sc_outRealUpperBand[i] = fma(tempBuffer2[i], optInNbDevUp, tempReal2);
-      sc_outRealLowerBand[i] = tempReal2 - tempBuffer2[i] * optInNbDevDn;
+      sc_outRealUpperBand[i] = fma(tempReal, optInNbDevUp, tempReal2);
+      sc_outRealLowerBand[i] = tempReal2 - tempReal * optInNbDevDn;
     }
   }
   if (outNBElement.value < 1) {
