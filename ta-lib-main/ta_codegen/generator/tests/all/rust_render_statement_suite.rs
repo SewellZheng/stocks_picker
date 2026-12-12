@@ -2921,6 +2921,47 @@ fn rust_windowed_countdown_keeps_every_decrement_of_its_condition() {
     }
 }
 
+/// `for( c = n; c >= b; c-- )`: the last pass's step wraps, `c` ends at `b`,
+/// and a bound of 0 takes no guard.
+#[test]
+fn rust_windowed_countdown_to_its_bound_wraps_its_last_step() {
+    use ir::{BinOp, Expr, Statement};
+    let var = |n: &str| Expr::Var(n.into());
+    let bin = |l: Expr, op: BinOp, r: Expr| Expr::BinOp(Box::new(l), op, Box::new(r));
+    let mut ctx = backends::rust_lang::RustRenderCtx::empty();
+    ctx.is_lookback = false;
+    ctx.window_loops = true;
+    for n in ["c", "k", "n", "b"] {
+        ctx.index_vars.insert(n.into());
+    }
+    let body = vec![
+        Statement::Assign {
+            target: Expr::ArrayAccess("outReal".into(), Box::new(var("k"))),
+            value: var("c"),
+            compound: false,
+        },
+        Statement::Assign { target: var("k"), value: bin(var("k"), BinOp::Add, Expr::IntLiteral(1)), compound: true },
+    ];
+    for (bound, guard, trip, after) in [
+        (Expr::IntLiteral(0), "{", "let _wn: usize = c + 1;", "c = 0;"),
+        (var("b"), "if c >= b {", "let _wn: usize = c - b + 1;", "c = b;"),
+    ] {
+        let stmt = Statement::ForC {
+            init: Box::new(Statement::Assign { target: var("c"), value: var("n"), compound: false }),
+            condition: bin(var("c"), BinOp::GreaterEq, bound),
+            update: Box::new(Statement::Assign { target: var("c"), value: bin(var("c"), BinOp::Sub, Expr::IntLiteral(1)), compound: true }),
+            body: body.clone(),
+        };
+        let out = render_rust_stmt_with_ctx(&stmt, &ctx);
+        let lines: Vec<&str> = out.lines().map(str::trim).collect();
+        let at = |l: &str| lines.iter().position(|x| *x == l).unwrap_or_else(|| panic!("no `{l}` in:\n{out}"));
+        let (g, t, pass, step, end, last) =
+            (at(guard), at(trip), at("for _wk in 0.._wn {"), at("c = c.wrapping_sub(1);"), at("}"), at(after));
+        assert!(g < t && t < pass && pass < step && step < last && end < last, "{out}");
+        assert!(!out.contains("c -= 1") && !out.contains(">= 0"), "{out}");
+    }
+}
+
 /// A candle `&&` split under `TA_UNLIKELY` keeps the inner test's comments.
 #[test]
 fn an_unlikely_candle_split_keeps_the_inner_comments() {
@@ -2941,4 +2982,44 @@ fn an_unlikely_candle_split_keeps_the_inner_comments() {
     };
     let rendered = render_rust_stmt(&stmt);
     assert!(rendered.contains("// outer note") && rendered.contains("// inner note"), "{rendered}");
+}
+
+/// A cross-indicator call returns on its error, so its loop is never windowed.
+#[test]
+fn rust_window_skips_a_loop_holding_a_cross_indicator_call() {
+    use ir::{BinOp, Expr, Statement};
+    let var = |n: &str| Expr::Var(n.into());
+    let mut ctx = backends::rust_lang::RustRenderCtx::empty();
+    ctx.is_lookback = false;
+    ctx.window_loops = true;
+    for n in ["i", "k", "e"] {
+        ctx.index_vars.insert(n.into());
+    }
+    let looped = |call: &str| Statement::While {
+        condition: Expr::BinOp(Box::new(var("i")), BinOp::Less, Box::new(var("e"))),
+        body: vec![
+            Statement::Assign { target: Expr::ArrayAccess("outReal".into(), Box::new(var("k"))), value: var("x"), compound: false },
+            Statement::Assign {
+                target: var("retCode"),
+                value: Expr::FuncCall(
+                    call.into(),
+                    vec![
+                        var("s0"),
+                        var("e0"),
+                        var("src"),
+                        Expr::IntLiteral(30),
+                        Expr::IntLiteral(0),
+                        Expr::AddressOf(Box::new(var("b0"))),
+                        Expr::AddressOf(Box::new(var("n0"))),
+                        var("buf"),
+                    ],
+                ),
+                compound: false,
+            },
+            Statement::Assign { target: var("k"), value: Expr::BinOp(Box::new(var("k")), BinOp::Add, Box::new(Expr::IntLiteral(1))), compound: true },
+            Statement::Assign { target: var("i"), value: Expr::BinOp(Box::new(var("i")), BinOp::Add, Box::new(Expr::IntLiteral(1))), compound: true },
+        ],
+    };
+    assert!(render_rust_stmt_with_ctx(&looped("not_an_indicator"), &ctx).contains("for _wk in"));
+    assert!(!render_rust_stmt_with_ctx(&looped("ma"), &ctx).contains("for _wk in"));
 }

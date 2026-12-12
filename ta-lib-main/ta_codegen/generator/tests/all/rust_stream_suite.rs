@@ -936,6 +936,18 @@ fn apo_family_period_swap_is_a_write_bound_precondition() {
     }
 }
 
+/// A running high and low picked in one batch pass select there; the stream
+/// step and peek, holding the same pair, keep their branches.
+#[test]
+fn a_running_extreme_pair_selects_in_batch_alone() {
+    let (func, enums) = load_indicator("stochf");
+    let full = backends::rust_lang::generate(&func, &enums, common::make_registry(), common::make_helpers());
+    let picks = |body: String| body.matches("= std::hint::select_unpredictable(").count();
+    assert_eq!(picks(body_of(&full, "    pub(crate) fn stochf_impl(")), 4, "the batch pass selects both extremes and their indices");
+    assert_eq!(picks(body_of(&full, "    fn stochf_step_impl(")), 0, "the step keeps its branches");
+    assert_eq!(picks(body_of(&full, "    pub fn peek(")), 0, "peek keeps its branches");
+}
+
 /// An open transcribed from the batch body decides each bar the way that body
 /// does: a select there is a select here, stored through the strided write.
 #[test]
@@ -951,6 +963,10 @@ fn a_transcribed_open_selects_where_its_batch_body_does() {
             plan,
             ta_codegen_lib::streaming::StreamPlan::Loop(_) | ta_codegen_lib::streaming::StreamPlan::DualMode(_)
         ) {
+            continue;
+        }
+        // An alternate body on either tier: the open transcribes another algorithm.
+        if format!("{:?}", func.body) != format!("{:?}", func.stream_source()) {
             continue;
         }
         transcribed += 1;

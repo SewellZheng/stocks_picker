@@ -181,7 +181,7 @@
 //! * [`TAN`](Core::tan) — Vector Trigonometric Tan
 //! * [`TANH`](Core::tanh) — Vector Trigonometric Tanh
 //!
-//! ## Momentum Indicators (66)
+//! ## Momentum Indicators (67)
 //!
 //! * [`AC`](Core::ac) — Accelerator/Decelerator Oscillator
 //! * [`ADX`](Core::adx) — Average Directional Movement Index
@@ -201,6 +201,7 @@
 //! * [`COPPOCK`](Core::coppock) — Coppock Curve
 //! * [`CRSI`](Core::crsi) — Connors Relative Strength Index
 //! * [`CTI`](Core::cti) — Correlation Trend Indicator
+//! * [`DISPARITY`](Core::disparity) — Disparity Index
 //! * [`DOSC`](Core::dosc) — Derivative Oscillator
 //! * [`DPO`](Core::dpo) — Detrended Price Oscillator
 //! * [`DX`](Core::dx) — Directional Movement Index
@@ -385,12 +386,13 @@
 //! * [`VAR`](Core::var) — Variance
 //! * [`ZSCORE`](Core::zscore) — Z-Score
 //!
-//! ## Volatility Indicators (14)
+//! ## Volatility Indicators (15)
 //!
 //! * [`ADR`](Core::adr) — Average Day Range
 //! * [`ATR`](Core::atr) — Average True Range
 //! * [`BBW`](Core::bbw) — Bollinger BandWidth
 //! * [`CVI`](Core::cvi) — Chaikin's Volatility
+//! * [`HV`](Core::hv) — Historical Volatility
 //! * [`MASSI`](Core::massi) — Mass Index
 //! * [`MAXDD`](Core::maxdd) — Rolling Maximum Drawdown
 //! * [`NATR`](Core::natr) — Normalized Average True Range

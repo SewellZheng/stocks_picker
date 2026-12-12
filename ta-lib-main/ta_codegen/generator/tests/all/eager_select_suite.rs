@@ -198,12 +198,12 @@ fn a_pre_check_term_that_may_trap_or_act_keeps_the_short_circuit() {
         "inClose[i] > inOpen[i-1] && 100 / (inClose[i] > inOpen[i]) > 0",
     ] {
         for line in pre_check_lines(lead) {
-            assert!(line.contains(" && ") && !line.contains("== 2") && !line.contains("== 3"), "{lead}: {line}");
+            assert!(line.contains(" && ") && !line.contains("== 2") && !line.contains("== 3") && !line.contains("COUNT_W"), "{lead}: {line}");
         }
     }
-    for line in pre_check_lines("inClose[i] > inOpen[i-1] && inHigh[i] > inLow[i]") {
-        assert!(line.contains("== 2") && !line.contains(" && "), "{line}");
-    }
+    let [c, rust] = pre_check_lines("inClose[i] > inOpen[i-1] && inHigh[i] > inLow[i]");
+    assert!(c.contains("== 2") && !c.contains(" && "), "{c}");
+    assert!(rust.contains(") == COUNT_W + 1") && !rust.contains(" && "), "{rust}");
 }
 
 #[test]
@@ -218,4 +218,28 @@ fn a_for_init_below_the_lookback_keeps_the_read_behind_its_guard() {
     let (func, enums) = load_indicator_with_source("cdl3outside", &src);
     let all = generate_all(&func, &enums);
     assert!(!all.rust.contains("select_unpredictable(") && !all.c.contains("& -(int)"), "{}", store_line(&all.c, "outInteger[outIdx] ="));
+}
+
+#[test]
+fn only_a_count_of_two_is_weighted() {
+    let [c, rust] = pre_check_lines("inClose[i] > inOpen[i-1] && inHigh[i] > inLow[i]");
+    assert!(rust.contains(" + COUNT_W * u32::from(") && rust.contains(") == COUNT_W + 1"), "{rust}");
+    assert!(c.contains("== 2") && !c.contains("COUNT_W"), "{c}");
+    let [_, three] = pre_check_lines("inClose[i] > inOpen[i-1] && inHigh[i] > inLow[i] && inOpen[i] > inLow[i]");
+    assert!(three.contains(") == 3") && !three.contains("COUNT_W"), "{three}");
+    let [_, short_circuit] = pre_check_lines("i > 3 && inClose[i-4] > inOpen[i]");
+    assert!(short_circuit.contains(" && ") && !short_circuit.contains("COUNT_W"), "{short_circuit}");
+    let src = INTEGER.replace(
+        "LOOP",
+        "if( inClose[i] > inOpen[i] && inHigh[i] > inLow[i] ) outInteger[outIdx] = 100; else outInteger[outIdx] = 0;",
+    );
+    let flat = rust_of("cdl3outside", &src);
+    assert!(flat.contains("select_unpredictable(") && !flat.contains("COUNT_W"), "{flat}");
+}
+
+#[test]
+fn the_count_weight_is_on_x86_64_alone() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/templates/rust/c_math.rs");
+    let text = std::fs::read_to_string(path).expect("c_math template");
+    assert!(text.contains("pub(crate) const COUNT_W: u32 = if cfg!(target_arch = \"x86_64\") { 2 } else { 1 };"));
 }

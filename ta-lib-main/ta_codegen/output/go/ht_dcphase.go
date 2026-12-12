@@ -374,7 +374,7 @@ func (c *Core) htDcphaseImpl(startIdx, endIdx int32, inReal []float64, outBegIdx
 		if tempReal > 0.0 {
 			DCPhase = float64(math.Atan(realPart/imagPart) * rad2Deg)
 		} else if tempReal <= 0.01 {
-			DCPhase = DCPhase - selF(realPart < 0.0, 90.0, 0.0) + selF(realPart > 0.0, 90.0, math.Float64frombits(1<<63))
+			DCPhase = DCPhase + selF(realPart < 0.0, -90.0, selF(realPart > 0.0, 90.0, math.Float64frombits(1<<63)))
 		}
 		DCPhase += 90.0
 		DCPhase += 360.0 / smoothPeriod
@@ -428,10 +428,8 @@ func (c *Core) HT_DCPHASEDisplayShift(outputIdx int) (int, error) {
 // HT_DCPHASE computes the Hilbert Transform - Dominant Cycle Phase over bars
 // startIdx through endIdx.
 //
-// Hilbert Transform Dominant Cycle Phase: the instantaneous phase (in degrees)
-// of the dominant market cycle, derived from a homodyne discriminator on a
-// Hilbert-transformed, smoothed price. One real output per bar. Output is
-// degrees, in the range −45 to 315 (a full 360° span).
+// Hilbert Transform Dominant Cycle Phase estimates the current phase of the
+// dominant price cycle in degrees.
 //
 // Formula and more info at https://ta-lib.org/functions/ht_dcphase.
 //
@@ -440,7 +438,7 @@ func (c *Core) HT_DCPHASEDisplayShift(outputIdx int) (int, error) {
 //
 // Outputs, each at least as long as the values written (the input length always
 // suffices):
-//   - outReal: Dominant cycle phase in degrees.
+//   - outReal: Dominant cycle phase in degrees, from −45 to 315.
 //
 // Element k of each output is the value at bar BegIdx+k of the returned
 // [OutRange], and BegIdx is at least [Core.HT_DCPHASELookback]: a range that
@@ -744,7 +742,7 @@ func (sp *HT_DCPHASEStream) Update(inReal float64) (float64, error) {
 	if tempReal > 0.0 {
 		sp.DCPhase = float64(math.Atan(realPart/imagPart) * sp.rad2Deg)
 	} else if tempReal <= 0.01 {
-		sp.DCPhase = sp.DCPhase - selF(realPart < 0.0, 90.0, 0.0) + selF(realPart > 0.0, 90.0, math.Float64frombits(1<<63))
+		sp.DCPhase = sp.DCPhase + selF(realPart < 0.0, -90.0, selF(realPart > 0.0, 90.0, math.Float64frombits(1<<63)))
 	}
 	sp.DCPhase += 90.0
 	sp.DCPhase += 360.0 / sp.smoothPeriod
@@ -952,7 +950,7 @@ func (sp *HT_DCPHASEStream) Peek(inReal float64) (float64, error) {
 	if tempReal > 0.0 {
 		DCPhase = float64(math.Atan(realPart/imagPart) * sp.rad2Deg)
 	} else if tempReal <= 0.01 {
-		DCPhase = DCPhase - selF(realPart < 0.0, 90.0, 0.0) + selF(realPart > 0.0, 90.0, math.Float64frombits(1<<63))
+		DCPhase = DCPhase + selF(realPart < 0.0, -90.0, selF(realPart > 0.0, 90.0, math.Float64frombits(1<<63)))
 	}
 	DCPhase += 90.0
 	DCPhase += 360.0 / smoothPeriod
@@ -1310,7 +1308,7 @@ func (c *Core) htDcphaseOpenImpl(sp *HT_DCPHASEStream, inReal []float64, startId
 		if tempReal > 0.0 {
 			DCPhase = float64(math.Atan(realPart/imagPart) * rad2Deg)
 		} else if tempReal <= 0.01 {
-			DCPhase = DCPhase - selF(realPart < 0.0, 90.0, 0.0) + selF(realPart > 0.0, 90.0, math.Float64frombits(1<<63))
+			DCPhase = DCPhase + selF(realPart < 0.0, -90.0, selF(realPart > 0.0, 90.0, math.Float64frombits(1<<63)))
 		}
 		DCPhase += 90.0
 		DCPhase += 360.0 / smoothPeriod

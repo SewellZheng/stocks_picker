@@ -122,14 +122,19 @@ function bodyOf(src: string, head: RegExp, what: string): RegExpExecArray {
   return m;
 }
 
+/** Each function's file name under `src/func/`, whose parts sit in its `shared/`, `batch/` and `stream/`. */
+export function functionFiles(): string[] {
+  return readdirSync(FUNC_DIR, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name).sort();
+}
+
 function isView(a: unknown): a is ArrayBufferView {
   return ArrayBuffer.isView(a);
 }
 
 export function specs(): Spec[] {
   const out: Spec[] = [];
-  for (const file of readdirSync(FUNC_DIR).sort()) {
-    const src = readFileSync(new URL(file, FUNC_DIR), 'utf8');
+  for (const file of functionFiles()) {
+    const src = ['shared', 'batch', 'stream'].map((part) => readFileSync(new URL(`${part}/${file}`, FUNC_DIR), 'utf8')).join('');
     const cls = /^export class (\w+)Stream \{/m.exec(src);
     if (cls === null) continue;
     const stem = file.replace(/\.ts$/, '');
@@ -144,27 +149,26 @@ export function specs(): Spec[] {
       new RegExp(`^export function (${pub}_?)\\((.*), options\\?: \\w+Options\\): \\w+Result \\{\\n((?:.*\\n)*?)\\}`, 'm'),
       `${file}: no public batch function ${pub}`,
     );
-    const call = bodyOf(apiBody, new RegExp(`^ {2}const range = ${pub}Positional\\(startIdx, endIdx, (.*)\\);$`, 'm'), `${file}: no positional call`)[1].split(', ');
-    assert.equal(call.pop(), 'core', `${file}: core is not the last positional argument`);
-    const results = new Map([...bodyOf(apiBody, /^ {2}return \{ begIdx: range\.begIdx, (.*) \};$/m, `${file}: no return`)[1].matchAll(/(\w+): (\w+)\.subarray\(0, range\.count\)/g)].map((m) => [m[2], m[1]]));
+    bodyOf(apiBody, new RegExp(`^ {2}const retCode = ${pub}Impl\\(core, startIdx, endIdx, `, 'm'), `${file}: no body call`);
+    const inputKey = (name: string): string => new RegExp(`^ {2}const ${name} = ([\\w.]+);$`, 'm').exec(apiBody)?.[1] ?? name;
+    const results = new Map([...bodyOf(apiBody, /^ {2}return \{ begIdx: outBegIdx\.value, (.*) \};$/m, `${file}: no return`)[1].matchAll(/(\w+): count === (\w+)\.length \? \2 : \2\.subarray\(0, count\)/g)].map((m) => [m[2], m[1]]));
     const params: Param[] = [];
     for (const line of list.split('\n')) {
+      if (line === '') continue;
       const m = /^ {2}(\w+): (.+?)(?: = .*)?,$/.exec(line);
-      if (m === null) continue;
+      assert.ok(m !== null, `${file}: unparsed positional parameter ${JSON.stringify(line)}`);
       const [, name, type] = m;
       if (name === 'startIdx' || name === 'endIdx' || name === 'core') continue;
-      const key = call[params.length];
-      const base = { name, int32: false, dflt: null, key, result: null };
-      if (type === 'ArrayLike<number>') params.push({ ...base, kind: 'input' });
+      const base = { name, int32: false, dflt: null, key: name, result: null };
+      if (type === 'ArrayLike<number>') params.push({ ...base, kind: 'input', key: inputKey(name) });
       else if (type === 'Float64Array' || type === 'Int32Array') {
-        assert.equal(key, name, `${file}: output ${name} passed as ${key}`);
-        const buf = bodyOf(apiBody, new RegExp(`^ {2}const ${name} = o\\.(\\w+) === undefined \\? new ${type}\\(capacity\\) : o\\.\\1;$`, 'm'), `${file}: no buffer key for ${name}`)[1];
+        const buf = bodyOf(apiBody, new RegExp(`^ {2}const ${name}Arg = o\\.(\\w+);$`, 'm'), `${file}: no buffer key for ${name}`)[1];
+        bodyOf(apiBody, new RegExp(`^ {2}const ${name} = ${name}Arg === undefined \\? new ${type}\\(guardOutLen === 0 \\? 1 : guardOutLen\\) : ${name}Arg;$`, 'm'), `${file}: no allocation of ${name}`);
         const result = results.get(name);
         assert.ok(result !== undefined, `${file}: ${name} is not returned`);
         params.push({ ...base, kind: 'output', int32: type === 'Int32Array', key: buf, result });
       } else {
-        assert.equal(key, name, `${file}: parameter ${name} passed as ${key}`);
-        const opt = bodyOf(apiBody, new RegExp(`^ {2}const ${name} = orDefault\\(o\\.(\\w+), Core\\.(?:INTEGER|REAL)_DEFAULT\\);$`, 'm'), `${file}: no option key for ${name}`)[1];
+        const opt = bodyOf(apiBody, new RegExp(`^ {2}let ${name} = orDefault\\(o\\.(\\w+), Core\\.(?:INTEGER|REAL)_DEFAULT\\);$`, 'm'), `${file}: no option key for ${name}`)[1];
         if (type.includes('MAType')) params.push({ ...base, kind: 'enum', int32: true, dflt: defaultOf(src, name), key: opt });
         else {
           const kind = body.includes(`${name} = requireInt32(`) ? 'int' : 'real';
@@ -172,7 +176,6 @@ export function specs(): Spec[] {
         }
       }
     }
-    assert.equal(params.length, call.length, `${file}: ${params.length} parameters, ${call.length} positional arguments`);
     const get = (n: string): Fn => {
       const f = L[n];
       assert.equal(typeof f, 'function', `${n} is not exported`);

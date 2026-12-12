@@ -109,6 +109,7 @@ libta_func_la_SOURCES = ta_utility.c \
 	ta_CUMSUM.c \
 	ta_CVI.c \
 	ta_DEMA.c \
+	ta_DISPARITY.c \
 	ta_DIV.c \
 	ta_DONCHIAN.c \
 	ta_DOSC.c \
@@ -134,6 +135,7 @@ libta_func_la_SOURCES = ta_utility.c \
 	ta_HT_SINE.c \
 	ta_HT_TRENDLINE.c \
 	ta_HT_TRENDMODE.c \
+	ta_HV.c \
 	ta_IBS.c \
 	ta_ICHIMOKU.c \
 	ta_IMI.c \

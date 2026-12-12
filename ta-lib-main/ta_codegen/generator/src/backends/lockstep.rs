@@ -52,6 +52,9 @@ pub(crate) struct Form {
     pub trip: Expr,
     pub cond_step: Option<String>,
     pub may_pass_unguarded: bool,
+    /// `c >= bound`: the last pass's step takes the counter below the bound,
+    /// below zero at a bound of 0.
+    pub floor: bool,
 }
 
 pub(crate) fn form(cond: &Expr, names: &Names) -> Option<Form> {
@@ -74,6 +77,7 @@ pub(crate) fn form(cond: &Expr, names: &Names) -> Option<Form> {
         trip,
         cond_step: None,
         may_pass_unguarded: false,
+        floor: false,
     };
     let tested = |c: &str, guard: Expr, trip: Expr| Form {
         counter: c.into(),
@@ -83,6 +87,7 @@ pub(crate) fn form(cond: &Expr, names: &Names) -> Option<Form> {
         trip,
         cond_step: Some(c.into()),
         may_pass_unguarded: false,
+        floor: false,
     };
     let name = |x: &Expr| match x {
         Expr::Var(n) => Some(n.clone()),
@@ -94,6 +99,15 @@ pub(crate) fn form(cond: &Expr, names: &Names) -> Option<Form> {
         (Expr::Var(c), BinOp::Greater) if zero => counted(c, -1, var(c)),
         (Expr::Var(c), BinOp::Greater) => counted(c, -1, bin(var(c), BinOp::Sub, limit())),
         (Expr::Var(c), BinOp::NotEq) if zero => counted(c, -1, var(c)),
+        (Expr::Var(c), BinOp::GreaterEq) => {
+            let trip = match &bound {
+                Expr::IntLiteral(0) => bin(var(c), BinOp::Add, int(1)),
+                Expr::IntLiteral(1) => var(c),
+                Expr::IntLiteral(k) if *k > 1 => bin(var(c), BinOp::Sub, int(k - 1)),
+                _ => bin(bin(var(c), BinOp::Sub, limit()), BinOp::Add, int(1)),
+            };
+            Form { floor: true, ..counted(c, -1, trip) }
+        }
         // `c-- > 0`, `c-- != 0`
         (Expr::PostDecrement(c), BinOp::Greater | BinOp::NotEq) if zero => {
             let c = name(c)?;
@@ -447,6 +461,11 @@ pub(crate) fn flatten<'e>(e: &'e Expr, plus: bool, out: &mut Vec<(&'e Expr, bool
 /// `(v, invariant terms, c)` for an index `inv + v + c`, `v` one of `steps`;
 /// the invariant terms with their signs, sorted, as `Debug` text.
 pub(crate) fn linear(idx: &Expr, steps: &BTreeMap<String, i64>, facts: &Facts) -> Option<(String, Vec<String>, i64)> {
+    signed_linear(idx, steps, facts).filter(|l| !l.1).map(|(v, _, inv, c)| (v, inv, c))
+}
+
+/// [`linear`], also for an index `inv - v + c`: `(v, negated, inv, c)`.
+pub(crate) fn signed_linear(idx: &Expr, steps: &BTreeMap<String, i64>, facts: &Facts) -> Option<(String, bool, Vec<String>, i64)> {
     let mut terms = Vec::new();
     flatten(idx, true, &mut terms);
     let mut var = None;
@@ -456,7 +475,7 @@ pub(crate) fn linear(idx: &Expr, steps: &BTreeMap<String, i64>, facts: &Facts) -
         match e {
             Expr::IntLiteral(n) => c += if plus { *n } else { -*n },
             Expr::Var(n) if steps.contains_key(n) => {
-                if !plus || var.replace(n.clone()).is_some() {
+                if var.replace((n.clone(), !plus)).is_some() {
                     return None;
                 }
             }
@@ -465,7 +484,8 @@ pub(crate) fn linear(idx: &Expr, steps: &BTreeMap<String, i64>, facts: &Facts) -
         }
     }
     inv.sort();
-    Some((var?, inv, c))
+    let (v, negated) = var?;
+    Some((v, negated, inv, c))
 }
 
 /// `v`, `v + k` or `v - k`.

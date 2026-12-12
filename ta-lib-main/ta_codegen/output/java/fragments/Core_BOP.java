@@ -13,6 +13,10 @@
  *  082326 MF,CC Fix #253. Test the bar range exactly instead of against the
  *               fixed TA_IS_ZERO_OR_NEG band, which zeroed the output for any
  *               instrument quoted small enough to fall under it.
+ *  120926 MF,CC #691 TS batch divides on every bar and picks the result.
+ *               Bit-identical.
+ *  121026 MF,CC C alternate: store the quotient, then overwrite it, so gcc
+ *               vectorizes the loop.
  */
 
    /**

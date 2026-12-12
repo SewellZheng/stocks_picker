@@ -146,6 +146,7 @@ extern const TA_FuncDef TA_DEF_CTI;
 extern const TA_FuncDef TA_DEF_CUMSUM;
 extern const TA_FuncDef TA_DEF_CVI;
 extern const TA_FuncDef TA_DEF_DEMA;
+extern const TA_FuncDef TA_DEF_DISPARITY;
 extern const TA_FuncDef TA_DEF_DIV;
 extern const TA_FuncDef TA_DEF_DONCHIAN;
 extern const TA_FuncDef TA_DEF_DOSC;
@@ -171,6 +172,7 @@ extern const TA_FuncDef TA_DEF_HT_PHASOR;
 extern const TA_FuncDef TA_DEF_HT_SINE;
 extern const TA_FuncDef TA_DEF_HT_TRENDLINE;
 extern const TA_FuncDef TA_DEF_HT_TRENDMODE;
+extern const TA_FuncDef TA_DEF_HV;
 extern const TA_FuncDef TA_DEF_IBS;
 extern const TA_FuncDef TA_DEF_ICHIMOKU;
 extern const TA_FuncDef TA_DEF_IMI;
@@ -376,6 +378,7 @@ const TA_FuncDef *TA_PerGroupFunc_3[] = {
 &TA_DEF_ATR,
 &TA_DEF_BBW,
 &TA_DEF_CVI,
+&TA_DEF_HV,
 &TA_DEF_MASSI,
 &TA_DEF_MAXDD,
 &TA_DEF_NATR,
@@ -408,6 +411,7 @@ const TA_FuncDef *TA_PerGroupFunc_4[] = {
 &TA_DEF_COPPOCK,
 &TA_DEF_CRSI,
 &TA_DEF_CTI,
+&TA_DEF_DISPARITY,
 &TA_DEF_DOSC,
 &TA_DEF_DPO,
 &TA_DEF_DX,

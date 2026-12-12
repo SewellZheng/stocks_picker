@@ -123,6 +123,12 @@ macro_rules! reload {
 }
 pub(crate) use reload;
 
+/// The weight of a counted pair's second condition, so that both hold is one
+/// compare and one branch. x86-64 LLVM folds the plain count into an `and` and
+/// branches once per condition, so x86-64 alone weights it; on AArch64 the
+/// plain count is already one branch and the weight costs a compare.
+pub(crate) const COUNT_W: u32 = if cfg!(target_arch = "x86_64") { 2 } else { 1 };
+
 /// C's `min(a, b)` macro, `a < b ? a : b`. One MINSD.
 #[inline(always)]
 pub(crate) fn c_min(a: f64, b: f64) -> f64 {

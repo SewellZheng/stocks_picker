@@ -69,6 +69,7 @@ All technical-analysis functions, grouped by category. Each page documents the f
 - [COPPOCK](/functions/coppock.md) — Coppock Curve
 - [CRSI](/functions/crsi.md) — Connors Relative Strength Index
 - [CTI](/functions/cti.md) — Correlation Trend Indicator
+- [DISPARITY](/functions/disparity.md) — Disparity Index
 - [DOSC](/functions/dosc.md) — Derivative Oscillator
 - [DPO](/functions/dpo.md) — Detrended Price Oscillator
 - [DX](/functions/dx.md) — Directional Movement Index
@@ -259,6 +260,7 @@ All technical-analysis functions, grouped by category. Each page documents the f
 - [ATR](/functions/atr.md) — Average True Range
 - [BBW](/functions/bbw.md) — Bollinger BandWidth
 - [CVI](/functions/cvi.md) — Chaikin's Volatility
+- [HV](/functions/hv.md) — Historical Volatility
 - [MASSI](/functions/massi.md) — Mass Index
 - [MAXDD](/functions/maxdd.md) — Rolling Maximum Drawdown
 - [NATR](/functions/natr.md) — Normalized Average True Range

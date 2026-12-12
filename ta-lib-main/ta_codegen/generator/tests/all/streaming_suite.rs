@@ -1131,7 +1131,7 @@ fn imi_cursor_anchored_window_reindexed() {
 
 #[test]
 fn stoch_derives_composed_plan() {
-    let f = load("stoch");
+    let f = load("stoch").resolved_for(ir::Lang::C).into_owned();
     assert!(f.streaming, "stoch.yaml must carry the stream flag");
     let lk = lookup();
     let plan = streaming::validate_streamable(&f, lk).expect("STOCH derives a plan");
@@ -1223,7 +1223,7 @@ fn composed_hard_errors_when_subcall_callee_lacks_stream() {
             })
         }
     }
-    let f = load("stoch");
+    let f = load("stoch").resolved_for(ir::Lang::C).into_owned();
     let err = streaming::analyze_composed(&f, &MaUnflagged).unwrap_err();
     assert!(
         matches!(err, StreamError::UnsupportedCall(ref m) if m.contains("no stream")),
@@ -3035,7 +3035,7 @@ fn classified_corpus() -> Vec<(String, ir::Lang, Result<Vec<String>, String>)> {
 /// hand derivation of that 0.
 #[test]
 fn composed_edge_classes_are_pinned() {
-    let expected: [(&str, &[&str], &str); 28] = [
+    let expected: [(&str, &[&str], &str); 29] = [
         ("ADXR", &["tap lagdepth.adx.1.t0 ge1 Oldest <- (adx,1) map0 adx[outIdx]"],
             "outReal[i] averages adx[i+(p-1)] with adx[i], a lag fixed by the period and \
              at least 1 for every accepted one"),
@@ -3092,6 +3092,7 @@ fn composed_edge_classes_are_pinned() {
         ], "after the period swap both MAs start at startIdx - lookbackSignal, at or after the \
             larger of their lookbacks, so both begin there with equal counts; an MA lookback over \
             a swapped parameter has no interval, so the prover cannot order it against that max"),
+        ("DISPARITY", &[], ""),
         ("MAENV", &[], ""),
         ("PERCENTB", &[
             "presumed lagzero.tempX.1.map0.r0 <- (tempX,1) map0.then tempX[i]",
@@ -4085,8 +4086,10 @@ fn composed_extrema_read_bound_rewritten_by_the_tail_is_refused() {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../input/stoch/stoch.c"),
     )
     .unwrap();
+    // The stream is derived from stoch_ALT1: patch that body alone.
+    let alt = base.find("TA_RetCode stoch_ALT1(").expect("stoch_ALT1");
     let variant = |tail: &str| {
-        let mut src = base.clone();
+        let mut src = base[alt..].to_string();
         for (from, to) in [
             ("   int bufferIsAllocated;\n", "   int bufferIsAllocated;\n   int k, j;\n"),
             ("   while( today <= endIdx )", "   k = 0;\n   while( today <= endIdx )"),
@@ -4096,7 +4099,7 @@ fn composed_extrema_read_bound_rewritten_by_the_tail_is_refused() {
             assert_eq!(src.matches(from).count(), 1, "{from}");
             src = src.replace(from, to);
         }
-        load_with_source("stoch", &src)
+        load_with_source("stoch", &format!("{}{src}", &base[..alt])).resolved_for(ir::Lang::C).into_owned()
     };
     let kept = variant("");
     let plan = streaming::analyze_composed(&kept, lookup()).expect("k untouched after the loop streams");

@@ -87,7 +87,7 @@ that names no indicator.
 | `backends/c.rs` | C indicators: guarded `TA_<N>` / `TA_S_<N>`, plus `TA_<N>_Private` where declared |
 | `backends/rust_lang.rs` | Rust indicators (concrete `f64`) |
 | `backends/rust_prune.rs` | Tidies each emitted Rust file; refuses one indented against its braces, so a multi-line emission must be re-indented to its depth |
-| `backends/java.rs`, `csharp.rs`, `ts.rs` | Java `Core` methods; one `Core_<NAME>.cs` per function; one ES module per function |
+| `backends/java.rs`, `csharp.rs`, `ts.rs` | Java `Core` methods; one `Core_<NAME>.cs` per function; per function, ES modules for its shared, batch and stream parts and one re-exporting them |
 | `backends/ctype.rs` | The C type pass behind TS integer semantics: every integer `/`, `%` and real-to-int conversion truncates with `\| 0` because this pass typed it, never because of a name |
 | `backends/go.rs`, `go_fmt.rs`, `go_prune.rs` | Go: one file per function, lowered at render time (steps, ternaries, `&&` operands needing statements); `go_fmt` prints gofmt's spacing; `go_prune` drops unread locals. Every real product is emitted as `float64(a*b)`, or Go may fuse it; a literal-only real operation takes `float64(lit)` operands, or Go folds it exactly where C rounds each step |
 | `backends/{c,rust,java,csharp,ts,go}_stream.rs` | The streaming emitters, each rendering the *same* backend-neutral analysis from `streaming.rs`. A new backend means writing only its emitter |
@@ -149,12 +149,13 @@ validates array lengths and throws on a rejection, and `<N>_Impl` — the
 transcribed numerics, package-private in Java, `internal` in C#, and in
 TypeScript exported from its module, tagged `@internal` and left out of the
 package barrel, keeping C's `RetCode` + out-param shape. There is no third,
-catch-and-convert tier. TypeScript's public tier has two signatures: the exported
-function maps its options object onto `<n>Positional` (`@internal`), which holds
-the checks in C's argument order and is what the Abstract API and cross-calls
-call. TypeScript adds that one word to the vocabulary below: there, each public
-entry point is its `Positional` function behind that wrapper, so the aliasing
-guard sits in `<n>OpenAndFillPositional`. Go has the same two tiers: the
+catch-and-convert tier. TypeScript's public tier has two signatures:
+`<n>Positional` (`@internal`) holds the checks in C's argument order and is what
+the Abstract API and cross-calls call; the exported batch function resolves its
+options object, runs the same checks from the same emitter, and calls `<n>Impl`
+itself. In the table below a TypeScript `PUB` row is its `Positional` function,
+which the exported opener wraps, so the aliasing guard sits in
+`<n>OpenAndFillPositional`. Go has the same two tiers: the
 exported `<N>` returns `(OutRange, error)`, and the unexported `<n>Impl` keeps
 C's shape.
 

@@ -3183,6 +3183,7 @@ public final class Core {
  *  -------------------------------------------------------------------
  *  MF       Mario Fortier
  *  JD       jdoyle
+ *  CC       Claude Code (AI assistant)
  *
  * Change history:
  *
@@ -3191,6 +3192,8 @@ public final class Core {
  *  120802 MF     Template creation.
  *  052603 MF     Adapt code to compile with .NET Managed C++
  *  111705 MF,JD  Fix#1359452 for handling properly start/end range.
+ *  120926 MF,CC  #691 TS batch divides on every bar and adds the picked flow,
+ *                -0.0 on a flat bar. Bit-identical.
  */
 
    /**
@@ -17526,6 +17529,9 @@ public final class Core {
  *  120526 KM     Avoid scratch allocations when output buffers are separate.
  *  120526 MF,CC  #655 in place, the general path needs no buffer either, and
  *                the stream composes it again. Bit-identical.
+ *  120926 MF,CC  #691 C, Rust and C# batch, SMA path: the divide and square root
+ *                move out of the bar loop into the band pass; the peak follows
+ *                var.c. Bit-identical.
  */
 
    /**
@@ -21806,6 +21812,10 @@ public final class Core {
  *  082326 MF,CC Fix #253. Test the bar range exactly instead of against the
  *               fixed TA_IS_ZERO_OR_NEG band, which zeroed the output for any
  *               instrument quoted small enough to fall under it.
+ *  120926 MF,CC #691 TS batch divides on every bar and picks the result.
+ *               Bit-identical.
+ *  121026 MF,CC C alternate: store the quotient, then overwrite it, so gcc
+ *               vectorizes the loop.
  */
 
    /**
@@ -105181,6 +105191,737 @@ public final class Core {
  *
  *  Initial  Name/description
  *  -------------------------------------------------------------------
+ *  BK       Bharat Kaurav
+ *  CC       Claude Code (AI assistant)
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  121126 BK,CC  First version (issue #698).
+ *  121126 MF,CC  Only an in-place call allocates. C batch alternate: a dead
+ *                window zeroes its average, and the quotient is stored, then
+ *                overwritten, so gcc vectorizes. Rust stream alternate: the
+ *                first version's allocation.
+ */
+
+   /**
+    * Number of leading input bars {@link Core#disparity} consumes before it can
+    * produce its first value.
+    * <p>Equivalently, the index of the first bar with a value when the whole
+    * series is requested. Feed at least {@code lookback + 1} bars to get any
+    * output.
+    *
+    * @param optInTimePeriod Period of the moving average (default 20; range
+    *        2..10000; {@code Integer.MIN_VALUE} selects the default).
+    * @param optInMAType Moving-average type (default 0 = SMA; values: 0=SMA,
+    *        1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
+    *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
+    *        {@code MAType.DEFAULT} selects the default).
+    * @return The lookback, or {@code -1} if a parameter is out of range.
+    */
+   public int disparityLookback( int optInTimePeriod, MAType optInMAType )
+   {
+      if( optInMAType == null ) {
+         return -1;
+      }
+      if( optInTimePeriod == Integer.MIN_VALUE ) {
+         optInTimePeriod = 20;
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+         return -1;
+      }
+      if( optInMAType == MAType.DEFAULT ) {
+         optInMAType = MAType.SMA;
+      }
+      return maLookback(optInTimePeriod, optInMAType) ;
+
+   }
+   /**
+    * How many bars ahead (positive) or behind (negative) of the bar that
+    * computed it a chart draws one output of {@link Core#disparity}.
+    * <p>Every output of this function is drawn at its own bar, so the answer is
+    * 0.
+    *
+    * @param optInTimePeriod Period of the moving average (default 20; range
+    *        2..10000; {@code Integer.MIN_VALUE} selects the default).
+    * @param optInMAType Moving-average type (default 0 = SMA; values: 0=SMA,
+    *        1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
+    *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
+    *        {@code MAType.DEFAULT} selects the default).
+    * @param outputIdx Position of the output in the batch signature, from 0.
+    * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
+    *        out of range or the index names no output.
+    */
+   public int disparityDisplayShift( int optInTimePeriod, MAType optInMAType, int outputIdx )
+   {
+      if( disparityLookback( optInTimePeriod, optInMAType ) < 0 ) {
+         return Integer.MIN_VALUE;
+      }
+      if( outputIdx < 0 || outputIdx >= 1 ) {
+         return Integer.MIN_VALUE;
+      }
+      return 0;
+   }
+   RetCode disparityImpl( int startIdx,
+                          int endIdx,
+                          double inReal[],
+                          int optInTimePeriod,
+                          MAType optInMAType,
+                          MInteger outBegIdx,
+                          MInteger outNBElement,
+                          double outReal[] )
+   {
+      double[] tempBuffer;
+      RetCode retCode;
+      double x;
+      double average;
+      int isAllocated;
+      int lookback;
+      int windowed;
+      int zeroRun;
+      int beg;
+      int nb;
+      int i;
+      if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+         return RetCode.OUT_OF_RANGE_START_INDEX ;
+      }
+      if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+         return RetCode.OUT_OF_RANGE_END_INDEX ;
+      }
+      if( optInTimePeriod == Integer.MIN_VALUE ) {
+         optInTimePeriod = 20;
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+         return RetCode.BAD_PARAM;
+      }
+      if( optInMAType == MAType.DEFAULT ) {
+         optInMAType = MAType.SMA;
+      }
+      if( maLookback(optInTimePeriod, optInMAType) > endIdx ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.SUCCESS ;
+      }
+      /* In place, an average written to outReal would overwrite input the map
+       * still reads; only then does it go to scratch.
+       */
+      isAllocated = 0;
+      if( inReal == outReal ) {
+         isAllocated = 1;
+         tempBuffer = new double[(int)((endIdx - startIdx + 1) * 1)];
+      } else {
+         tempBuffer = outReal;
+      }
+      OutRange _xr0 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempBuffer);
+      outBegIdx.value = _xr0.begIdx();
+      outNBElement.value = _xr0.count();
+      retCode = RetCode.SUCCESS;
+      lookback = maLookback(optInTimePeriod, optInMAType);
+      beg = outBegIdx.value;
+      nb = outNBElement.value;
+      /* The windowed types leave a rounding residue, not 0, over a window of
+       * zero bars; zeroRun answers those bars with 0 as the spec does.
+       */
+      windowed = (optInMAType == MAType.SMA || optInMAType == MAType.WMA || optInMAType == MAType.TRIMA || optInMAType == MAType.HMA) ? 1 : 0;
+      zeroRun = 0;
+      for( i = beg - lookback; i < beg; i += 1 ) {
+         zeroRun = (Math.abs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
+      }
+      for( i = 0; i < nb; i += 1 ) {
+         x = inReal[beg + i];
+         average = tempBuffer[i];
+         zeroRun = (Math.abs(x) <= 0.0) ? zeroRun + 1 : 0;
+         if( windowed != 0 && zeroRun > lookback ) {
+            zeroRun = lookback;
+            outReal[i] = 0.0;
+         } else if( average != 0.0 ) {
+            outReal[i] = (x - average) / average * 100.0;
+         } else {
+            outReal[i] = 0.0;
+         }
+      }
+      return RetCode.SUCCESS ;
+   }
+   RetCode disparityImpl( int startIdx,
+                          int endIdx,
+                          float inReal[],
+                          int optInTimePeriod,
+                          MAType optInMAType,
+                          MInteger outBegIdx,
+                          MInteger outNBElement,
+                          double outReal[] )
+   {
+      double[] tempBuffer;
+      RetCode retCode;
+      double x;
+      double average;
+      int isAllocated;
+      int lookback;
+      int windowed;
+      int zeroRun;
+      int beg;
+      int nb;
+      int i;
+      if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+         return RetCode.OUT_OF_RANGE_START_INDEX ;
+      }
+      if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+         return RetCode.OUT_OF_RANGE_END_INDEX ;
+      }
+      if( optInTimePeriod == Integer.MIN_VALUE ) {
+         optInTimePeriod = 20;
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+         return RetCode.BAD_PARAM;
+      }
+      if( optInMAType == MAType.DEFAULT ) {
+         optInMAType = MAType.SMA;
+      }
+      if( maLookback(optInTimePeriod, optInMAType) > endIdx ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.SUCCESS ;
+      }
+      isAllocated = 0;
+      if( false ) {
+         isAllocated = 1;
+         tempBuffer = new double[(int)((endIdx - startIdx + 1) * 1)];
+      } else {
+         tempBuffer = outReal;
+      }
+      OutRange _xr0 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempBuffer);
+      outBegIdx.value = _xr0.begIdx();
+      outNBElement.value = _xr0.count();
+      retCode = RetCode.SUCCESS;
+      lookback = maLookback(optInTimePeriod, optInMAType);
+      beg = outBegIdx.value;
+      nb = outNBElement.value;
+      windowed = (optInMAType == MAType.SMA || optInMAType == MAType.WMA || optInMAType == MAType.TRIMA || optInMAType == MAType.HMA) ? 1 : 0;
+      zeroRun = 0;
+      for( i = beg - lookback; i < beg; i += 1 ) {
+         zeroRun = (Math.abs((double)inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
+      }
+      for( i = 0; i < nb; i += 1 ) {
+         x = (double)inReal[beg + i];
+         average = tempBuffer[i];
+         zeroRun = (Math.abs(x) <= 0.0) ? zeroRun + 1 : 0;
+         if( windowed != 0 && zeroRun > lookback ) {
+            zeroRun = lookback;
+            outReal[i] = 0.0;
+         } else if( average != 0.0 ) {
+            outReal[i] = (x - average) / average * 100.0;
+         } else {
+            outReal[i] = 0.0;
+         }
+      }
+      return RetCode.SUCCESS ;
+   }
+   /**
+    * Disparity Index: how far the input stands from its moving average, in
+    * percent of that average. 0 on the average, +12 when the input is 12% above
+    * it and -25 when it is 25% below. A large reading marks a price stretched
+    * from its recent mean; a cross of 0 is a cross of the average.
+    * <p>Formula and more info at <a
+    * href="https://ta-lib.org/functions/disparity">ta-lib.org/functions/disparity</a>.
+    * <p><b>Notes</b>
+    * <ul>
+    * <li><b>The input is assumed positive.</b> The moving average is the divisor. Near zero the divisor is small and the output very large; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</li>
+    * <li>With SMA, WMA, TRIMA or HMA, 0 once the last lookback + 1 bars are all exactly zero (N bars for all but HMA). Any other type gives 0 only where its average is exactly 0; until then a zero input gives -100.</li>
+    * <li>An average that overshoots the input (DEMA, TEMA, T3, HMA, ZLEMA) can turn negative after a sharp drop in a positive series, which flips the sign of the output.</li>
+    * <li>{@code TA_MAType_MAMA} ignores the period.</li>
+    * </ul>
+    * <p>Values are written only where the indicator is defined. The returned
+    * {@link OutRange} says where they start and how many there are, and the
+    * library never pads with NaN. A valid range that ends before
+    * {@link Core#disparityLookback} is a <b>success with no values</b>
+    * ({@code count() == 0}), not an error.
+    *
+    * @param startIdx First bar of the requested range (inclusive).
+    * @param endIdx Last bar of the requested range (inclusive).
+    * @param inReal Input data series.
+    * @param optInTimePeriod Period of the moving average (default 20; range
+    *        2..10000; {@code Integer.MIN_VALUE} selects the default).
+    * @param optInMAType Moving-average type (default 0 = SMA; values: 0=SMA,
+    *        1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
+    *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
+    *        {@code MAType.DEFAULT} selects the default).
+    * @param outReal Distance of the input from its moving average, in percent
+    *        of the average. Must hold at least
+    *        {@code endIdx - max(startIdx, disparityLookback(...)) + 1} values, and
+    *        never be empty: an empty array is an absent output.
+    * @return The range written: {@code begIdx} is the first bar with a value,
+    *        {@code count} how many were written.
+    * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+    *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+    * @throws IllegalArgumentException if an optional parameter is outside its
+    *        documented range, two outputs share one array, or an array is absent or
+    *        too short for the range requested — any input this function
+    *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+    *        cannot hold the values produced. Declared, not read: a few candlestick
+    *        patterns take an OHLC series they never index, and it is required all the
+    *        same. Checked before anything is written, so a rejected call leaves every
+    *        buffer untouched.
+    *
+    * @see Core#ppo
+    * @see Core#maenv
+    * @see Core#rocp
+    */
+   public OutRange disparity( int startIdx,
+                              int endIdx,
+                              double inReal[],
+                              int optInTimePeriod,
+                              MAType optInMAType,
+                              double outReal[] )
+   {
+      requireIndexRange("DISPARITY", startIdx, endIdx);
+      requireArgument("DISPARITY", "optInMAType", optInMAType);
+      int guardStart = clampedStart("DISPARITY", startIdx, disparityLookback(optInTimePeriod, optInMAType));
+      int guardInLen = endIdx + 1;
+      int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+      requireLength("DISPARITY", "inReal", inReal, guardInLen);
+      requireLength("DISPARITY", "outReal", outReal, guardOutLen);
+      MInteger outBegIdx = new MInteger();
+      MInteger outNBElement = new MInteger();
+      RetCode retCode = disparityImpl(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal);
+      if( retCode != RetCode.SUCCESS ) {
+         throw failure("DISPARITY", retCode);
+      }
+      return new OutRange(outBegIdx.value, outNBElement.value);
+   }
+   /**
+    * Disparity Index: how far the input stands from its moving average, in
+    * percent of that average. 0 on the average, +12 when the input is 12% above
+    * it and -25 when it is 25% below. A large reading marks a price stretched
+    * from its recent mean; a cross of 0 is a cross of the average.
+    * <p>Formula and more info at <a
+    * href="https://ta-lib.org/functions/disparity">ta-lib.org/functions/disparity</a>.
+    * <p><b>Notes</b>
+    * <ul>
+    * <li><b>The input is assumed positive.</b> The moving average is the divisor. Near zero the divisor is small and the output very large; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</li>
+    * <li>With SMA, WMA, TRIMA or HMA, 0 once the last lookback + 1 bars are all exactly zero (N bars for all but HMA). Any other type gives 0 only where its average is exactly 0; until then a zero input gives -100.</li>
+    * <li>An average that overshoots the input (DEMA, TEMA, T3, HMA, ZLEMA) can turn negative after a sharp drop in a positive series, which flips the sign of the output.</li>
+    * <li>{@code TA_MAType_MAMA} ignores the period.</li>
+    * </ul>
+    * <p>This is the {@code float[]} overload. The arithmetic is performed in
+    * {@code double} before being written to the {@code double[]} output, so a
+    * result beyond {@code float} range is still representable.
+    * <p>Values are written only where the indicator is defined. The returned
+    * {@link OutRange} says where they start and how many there are, and the
+    * library never pads with NaN. A valid range that ends before
+    * {@link Core#disparityLookback} is a <b>success with no values</b>
+    * ({@code count() == 0}), not an error.
+    *
+    * @param startIdx First bar of the requested range (inclusive).
+    * @param endIdx Last bar of the requested range (inclusive).
+    * @param inReal Input data series.
+    * @param optInTimePeriod Period of the moving average (default 20; range
+    *        2..10000; {@code Integer.MIN_VALUE} selects the default).
+    * @param optInMAType Moving-average type (default 0 = SMA; values: 0=SMA,
+    *        1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
+    *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
+    *        {@code MAType.DEFAULT} selects the default).
+    * @param outReal Distance of the input from its moving average, in percent
+    *        of the average. Must hold at least
+    *        {@code endIdx - max(startIdx, disparityLookback(...)) + 1} values, and
+    *        never be empty: an empty array is an absent output.
+    * @return The range written: {@code begIdx} is the first bar with a value,
+    *        {@code count} how many were written.
+    * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+    *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+    * @throws IllegalArgumentException if an optional parameter is outside its
+    *        documented range, two outputs share one array, or an array is absent or
+    *        too short for the range requested — any input this function
+    *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+    *        cannot hold the values produced. Declared, not read: a few candlestick
+    *        patterns take an OHLC series they never index, and it is required all the
+    *        same. Checked before anything is written, so a rejected call leaves every
+    *        buffer untouched.
+    *
+    * @see Core#ppo
+    * @see Core#maenv
+    * @see Core#rocp
+    */
+   public OutRange disparity( int startIdx,
+                              int endIdx,
+                              float inReal[],
+                              int optInTimePeriod,
+                              MAType optInMAType,
+                              double outReal[] )
+   {
+      requireIndexRange("DISPARITY", startIdx, endIdx);
+      requireArgument("DISPARITY", "optInMAType", optInMAType);
+      int guardStart = clampedStart("DISPARITY", startIdx, disparityLookback(optInTimePeriod, optInMAType));
+      int guardInLen = endIdx + 1;
+      int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+      requireLength("DISPARITY", "inReal", inReal, guardInLen);
+      requireLength("DISPARITY", "outReal", outReal, guardOutLen);
+      MInteger outBegIdx = new MInteger();
+      MInteger outNBElement = new MInteger();
+      RetCode retCode = disparityImpl(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal);
+      if( retCode != RetCode.SUCCESS ) {
+         throw failure("DISPARITY", retCode);
+      }
+      return new OutRange(outBegIdx.value, outNBElement.value);
+   }
+/**** Streaming API *****/
+
+   /**
+    * A live DISPARITY stream (unrelated to {@code java.util.stream}): one value per
+    * closed bar, bit-identical to {@link Core#disparity} over the same series.
+    * Open with {@link Core#disparityOpen}; there is no close — the handle is
+    * ordinary heap state, unreferenced handles are simply garbage-collected.
+    * <p>Concurrency: a handle is single-writer — {@code update}, {@code peek},
+    * {@code value} and {@code clone} must not race with an {@code update} on
+    * the same handle. With no concurrent {@code update}, {@code peek}/
+    * {@code value}/{@code clone} never write the stream and may be called
+    * concurrently after safe publication. Independent streams (a
+    * {@code clone()} result included) are fully independent.
+    * <p>Not serializable by design: to checkpoint, retain the history and
+    * re-open — the result is bit-identical by contract.
+    */
+   public static final class DisparityStream {
+      private Core core;
+      private int optInTimePeriod;
+      private MAType optInMAType;
+      private double cur_outReal;
+      private int lookback;
+      private int windowed;
+      private int zeroRun;
+      private MaStream sub0;
+      private int outRangeBegIdx;
+      private int outRangeCount;
+
+      private DisparityStream( Core core ) { this.core = core; }
+
+      /**
+       * The bars this stream has an output for, in the input series'
+       * coordinates: {@code [begIdx, begIdx + count)}.
+       * <p>It is what {@link Core#disparity} reports over the same bars: the
+       * opener sets it to {@code (lookback, historyLen - lookback)}, every
+       * accepted {@code update} adds one to the count — a rejected one
+       * changes nothing, and neither does {@code peek} — and
+       * {@code clone()} carries it verbatim. A plain
+       * {@code open} hands back only the last value, a subset of this range,
+       * because the caller chose not to take the fill.
+       * <p>The last bar it can reach is {@link Core#INDEX_MAX}; past that
+       * {@code update} and {@code advance} throw
+       * {@link IndexOutOfBoundsException}.
+       */
+      public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+
+      /**
+       * Count one bar this stream was not fed: {@link #outRange()} advances
+       * by one and nothing else moves — {@link #value()} keeps answering the previous
+       * output, which is this bar's output too.
+       * <p>For a bar the caller leaves out: one an {@code update} rejected
+       * and that will not be re-fed, or a session with no print. Without it
+       * two handles on one feed drift a bar apart when only one of them skips.
+       * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+       * has reached bar {@link Core#INDEX_MAX}, the last one the batch tier
+       * can address and the last this handle will count. {@code update}
+       * throws the same there.
+       */
+      public void advance() {
+         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+            throw failure("DISPARITY advance", RetCode.OUT_OF_RANGE_END_INDEX);
+         this.outRangeCount++;
+      }
+
+      private DisparityStream( DisparityStream other ) {
+         this.core = other.core;
+         this.optInTimePeriod = other.optInTimePeriod;
+         this.optInMAType = other.optInMAType;
+         this.cur_outReal = other.cur_outReal;
+         this.lookback = other.lookback;
+         this.windowed = other.windowed;
+         this.zeroRun = other.zeroRun;
+         this.sub0 = new MaStream(other.sub0);
+         this.outRangeBegIdx = other.outRangeBegIdx;
+         this.outRangeCount = other.outRangeCount;
+      }
+
+      /**
+       * Commit one closed bar, returning the new current value.
+       * <p>Throws {@link IllegalArgumentException} if any bar value is not
+       * finite (NaN or an infinity). That check runs before anything is
+       * written, so nothing moves — {@link #outRange()} included — and
+       * {@link #value()} still answers the previous value. Re-feed the bar when a
+       * corrected value arrives, or call {@link #advance()} to count it and
+       * carry on; two handles on one feed drift a bar apart if neither
+       * happens.
+       * This is the one place the streaming tier is stricter than
+       * the batch API, which computes on whatever it is given: a handle
+       * retains its state, so a single non-finite bar would poison every
+       * later value it produces.
+       * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+       * has reached bar {@link Core#INDEX_MAX}, which no re-feed clears: the
+       * handle has run out of index domain and only a shorter history can
+       * start a new one.
+       */
+      public double update( double inReal ) {
+         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+            throw failure("DISPARITY update", RetCode.OUT_OF_RANGE_END_INDEX);
+         if( !Double.isFinite(inReal) )
+            throw nonFiniteBar("DISPARITY update", "inReal");
+         core.disparityStepImpl(this, inReal);
+         this.outRangeCount++;
+         return this.cur_outReal;
+      }
+
+      /**
+       * Evaluate a forming bar without committing — bit-identical to what the
+       * next {@code update} with the same bar would return — the same
+       * transition, with every store it would make carried in a local instead.
+       * Never writes this handle, so peeks may run concurrently with each other.
+       * <p>It counts no bar, so it keeps answering past the
+       * {@link Core#INDEX_MAX} ceiling {@code update} stops at.
+       */
+      public double peek( double inReal ) {
+         if( !Double.isFinite(inReal) )
+            throw nonFiniteBar("DISPARITY peek", "inReal");
+         DisparityStream sp = this;
+         double average = 0.0;
+         double x = 0.0;
+         double cur_tempBuffer = 0.0;
+         double cur_outReal = 0.0;
+         /* Pipeline the new bar through the sub-streams (batch tail order). */
+         cur_tempBuffer = sp.sub0.peek(inReal);
+         int lookback = sp.lookback;
+         int windowed = sp.windowed;
+         int zeroRun = sp.zeroRun;
+         /* Combine map (batch tail, per bar). */
+         cur_outReal = cur_tempBuffer;
+         x = inReal;
+         average = cur_outReal;
+         zeroRun = (Math.abs(x) <= 0.0) ? zeroRun + 1 : 0;
+         if( windowed != 0 && zeroRun > lookback ) {
+            zeroRun = lookback;
+            cur_outReal = 0.0;
+         } else if( average != 0.0 ) {
+            cur_outReal = (x - average) / average * 100.0;
+         } else {
+            cur_outReal = 0.0;
+         }
+         return cur_outReal;
+      }
+
+      /**
+       * The value at the last bar this stream counted — the bar
+       * {@link #outRange()} ends on. The last history bar right after open,
+       * then whatever the latest accepted {@code update} returned.
+       * A pure field read; {@code peek} does not change it.
+       */
+      public double value() {
+         return this.cur_outReal;
+      }
+
+      /**
+       * An independent fork of this stream: both evolve separately from here
+       * on. Buffers are copied and sub-streams cloned recursively; the
+       * {@link Core} reference is shared, since a {@code Core} is immutable
+       * for a stream's lifetime.
+       *
+       * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
+       * never {@code super.clone()}, so it throws nothing.
+       *
+       * @return an independent stream at the same bar
+       */
+      @Override
+      public DisparityStream clone() {
+         return new DisparityStream(this);
+      }
+   }
+   private void disparityStepImpl( DisparityStream sp, double inReal )
+   {
+      double average = 0.0;
+      double x = 0.0;
+      double cur_tempBuffer = 0.0;
+      double cur_outReal = 0.0;
+      /* Pipeline the new bar through the sub-streams (batch tail order). */
+      cur_tempBuffer = sp.sub0.update(inReal);
+      int lookback = sp.lookback;
+      int windowed = sp.windowed;
+      int zeroRun = sp.zeroRun;
+      /* Combine map (batch tail, per bar). */
+      cur_outReal = cur_tempBuffer;
+      x = inReal;
+      average = cur_outReal;
+      zeroRun = (Math.abs(x) <= 0.0) ? zeroRun + 1 : 0;
+      if( windowed != 0 && zeroRun > lookback ) {
+         zeroRun = lookback;
+         cur_outReal = 0.0;
+      } else if( average != 0.0 ) {
+         cur_outReal = (x - average) / average * 100.0;
+      } else {
+         cur_outReal = 0.0;
+      }
+      sp.zeroRun = zeroRun;
+      sp.cur_outReal = cur_outReal;
+   }
+   private RetCode disparityOpenImpl( DisparityStream sp, double inReal[], int startIdx, int optInTimePeriod, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
+   {
+      double[] tempBuffer;
+      RetCode retCode;
+      double x = 0;
+      double average = 0;
+      int isAllocated;
+      int lookback;
+      int windowed;
+      int zeroRun;
+      int beg;
+      int nb;
+      int i;
+      int historyLen = inReal.length;
+      int endIdx = historyLen - 1;
+      if( historyLen > INDEX_MAX + 1 ) {
+         return RetCode.OUT_OF_RANGE_END_INDEX;
+      }
+      if( optInTimePeriod == Integer.MIN_VALUE ) {
+         optInTimePeriod = 20;
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+         return RetCode.BAD_PARAM;
+      }
+      if( optInMAType == MAType.DEFAULT ) {
+         optInMAType = MAType.SMA;
+      }
+      if( startIdx >= historyLen ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.INSUFFICIENT_HISTORY;
+      }
+      if( historyLen < disparityLookback(optInTimePeriod, optInMAType) + 1 ) {
+         return RetCode.INSUFFICIENT_HISTORY;
+      }
+      double[] sc_outReal = outStride == 1 ? outReal : new double[historyLen];
+      if( maLookback(optInTimePeriod, optInMAType) > endIdx ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.INSUFFICIENT_HISTORY ;
+      }
+      /* In place, an average written to outReal would overwrite input the map
+       * still reads; only then does it go to scratch.
+       */
+      isAllocated = 0;
+      tempBuffer = sc_outReal;
+      /* Sub-stream 0: ma over `inReal`, warmed from bar 0 up to the
+       * sub-call's own startIdx (the seeding point). */
+      MaStream sub0 = maOpenAndFillInternal(inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, tempBuffer);
+      retCode = RetCode.SUCCESS;
+      lookback = maLookback(optInTimePeriod, optInMAType);
+      beg = outBegIdx.value;
+      nb = outNBElement.value;
+      /* The windowed types leave a rounding residue, not 0, over a window of
+       * zero bars; zeroRun answers those bars with 0 as the spec does.
+       */
+      windowed = (optInMAType == MAType.SMA || optInMAType == MAType.WMA || optInMAType == MAType.TRIMA || optInMAType == MAType.HMA) ? 1 : 0;
+      zeroRun = 0;
+      for( i = beg - lookback; i < beg; i += 1 ) {
+         zeroRun = (Math.abs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
+      }
+      for( i = 0; i < nb; i += 1 ) {
+         x = inReal[beg + i];
+         average = tempBuffer[i];
+         zeroRun = (Math.abs(x) <= 0.0) ? zeroRun + 1 : 0;
+         if( windowed != 0 && zeroRun > lookback ) {
+            zeroRun = lookback;
+            sc_outReal[i] = 0.0;
+         } else if( average != 0.0 ) {
+            sc_outReal[i] = (x - average) / average * 100.0;
+         } else {
+            sc_outReal[i] = 0.0;
+         }
+      }
+      /* Capture the live producer state + sub handles. */
+      if( outNBElement.value < 1 ) {
+         return RetCode.INSUFFICIENT_HISTORY;
+      }
+      sp.optInTimePeriod = optInTimePeriod;
+      sp.optInMAType = optInMAType;
+      sp.sub0 = sub0;
+      sp.lookback = lookback;
+      sp.windowed = windowed;
+      sp.zeroRun = zeroRun;
+      sp.cur_outReal = sc_outReal[outNBElement.value - 1];
+      return RetCode.SUCCESS;
+   }
+   /* disparityOpenAndFill anchored at startIdx — the composed-open fusion seam. */
+   DisparityStream disparityOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+   {
+      DisparityStream sp = new DisparityStream(this);
+      RetCode retCode = disparityOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal, 1);
+      sp.outRangeBegIdx = outBegIdx.value;
+      sp.outRangeCount = outNBElement.value;
+      if( retCode == RetCode.SUCCESS ) {
+         return sp;
+      }
+      if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+         throw insufficientHistory("DISPARITY openAndFill", inReal.length, startIdx, disparityLookback(optInTimePeriod, optInMAType));
+      }
+      throw streamFailure("DISPARITY openAndFill", retCode);
+   }
+   /* Internal startIdx-anchored open behind disparityOpen (composition seam). */
+   DisparityStream disparityOpenInternal( double inReal[], int startIdx, int optInTimePeriod, MAType optInMAType )
+   {
+      DisparityStream sp = new DisparityStream(this);
+      MInteger outBegIdx = new MInteger();
+      MInteger outNBElement = new MInteger();
+      double[] sink_outReal = new double[1];
+      RetCode retCode = disparityOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, sink_outReal, 0);
+      sp.outRangeBegIdx = outBegIdx.value;
+      sp.outRangeCount = outNBElement.value;
+      if( retCode == RetCode.SUCCESS ) {
+         return sp;
+      }
+      if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+         throw insufficientHistory("DISPARITY open", inReal.length, startIdx, disparityLookback(optInTimePeriod, optInMAType));
+      }
+      throw streamFailure("DISPARITY open", retCode);
+   }
+   /**
+    * Open a live DISPARITY stream over the warm-up history; the handle's
+    * {@code value()} starts at the last history bar's value — bit-identical
+    * to {@link Core#disparity} at that bar.
+    * <p>The history must hold at least {@code disparityLookback(...) + 1} bars
+    * (unstable-period aware), or {@link InsufficientHistoryException} is
+    * thrown, an empty history included. Out-of-range parameters throw {@link IllegalArgumentException}
+    * ({@link Integer#MIN_VALUE} and {@link MAType#DEFAULT} select a
+    * parameter's documented default, as in the batch API). A null argument throws
+    * {@link IllegalArgumentException}, ahead of everything above.
+    */
+   public DisparityStream disparityOpen( double inReal[], int optInTimePeriod, MAType optInMAType )
+   {
+      requireArgument("DISPARITY open", "inReal", inReal);
+      requireHistory("DISPARITY open", inReal.length);
+      requireArgument("DISPARITY open", "optInMAType", optInMAType);
+      return disparityOpenInternal(inReal, 0, optInTimePeriod, optInMAType);
+   }
+   /**
+    * {@link Core#disparityOpen} that also fills the output array(s) bit-identically
+    * to {@link Core#disparity} over the whole history in the same single pass
+    * (no separate batch call needed for the warm-up plot). Output arrays must
+    * not alias the inputs or each other, and must hold
+    * {@code historyLen - lookback} values — both checked before anything is
+    * written, so an undersized array is an {@link IllegalArgumentException}
+    * naming it rather than a fault from inside the fill.
+    * <p>The range written is on the returned handle:
+    * {@link DisparityStream#outRange()}.
+    */
+   public DisparityStream disparityOpenAndFill( double inReal[], int optInTimePeriod, MAType optInMAType, double outReal[] )
+   {
+      requireArgument("DISPARITY openAndFill", "inReal", inReal);
+      requireHistory("DISPARITY openAndFill", inReal.length);
+      requireArgument("DISPARITY openAndFill", "optInMAType", optInMAType);
+      int guardOutLen = openFillCount("DISPARITY openAndFill", inReal.length, disparityLookback(optInTimePeriod, optInMAType));
+      requireLength("DISPARITY openAndFill", "outReal", outReal, guardOutLen);
+      if( outReal == inReal ) {
+         throw streamFailure("DISPARITY openAndFill", RetCode.BAD_PARAM);
+      }
+      MInteger outBegIdx = new MInteger();
+      MInteger outNBElement = new MInteger();
+      return disparityOpenAndFillInternal(inReal, 0, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal);
+   }
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
  *  MF       Mario Fortier
  *
  * Change history:
@@ -120987,6 +121728,7 @@ public final class Core {
  *  -------------------------------------------------------------------
  *  090526 MF,CC  First version (issue #373).
  *  100626 MF,CC  Auto rule sized on the pole at 1/2: ceil(13*K/9) (#492).
+ *  121126 MF,CC  haClose opaque to the optimizer in the loops (#636).
  */
 
    /**
@@ -126876,10 +127618,11 @@ public final class Core {
       return RetCode.SUCCESS ;
    }
    /**
-    * Hilbert Transform Dominant Cycle Phase: the instantaneous phase (in
-    * degrees) of the dominant market cycle, derived from a homodyne
-    * discriminator on a Hilbert-transformed, smoothed price. One real output
-    * per bar. Output is degrees, in the range −45 to 315 (a full 360° span).
+    * Hilbert Transform Dominant Cycle Phase estimates the current phase of the
+    * dominant price cycle in degrees. The angle wraps over a full rotation
+    * (−45° to 315°). In the modeled cycle, 90° marks the high, 270° the low,
+    * and 0° and 180° the midpoints. {@code HT_SINE} expresses phase as a sine
+    * wave; {@code HT_TRENDMODE} helps distinguish cycling from trending bars.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/ht_dcphase">ta-lib.org/functions/ht_dcphase</a>.
     * <p>Values are written only where the indicator is defined. The returned
@@ -126891,9 +127634,9 @@ public final class Core {
     * @param startIdx First bar of the requested range (inclusive).
     * @param endIdx Last bar of the requested range (inclusive).
     * @param inReal Price series to analyze.
-    * @param outReal Dominant cycle phase in degrees. Must hold at least
-    *        {@code endIdx - max(startIdx, htDcphaseLookback(...)) + 1} values, and
-    *        never be empty: an empty array is an absent output.
+    * @param outReal Dominant cycle phase in degrees, from −45 to 315. Must hold
+    *        at least {@code endIdx - max(startIdx, htDcphaseLookback(...)) + 1}
+    *        values, and never be empty: an empty array is an absent output.
     * @return The range written: {@code begIdx} is the first bar with a value,
     *        {@code count} how many were written.
     * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
@@ -126935,10 +127678,11 @@ public final class Core {
       return new OutRange(outBegIdx.value, outNBElement.value);
    }
    /**
-    * Hilbert Transform Dominant Cycle Phase: the instantaneous phase (in
-    * degrees) of the dominant market cycle, derived from a homodyne
-    * discriminator on a Hilbert-transformed, smoothed price. One real output
-    * per bar. Output is degrees, in the range −45 to 315 (a full 360° span).
+    * Hilbert Transform Dominant Cycle Phase estimates the current phase of the
+    * dominant price cycle in degrees. The angle wraps over a full rotation
+    * (−45° to 315°). In the modeled cycle, 90° marks the high, 270° the low,
+    * and 0° and 180° the midpoints. {@code HT_SINE} expresses phase as a sine
+    * wave; {@code HT_TRENDMODE} helps distinguish cycling from trending bars.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/ht_dcphase">ta-lib.org/functions/ht_dcphase</a>.
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
@@ -126953,9 +127697,9 @@ public final class Core {
     * @param startIdx First bar of the requested range (inclusive).
     * @param endIdx Last bar of the requested range (inclusive).
     * @param inReal Price series to analyze.
-    * @param outReal Dominant cycle phase in degrees. Must hold at least
-    *        {@code endIdx - max(startIdx, htDcphaseLookback(...)) + 1} values, and
-    *        never be empty: an empty array is an absent output.
+    * @param outReal Dominant cycle phase in degrees, from −45 to 315. Must hold
+    *        at least {@code endIdx - max(startIdx, htDcphaseLookback(...)) + 1}
+    *        values, and never be empty: an empty array is an absent output.
     * @return The range written: {@code begIdx} is the first bar with a value,
     *        {@code count} how many were written.
     * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
@@ -128891,11 +129635,12 @@ public final class Core {
       return RetCode.SUCCESS ;
    }
    /**
-    * Hilbert Transform indicator that decomposes the price series into its
-    * in-phase (I) and quadrature (Q) phasor components. Shares the same
-    * detrend/Hilbert machinery as the other HT_* cycle functions. This function
-    * is meant for building your own cycle analysis on top of the raw phasor,
-    * not as a ready-made signal.
+    * Hilbert Transform Phasor exposes the in-phase (I) and quadrature (Q)
+    * components of the price cycle. I and Q describe the rotating cycle vector
+    * in Cartesian coordinates. They are raw components for custom cycle
+    * analysis, not standalone signals. See {@code HT_DCPERIOD},
+    * {@code HT_DCPHASE}, {@code HT_SINE}, and {@code HT_TRENDMODE} for derived
+    * cycle measures.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/ht_phasor">ta-lib.org/functions/ht_phasor</a>.
     * <p>Values are written only where the indicator is defined. The returned
@@ -128956,11 +129701,12 @@ public final class Core {
       return new OutRange(outBegIdx.value, outNBElement.value);
    }
    /**
-    * Hilbert Transform indicator that decomposes the price series into its
-    * in-phase (I) and quadrature (Q) phasor components. Shares the same
-    * detrend/Hilbert machinery as the other HT_* cycle functions. This function
-    * is meant for building your own cycle analysis on top of the raw phasor,
-    * not as a ready-made signal.
+    * Hilbert Transform Phasor exposes the in-phase (I) and quadrature (Q)
+    * components of the price cycle. I and Q describe the rotating cycle vector
+    * in Cartesian coordinates. They are raw components for custom cycle
+    * analysis, not standalone signals. See {@code HT_DCPERIOD},
+    * {@code HT_DCPHASE}, {@code HT_SINE}, and {@code HT_TRENDMODE} for derived
+    * cycle measures.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/ht_phasor">ta-lib.org/functions/ht_phasor</a>.
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
@@ -135199,10 +135945,10 @@ public final class Core {
       return RetCode.SUCCESS ;
    }
    /**
-    * Hilbert Transform classifier that labels each bar 1 (trending — favor
-    * trend-following) or 0 (cycling — favor mean-reversion). Built from the
-    * same MAMA dominant-cycle/phase DSP plus a SineWave/trendline test used
-    * across the other HT_* functions.
+    * Hilbert Transform Trend Mode classifies each bar as trending (1) or
+    * cycling (0). Use it to choose a strategy: 1 favors trend-following, 0
+    * favors mean-reversion (buying near the low of the range and selling near
+    * the high).
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/ht_trendmode">ta-lib.org/functions/ht_trendmode</a>.
     * <p>Values are written only where the indicator is defined. The returned
@@ -135256,10 +136002,10 @@ public final class Core {
       return new OutRange(outBegIdx.value, outNBElement.value);
    }
    /**
-    * Hilbert Transform classifier that labels each bar 1 (trending — favor
-    * trend-following) or 0 (cycling — favor mean-reversion). Built from the
-    * same MAMA dominant-cycle/phase DSP plus a SineWave/trendline test used
-    * across the other HT_* functions.
+    * Hilbert Transform Trend Mode classifies each bar as trending (1) or
+    * cycling (0). Use it to choose a strategy: 1 favors trend-following, 0
+    * favors mean-reversion (buying near the low of the range and selling near
+    * the high).
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/ht_trendmode">ta-lib.org/functions/ht_trendmode</a>.
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
@@ -136776,6 +137522,1193 @@ public final class Core {
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       return htTrendmodeOpenAndFillInternal(inReal, 0, outBegIdx, outNBElement, outInteger);
+   }
+/* List of contributors:
+ *
+ *  Initial  Name/description
+ *  -------------------------------------------------------------------
+ *  KM       Kartik Maheshwari
+ *
+ * Change history:
+ *
+ *  MMDDYY BY     Description
+ *  -------------------------------------------------------------------
+ *  120826 KM     Initial version (#687).
+ */
+
+   /**
+    * Number of leading input bars {@link Core#hv} consumes before it can
+    * produce its first value.
+    * <p>Equivalently, the index of the first bar with a value when the whole
+    * series is requested. Feed at least {@code lookback + 1} bars to get any
+    * output.
+    *
+    * @param optInTimePeriod Number of returns in the window (default 20; range
+    *        2..100000; {@code Integer.MIN_VALUE} selects the default).
+    * @param optInAnnualization Periods per year; 1 leaves the per-bar figure
+    *        (default 252; minimum 0; {@link Core#REAL_DEFAULT} selects the default).
+    * @return The lookback, or {@code -1} if a parameter is out of range.
+    */
+   public int hvLookback( int optInTimePeriod, double optInAnnualization )
+   {
+      if( optInTimePeriod == Integer.MIN_VALUE ) {
+         optInTimePeriod = 20;
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+         return -1;
+      }
+      if( optInAnnualization == REAL_DEFAULT ) {
+         optInAnnualization = 2.52e2;
+      } else if( !(optInAnnualization >= 0e0 && optInAnnualization <= REAL_MAX) ) {
+         return -1;
+      }
+      return optInTimePeriod ;
+
+   }
+   /**
+    * How many bars ahead (positive) or behind (negative) of the bar that
+    * computed it a chart draws one output of {@link Core#hv}.
+    * <p>Every output of this function is drawn at its own bar, so the answer is
+    * 0.
+    *
+    * @param optInTimePeriod Number of returns in the window (default 20; range
+    *        2..100000; {@code Integer.MIN_VALUE} selects the default).
+    * @param optInAnnualization Periods per year; 1 leaves the per-bar figure
+    *        (default 252; minimum 0; {@link Core#REAL_DEFAULT} selects the default).
+    * @param outputIdx Position of the output in the batch signature, from 0.
+    * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
+    *        out of range or the index names no output.
+    */
+   public int hvDisplayShift( int optInTimePeriod, double optInAnnualization, int outputIdx )
+   {
+      if( hvLookback( optInTimePeriod, optInAnnualization ) < 0 ) {
+         return Integer.MIN_VALUE;
+      }
+      if( outputIdx < 0 || outputIdx >= 1 ) {
+         return Integer.MIN_VALUE;
+      }
+      return 0;
+   }
+   RetCode hvImpl( int startIdx,
+                   int endIdx,
+                   double inReal[],
+                   int optInTimePeriod,
+                   double optInAnnualization,
+                   MInteger outBegIdx,
+                   MInteger outNBElement,
+                   double outReal[] )
+   {
+      double shift;
+      double periodTotal1;
+      double periodTotal2;
+      double peakTotal2;
+      double price;
+      double prevPrice;
+      double trailingPrevPrice;
+      double windowPrevPrice;
+      double ret;
+      double dev;
+      double dPeriod;
+      double invPeriod;
+      double meanDev;
+      double moment2;
+      double sqrtAnnual;
+      int i;
+      int j;
+      int outIdx;
+      int trailingIdx;
+      int windowStart;
+      int barsSinceReseed;
+      if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+         return RetCode.OUT_OF_RANGE_START_INDEX ;
+      }
+      if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+         return RetCode.OUT_OF_RANGE_END_INDEX ;
+      }
+      if( optInTimePeriod == Integer.MIN_VALUE ) {
+         optInTimePeriod = 20;
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+         return RetCode.BAD_PARAM;
+      }
+      if( optInAnnualization == REAL_DEFAULT ) {
+         optInAnnualization = 2.52e2;
+      } else if( !(optInAnnualization >= 0e0 && optInAnnualization <= REAL_MAX) ) {
+         return RetCode.BAD_PARAM;
+      }
+      if( startIdx < optInTimePeriod ) {
+         startIdx = optInTimePeriod;
+      }
+      if( startIdx > endIdx ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.SUCCESS ;
+      }
+      dPeriod = (double)optInTimePeriod;
+      invPeriod = 1.0 / dPeriod;
+      sqrtAnnual = Math.sqrt(optInAnnualization);
+      trailingIdx = startIdx - optInTimePeriod;
+      prevPrice = inReal[trailingIdx];
+      price = inReal[trailingIdx + 1];
+      ret = 0.0;
+      if( price > 0.0 && prevPrice > 0.0 ) {
+         ret = Math.log(price / prevPrice);
+      }
+      shift = ret;
+      periodTotal1 = 0.0;
+      periodTotal2 = 0.0;
+      for( j = trailingIdx + 1; j < startIdx; j += 1 ) {
+         price = inReal[j];
+         ret = 0.0;
+         if( price > 0.0 && prevPrice > 0.0 ) {
+            ret = Math.log(price / prevPrice);
+         }
+         prevPrice = price;
+         dev = ret - shift;
+         periodTotal1 += dev;
+         periodTotal2 += dev * dev;
+      }
+      i = startIdx;
+      outIdx = 0;
+      barsSinceReseed = 32 * optInTimePeriod;
+      peakTotal2 = periodTotal2;
+      do {
+         price = inReal[i];
+         ret = 0.0;
+         if( price > 0.0 && prevPrice > 0.0 ) {
+            ret = Math.log(price / prevPrice);
+         }
+         prevPrice = price;
+         dev = ret - shift;
+         periodTotal1 += dev;
+         periodTotal2 += dev * dev;
+         peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
+         meanDev = periodTotal1 * invPeriod;
+         moment2 = periodTotal2 - meanDev * periodTotal1;
+         trailingPrevPrice = inReal[trailingIdx];
+         trailingIdx += 1;
+         price = inReal[trailingIdx];
+         ret = 0.0;
+         if( price > 0.0 && trailingPrevPrice > 0.0 ) {
+            ret = Math.log(price / trailingPrevPrice);
+         }
+         dev = ret - shift;
+         periodTotal1 -= dev;
+         periodTotal2 -= dev * dev;
+         barsSinceReseed -= 1;
+         if( moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 ) {
+            barsSinceReseed = 32 * optInTimePeriod;
+            windowStart = i - optInTimePeriod + 1;
+            windowPrevPrice = inReal[windowStart - 1];
+            dev = 0.0;
+            for( j = windowStart; j <= i; j += 1 ) {
+               price = inReal[j];
+               ret = 0.0;
+               if( price > 0.0 && windowPrevPrice > 0.0 ) {
+                  ret = Math.log(price / windowPrevPrice);
+               }
+               windowPrevPrice = price;
+               dev += ret;
+            }
+            shift = dev * invPeriod;
+            windowPrevPrice = inReal[windowStart - 1];
+            periodTotal1 = 0.0;
+            periodTotal2 = 0.0;
+            for( j = windowStart; j <= i; j += 1 ) {
+               price = inReal[j];
+               ret = 0.0;
+               if( price > 0.0 && windowPrevPrice > 0.0 ) {
+                  ret = Math.log(price / windowPrevPrice);
+               }
+               windowPrevPrice = price;
+               dev = ret - shift;
+               periodTotal1 += dev;
+               periodTotal2 += dev * dev;
+            }
+            meanDev = periodTotal1 * invPeriod;
+            moment2 = periodTotal2 - meanDev * periodTotal1;
+            if( moment2 < 0.000001 * periodTotal2 ) {
+               shift = ret;
+               windowPrevPrice = inReal[windowStart - 1];
+               periodTotal1 = 0.0;
+               periodTotal2 = 0.0;
+               for( j = windowStart; j <= i; j += 1 ) {
+                  price = inReal[j];
+                  ret = 0.0;
+                  if( price > 0.0 && windowPrevPrice > 0.0 ) {
+                     ret = Math.log(price / windowPrevPrice);
+                  }
+                  windowPrevPrice = price;
+                  dev = ret - shift;
+                  periodTotal1 += dev;
+                  periodTotal2 += dev * dev;
+               }
+               meanDev = periodTotal1 * invPeriod;
+               moment2 = periodTotal2 - meanDev * periodTotal1;
+            }
+            peakTotal2 = periodTotal2;
+            price = inReal[windowStart];
+            ret = 0.0;
+            if( price > 0.0 && inReal[windowStart - 1] > 0.0 ) {
+               ret = Math.log(price / inReal[windowStart - 1]);
+            }
+            dev = ret - shift;
+            periodTotal1 -= dev;
+            periodTotal2 -= dev * dev;
+         }
+         outReal[outIdx++] = (moment2 > 0.0) ? sqrtAnnual * Math.sqrt(moment2 / (dPeriod - 1.0)) : 0.0;
+         i += 1;
+      } while( i <= endIdx );
+      outNBElement.value = outIdx;
+      outBegIdx.value = startIdx;
+      return RetCode.SUCCESS ;
+   }
+   RetCode hvImpl( int startIdx,
+                   int endIdx,
+                   float inReal[],
+                   int optInTimePeriod,
+                   double optInAnnualization,
+                   MInteger outBegIdx,
+                   MInteger outNBElement,
+                   double outReal[] )
+   {
+      double shift;
+      double periodTotal1;
+      double periodTotal2;
+      double peakTotal2;
+      double price;
+      double prevPrice;
+      double trailingPrevPrice;
+      double windowPrevPrice;
+      double ret;
+      double dev;
+      double dPeriod;
+      double invPeriod;
+      double meanDev;
+      double moment2;
+      double sqrtAnnual;
+      int i;
+      int j;
+      int outIdx;
+      int trailingIdx;
+      int windowStart;
+      int barsSinceReseed;
+      if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+         return RetCode.OUT_OF_RANGE_START_INDEX ;
+      }
+      if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+         return RetCode.OUT_OF_RANGE_END_INDEX ;
+      }
+      if( optInTimePeriod == Integer.MIN_VALUE ) {
+         optInTimePeriod = 20;
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+         return RetCode.BAD_PARAM;
+      }
+      if( optInAnnualization == REAL_DEFAULT ) {
+         optInAnnualization = 2.52e2;
+      } else if( !(optInAnnualization >= 0e0 && optInAnnualization <= REAL_MAX) ) {
+         return RetCode.BAD_PARAM;
+      }
+      if( startIdx < optInTimePeriod ) {
+         startIdx = optInTimePeriod;
+      }
+      if( startIdx > endIdx ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.SUCCESS ;
+      }
+      dPeriod = (double)optInTimePeriod;
+      invPeriod = 1.0 / dPeriod;
+      sqrtAnnual = Math.sqrt(optInAnnualization);
+      trailingIdx = startIdx - optInTimePeriod;
+      prevPrice = (double)inReal[trailingIdx];
+      price = (double)inReal[trailingIdx + 1];
+      ret = 0.0;
+      if( price > 0.0 && prevPrice > 0.0 ) {
+         ret = Math.log(price / prevPrice);
+      }
+      shift = ret;
+      periodTotal1 = 0.0;
+      periodTotal2 = 0.0;
+      for( j = trailingIdx + 1; j < startIdx; j += 1 ) {
+         price = (double)inReal[j];
+         ret = 0.0;
+         if( price > 0.0 && prevPrice > 0.0 ) {
+            ret = Math.log(price / prevPrice);
+         }
+         prevPrice = price;
+         dev = ret - shift;
+         periodTotal1 += dev;
+         periodTotal2 += dev * dev;
+      }
+      i = startIdx;
+      outIdx = 0;
+      barsSinceReseed = 32 * optInTimePeriod;
+      peakTotal2 = periodTotal2;
+      do {
+         price = (double)inReal[i];
+         ret = 0.0;
+         if( price > 0.0 && prevPrice > 0.0 ) {
+            ret = Math.log(price / prevPrice);
+         }
+         prevPrice = price;
+         dev = ret - shift;
+         periodTotal1 += dev;
+         periodTotal2 += dev * dev;
+         peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
+         meanDev = periodTotal1 * invPeriod;
+         moment2 = periodTotal2 - meanDev * periodTotal1;
+         trailingPrevPrice = (double)inReal[trailingIdx];
+         trailingIdx += 1;
+         price = (double)inReal[trailingIdx];
+         ret = 0.0;
+         if( price > 0.0 && trailingPrevPrice > 0.0 ) {
+            ret = Math.log(price / trailingPrevPrice);
+         }
+         dev = ret - shift;
+         periodTotal1 -= dev;
+         periodTotal2 -= dev * dev;
+         barsSinceReseed -= 1;
+         if( moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 ) {
+            barsSinceReseed = 32 * optInTimePeriod;
+            windowStart = i - optInTimePeriod + 1;
+            windowPrevPrice = (double)inReal[windowStart - 1];
+            dev = 0.0;
+            for( j = windowStart; j <= i; j += 1 ) {
+               price = (double)inReal[j];
+               ret = 0.0;
+               if( price > 0.0 && windowPrevPrice > 0.0 ) {
+                  ret = Math.log(price / windowPrevPrice);
+               }
+               windowPrevPrice = price;
+               dev += ret;
+            }
+            shift = dev * invPeriod;
+            windowPrevPrice = (double)inReal[windowStart - 1];
+            periodTotal1 = 0.0;
+            periodTotal2 = 0.0;
+            for( j = windowStart; j <= i; j += 1 ) {
+               price = (double)inReal[j];
+               ret = 0.0;
+               if( price > 0.0 && windowPrevPrice > 0.0 ) {
+                  ret = Math.log(price / windowPrevPrice);
+               }
+               windowPrevPrice = price;
+               dev = ret - shift;
+               periodTotal1 += dev;
+               periodTotal2 += dev * dev;
+            }
+            meanDev = periodTotal1 * invPeriod;
+            moment2 = periodTotal2 - meanDev * periodTotal1;
+            if( moment2 < 0.000001 * periodTotal2 ) {
+               shift = ret;
+               windowPrevPrice = (double)inReal[windowStart - 1];
+               periodTotal1 = 0.0;
+               periodTotal2 = 0.0;
+               for( j = windowStart; j <= i; j += 1 ) {
+                  price = (double)inReal[j];
+                  ret = 0.0;
+                  if( price > 0.0 && windowPrevPrice > 0.0 ) {
+                     ret = Math.log(price / windowPrevPrice);
+                  }
+                  windowPrevPrice = price;
+                  dev = ret - shift;
+                  periodTotal1 += dev;
+                  periodTotal2 += dev * dev;
+               }
+               meanDev = periodTotal1 * invPeriod;
+               moment2 = periodTotal2 - meanDev * periodTotal1;
+            }
+            peakTotal2 = periodTotal2;
+            price = (double)inReal[windowStart];
+            ret = 0.0;
+            if( price > 0.0 && (double)inReal[windowStart - 1] > 0.0 ) {
+               ret = Math.log(price / (double)inReal[windowStart - 1]);
+            }
+            dev = ret - shift;
+            periodTotal1 -= dev;
+            periodTotal2 -= dev * dev;
+         }
+         outReal[outIdx++] = (moment2 > 0.0) ? sqrtAnnual * Math.sqrt(moment2 / (dPeriod - 1.0)) : 0.0;
+         i += 1;
+      } while( i <= endIdx );
+      outNBElement.value = outIdx;
+      outBegIdx.value = startIdx;
+      return RetCode.SUCCESS ;
+   }
+   /**
+    * Historical Volatility: the annualised sample standard deviation of guarded
+    * one-bar log returns over a trailing window.
+    * <p>Formula and more info at <a
+    * href="https://ta-lib.org/functions/hv">ta-lib.org/functions/hv</a>.
+    * <p><b>Notes</b>
+    * <ul>
+    * <li>The result is a fraction; multiply by 100 for a percentage.</li>
+    * <li>The divisor is the sample one ({@code n-1}); the population figure is this value multiplied by {@code sqrt((n-1)/n)}.</li>
+    * <li>A return touching a price that is not above 0 counts as 0 and the bar still counts in the window.</li>
+    * <li>Same value as STDDEV(LN(ROCR(x, 1)), n) scaled by sqrt(A·n/(n-1)) on positive prices, to rounding: the running sums are kept on the returns' own deviations and rebuilt on their own schedule, so the last digits differ.</li>
+    * </ul>
+    * <p>Values are written only where the indicator is defined. The returned
+    * {@link OutRange} says where they start and how many there are, and the
+    * library never pads with NaN. A valid range that ends before
+    * {@link Core#hvLookback} is a <b>success with no values</b>
+    * ({@code count() == 0}), not an error.
+    *
+    * @param startIdx First bar of the requested range (inclusive).
+    * @param endIdx Last bar of the requested range (inclusive).
+    * @param inReal Input price series.
+    * @param optInTimePeriod Number of returns in the window (default 20; range
+    *        2..100000; {@code Integer.MIN_VALUE} selects the default).
+    * @param optInAnnualization Periods per year; 1 leaves the per-bar figure
+    *        (default 252; minimum 0; {@link Core#REAL_DEFAULT} selects the default).
+    * @param outReal Annualised historical volatility as a fraction. Must hold
+    *        at least {@code endIdx - max(startIdx, hvLookback(...)) + 1} values, and
+    *        never be empty: an empty array is an absent output.
+    * @return The range written: {@code begIdx} is the first bar with a value,
+    *        {@code count} how many were written.
+    * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+    *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+    * @throws IllegalArgumentException if an optional parameter is outside its
+    *        documented range, two outputs share one array, or an array is absent or
+    *        too short for the range requested — any input this function
+    *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+    *        cannot hold the values produced. Declared, not read: a few candlestick
+    *        patterns take an OHLC series they never index, and it is required all the
+    *        same. Checked before anything is written, so a rejected call leaves every
+    *        buffer untouched.
+    *
+    * @see Core#rogerssatchell
+    * @see Core#stddev
+    * @see Core#sharpe
+    */
+   public OutRange hv( int startIdx,
+                       int endIdx,
+                       double inReal[],
+                       int optInTimePeriod,
+                       double optInAnnualization,
+                       double outReal[] )
+   {
+      requireIndexRange("HV", startIdx, endIdx);
+      int guardStart = clampedStart("HV", startIdx, hvLookback(optInTimePeriod, optInAnnualization));
+      int guardInLen = endIdx + 1;
+      int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+      requireLength("HV", "inReal", inReal, guardInLen);
+      requireLength("HV", "outReal", outReal, guardOutLen);
+      MInteger outBegIdx = new MInteger();
+      MInteger outNBElement = new MInteger();
+      RetCode retCode = hvImpl(startIdx, endIdx, inReal, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, outReal);
+      if( retCode != RetCode.SUCCESS ) {
+         throw failure("HV", retCode);
+      }
+      return new OutRange(outBegIdx.value, outNBElement.value);
+   }
+   /**
+    * Historical Volatility: the annualised sample standard deviation of guarded
+    * one-bar log returns over a trailing window.
+    * <p>Formula and more info at <a
+    * href="https://ta-lib.org/functions/hv">ta-lib.org/functions/hv</a>.
+    * <p><b>Notes</b>
+    * <ul>
+    * <li>The result is a fraction; multiply by 100 for a percentage.</li>
+    * <li>The divisor is the sample one ({@code n-1}); the population figure is this value multiplied by {@code sqrt((n-1)/n)}.</li>
+    * <li>A return touching a price that is not above 0 counts as 0 and the bar still counts in the window.</li>
+    * <li>Same value as STDDEV(LN(ROCR(x, 1)), n) scaled by sqrt(A·n/(n-1)) on positive prices, to rounding: the running sums are kept on the returns' own deviations and rebuilt on their own schedule, so the last digits differ.</li>
+    * </ul>
+    * <p>This is the {@code float[]} overload. The arithmetic is performed in
+    * {@code double} before being written to the {@code double[]} output, so a
+    * result beyond {@code float} range is still representable.
+    * <p>Values are written only where the indicator is defined. The returned
+    * {@link OutRange} says where they start and how many there are, and the
+    * library never pads with NaN. A valid range that ends before
+    * {@link Core#hvLookback} is a <b>success with no values</b>
+    * ({@code count() == 0}), not an error.
+    *
+    * @param startIdx First bar of the requested range (inclusive).
+    * @param endIdx Last bar of the requested range (inclusive).
+    * @param inReal Input price series.
+    * @param optInTimePeriod Number of returns in the window (default 20; range
+    *        2..100000; {@code Integer.MIN_VALUE} selects the default).
+    * @param optInAnnualization Periods per year; 1 leaves the per-bar figure
+    *        (default 252; minimum 0; {@link Core#REAL_DEFAULT} selects the default).
+    * @param outReal Annualised historical volatility as a fraction. Must hold
+    *        at least {@code endIdx - max(startIdx, hvLookback(...)) + 1} values, and
+    *        never be empty: an empty array is an absent output.
+    * @return The range written: {@code begIdx} is the first bar with a value,
+    *        {@code count} how many were written.
+    * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+    *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+    * @throws IllegalArgumentException if an optional parameter is outside its
+    *        documented range, two outputs share one array, or an array is absent or
+    *        too short for the range requested — any input this function
+    *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+    *        cannot hold the values produced. Declared, not read: a few candlestick
+    *        patterns take an OHLC series they never index, and it is required all the
+    *        same. Checked before anything is written, so a rejected call leaves every
+    *        buffer untouched.
+    *
+    * @see Core#rogerssatchell
+    * @see Core#stddev
+    * @see Core#sharpe
+    */
+   public OutRange hv( int startIdx,
+                       int endIdx,
+                       float inReal[],
+                       int optInTimePeriod,
+                       double optInAnnualization,
+                       double outReal[] )
+   {
+      requireIndexRange("HV", startIdx, endIdx);
+      int guardStart = clampedStart("HV", startIdx, hvLookback(optInTimePeriod, optInAnnualization));
+      int guardInLen = endIdx + 1;
+      int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+      requireLength("HV", "inReal", inReal, guardInLen);
+      requireLength("HV", "outReal", outReal, guardOutLen);
+      MInteger outBegIdx = new MInteger();
+      MInteger outNBElement = new MInteger();
+      RetCode retCode = hvImpl(startIdx, endIdx, inReal, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, outReal);
+      if( retCode != RetCode.SUCCESS ) {
+         throw failure("HV", retCode);
+      }
+      return new OutRange(outBegIdx.value, outNBElement.value);
+   }
+/**** Streaming API *****/
+
+   /**
+    * A live HV stream (unrelated to {@code java.util.stream}): one value per
+    * closed bar, bit-identical to {@link Core#hv} over the same series.
+    * Open with {@link Core#hvOpen}; there is no close — the handle is
+    * ordinary heap state, unreferenced handles are simply garbage-collected.
+    * <p>Concurrency: a handle is single-writer — {@code update}, {@code peek},
+    * {@code value} and {@code clone} must not race with an {@code update} on
+    * the same handle. With no concurrent {@code update}, {@code peek}/
+    * {@code value}/{@code clone} never write the stream and may be called
+    * concurrently after safe publication. Independent streams (a
+    * {@code clone()} result included) are fully independent.
+    * <p>Not serializable by design: to checkpoint, retain the history and
+    * re-open — the result is bit-identical by contract.
+    */
+   public static final class HvStream {
+      private Core core;
+      private int optInTimePeriod;
+      private double optInAnnualization;
+      private double shift;
+      private double periodTotal1;
+      private double periodTotal2;
+      private double peakTotal2;
+      private double prevPrice;
+      private double dPeriod;
+      private double invPeriod;
+      private double sqrtAnnual;
+      private int trailingIdx;
+      private int barsSinceReseed;
+      private int j;
+      private int windowStart;
+      private int i;
+      private int xMask;
+      private double[] x_inReal;
+      private double cur_outReal;
+      private int outRangeBegIdx;
+      private int outRangeCount;
+
+      private HvStream( Core core ) { this.core = core; }
+
+      /**
+       * The bars this stream has an output for, in the input series'
+       * coordinates: {@code [begIdx, begIdx + count)}.
+       * <p>It is what {@link Core#hv} reports over the same bars: the
+       * opener sets it to {@code (lookback, historyLen - lookback)}, every
+       * accepted {@code update} adds one to the count — a rejected one
+       * changes nothing, and neither does {@code peek} — and
+       * {@code clone()} carries it verbatim. A plain
+       * {@code open} hands back only the last value, a subset of this range,
+       * because the caller chose not to take the fill.
+       * <p>The last bar it can reach is {@link Core#INDEX_MAX}; past that
+       * {@code update} and {@code advance} throw
+       * {@link IndexOutOfBoundsException}.
+       */
+      public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+
+      /**
+       * Count one bar this stream was not fed: {@link #outRange()} advances
+       * by one and nothing else moves — {@link #value()} keeps answering the previous
+       * output, which is this bar's output too.
+       * <p>For a bar the caller leaves out: one an {@code update} rejected
+       * and that will not be re-fed, or a session with no print. Without it
+       * two handles on one feed drift a bar apart when only one of them skips.
+       * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+       * has reached bar {@link Core#INDEX_MAX}, the last one the batch tier
+       * can address and the last this handle will count. {@code update}
+       * throws the same there.
+       */
+      public void advance() {
+         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+            throw failure("HV advance", RetCode.OUT_OF_RANGE_END_INDEX);
+         this.outRangeCount++;
+      }
+
+      private HvStream( HvStream other ) {
+         this.core = other.core;
+         this.optInTimePeriod = other.optInTimePeriod;
+         this.optInAnnualization = other.optInAnnualization;
+         this.shift = other.shift;
+         this.periodTotal1 = other.periodTotal1;
+         this.periodTotal2 = other.periodTotal2;
+         this.peakTotal2 = other.peakTotal2;
+         this.prevPrice = other.prevPrice;
+         this.dPeriod = other.dPeriod;
+         this.invPeriod = other.invPeriod;
+         this.sqrtAnnual = other.sqrtAnnual;
+         this.trailingIdx = other.trailingIdx;
+         this.barsSinceReseed = other.barsSinceReseed;
+         this.j = other.j;
+         this.windowStart = other.windowStart;
+         this.i = other.i;
+         this.xMask = other.xMask;
+         this.x_inReal = other.x_inReal.clone();
+         this.cur_outReal = other.cur_outReal;
+         this.outRangeBegIdx = other.outRangeBegIdx;
+         this.outRangeCount = other.outRangeCount;
+      }
+
+      /**
+       * Commit one closed bar, returning the new current value.
+       * <p>Throws {@link IllegalArgumentException} if any bar value is not
+       * finite (NaN or an infinity). That check runs before anything is
+       * written, so nothing moves — {@link #outRange()} included — and
+       * {@link #value()} still answers the previous value. Re-feed the bar when a
+       * corrected value arrives, or call {@link #advance()} to count it and
+       * carry on; two handles on one feed drift a bar apart if neither
+       * happens.
+       * This is the one place the streaming tier is stricter than
+       * the batch API, which computes on whatever it is given: a handle
+       * retains its state, so a single non-finite bar would poison every
+       * later value it produces.
+       * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+       * has reached bar {@link Core#INDEX_MAX}, which no re-feed clears: the
+       * handle has run out of index domain and only a shorter history can
+       * start a new one.
+       */
+      public double update( double inReal ) {
+         if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+            throw failure("HV update", RetCode.OUT_OF_RANGE_END_INDEX);
+         if( !Double.isFinite(inReal) )
+            throw nonFiniteBar("HV update", "inReal");
+         core.hvStepImpl(this, inReal);
+         this.outRangeCount++;
+         return this.cur_outReal;
+      }
+
+      /**
+       * Evaluate a forming bar without committing — bit-identical to what the
+       * next {@code update} with the same bar would return — the same
+       * transition, with every store it would make carried in a local instead.
+       * Never writes this handle, so peeks may run concurrently with each other.
+       * <p>It counts no bar, so it keeps answering past the
+       * {@link Core#INDEX_MAX} ceiling {@code update} stops at.
+       */
+      public double peek( double inReal ) {
+         if( !Double.isFinite(inReal) )
+            throw nonFiniteBar("HV peek", "inReal");
+         HvStream sp = this;
+         double price;
+         double trailingPrevPrice;
+         double windowPrevPrice;
+         double ret;
+         double dev;
+         double meanDev;
+         double moment2;
+         int barsSinceReseed = sp.barsSinceReseed;
+         double cur_outReal;
+         int j;
+         double peakTotal2 = sp.peakTotal2;
+         double periodTotal1 = sp.periodTotal1;
+         double periodTotal2 = sp.periodTotal2;
+         double prevPrice = sp.prevPrice;
+         double shift = sp.shift;
+         int trailingIdx = sp.trailingIdx;
+         int windowStart;
+         int pkSlot0;
+         double pkVal0;
+         pkSlot0 = sp.i & sp.xMask;
+         pkVal0 = inReal;
+         price = ((sp.i & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.i & sp.xMask] : pkVal0;
+         ret = 0.0;
+         if( price > 0.0 && prevPrice > 0.0 ) {
+            ret = Math.log(price / prevPrice);
+         }
+         dev = ret - shift;
+         periodTotal1 += dev;
+         periodTotal2 += dev * dev;
+         peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
+         meanDev = periodTotal1 * sp.invPeriod;
+         moment2 = periodTotal2 - meanDev * periodTotal1;
+         trailingPrevPrice = ((trailingIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[trailingIdx & sp.xMask] : pkVal0;
+         trailingIdx += 1;
+         price = ((trailingIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[trailingIdx & sp.xMask] : pkVal0;
+         ret = 0.0;
+         if( price > 0.0 && trailingPrevPrice > 0.0 ) {
+            ret = Math.log(price / trailingPrevPrice);
+         }
+         dev = ret - shift;
+         periodTotal1 -= dev;
+         periodTotal2 -= dev * dev;
+         barsSinceReseed -= 1;
+         if( moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 ) {
+            windowStart = sp.i - sp.optInTimePeriod + 1;
+            windowPrevPrice = (((windowStart - 1) & sp.xMask) != pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0;
+            dev = 0.0;
+            for( j = windowStart; j <= sp.i; j += 1 ) {
+               price = ((j & sp.xMask) != pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0;
+               ret = 0.0;
+               if( price > 0.0 && windowPrevPrice > 0.0 ) {
+                  ret = Math.log(price / windowPrevPrice);
+               }
+               windowPrevPrice = price;
+               dev += ret;
+            }
+            shift = dev * sp.invPeriod;
+            windowPrevPrice = (((windowStart - 1) & sp.xMask) != pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0;
+            periodTotal1 = 0.0;
+            periodTotal2 = 0.0;
+            for( j = windowStart; j <= sp.i; j += 1 ) {
+               price = ((j & sp.xMask) != pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0;
+               ret = 0.0;
+               if( price > 0.0 && windowPrevPrice > 0.0 ) {
+                  ret = Math.log(price / windowPrevPrice);
+               }
+               windowPrevPrice = price;
+               dev = ret - shift;
+               periodTotal1 += dev;
+               periodTotal2 += dev * dev;
+            }
+            meanDev = periodTotal1 * sp.invPeriod;
+            moment2 = periodTotal2 - meanDev * periodTotal1;
+            if( moment2 < 0.000001 * periodTotal2 ) {
+               shift = ret;
+               windowPrevPrice = (((windowStart - 1) & sp.xMask) != pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0;
+               periodTotal1 = 0.0;
+               periodTotal2 = 0.0;
+               for( j = windowStart; j <= sp.i; j += 1 ) {
+                  price = ((j & sp.xMask) != pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0;
+                  ret = 0.0;
+                  if( price > 0.0 && windowPrevPrice > 0.0 ) {
+                     ret = Math.log(price / windowPrevPrice);
+                  }
+                  windowPrevPrice = price;
+                  dev = ret - shift;
+                  periodTotal1 += dev;
+                  periodTotal2 += dev * dev;
+               }
+               meanDev = periodTotal1 * sp.invPeriod;
+               moment2 = periodTotal2 - meanDev * periodTotal1;
+            }
+            price = ((windowStart & sp.xMask) != pkSlot0) ? sp.x_inReal[windowStart & sp.xMask] : pkVal0;
+            ret = 0.0;
+            if( price > 0.0 && ((((windowStart - 1) & sp.xMask) != pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0) > 0.0 ) {
+               ret = Math.log(price / ((((windowStart - 1) & sp.xMask) != pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0));
+            }
+            dev = ret - shift;
+            periodTotal1 -= dev;
+            periodTotal2 -= dev * dev;
+         }
+         cur_outReal = (moment2 > 0.0) ? sp.sqrtAnnual * Math.sqrt(moment2 / (sp.dPeriod - 1.0)) : 0.0;
+         return cur_outReal;
+      }
+
+      /**
+       * The value at the last bar this stream counted — the bar
+       * {@link #outRange()} ends on. The last history bar right after open,
+       * then whatever the latest accepted {@code update} returned.
+       * A pure field read; {@code peek} does not change it.
+       */
+      public double value() {
+         return this.cur_outReal;
+      }
+
+      /**
+       * An independent fork of this stream: both evolve separately from here
+       * on. Buffers are copied and sub-streams cloned recursively; the
+       * {@link Core} reference is shared, since a {@code Core} is immutable
+       * for a stream's lifetime.
+       *
+       * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
+       * never {@code super.clone()}, so it throws nothing.
+       *
+       * @return an independent stream at the same bar
+       */
+      @Override
+      public HvStream clone() {
+         return new HvStream(this);
+      }
+   }
+   private void hvStepImpl( HvStream sp, double inReal )
+   {
+      double price;
+      double trailingPrevPrice;
+      double windowPrevPrice;
+      double ret;
+      double dev;
+      double meanDev;
+      double moment2;
+      sp.x_inReal[sp.i & sp.xMask] = inReal;
+      price = sp.x_inReal[sp.i & sp.xMask];
+      ret = 0.0;
+      if( price > 0.0 && sp.prevPrice > 0.0 ) {
+         ret = Math.log(price / sp.prevPrice);
+      }
+      sp.prevPrice = price;
+      dev = ret - sp.shift;
+      sp.periodTotal1 += dev;
+      sp.periodTotal2 += dev * dev;
+      sp.peakTotal2 = (sp.periodTotal2 > sp.peakTotal2) ? sp.periodTotal2 : sp.peakTotal2;
+      meanDev = sp.periodTotal1 * sp.invPeriod;
+      moment2 = sp.periodTotal2 - meanDev * sp.periodTotal1;
+      trailingPrevPrice = sp.x_inReal[sp.trailingIdx & sp.xMask];
+      sp.trailingIdx += 1;
+      price = sp.x_inReal[sp.trailingIdx & sp.xMask];
+      ret = 0.0;
+      if( price > 0.0 && trailingPrevPrice > 0.0 ) {
+         ret = Math.log(price / trailingPrevPrice);
+      }
+      dev = ret - sp.shift;
+      sp.periodTotal1 -= dev;
+      sp.periodTotal2 -= dev * dev;
+      sp.barsSinceReseed -= 1;
+      if( moment2 < 0.01 * sp.peakTotal2 || sp.barsSinceReseed <= 0 ) {
+         sp.barsSinceReseed = 32 * sp.optInTimePeriod;
+         sp.windowStart = sp.i - sp.optInTimePeriod + 1;
+         windowPrevPrice = sp.x_inReal[(sp.windowStart - 1) & sp.xMask];
+         dev = 0.0;
+         for( sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1 ) {
+            price = sp.x_inReal[sp.j & sp.xMask];
+            ret = 0.0;
+            if( price > 0.0 && windowPrevPrice > 0.0 ) {
+               ret = Math.log(price / windowPrevPrice);
+            }
+            windowPrevPrice = price;
+            dev += ret;
+         }
+         sp.shift = dev * sp.invPeriod;
+         windowPrevPrice = sp.x_inReal[(sp.windowStart - 1) & sp.xMask];
+         sp.periodTotal1 = 0.0;
+         sp.periodTotal2 = 0.0;
+         for( sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1 ) {
+            price = sp.x_inReal[sp.j & sp.xMask];
+            ret = 0.0;
+            if( price > 0.0 && windowPrevPrice > 0.0 ) {
+               ret = Math.log(price / windowPrevPrice);
+            }
+            windowPrevPrice = price;
+            dev = ret - sp.shift;
+            sp.periodTotal1 += dev;
+            sp.periodTotal2 += dev * dev;
+         }
+         meanDev = sp.periodTotal1 * sp.invPeriod;
+         moment2 = sp.periodTotal2 - meanDev * sp.periodTotal1;
+         if( moment2 < 0.000001 * sp.periodTotal2 ) {
+            sp.shift = ret;
+            windowPrevPrice = sp.x_inReal[(sp.windowStart - 1) & sp.xMask];
+            sp.periodTotal1 = 0.0;
+            sp.periodTotal2 = 0.0;
+            for( sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1 ) {
+               price = sp.x_inReal[sp.j & sp.xMask];
+               ret = 0.0;
+               if( price > 0.0 && windowPrevPrice > 0.0 ) {
+                  ret = Math.log(price / windowPrevPrice);
+               }
+               windowPrevPrice = price;
+               dev = ret - sp.shift;
+               sp.periodTotal1 += dev;
+               sp.periodTotal2 += dev * dev;
+            }
+            meanDev = sp.periodTotal1 * sp.invPeriod;
+            moment2 = sp.periodTotal2 - meanDev * sp.periodTotal1;
+         }
+         sp.peakTotal2 = sp.periodTotal2;
+         price = sp.x_inReal[sp.windowStart & sp.xMask];
+         ret = 0.0;
+         if( price > 0.0 && sp.x_inReal[(sp.windowStart - 1) & sp.xMask] > 0.0 ) {
+            ret = Math.log(price / sp.x_inReal[(sp.windowStart - 1) & sp.xMask]);
+         }
+         dev = ret - sp.shift;
+         sp.periodTotal1 -= dev;
+         sp.periodTotal2 -= dev * dev;
+      }
+      sp.cur_outReal = (moment2 > 0.0) ? sp.sqrtAnnual * Math.sqrt(moment2 / (sp.dPeriod - 1.0)) : 0.0;
+      sp.i += 1;
+   }
+   private RetCode hvOpenImpl( HvStream sp, double inReal[], int startIdx, int optInTimePeriod, double optInAnnualization, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
+   {
+      double shift;
+      double periodTotal1;
+      double periodTotal2;
+      double peakTotal2;
+      double price;
+      double prevPrice;
+      double trailingPrevPrice = 0;
+      double windowPrevPrice = 0;
+      double ret;
+      double dev = 0;
+      double dPeriod;
+      double invPeriod;
+      double meanDev = 0;
+      double moment2 = 0;
+      double sqrtAnnual;
+      int i;
+      int j;
+      int outIdx;
+      int trailingIdx;
+      int windowStart = 0;
+      int barsSinceReseed;
+      int historyLen = inReal.length;
+      int endIdx = historyLen - 1;
+      if( historyLen > INDEX_MAX + 1 ) {
+         return RetCode.OUT_OF_RANGE_END_INDEX;
+      }
+      if( optInTimePeriod == Integer.MIN_VALUE ) {
+         optInTimePeriod = 20;
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+         return RetCode.BAD_PARAM;
+      }
+      if( optInAnnualization == REAL_DEFAULT ) {
+         optInAnnualization = 2.52e2;
+      } else if( !(optInAnnualization >= 0e0 && optInAnnualization <= REAL_MAX) ) {
+         return RetCode.BAD_PARAM;
+      }
+      if( startIdx >= historyLen ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.INSUFFICIENT_HISTORY;
+      }
+      if( startIdx < optInTimePeriod ) {
+         startIdx = optInTimePeriod;
+      }
+      if( startIdx > endIdx ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.INSUFFICIENT_HISTORY ;
+      }
+      dPeriod = (double)optInTimePeriod;
+      invPeriod = 1.0 / dPeriod;
+      sqrtAnnual = Math.sqrt(optInAnnualization);
+      trailingIdx = startIdx - optInTimePeriod;
+      prevPrice = inReal[trailingIdx];
+      price = inReal[trailingIdx + 1];
+      ret = 0.0;
+      if( price > 0.0 && prevPrice > 0.0 ) {
+         ret = Math.log(price / prevPrice);
+      }
+      shift = ret;
+      periodTotal1 = 0.0;
+      periodTotal2 = 0.0;
+      for( j = trailingIdx + 1; j < startIdx; j += 1 ) {
+         price = inReal[j];
+         ret = 0.0;
+         if( price > 0.0 && prevPrice > 0.0 ) {
+            ret = Math.log(price / prevPrice);
+         }
+         prevPrice = price;
+         dev = ret - shift;
+         periodTotal1 += dev;
+         periodTotal2 += dev * dev;
+      }
+      i = startIdx;
+      outIdx = 0;
+      barsSinceReseed = 32 * optInTimePeriod;
+      peakTotal2 = periodTotal2;
+      do {
+         price = inReal[i];
+         ret = 0.0;
+         if( price > 0.0 && prevPrice > 0.0 ) {
+            ret = Math.log(price / prevPrice);
+         }
+         prevPrice = price;
+         dev = ret - shift;
+         periodTotal1 += dev;
+         periodTotal2 += dev * dev;
+         peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
+         meanDev = periodTotal1 * invPeriod;
+         moment2 = periodTotal2 - meanDev * periodTotal1;
+         trailingPrevPrice = inReal[trailingIdx];
+         trailingIdx += 1;
+         price = inReal[trailingIdx];
+         ret = 0.0;
+         if( price > 0.0 && trailingPrevPrice > 0.0 ) {
+            ret = Math.log(price / trailingPrevPrice);
+         }
+         dev = ret - shift;
+         periodTotal1 -= dev;
+         periodTotal2 -= dev * dev;
+         barsSinceReseed -= 1;
+         if( moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 ) {
+            barsSinceReseed = 32 * optInTimePeriod;
+            windowStart = i - optInTimePeriod + 1;
+            windowPrevPrice = inReal[windowStart - 1];
+            dev = 0.0;
+            for( j = windowStart; j <= i; j += 1 ) {
+               price = inReal[j];
+               ret = 0.0;
+               if( price > 0.0 && windowPrevPrice > 0.0 ) {
+                  ret = Math.log(price / windowPrevPrice);
+               }
+               windowPrevPrice = price;
+               dev += ret;
+            }
+            shift = dev * invPeriod;
+            windowPrevPrice = inReal[windowStart - 1];
+            periodTotal1 = 0.0;
+            periodTotal2 = 0.0;
+            for( j = windowStart; j <= i; j += 1 ) {
+               price = inReal[j];
+               ret = 0.0;
+               if( price > 0.0 && windowPrevPrice > 0.0 ) {
+                  ret = Math.log(price / windowPrevPrice);
+               }
+               windowPrevPrice = price;
+               dev = ret - shift;
+               periodTotal1 += dev;
+               periodTotal2 += dev * dev;
+            }
+            meanDev = periodTotal1 * invPeriod;
+            moment2 = periodTotal2 - meanDev * periodTotal1;
+            if( moment2 < 0.000001 * periodTotal2 ) {
+               shift = ret;
+               windowPrevPrice = inReal[windowStart - 1];
+               periodTotal1 = 0.0;
+               periodTotal2 = 0.0;
+               for( j = windowStart; j <= i; j += 1 ) {
+                  price = inReal[j];
+                  ret = 0.0;
+                  if( price > 0.0 && windowPrevPrice > 0.0 ) {
+                     ret = Math.log(price / windowPrevPrice);
+                  }
+                  windowPrevPrice = price;
+                  dev = ret - shift;
+                  periodTotal1 += dev;
+                  periodTotal2 += dev * dev;
+               }
+               meanDev = periodTotal1 * invPeriod;
+               moment2 = periodTotal2 - meanDev * periodTotal1;
+            }
+            peakTotal2 = periodTotal2;
+            price = inReal[windowStart];
+            ret = 0.0;
+            if( price > 0.0 && inReal[windowStart - 1] > 0.0 ) {
+               ret = Math.log(price / inReal[windowStart - 1]);
+            }
+            dev = ret - shift;
+            periodTotal1 -= dev;
+            periodTotal2 -= dev * dev;
+         }
+         outReal[outIdx++ * outStride] = (moment2 > 0.0) ? sqrtAnnual * Math.sqrt(moment2 / (dPeriod - 1.0)) : 0.0;
+         i += 1;
+      } while( i <= endIdx );
+      outNBElement.value = outIdx;
+      outBegIdx.value = startIdx;
+      /* Capture the live batch state into the handle. */
+      int capX = i - trailingIdx + 1;
+      if( capX < 1 || capX > historyLen ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      int physX = 1;
+      while( physX < capX ) {
+         physX <<= 1;
+      }
+      double[] capX_inReal = new double[physX];
+      for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
+         capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
+      }
+      sp.optInTimePeriod = optInTimePeriod;
+      sp.optInAnnualization = optInAnnualization;
+      sp.shift = shift;
+      sp.periodTotal1 = periodTotal1;
+      sp.periodTotal2 = periodTotal2;
+      sp.peakTotal2 = peakTotal2;
+      sp.prevPrice = prevPrice;
+      sp.dPeriod = dPeriod;
+      sp.invPeriod = invPeriod;
+      sp.sqrtAnnual = sqrtAnnual;
+      sp.trailingIdx = trailingIdx;
+      sp.barsSinceReseed = barsSinceReseed;
+      sp.j = j;
+      sp.windowStart = windowStart;
+      sp.i = i;
+      sp.xMask = physX - 1;
+      sp.x_inReal = capX_inReal;
+      sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
+      return RetCode.SUCCESS;
+   }
+   /* hvOpenAndFill anchored at startIdx — the composed-open fusion seam. */
+   HvStream hvOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInAnnualization, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+   {
+      HvStream sp = new HvStream(this);
+      RetCode retCode = hvOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, outReal, 1);
+      sp.outRangeBegIdx = outBegIdx.value;
+      sp.outRangeCount = outNBElement.value;
+      if( retCode == RetCode.SUCCESS ) {
+         return sp;
+      }
+      if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+         throw insufficientHistory("HV openAndFill", inReal.length, startIdx, hvLookback(optInTimePeriod, optInAnnualization));
+      }
+      throw streamFailure("HV openAndFill", retCode);
+   }
+   /* Internal startIdx-anchored open behind hvOpen (composition seam). */
+   HvStream hvOpenInternal( double inReal[], int startIdx, int optInTimePeriod, double optInAnnualization )
+   {
+      HvStream sp = new HvStream(this);
+      MInteger outBegIdx = new MInteger();
+      MInteger outNBElement = new MInteger();
+      double[] sink_outReal = new double[1];
+      RetCode retCode = hvOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, sink_outReal, 0);
+      sp.outRangeBegIdx = outBegIdx.value;
+      sp.outRangeCount = outNBElement.value;
+      if( retCode == RetCode.SUCCESS ) {
+         return sp;
+      }
+      if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+         throw insufficientHistory("HV open", inReal.length, startIdx, hvLookback(optInTimePeriod, optInAnnualization));
+      }
+      throw streamFailure("HV open", retCode);
+   }
+   /**
+    * Open a live HV stream over the warm-up history; the handle's
+    * {@code value()} starts at the last history bar's value — bit-identical
+    * to {@link Core#hv} at that bar.
+    * <p>The history must hold at least {@code hvLookback(...) + 1} bars
+    * (unstable-period aware), or {@link InsufficientHistoryException} is
+    * thrown, an empty history included. Out-of-range parameters throw {@link IllegalArgumentException}
+    * ({@link Integer#MIN_VALUE} and {@link Core#REAL_DEFAULT} select a
+    * parameter's documented default, as in the batch API). A null argument throws
+    * {@link IllegalArgumentException}, ahead of everything above.
+    */
+   public HvStream hvOpen( double inReal[], int optInTimePeriod, double optInAnnualization )
+   {
+      requireArgument("HV open", "inReal", inReal);
+      requireHistory("HV open", inReal.length);
+      return hvOpenInternal(inReal, 0, optInTimePeriod, optInAnnualization);
+   }
+   /**
+    * {@link Core#hvOpen} that also fills the output array(s) bit-identically
+    * to {@link Core#hv} over the whole history in the same single pass
+    * (no separate batch call needed for the warm-up plot). Output arrays must
+    * not alias the inputs or each other, and must hold
+    * {@code historyLen - lookback} values — both checked before anything is
+    * written, so an undersized array is an {@link IllegalArgumentException}
+    * naming it rather than a fault from inside the fill.
+    * <p>The range written is on the returned handle:
+    * {@link HvStream#outRange()}.
+    */
+   public HvStream hvOpenAndFill( double inReal[], int optInTimePeriod, double optInAnnualization, double outReal[] )
+   {
+      requireArgument("HV openAndFill", "inReal", inReal);
+      requireHistory("HV openAndFill", inReal.length);
+      int guardOutLen = openFillCount("HV openAndFill", inReal.length, hvLookback(optInTimePeriod, optInAnnualization));
+      requireLength("HV openAndFill", "outReal", outReal, guardOutLen);
+      if( outReal == inReal ) {
+         throw streamFailure("HV openAndFill", RetCode.BAD_PARAM);
+      }
+      MInteger outBegIdx = new MInteger();
+      MInteger outNBElement = new MInteger();
+      return hvOpenAndFillInternal(inReal, 0, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, outReal);
    }
 /* List of contributors:
  *
@@ -163139,6 +165072,8 @@ public final class Core {
  *  MMDDYY BY   Description
  *  -------------------------------------------------------------------
  *  081226 KL   Initial version.
+ *  121026 MF,CC C alternate: store the quotient, then overwrite it, so gcc
+ *               vectorizes the loop.
  */
 
    /**
@@ -184073,7 +186008,7 @@ public final class Core {
       outIdx = 0;
       for( i = startIdx; i <= endIdx; i += 1 ) {
          tempReal = inReal[i];
-         prevOBV = prevOBV + Double.longBitsToDouble(((Double.doubleToRawLongBits(inVolume[i]) ^ Long.MIN_VALUE) & ((prevReal < tempReal) ? -1L : 0L)) ^ Long.MIN_VALUE) - Double.longBitsToDouble(Double.doubleToRawLongBits(inVolume[i]) & ((tempReal < prevReal) ? -1L : 0L));
+         prevOBV = prevOBV + (Double.longBitsToDouble(((Double.doubleToRawLongBits(inVolume[i]) ^ Long.MIN_VALUE) & ((prevReal < tempReal) ? -1L : 0L)) ^ Long.MIN_VALUE) - Double.longBitsToDouble(Double.doubleToRawLongBits(inVolume[i]) & ((tempReal < prevReal) ? -1L : 0L)));
          outReal[outIdx++] = prevOBV;
          prevReal = tempReal;
       }
@@ -184105,7 +186040,7 @@ public final class Core {
       outIdx = 0;
       for( i = startIdx; i <= endIdx; i += 1 ) {
          tempReal = (double)inReal[i];
-         prevOBV = prevOBV + Double.longBitsToDouble(((Double.doubleToRawLongBits((double)inVolume[i]) ^ Long.MIN_VALUE) & ((prevReal < tempReal) ? -1L : 0L)) ^ Long.MIN_VALUE) - Double.longBitsToDouble(Double.doubleToRawLongBits((double)inVolume[i]) & ((tempReal < prevReal) ? -1L : 0L));
+         prevOBV = prevOBV + (Double.longBitsToDouble(((Double.doubleToRawLongBits((double)inVolume[i]) ^ Long.MIN_VALUE) & ((prevReal < tempReal) ? -1L : 0L)) ^ Long.MIN_VALUE) - Double.longBitsToDouble(Double.doubleToRawLongBits((double)inVolume[i]) & ((tempReal < prevReal) ? -1L : 0L)));
          outReal[outIdx++] = prevOBV;
          prevReal = tempReal;
       }
@@ -184384,7 +186319,7 @@ public final class Core {
    {
       double tempReal;
       tempReal = inReal;
-      sp.prevOBV = sp.prevOBV + Double.longBitsToDouble(((Double.doubleToRawLongBits(inVolume) ^ Long.MIN_VALUE) & ((sp.prevReal < tempReal) ? -1L : 0L)) ^ Long.MIN_VALUE) - Double.longBitsToDouble(Double.doubleToRawLongBits(inVolume) & ((tempReal < sp.prevReal) ? -1L : 0L));
+      sp.prevOBV = sp.prevOBV + (Double.longBitsToDouble(((Double.doubleToRawLongBits(inVolume) ^ Long.MIN_VALUE) & ((sp.prevReal < tempReal) ? -1L : 0L)) ^ Long.MIN_VALUE) - Double.longBitsToDouble(Double.doubleToRawLongBits(inVolume) & ((tempReal < sp.prevReal) ? -1L : 0L)));
       sp.cur_outReal = sp.prevOBV;
       sp.prevReal = tempReal;
    }
@@ -184413,7 +186348,7 @@ public final class Core {
       outIdx = 0;
       for( i = startIdx; i <= endIdx; i += 1 ) {
          tempReal = inReal[i];
-         prevOBV = prevOBV + Double.longBitsToDouble(((Double.doubleToRawLongBits(inVolume[i]) ^ Long.MIN_VALUE) & ((prevReal < tempReal) ? -1L : 0L)) ^ Long.MIN_VALUE) - Double.longBitsToDouble(Double.doubleToRawLongBits(inVolume[i]) & ((tempReal < prevReal) ? -1L : 0L));
+         prevOBV = prevOBV + (Double.longBitsToDouble(((Double.doubleToRawLongBits(inVolume[i]) ^ Long.MIN_VALUE) & ((prevReal < tempReal) ? -1L : 0L)) ^ Long.MIN_VALUE) - Double.longBitsToDouble(Double.doubleToRawLongBits(inVolume[i]) & ((tempReal < prevReal) ? -1L : 0L)));
          outReal[outIdx++ * outStride] = prevOBV;
          prevReal = tempReal;
       }
@@ -198115,6 +200050,8 @@ public final class Core {
  *  -------------------------------------------------------------------
  *  112400 MF   Template creation.
  *  052603 MF   Adapt code to compile with .NET Managed C++
+ *  121026 MF,CC C alternate: store the quotient, then overwrite it, so gcc
+ *               vectorizes the loop.
  */
 
    /**
@@ -198770,6 +200707,8 @@ public final class Core {
  *  -------------------------------------------------------------------
  *  010802 MF   Template creation.
  *  052603 MF   Adapt code to compile with .NET Managed C++
+ *  121026 MF,CC C alternate: store the quotient, then overwrite it, so gcc
+ *               vectorizes the loop.
  */
 
    /**
@@ -199425,6 +201364,8 @@ public final class Core {
  *  -------------------------------------------------------------------
  *  112400 MF   Template creation.
  *  052603 MF   Adapt code to compile with .NET Managed C++
+ *  121026 MF,CC C alternate: store the quotient, then overwrite it, so gcc
+ *               vectorizes the loop.
  */
 
    /**
@@ -200082,6 +202023,8 @@ public final class Core {
  *  -------------------------------------------------------------------
  *  010802 MF   Template creation.
  *  052603 MF   Adapt code to compile with .NET Managed C++
+ *  121026 MF,CC C alternate: store the quotient, then overwrite it, so gcc
+ *               vectorizes the loop.
  */
 
    /**
@@ -222325,6 +224268,9 @@ public final class Core {
  *               `(highest-lowest)/100.0` underflowed to 0.0 on a denormal
  *               range that the guard still called "not flat".
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120926 MF,CC #691. Block-scan the batch Fast-K window extremes (Van Herk /
+ *               Gil-Werman); the stream, and the Go and TS batch, keep the
+ *               rescan as stoch_ALT1.
  */
 
    /**
@@ -222444,14 +224390,24 @@ public final class Core {
                       double outSlowK[],
                       double outSlowD[] )
    {
+      double[] sufHighest;
+      int sufHighest_Idx = 0;
+      int maxIdx_sufHighest;
+      double[] preHighest;
+      int preHighest_Idx = 0;
+      int maxIdx_preHighest;
+      double[] sufLowest;
+      int sufLowest_Idx = 0;
+      int maxIdx_sufLowest;
+      double[] preLowest;
+      int preLowest_Idx = 0;
+      int maxIdx_preLowest;
       RetCode retCode;
       double lowest;
       double highest;
       double tmp;
       double[] tempBuffer;
       int outIdx;
-      int lowestIdx;
-      int highestIdx;
       int lookbackTotal;
       int lookbackK;
       int lookbackKSlow;
@@ -222461,6 +224417,10 @@ public final class Core {
       int i;
       int slowKIdx;
       int bufferIsAllocated;
+      int blockStart;
+      int nAvail;
+      int m;
+      int blockNext;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -222491,7 +224451,6 @@ public final class Core {
       if( outSlowK == outSlowD ) {
          return RetCode.BAD_PARAM ;
       }
-      i = 0;
       /* With stochastic, there is a total of 4 different lines that
        * are defined: FASTK, FASTD, SLOWK and SLOWD.
        *
@@ -222570,16 +224529,34 @@ public final class Core {
          slowKIdx = 0;
       }
       today = trailingIdx + lookbackK;
-      highestIdx = -1;
-      lowestIdx = highestIdx;
-      lowest = 0.0;
-      highest = lowest;
+      if( keyable(inHigh, this.emaVariation == EMAVariation.FIRST_BAR_SEED ? 0 : startIdx - stochLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType), endIdx) && keyable(inLow, this.emaVariation == EMAVariation.FIRST_BAR_SEED ? 0 : startIdx - stochLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType), endIdx) ) {
+         return stochKeyedImpl(startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, outSlowK, outSlowD);
+      }
+      if( optInFastK_Period < 1 ) return RetCode.INTERNAL_ERROR;
+      sufHighest = new double[optInFastK_Period];
+      maxIdx_sufHighest = (optInFastK_Period)-1;
+      sufHighest_Idx = 0;
+      if( optInFastK_Period < 1 ) return RetCode.INTERNAL_ERROR;
+      preHighest = new double[optInFastK_Period];
+      maxIdx_preHighest = (optInFastK_Period)-1;
+      preHighest_Idx = 0;
+      if( optInFastK_Period < 1 ) return RetCode.INTERNAL_ERROR;
+      sufLowest = new double[optInFastK_Period];
+      maxIdx_sufLowest = (optInFastK_Period)-1;
+      sufLowest_Idx = 0;
+      if( optInFastK_Period < 1 ) return RetCode.INTERNAL_ERROR;
+      preLowest = new double[optInFastK_Period];
+      maxIdx_preLowest = (optInFastK_Period)-1;
+      preLowest_Idx = 0;
       /* Allocate a temporary buffer large enough to
        * store the K.
        *
        * When outSlowK aliases a price input the caller buffer doubles as the
-       * scratch, saving one allocation: the K writes trail the min/max window
-       * reads, and the final memmove is overlap-safe. outSlowD must NOT be
+       * scratch, saving one allocation. That is safe because the K of bar b is
+       * stored at an index no higher than b-lookbackK, below every bar the block
+       * scan reads afterwards: a round's prefix pass copies its bars into
+       * scratch before any of them is written, and the next round starts at the
+       * next block. The final memmove is overlap-safe. outSlowD must NOT be
        * elected: the %D ma() below would then run in place over the smoothed K
        * that the memmove into outSlowK still needs (issue #130).
        */
@@ -222590,42 +224567,40 @@ public final class Core {
          bufferIsAllocated = 1;
          tempBuffer = new double[(int)((endIdx - today + 1) * 1)];
       }
-      /* Do the K calculation */
+      /* Van Herk / Gil-Werman block scan: one backward pass builds the older
+       * block's suffix extrema, one forward pass the newer block's prefix
+       * extrema, and a third combines them into the K of every bar whose window
+       * spans the boundary. The extremes take no data-dependent branch, and the
+       * work per bar does not grow with the period.
+       *
+       * A whole block at a time cannot be a per-bar automaton, so the streaming
+       * tier runs stoch_ALT1 below.
+       */
+      blockStart = trailingIdx;
       while( today <= endIdx ) {
-         /* Set the lowest low */
-         tmp = inLow[today];
-         if( lowestIdx < trailingIdx ) {
-            lowestIdx = trailingIdx;
-            lowest = inLow[lowestIdx];
-            i = lowestIdx;
-            while( ++i <= today ) {
-               tmp = inLow[i];
-               if( tmp < lowest ) {
-                  lowestIdx = i;
-                  lowest = tmp;
-               }
+         /* Keep the incumbent on a tie, in all three passes: that is what lets
+          * each select compile to a single min/max instruction.
+          */
+         i = blockStart + optInFastK_Period - 1;
+         highest = inHigh[i];
+         lowest = inLow[i];
+         sufHighest[optInFastK_Period - 1] = highest;
+         sufLowest[optInFastK_Period - 1] = lowest;
+         while( i > blockStart ) {
+            i -= 1;
+            tmp = inHigh[i];
+            if( tmp > highest ) {
+               highest = tmp;
             }
-         } else if( tmp <= lowest ) {
-            lowestIdx = today;
-            lowest = tmp;
-         }
-         /* Set the highest high */
-         tmp = inHigh[today];
-         if( highestIdx < trailingIdx ) {
-            highestIdx = trailingIdx;
-            highest = inHigh[highestIdx];
-            i = highestIdx;
-            while( ++i <= today ) {
-               tmp = inHigh[i];
-               if( tmp > highest ) {
-                  highestIdx = i;
-                  highest = tmp;
-               }
+            tmp = inLow[i];
+            if( tmp < lowest ) {
+               lowest = tmp;
             }
-         } else if( tmp >= highest ) {
-            highestIdx = today;
-            highest = tmp;
+            sufHighest[i - blockStart] = highest;
+            sufLowest[i - blockStart] = lowest;
          }
+         highest = sufHighest[0];
+         lowest = sufLowest[0];
          /* Divide by the range itself and scale after: the guard has to test the
           * very expression the division uses, or a scaling step can carry a
           * guarded-non-zero into a zero divisor.
@@ -222641,8 +224616,53 @@ public final class Core {
          } else {
             tempBuffer[outIdx++] = 0.0;
          }
-         trailingIdx += 1;
          today += 1;
+         if( today <= endIdx ) {
+            /* Prefix extrema of the next block, clamped to what remains. */
+            blockNext = blockStart + optInFastK_Period;
+            nAvail = endIdx - blockNext + 1;
+            if( nAvail > optInFastK_Period - 1 ) {
+               nAvail = optInFastK_Period - 1;
+            }
+            highest = inHigh[blockNext];
+            lowest = inLow[blockNext];
+            preHighest[0] = highest;
+            preLowest[0] = lowest;
+            i = 1;
+            while( i < nAvail ) {
+               tmp = inHigh[blockNext + i];
+               if( tmp > highest ) {
+                  highest = tmp;
+               }
+               tmp = inLow[blockNext + i];
+               if( tmp < lowest ) {
+                  lowest = tmp;
+               }
+               preHighest[i] = highest;
+               preLowest[i] = lowest;
+               i += 1;
+            }
+            /* The bar emitted for offset m is today+m-1. */
+            m = 1;
+            while( m <= nAvail ) {
+               highest = sufHighest[m];
+               if( preHighest[m - 1] > highest ) {
+                  highest = preHighest[m - 1];
+               }
+               lowest = sufLowest[m];
+               if( preLowest[m - 1] < lowest ) {
+                  lowest = preLowest[m - 1];
+               }
+               if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
+                  tempBuffer[outIdx++] = (inClose[today + m - 1] - lowest) / (highest - lowest) * 100.0;
+               } else {
+                  tempBuffer[outIdx++] = 0.0;
+               }
+               m += 1;
+            }
+            today = today + nAvail;
+         }
+         blockStart = blockStart + optInFastK_Period;
       }
       /* Un-smoothed K calculation completed. This K calculation is not returned
        * to the caller. It is always smoothed and then return.
@@ -222681,6 +224701,175 @@ public final class Core {
       outBegIdx.value = startIdx;
       return RetCode.SUCCESS ;
    }
+   /* Exact only where keyable() held for every scanned input over [startIdx - lookback, endIdx], from bar 0 under the first-bar seed. */
+   RetCode stochKeyedImpl( int startIdx,
+                           int endIdx,
+                           double inHigh[],
+                           double inLow[],
+                           double inClose[],
+                           int optInFastK_Period,
+                           int optInSlowK_Period,
+                           MAType optInSlowK_MAType,
+                           int optInSlowD_Period,
+                           MAType optInSlowD_MAType,
+                           MInteger outBegIdx,
+                           MInteger outNBElement,
+                           double outSlowK[],
+                           double outSlowD[] )
+   {
+      long[] sufHighest;
+      int sufHighest_Idx = 0;
+      int maxIdx_sufHighest;
+      long[] preHighest;
+      int preHighest_Idx = 0;
+      int maxIdx_preHighest;
+      long[] sufLowest;
+      int sufLowest_Idx = 0;
+      int maxIdx_sufLowest;
+      long[] preLowest;
+      int preLowest_Idx = 0;
+      int maxIdx_preLowest;
+      RetCode retCode;
+      long lowest;
+      long highest;
+      long tmp;
+      double[] tempBuffer;
+      int outIdx;
+      int lookbackTotal;
+      int lookbackK;
+      int lookbackKSlow;
+      int lookbackDSlow;
+      int trailingIdx;
+      int today;
+      int i;
+      int slowKIdx;
+      int bufferIsAllocated;
+      int blockStart;
+      int nAvail;
+      int m;
+      int blockNext;
+      lookbackK = optInFastK_Period - 1;
+      lookbackKSlow = maLookback(optInSlowK_Period, optInSlowK_MAType);
+      lookbackDSlow = maLookback(optInSlowD_Period, optInSlowD_MAType);
+      lookbackTotal = lookbackK + lookbackDSlow + lookbackKSlow;
+      if( startIdx < lookbackTotal ) {
+         startIdx = lookbackTotal;
+      }
+      if( startIdx > endIdx ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.SUCCESS ;
+      }
+      outIdx = 0;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         trailingIdx = 0;
+         slowKIdx = startIdx - lookbackDSlow - lookbackK;
+      } else {
+         trailingIdx = startIdx - lookbackTotal;
+         slowKIdx = 0;
+      }
+      today = trailingIdx + lookbackK;
+      if( optInFastK_Period < 1 ) return RetCode.INTERNAL_ERROR;
+      sufHighest = new long[optInFastK_Period];
+      maxIdx_sufHighest = (optInFastK_Period)-1;
+      sufHighest_Idx = 0;
+      if( optInFastK_Period < 1 ) return RetCode.INTERNAL_ERROR;
+      preHighest = new long[optInFastK_Period];
+      maxIdx_preHighest = (optInFastK_Period)-1;
+      preHighest_Idx = 0;
+      if( optInFastK_Period < 1 ) return RetCode.INTERNAL_ERROR;
+      sufLowest = new long[optInFastK_Period];
+      maxIdx_sufLowest = (optInFastK_Period)-1;
+      sufLowest_Idx = 0;
+      if( optInFastK_Period < 1 ) return RetCode.INTERNAL_ERROR;
+      preLowest = new long[optInFastK_Period];
+      maxIdx_preLowest = (optInFastK_Period)-1;
+      preLowest_Idx = 0;
+      bufferIsAllocated = 0;
+      if( outSlowK == inHigh || outSlowK == inLow || outSlowK == inClose ) {
+         tempBuffer = outSlowK;
+      } else {
+         bufferIsAllocated = 1;
+         tempBuffer = new double[(int)((endIdx - today + 1) * 1)];
+      }
+      blockStart = trailingIdx;
+      while( today <= endIdx ) {
+         i = blockStart + optInFastK_Period - 1;
+         highest = Double.doubleToRawLongBits(inHigh[i]);
+         lowest = Double.doubleToRawLongBits(inLow[i]);
+         sufHighest[optInFastK_Period - 1] = highest;
+         sufLowest[optInFastK_Period - 1] = lowest;
+         while( i > blockStart ) {
+            i -= 1;
+            tmp = Double.doubleToRawLongBits(inHigh[i]);
+            highest = keyMax(highest, tmp);
+            tmp = Double.doubleToRawLongBits(inLow[i]);
+            lowest = keyMin(lowest, tmp);
+            sufHighest[i - blockStart] = highest;
+            sufLowest[i - blockStart] = lowest;
+         }
+         highest = sufHighest[0];
+         lowest = sufLowest[0];
+         if( !(Math.abs(Double.longBitsToDouble(highest) - Double.longBitsToDouble(lowest)) <= 0.00000000000001 * (Math.abs(Double.longBitsToDouble(highest)) + Math.abs(Double.longBitsToDouble(lowest)))) ) {
+            tempBuffer[outIdx++] = (inClose[today] - Double.longBitsToDouble(lowest)) / (Double.longBitsToDouble(highest) - Double.longBitsToDouble(lowest)) * 100.0;
+         } else {
+            tempBuffer[outIdx++] = 0.0;
+         }
+         today += 1;
+         if( today <= endIdx ) {
+            blockNext = blockStart + optInFastK_Period;
+            nAvail = endIdx - blockNext + 1;
+            if( nAvail > optInFastK_Period - 1 ) {
+               nAvail = optInFastK_Period - 1;
+            }
+            highest = Double.doubleToRawLongBits(inHigh[blockNext]);
+            lowest = Double.doubleToRawLongBits(inLow[blockNext]);
+            preHighest[0] = highest;
+            preLowest[0] = lowest;
+            i = 1;
+            while( i < nAvail ) {
+               tmp = Double.doubleToRawLongBits(inHigh[blockNext + i]);
+               highest = keyMax(highest, tmp);
+               tmp = Double.doubleToRawLongBits(inLow[blockNext + i]);
+               lowest = keyMin(lowest, tmp);
+               preHighest[i] = highest;
+               preLowest[i] = lowest;
+               i += 1;
+            }
+            m = 1;
+            while( m <= nAvail ) {
+               highest = sufHighest[m];
+               highest = keyMax(highest, preHighest[m - 1]);
+               lowest = sufLowest[m];
+               lowest = keyMin(lowest, preLowest[m - 1]);
+               if( !(Math.abs(Double.longBitsToDouble(highest) - Double.longBitsToDouble(lowest)) <= 0.00000000000001 * (Math.abs(Double.longBitsToDouble(highest)) + Math.abs(Double.longBitsToDouble(lowest)))) ) {
+                  tempBuffer[outIdx++] = (inClose[today + m - 1] - Double.longBitsToDouble(lowest)) / (Double.longBitsToDouble(highest) - Double.longBitsToDouble(lowest)) * 100.0;
+               } else {
+                  tempBuffer[outIdx++] = 0.0;
+               }
+               m += 1;
+            }
+            today = today + nAvail;
+         }
+         blockStart = blockStart + optInFastK_Period;
+      }
+      OutRange _xr0 = ma(slowKIdx, outIdx - 1, tempBuffer, optInSlowK_Period, optInSlowK_MAType, tempBuffer);
+      outBegIdx.value = _xr0.begIdx();
+      outNBElement.value = _xr0.count();
+      retCode = RetCode.SUCCESS;
+      if( outNBElement.value == 0 ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return retCode ;
+      }
+      OutRange _xr1 = ma(0, outNBElement.value - 1, tempBuffer, optInSlowD_Period, optInSlowD_MAType, outSlowD);
+      outBegIdx.value = _xr1.begIdx();
+      outNBElement.value = _xr1.count();
+      retCode = RetCode.SUCCESS;
+      System.arraycopy(tempBuffer, lookbackDSlow, outSlowK, 0, outNBElement.value * 1);
+      outBegIdx.value = startIdx;
+      return RetCode.SUCCESS ;
+   }
    RetCode stochImpl( int startIdx,
                       int endIdx,
                       float inHigh[],
@@ -222696,14 +224885,24 @@ public final class Core {
                       double outSlowK[],
                       double outSlowD[] )
    {
+      double[] sufHighest;
+      int sufHighest_Idx = 0;
+      int maxIdx_sufHighest;
+      double[] preHighest;
+      int preHighest_Idx = 0;
+      int maxIdx_preHighest;
+      double[] sufLowest;
+      int sufLowest_Idx = 0;
+      int maxIdx_sufLowest;
+      double[] preLowest;
+      int preLowest_Idx = 0;
+      int maxIdx_preLowest;
       RetCode retCode;
       double lowest;
       double highest;
       double tmp;
       double[] tempBuffer;
       int outIdx;
-      int lowestIdx;
-      int highestIdx;
       int lookbackTotal;
       int lookbackK;
       int lookbackKSlow;
@@ -222713,6 +224912,10 @@ public final class Core {
       int i;
       int slowKIdx;
       int bufferIsAllocated;
+      int blockStart;
+      int nAvail;
+      int m;
+      int blockNext;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -222743,7 +224946,6 @@ public final class Core {
       if( outSlowK == outSlowD ) {
          return RetCode.BAD_PARAM ;
       }
-      i = 0;
       lookbackK = optInFastK_Period - 1;
       lookbackKSlow = maLookback(optInSlowK_Period, optInSlowK_MAType);
       lookbackDSlow = maLookback(optInSlowD_Period, optInSlowD_MAType);
@@ -222765,10 +224967,25 @@ public final class Core {
          slowKIdx = 0;
       }
       today = trailingIdx + lookbackK;
-      highestIdx = -1;
-      lowestIdx = highestIdx;
-      lowest = 0.0;
-      highest = lowest;
+      if( keyable(inHigh, this.emaVariation == EMAVariation.FIRST_BAR_SEED ? 0 : startIdx - stochLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType), endIdx) && keyable(inLow, this.emaVariation == EMAVariation.FIRST_BAR_SEED ? 0 : startIdx - stochLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType), endIdx) ) {
+         return stochKeyedImpl(startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, outSlowK, outSlowD);
+      }
+      if( optInFastK_Period < 1 ) return RetCode.INTERNAL_ERROR;
+      sufHighest = new double[optInFastK_Period];
+      maxIdx_sufHighest = (optInFastK_Period)-1;
+      sufHighest_Idx = 0;
+      if( optInFastK_Period < 1 ) return RetCode.INTERNAL_ERROR;
+      preHighest = new double[optInFastK_Period];
+      maxIdx_preHighest = (optInFastK_Period)-1;
+      preHighest_Idx = 0;
+      if( optInFastK_Period < 1 ) return RetCode.INTERNAL_ERROR;
+      sufLowest = new double[optInFastK_Period];
+      maxIdx_sufLowest = (optInFastK_Period)-1;
+      sufLowest_Idx = 0;
+      if( optInFastK_Period < 1 ) return RetCode.INTERNAL_ERROR;
+      preLowest = new double[optInFastK_Period];
+      maxIdx_preLowest = (optInFastK_Period)-1;
+      preLowest_Idx = 0;
       bufferIsAllocated = 0;
       if( false || false || false ) {
          tempBuffer = outSlowK;
@@ -222776,46 +224993,247 @@ public final class Core {
          bufferIsAllocated = 1;
          tempBuffer = new double[(int)((endIdx - today + 1) * 1)];
       }
+      blockStart = trailingIdx;
       while( today <= endIdx ) {
-         tmp = (double)inLow[today];
-         if( lowestIdx < trailingIdx ) {
-            lowestIdx = trailingIdx;
-            lowest = (double)inLow[lowestIdx];
-            i = lowestIdx;
-            while( ++i <= today ) {
-               tmp = (double)inLow[i];
-               if( tmp < lowest ) {
-                  lowestIdx = i;
-                  lowest = tmp;
-               }
+         i = blockStart + optInFastK_Period - 1;
+         highest = (double)inHigh[i];
+         lowest = (double)inLow[i];
+         sufHighest[optInFastK_Period - 1] = highest;
+         sufLowest[optInFastK_Period - 1] = lowest;
+         while( i > blockStart ) {
+            i -= 1;
+            tmp = (double)inHigh[i];
+            if( tmp > highest ) {
+               highest = tmp;
             }
-         } else if( tmp <= lowest ) {
-            lowestIdx = today;
-            lowest = tmp;
-         }
-         tmp = (double)inHigh[today];
-         if( highestIdx < trailingIdx ) {
-            highestIdx = trailingIdx;
-            highest = (double)inHigh[highestIdx];
-            i = highestIdx;
-            while( ++i <= today ) {
-               tmp = (double)inHigh[i];
-               if( tmp > highest ) {
-                  highestIdx = i;
-                  highest = tmp;
-               }
+            tmp = (double)inLow[i];
+            if( tmp < lowest ) {
+               lowest = tmp;
             }
-         } else if( tmp >= highest ) {
-            highestIdx = today;
-            highest = tmp;
+            sufHighest[i - blockStart] = highest;
+            sufLowest[i - blockStart] = lowest;
          }
+         highest = sufHighest[0];
+         lowest = sufLowest[0];
          if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
             tempBuffer[outIdx++] = ((double)inClose[today] - lowest) / (highest - lowest) * 100.0;
          } else {
             tempBuffer[outIdx++] = 0.0;
          }
-         trailingIdx += 1;
          today += 1;
+         if( today <= endIdx ) {
+            blockNext = blockStart + optInFastK_Period;
+            nAvail = endIdx - blockNext + 1;
+            if( nAvail > optInFastK_Period - 1 ) {
+               nAvail = optInFastK_Period - 1;
+            }
+            highest = (double)inHigh[blockNext];
+            lowest = (double)inLow[blockNext];
+            preHighest[0] = highest;
+            preLowest[0] = lowest;
+            i = 1;
+            while( i < nAvail ) {
+               tmp = (double)inHigh[blockNext + i];
+               if( tmp > highest ) {
+                  highest = tmp;
+               }
+               tmp = (double)inLow[blockNext + i];
+               if( tmp < lowest ) {
+                  lowest = tmp;
+               }
+               preHighest[i] = highest;
+               preLowest[i] = lowest;
+               i += 1;
+            }
+            m = 1;
+            while( m <= nAvail ) {
+               highest = sufHighest[m];
+               if( preHighest[m - 1] > highest ) {
+                  highest = preHighest[m - 1];
+               }
+               lowest = sufLowest[m];
+               if( preLowest[m - 1] < lowest ) {
+                  lowest = preLowest[m - 1];
+               }
+               if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
+                  tempBuffer[outIdx++] = ((double)inClose[today + m - 1] - lowest) / (highest - lowest) * 100.0;
+               } else {
+                  tempBuffer[outIdx++] = 0.0;
+               }
+               m += 1;
+            }
+            today = today + nAvail;
+         }
+         blockStart = blockStart + optInFastK_Period;
+      }
+      OutRange _xr0 = ma(slowKIdx, outIdx - 1, tempBuffer, optInSlowK_Period, optInSlowK_MAType, tempBuffer);
+      outBegIdx.value = _xr0.begIdx();
+      outNBElement.value = _xr0.count();
+      retCode = RetCode.SUCCESS;
+      if( outNBElement.value == 0 ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return retCode ;
+      }
+      OutRange _xr1 = ma(0, outNBElement.value - 1, tempBuffer, optInSlowD_Period, optInSlowD_MAType, outSlowD);
+      outBegIdx.value = _xr1.begIdx();
+      outNBElement.value = _xr1.count();
+      retCode = RetCode.SUCCESS;
+      System.arraycopy(tempBuffer, lookbackDSlow, outSlowK, 0, outNBElement.value * 1);
+      outBegIdx.value = startIdx;
+      return RetCode.SUCCESS ;
+   }
+   /* Exact only where keyable() held for every scanned input over [startIdx - lookback, endIdx], from bar 0 under the first-bar seed. */
+   RetCode stochKeyedImpl( int startIdx,
+                           int endIdx,
+                           float inHigh[],
+                           float inLow[],
+                           float inClose[],
+                           int optInFastK_Period,
+                           int optInSlowK_Period,
+                           MAType optInSlowK_MAType,
+                           int optInSlowD_Period,
+                           MAType optInSlowD_MAType,
+                           MInteger outBegIdx,
+                           MInteger outNBElement,
+                           double outSlowK[],
+                           double outSlowD[] )
+   {
+      long[] sufHighest;
+      int sufHighest_Idx = 0;
+      int maxIdx_sufHighest;
+      long[] preHighest;
+      int preHighest_Idx = 0;
+      int maxIdx_preHighest;
+      long[] sufLowest;
+      int sufLowest_Idx = 0;
+      int maxIdx_sufLowest;
+      long[] preLowest;
+      int preLowest_Idx = 0;
+      int maxIdx_preLowest;
+      RetCode retCode;
+      long lowest;
+      long highest;
+      long tmp;
+      double[] tempBuffer;
+      int outIdx;
+      int lookbackTotal;
+      int lookbackK;
+      int lookbackKSlow;
+      int lookbackDSlow;
+      int trailingIdx;
+      int today;
+      int i;
+      int slowKIdx;
+      int bufferIsAllocated;
+      int blockStart;
+      int nAvail;
+      int m;
+      int blockNext;
+      lookbackK = optInFastK_Period - 1;
+      lookbackKSlow = maLookback(optInSlowK_Period, optInSlowK_MAType);
+      lookbackDSlow = maLookback(optInSlowD_Period, optInSlowD_MAType);
+      lookbackTotal = lookbackK + lookbackDSlow + lookbackKSlow;
+      if( startIdx < lookbackTotal ) {
+         startIdx = lookbackTotal;
+      }
+      if( startIdx > endIdx ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.SUCCESS ;
+      }
+      outIdx = 0;
+      if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         trailingIdx = 0;
+         slowKIdx = startIdx - lookbackDSlow - lookbackK;
+      } else {
+         trailingIdx = startIdx - lookbackTotal;
+         slowKIdx = 0;
+      }
+      today = trailingIdx + lookbackK;
+      if( optInFastK_Period < 1 ) return RetCode.INTERNAL_ERROR;
+      sufHighest = new long[optInFastK_Period];
+      maxIdx_sufHighest = (optInFastK_Period)-1;
+      sufHighest_Idx = 0;
+      if( optInFastK_Period < 1 ) return RetCode.INTERNAL_ERROR;
+      preHighest = new long[optInFastK_Period];
+      maxIdx_preHighest = (optInFastK_Period)-1;
+      preHighest_Idx = 0;
+      if( optInFastK_Period < 1 ) return RetCode.INTERNAL_ERROR;
+      sufLowest = new long[optInFastK_Period];
+      maxIdx_sufLowest = (optInFastK_Period)-1;
+      sufLowest_Idx = 0;
+      if( optInFastK_Period < 1 ) return RetCode.INTERNAL_ERROR;
+      preLowest = new long[optInFastK_Period];
+      maxIdx_preLowest = (optInFastK_Period)-1;
+      preLowest_Idx = 0;
+      bufferIsAllocated = 0;
+      if( false || false || false ) {
+         tempBuffer = outSlowK;
+      } else {
+         bufferIsAllocated = 1;
+         tempBuffer = new double[(int)((endIdx - today + 1) * 1)];
+      }
+      blockStart = trailingIdx;
+      while( today <= endIdx ) {
+         i = blockStart + optInFastK_Period - 1;
+         highest = Double.doubleToRawLongBits((double)inHigh[i]);
+         lowest = Double.doubleToRawLongBits((double)inLow[i]);
+         sufHighest[optInFastK_Period - 1] = highest;
+         sufLowest[optInFastK_Period - 1] = lowest;
+         while( i > blockStart ) {
+            i -= 1;
+            tmp = Double.doubleToRawLongBits((double)inHigh[i]);
+            highest = keyMax(highest, tmp);
+            tmp = Double.doubleToRawLongBits((double)inLow[i]);
+            lowest = keyMin(lowest, tmp);
+            sufHighest[i - blockStart] = highest;
+            sufLowest[i - blockStart] = lowest;
+         }
+         highest = sufHighest[0];
+         lowest = sufLowest[0];
+         if( !(Math.abs(Double.longBitsToDouble(highest) - Double.longBitsToDouble(lowest)) <= 0.00000000000001 * (Math.abs(Double.longBitsToDouble(highest)) + Math.abs(Double.longBitsToDouble(lowest)))) ) {
+            tempBuffer[outIdx++] = ((double)inClose[today] - Double.longBitsToDouble(lowest)) / (Double.longBitsToDouble(highest) - Double.longBitsToDouble(lowest)) * 100.0;
+         } else {
+            tempBuffer[outIdx++] = 0.0;
+         }
+         today += 1;
+         if( today <= endIdx ) {
+            blockNext = blockStart + optInFastK_Period;
+            nAvail = endIdx - blockNext + 1;
+            if( nAvail > optInFastK_Period - 1 ) {
+               nAvail = optInFastK_Period - 1;
+            }
+            highest = Double.doubleToRawLongBits((double)inHigh[blockNext]);
+            lowest = Double.doubleToRawLongBits((double)inLow[blockNext]);
+            preHighest[0] = highest;
+            preLowest[0] = lowest;
+            i = 1;
+            while( i < nAvail ) {
+               tmp = Double.doubleToRawLongBits((double)inHigh[blockNext + i]);
+               highest = keyMax(highest, tmp);
+               tmp = Double.doubleToRawLongBits((double)inLow[blockNext + i]);
+               lowest = keyMin(lowest, tmp);
+               preHighest[i] = highest;
+               preLowest[i] = lowest;
+               i += 1;
+            }
+            m = 1;
+            while( m <= nAvail ) {
+               highest = sufHighest[m];
+               highest = keyMax(highest, preHighest[m - 1]);
+               lowest = sufLowest[m];
+               lowest = keyMin(lowest, preLowest[m - 1]);
+               if( !(Math.abs(Double.longBitsToDouble(highest) - Double.longBitsToDouble(lowest)) <= 0.00000000000001 * (Math.abs(Double.longBitsToDouble(highest)) + Math.abs(Double.longBitsToDouble(lowest)))) ) {
+                  tempBuffer[outIdx++] = ((double)inClose[today + m - 1] - Double.longBitsToDouble(lowest)) / (Double.longBitsToDouble(highest) - Double.longBitsToDouble(lowest)) * 100.0;
+               } else {
+                  tempBuffer[outIdx++] = 0.0;
+               }
+               m += 1;
+            }
+            today = today + nAvail;
+         }
+         blockStart = blockStart + optInFastK_Period;
       }
       OutRange _xr0 = ma(slowKIdx, outIdx - 1, tempBuffer, optInSlowK_Period, optInSlowK_MAType, tempBuffer);
       outBegIdx.value = _xr0.begIdx();
@@ -223026,6 +225444,8 @@ public final class Core {
       return new OutRange(outBegIdx.value, outNBElement.value);
    }
 /**** Streaming API *****/
+
+/* Using stoch_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
    /**
     * A live STOCH stream (unrelated to {@code java.util.stream}): one value per
@@ -223417,36 +225837,6 @@ public final class Core {
       double[] sc_outSlowK = outStride == 1 ? outSlowK : new double[historyLen];
       double[] sc_outSlowD = outStride == 1 ? outSlowD : new double[historyLen];
       i = 0;
-      /* With stochastic, there is a total of 4 different lines that
-       * are defined: FASTK, FASTD, SLOWK and SLOWD.
-       *
-       * The D is the signal line usually drawn over its
-       * corresponding K function.
-       *
-       *                    (Today's Close - LowestLow)
-       *  FASTK(Kperiod) =  --------------------------- * 100
-       *                     (HighestHigh - LowestLow)
-       *
-       *  FASTD(FastDperiod, MA type) = MA Smoothed FASTK over FastDperiod
-       *
-       *  SLOWK(SlowKperiod, MA type) = MA Smoothed FASTK over SlowKperiod
-       *
-       *  SLOWD(SlowDperiod, MA Type) = MA Smoothed SLOWK over SlowDperiod
-       *
-       * The HighestHigh and LowestLow are the extreme values among the
-       * last 'Kperiod'.
-       *
-       * SLOWK and FASTD are equivalent when using the same period.
-       *
-       * The following shows how these four lines are made available in TA-LIB:
-       *
-       *  TA_STOCH  : Returns the SLOWK and SLOWD
-       *  TA_STOCHF : Returns the FASTK and FASTD
-       *
-       * The TA_STOCH function correspond to the more widely implemented version
-       * found in many software/charting package. The TA_STOCHF is more rarely
-       * used because its higher volatility cause often whipsaws.
-       */
       /* Identify the lookback needed. */
       lookbackK = optInFastK_Period - 1;
       lookbackKSlow = maLookback(optInSlowK_Period, optInSlowK_MAType);
@@ -223515,7 +225905,9 @@ public final class Core {
          bufferIsAllocated = 1;
          tempBuffer = new double[(int)((endIdx - today + 1) * 1)];
       }
-      /* Do the K calculation */
+      /* Do the K calculation. The window is rescanned only when a cached
+       * extremum drops out of it.
+       */
       while( today <= endIdx ) {
          /* Set the lowest low */
          tmp = inLow[today];
@@ -244017,6 +246409,8 @@ public final class Core {
  *  071726 MF,CC  #118 cancellation-free variance (shifted sums + reseed); fixes bug 90.
  *  082326 MF,CC  #243 reseed floor is scale-relative, not `variance < 0`.
  *  092226 MF,CC  #434 rebuild against the peak sum of squares; re-anchor a flat window.
+ *  120926 MF,CC  #691 C batch carries the peak already scaled by 1/period.
+ *                Bit-identical.
  */
 
    /**

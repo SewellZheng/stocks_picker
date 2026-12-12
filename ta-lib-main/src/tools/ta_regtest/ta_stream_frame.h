@@ -4439,6 +4439,44 @@ static TA_RetCode TA_DEMA_SFrameClose( void *stream )
    return TA_DEMA_Close( (TA_DEMA_Stream *)stream );
 }
 
+static TA_RetCode TA_DISPARITY_SFrameOpen( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_DISPARITY_Open(
+               (TA_DISPARITY_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               (int)optIn[0] /* optInTimePeriod */,
+               (TA_MAType)(int)optIn[1] /* optInMAType */,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_DISPARITY_SFrameFill( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_DISPARITY_OpenAndFill(
+               (TA_DISPARITY_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               (int)optIn[0] /* optInTimePeriod */,
+               (TA_MAType)(int)optIn[1] /* optInMAType */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_DISPARITY_SFrameClose( void *stream )
+{
+   return TA_DISPARITY_Close( (TA_DISPARITY_Stream *)stream );
+}
+
 static TA_RetCode TA_DIV_SFrameOpen( void **stream,
                   const double *const in[], int historyLen,
                   const double optIn[],
@@ -5411,6 +5449,44 @@ static TA_RetCode TA_HT_TRENDMODE_SFrameFill( void **stream,
 static TA_RetCode TA_HT_TRENDMODE_SFrameClose( void *stream )
 {
    return TA_HT_TRENDMODE_Close( (TA_HT_TRENDMODE_Stream *)stream );
+}
+
+static TA_RetCode TA_HV_SFrameOpen( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_HV_Open(
+               (TA_HV_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               (int)optIn[0] /* optInTimePeriod */,
+               optIn[1] /* optInAnnualization */,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_HV_SFrameFill( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_HV_OpenAndFill(
+               (TA_HV_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               (int)optIn[0] /* optInTimePeriod */,
+               optIn[1] /* optInAnnualization */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_HV_SFrameClose( void *stream )
+{
+   return TA_HV_Close( (TA_HV_Stream *)stream );
 }
 
 static TA_RetCode TA_IBS_SFrameOpen( void **stream,
@@ -10400,6 +10476,8 @@ static const TA_StreamEntry TA_StreamTable[] = {
      2, TA_VIn_CVI, 2, TA_VOpt_CVI, 1, TA_VOutIsInt_CVI, 0, { -1, -1, -1 } },
    { "DEMA", TA_DEMA_SFrameOpen, TA_DEMA_SFrameFill, TA_DEMA_SFrameClose,
      1, TA_VIn_DEMA, 1, TA_VOpt_DEMA, 1, TA_VOutIsInt_DEMA, 0, { -1, -1, -1 } },
+   { "DISPARITY", TA_DISPARITY_SFrameOpen, TA_DISPARITY_SFrameFill, TA_DISPARITY_SFrameClose,
+     1, TA_VIn_DISPARITY, 2, TA_VOpt_DISPARITY, 1, TA_VOutIsInt_DISPARITY, 0, { -1, -1, -1 } },
    { "DIV", TA_DIV_SFrameOpen, TA_DIV_SFrameFill, TA_DIV_SFrameClose,
      2, TA_VIn_DIV, 0, NULL, 1, TA_VOutIsInt_DIV, 0, { -1, -1, -1 } },
    { "DONCHIAN", TA_DONCHIAN_SFrameOpen, TA_DONCHIAN_SFrameFill, TA_DONCHIAN_SFrameClose,
@@ -10450,6 +10528,8 @@ static const TA_StreamEntry TA_StreamTable[] = {
      1, TA_VIn_HT_TRENDLINE, 0, NULL, 1, TA_VOutIsInt_HT_TRENDLINE, 0, { -1, -1, -1 } },
    { "HT_TRENDMODE", TA_HT_TRENDMODE_SFrameOpen, TA_HT_TRENDMODE_SFrameFill, TA_HT_TRENDMODE_SFrameClose,
      1, TA_VIn_HT_TRENDMODE, 0, NULL, 1, TA_VOutIsInt_HT_TRENDMODE, 0, { -1, -1, -1 } },
+   { "HV", TA_HV_SFrameOpen, TA_HV_SFrameFill, TA_HV_SFrameClose,
+     1, TA_VIn_HV, 2, TA_VOpt_HV, 1, TA_VOutIsInt_HV, 0, { -1, -1, -1 } },
    { "IBS", TA_IBS_SFrameOpen, TA_IBS_SFrameFill, TA_IBS_SFrameClose,
      3, TA_VIn_IBS, 0, NULL, 1, TA_VOutIsInt_IBS, 0, { -1, -1, -1 } },
    { "ICHIMOKU", TA_ICHIMOKU_SFrameOpen, TA_ICHIMOKU_SFrameFill, TA_ICHIMOKU_SFrameClose,
@@ -10694,6 +10774,6 @@ static const TA_StreamEntry TA_StreamTable[] = {
      1, TA_VIn_ZSCORE, 1, TA_VOpt_ZSCORE, 1, TA_VOutIsInt_ZSCORE, 0, { -1, -1, -1 } },
 };
 
-#define TA_STREAM_TABLE_SIZE 252
+#define TA_STREAM_TABLE_SIZE 254
 
 #endif /* TA_STREAM_FRAME_H */

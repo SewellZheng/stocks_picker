@@ -121,6 +121,7 @@ struct TA_CTI_Stream;
 struct TA_CUMSUM_Stream;
 struct TA_CVI_Stream;
 struct TA_DEMA_Stream;
+struct TA_DISPARITY_Stream;
 struct TA_DIV_Stream;
 struct TA_DONCHIAN_Stream;
 struct TA_DOSC_Stream;
@@ -146,6 +147,7 @@ struct TA_HT_PHASOR_Stream;
 struct TA_HT_SINE_Stream;
 struct TA_HT_TRENDLINE_Stream;
 struct TA_HT_TRENDMODE_Stream;
+struct TA_HV_Stream;
 struct TA_IBS_Stream;
 struct TA_ICHIMOKU_Stream;
 struct TA_IMI_Stream;
@@ -373,6 +375,7 @@ TA_RetCode TA_CTI_OpenInternal( struct TA_CTI_Stream **stream, const double inRe
 TA_RetCode TA_CUMSUM_OpenInternal( struct TA_CUMSUM_Stream **stream, const double inReal[], int startIdx, int historyLen, double *outReal );
 TA_RetCode TA_CVI_OpenInternal( struct TA_CVI_Stream **stream, const double inHigh[], const double inLow[], int startIdx, int historyLen, int optInTimePeriod, int optInROCPeriod, double *outReal );
 TA_RetCode TA_DEMA_OpenInternal( struct TA_DEMA_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, double *outReal );
+TA_RetCode TA_DISPARITY_OpenInternal( struct TA_DISPARITY_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, TA_MAType optInMAType, double *outReal );
 TA_RetCode TA_DIV_OpenInternal( struct TA_DIV_Stream **stream, const double inReal0[], const double inReal1[], int startIdx, int historyLen, double *outReal );
 TA_RetCode TA_DONCHIAN_OpenInternal( struct TA_DONCHIAN_Stream **stream, const double inHigh[], const double inLow[], int startIdx, int historyLen, int optInTimePeriod, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
 TA_RetCode TA_DOSC_OpenInternal( struct TA_DOSC_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int optInFirstPeriod, int optInSecondPeriod, int optInSignalPeriod, double *outReal );
@@ -398,6 +401,7 @@ TA_RetCode TA_HT_PHASOR_OpenInternal( struct TA_HT_PHASOR_Stream **stream, const
 TA_RetCode TA_HT_SINE_OpenInternal( struct TA_HT_SINE_Stream **stream, const double inReal[], int startIdx, int historyLen, double *outSine, double *outLeadSine );
 TA_RetCode TA_HT_TRENDLINE_OpenInternal( struct TA_HT_TRENDLINE_Stream **stream, const double inReal[], int startIdx, int historyLen, double *outReal );
 TA_RetCode TA_HT_TRENDMODE_OpenInternal( struct TA_HT_TRENDMODE_Stream **stream, const double inReal[], int startIdx, int historyLen, int *outInteger );
+TA_RetCode TA_HV_OpenInternal( struct TA_HV_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, double optInAnnualization, double *outReal );
 TA_RetCode TA_IBS_OpenInternal( struct TA_IBS_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int startIdx, int historyLen, double *outReal );
 TA_RetCode TA_ICHIMOKU_OpenInternal( struct TA_ICHIMOKU_Stream **stream, const double inHigh[], const double inLow[], int startIdx, int historyLen, int optInTenkanPeriod, int optInKijunPeriod, int optInSenkouBPeriod, double *outTenkanSen, double *outKijunSen, double *outSenkouSpanA, double *outSenkouSpanB );
 TA_RetCode TA_IMI_OpenInternal( struct TA_IMI_Stream **stream, const double inOpen[], const double inClose[], int startIdx, int historyLen, int optInTimePeriod, double *outReal );
@@ -627,6 +631,7 @@ TA_RetCode TA_CTI_OpenAndFillInternal( struct TA_CTI_Stream **stream, const doub
 TA_RetCode TA_CUMSUM_OpenAndFillInternal( struct TA_CUMSUM_Stream **stream, const double inReal[], int startIdx, int historyLen, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_CVI_OpenAndFillInternal( struct TA_CVI_Stream **stream, const double inHigh[], const double inLow[], int startIdx, int historyLen, int optInTimePeriod, int optInROCPeriod, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_DEMA_OpenAndFillInternal( struct TA_DEMA_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
+TA_RetCode TA_DISPARITY_OpenAndFillInternal( struct TA_DISPARITY_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, TA_MAType optInMAType, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_DIV_OpenAndFillInternal( struct TA_DIV_Stream **stream, const double inReal0[], const double inReal1[], int startIdx, int historyLen, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_DONCHIAN_OpenAndFillInternal( struct TA_DONCHIAN_Stream **stream, const double inHigh[], const double inLow[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] );
 TA_RetCode TA_DOSC_OpenAndFillInternal( struct TA_DOSC_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int optInFirstPeriod, int optInSecondPeriod, int optInSignalPeriod, int *outBegIdx, int *outNBElement, double outReal[] );
@@ -652,6 +657,7 @@ TA_RetCode TA_HT_PHASOR_OpenAndFillInternal( struct TA_HT_PHASOR_Stream **stream
 TA_RetCode TA_HT_SINE_OpenAndFillInternal( struct TA_HT_SINE_Stream **stream, const double inReal[], int startIdx, int historyLen, int *outBegIdx, int *outNBElement, double outSine[], double outLeadSine[] );
 TA_RetCode TA_HT_TRENDLINE_OpenAndFillInternal( struct TA_HT_TRENDLINE_Stream **stream, const double inReal[], int startIdx, int historyLen, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_HT_TRENDMODE_OpenAndFillInternal( struct TA_HT_TRENDMODE_Stream **stream, const double inReal[], int startIdx, int historyLen, int *outBegIdx, int *outNBElement, int outInteger[] );
+TA_RetCode TA_HV_OpenAndFillInternal( struct TA_HV_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, double optInAnnualization, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_IBS_OpenAndFillInternal( struct TA_IBS_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int startIdx, int historyLen, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_ICHIMOKU_OpenAndFillInternal( struct TA_ICHIMOKU_Stream **stream, const double inHigh[], const double inLow[], int startIdx, int historyLen, int optInTenkanPeriod, int optInKijunPeriod, int optInSenkouBPeriod, int *outBegIdx, int *outNBElement, double outTenkanSen[], double outKijunSen[], double outSenkouSpanA[], double outSenkouSpanB[] );
 TA_RetCode TA_IMI_OpenAndFillInternal( struct TA_IMI_Stream **stream, const double inOpen[], const double inClose[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );

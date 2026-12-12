@@ -132,6 +132,7 @@
 #include "ta_CUMSUM.c"
 #include "ta_CVI.c"
 #include "ta_DEMA.c"
+#include "ta_DISPARITY.c"
 #include "ta_DIV.c"
 #include "ta_DONCHIAN.c"
 #include "ta_DOSC.c"
@@ -157,6 +158,7 @@
 #include "ta_HT_SINE.c"
 #include "ta_HT_TRENDLINE.c"
 #include "ta_HT_TRENDMODE.c"
+#include "ta_HV.c"
 #include "ta_IBS.c"
 #include "ta_ICHIMOKU.c"
 #include "ta_IMI.c"
@@ -2086,6 +2088,22 @@ static void bench_all(const char *filter, int iters) {
         printf("DEMA %lld\n", best / iters);
         fflush(stdout);
     }
+    if( func_matches(filter, "DISPARITY") ) {
+        long long best = 0;
+        for( int pass = 0; pass < 3; pass++ ) {
+            int outBegIdx, outNBElement;
+            long long t0 = get_nanotime();
+            for( int it = 0; it < iters; it++ ) {
+                TA_DISPARITY(0, g_nPoints - 1, g_close, 20, 0, &outBegIdx, &outNBElement, g_outBuf0);
+            }
+            long long elapsed = get_nanotime() - t0;
+            if( !best || elapsed < best ) best = elapsed;
+            g_sink += outNBElement;
+            g_sink += g_outBuf0[0];
+        }
+        printf("DISPARITY %lld\n", best / iters);
+        fflush(stdout);
+    }
     if( func_matches(filter, "DIV") ) {
         long long best = 0;
         for( int pass = 0; pass < 3; pass++ ) {
@@ -2495,6 +2513,22 @@ static void bench_all(const char *filter, int iters) {
             g_sink += g_outIntBuf0[0];
         }
         printf("HT_TRENDMODE %lld\n", best / iters);
+        fflush(stdout);
+    }
+    if( func_matches(filter, "HV") ) {
+        long long best = 0;
+        for( int pass = 0; pass < 3; pass++ ) {
+            int outBegIdx, outNBElement;
+            long long t0 = get_nanotime();
+            for( int it = 0; it < iters; it++ ) {
+                TA_HV(0, g_nPoints - 1, g_close, 20, 252.000000000000000, &outBegIdx, &outNBElement, g_outBuf0);
+            }
+            long long elapsed = get_nanotime() - t0;
+            if( !best || elapsed < best ) best = elapsed;
+            g_sink += outNBElement;
+            g_sink += g_outBuf0[0];
+        }
+        printf("HV %lld\n", best / iters);
         fflush(stdout);
     }
     if( func_matches(filter, "IBS") ) {

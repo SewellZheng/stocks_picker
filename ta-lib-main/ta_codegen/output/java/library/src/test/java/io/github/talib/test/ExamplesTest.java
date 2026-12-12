@@ -1784,6 +1784,18 @@ public class ExamplesTest {
         check("DEMA", allFinite(out, r.count()));
     }
 
+    static void disparity() {
+        double[] series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        double[] out = new double[252];
+
+        Core core = Core.DEFAULT;
+        OutRange r = core.disparity(0, series.length - 1, series, 20, MAType.SMA, out);
+        if (!check("DISPARITY", r.count() > 2)) return;
+        System.out.printf(Locale.ROOT, "%d values from bar %d: [%.4f, ..., %.4f]%n", r.count(), r.begIdx(), out[0], out[r.count() - 1]);
+        check("DISPARITY", allFinite(out, r.count()));
+    }
+
     static void div() {
         double[] series0 = new double[252]; // your data, oldest first
         for (int i = 0; i < 252; i++) series0[i] = (10 * (i % 40 - 20) * (i % 40 - 20) - 2000) / 201.0;
@@ -2142,6 +2154,18 @@ public class ExamplesTest {
         OutRange r = core.htTrendmode(0, series.length - 1, series, out);
         if (!check("HT_TRENDMODE", r.count() > 2)) return;
         System.out.printf(Locale.ROOT, "%d values from bar %d: [%d, ..., %d]%n", r.count(), r.begIdx(), out[0], out[r.count() - 1]);
+    }
+
+    static void hv() {
+        double[] series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        double[] out = new double[252];
+
+        Core core = Core.DEFAULT;
+        OutRange r = core.hv(0, series.length - 1, series, 20, 252.0, out);
+        if (!check("HV", r.count() > 2)) return;
+        System.out.printf(Locale.ROOT, "%d values from bar %d: [%.4f, ..., %.4f]%n", r.count(), r.begIdx(), out[0], out[r.count() - 1]);
+        check("HV", allFinite(out, r.count()));
     }
 
     static void ibs() {
@@ -3958,6 +3982,7 @@ public class ExamplesTest {
         cumsum();
         cvi();
         dema();
+        disparity();
         div();
         donchian();
         dosc();
@@ -3983,6 +4008,7 @@ public class ExamplesTest {
         htSine();
         htTrendline();
         htTrendmode();
+        hv();
         ibs();
         ichimoku();
         imi();

@@ -1898,6 +1898,19 @@ public static class ExamplesTest
         Check("DEMA", AllFinite(outReal, r.Count));
     }
 
+    private static void Disparity()
+    {
+        var series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        var outReal = new double[252];
+
+        var core = Core.Default;
+        OutRange r = core.Disparity(0, series.Length - 1, series, 20, MAType.SMA, outReal);
+        if (!Check("DISPARITY", r.Count > 2)) return;
+        Console.WriteLine(FormattableString.Invariant($"{r.Count} values from bar {r.BegIdx}: [{outReal[0]:F4}, ..., {outReal[r.Count - 1]:F4}]"));
+        Check("DISPARITY", AllFinite(outReal, r.Count));
+    }
+
     private static void Div()
     {
         var series0 = new double[252]; // your data, oldest first
@@ -2281,6 +2294,19 @@ public static class ExamplesTest
         OutRange r = core.HtTrendmode(0, series.Length - 1, series, outInteger);
         if (!Check("HT_TRENDMODE", r.Count > 2)) return;
         Console.WriteLine(FormattableString.Invariant($"{r.Count} values from bar {r.BegIdx}: [{outInteger[0]}, ..., {outInteger[r.Count - 1]}]"));
+    }
+
+    private static void Hv()
+    {
+        var series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        var outReal = new double[252];
+
+        var core = Core.Default;
+        OutRange r = core.Hv(0, series.Length - 1, series, 20, 252.0, outReal);
+        if (!Check("HV", r.Count > 2)) return;
+        Console.WriteLine(FormattableString.Invariant($"{r.Count} values from bar {r.BegIdx}: [{outReal[0]:F4}, ..., {outReal[r.Count - 1]:F4}]"));
+        Check("HV", AllFinite(outReal, r.Count));
     }
 
     private static void Ibs()
@@ -4219,6 +4245,7 @@ public static class ExamplesTest
         Cumsum();
         Cvi();
         Dema();
+        Disparity();
         Div();
         Donchian();
         Dosc();
@@ -4244,6 +4271,7 @@ public static class ExamplesTest
         HtSine();
         HtTrendline();
         HtTrendmode();
+        Hv();
         Ibs();
         Ichimoku();
         Imi();

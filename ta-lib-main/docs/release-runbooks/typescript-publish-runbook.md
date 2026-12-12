@@ -7,33 +7,6 @@ order.
 
 This is a **per-release** procedure. The package version is locked to the repo `VERSION`.
 
-## IMPORTANT: first release only
-
-After TP4 of the first publish, in this order:
-
-1. Deprecate the earlier package's three versions, each by exact version, never a bare
-   `ta-lib`. Each command asks for two-factor authentication:
-   ```bash
-   npm deprecate ta-lib@0.9.0 "An earlier package by another author. The official TA-Lib library: npm install ta-lib@latest"
-   npm deprecate ta-lib@0.10.0 "An earlier package by another author. The official TA-Lib library: npm install ta-lib@latest"
-   npm deprecate ta-lib@0.11.0 "An earlier package by another author. The official TA-Lib library: npm install ta-lib@latest"
-   ```
-   Then `npm view ta-lib@<v> deprecated` must print the message for each of the three, and
-   nothing for the version just published.
-2. Refuse tokens: `npm access set mfa=publish ta-lib`. The package's Settings page on npmjs.com
-   must then show Publishing access as "Require two-factor authentication and disallow tokens";
-   until it does, a token can publish.
-3. On dev, remove the `::: warning Not yet released` block from
-   `website/src/api/typescript/README.md` and `website/src/api/typescript/stream/README.md`, and
-   replace section 2.0's build-from-source text in `website/src/api/typescript/README.md`, from
-   "Until the package is on npm" through the `file:` dependency, with
-   `npm install ta-lib@<version>`. Add TypeScript to the root `README.md` ("Native in ...
-   languages" and a row of the Install table) if not there yet. `scripts/sync.py` rewrites an
-   `npm install ta-lib@X.Y.Z` line that exists and adds none. The change reaches the site with
-   PP3's merge.
-4. Add a TypeScript section to the `v<version>` GitHub release notes, thanking the previous
-   holder of the npm name.
-
 ---
 
 ## What ships
@@ -48,10 +21,9 @@ beside it. `library/README.md` is hand-written and ships frozen inside each vers
 
 ## Version policy
 
-**One number, every backend.** C, the Java artifact, the Rust crate, the C# package and the
-TypeScript package all carry the repo `VERSION`, and Go's version is its release workflow's
-input. Never edit the version in `library/package.json` by
-hand.
+**One number, every backend.** C, the Java artifact, the Rust crate, the C# package, the
+TypeScript package and the Go module all carry the repo `VERSION`. Never edit the version in
+`library/package.json` by hand.
 
 **Never above the Core.** No backend publishes a version the C library has not released.
 
@@ -73,13 +45,28 @@ package's `engines` floor, and a bare `npm install ta-lib` there gets the earlie
 
 ## Credentials
 
-Publish as an owner of the package (`npm owner ls ta-lib`), from your own machine, signed in
-with `npm login`, with two-factor authentication on: `npm publish` asks for the one-time
-password. No CI secret and no token in a file. The package refuses tokens: its Publishing access
-on npmjs.com reads "Require two-factor authentication and disallow tokens".
+The "Release npm package" workflow (`.github/workflows/release-npm.yml`) publishes, by
+trusted publishing: npm trades the run's GitHub OIDC token for a one-time credential, and the
+version carries provenance, a signed statement that this repository's workflow built it. No
+npm token exists, and the package's Publishing access on npmjs.com stays at "Require
+two-factor authentication and disallow tokens", which trusted publishing is not subject to.
 
-**Later: trusted publishing** (GitHub OIDC, with `--provenance`). Its policy names the publish
-workflow by **file name**, so that workflow is written first and this runbook then names it.
+One-time setup, before the first run:
+
+- On GitHub, the repository's Settings, Environments: create `npm`, with deployment branches
+  limited to `main`. npm trusts any run of a file named `release-npm.yml` in that environment,
+  so this rule is what keeps a copy of the workflow on another branch from publishing; a run
+  that names an environment that does not exist creates it with no rule.
+- On npmjs.com, as an owner of the package (`npm owner ls ta-lib`): the package's Settings,
+  Trusted Publisher, GitHub Actions, with organization `TA-Lib`, repository `ta-lib`, workflow
+  filename `release-npm.yml` and environment `npm`. Do this on the day of the release, right
+  before TP2: a new setting expires unless a publish succeeds within 2 days, and an expired one
+  can only be deleted and created again. npm does not check the setting when it is saved; the
+  rehearsal (TP2) does. The filename and the environment must match the workflow, so renaming
+  either breaks publishing until the setting follows.
+
+Never publish from your own machine instead: that version has no provenance, and a published
+version can never gain it.
 
 ## Publishing
 
@@ -106,37 +93,26 @@ python3 scripts/build.py servers --language=c,ts
 (cd bin && ./ta_regtest --xlang-hash --language=c,ts,tswasm)
 ```
 
-Then check that npm can still take this version (see [Versions 0.9.0, 0.10.0 and
-0.11.0](#versions-090-0100-and-0110)):
+Then the package gate, which the workflow runs again on the tarball it publishes:
 
 ```bash
-npm view ta-lib versions --json            # must not list VERSION
+python3 scripts/ts_package_check.py
 ```
 
-Then the package gate:
+It ends at `=== PACKAGE GATE PASSED ===`.
 
-```bash
-python3 scripts/ts_package_check.py --output <empty dir>
-```
+(TP2) Rehearse: run the "Release npm package" workflow on `main` with publish unticked. It
+takes the C release commit, or the main commit you give it, which must descend from that
+commit. It stops with nothing to do when npm already lists the version (see [Versions 0.9.0,
+0.10.0 and 0.11.0](#versions-090-0100-and-0110)); otherwise it regenerates and refuses a
+changed tree, builds the package, runs the package gate and stops at `npm publish --dry-run`,
+failing if npm refuses the run as the package's trusted publisher. The check job prints the
+commit it publishes: TP5 and TP6 use that commit, and TP1 is run there when it is not the
+release tag. Check the name, the version and the file list the Publish step prints. **This is
+the last reversible step.**
 
-It ends at `=== PACKAGE GATE PASSED ===`, and **the `ta-lib-<version>.tgz` it leaves in that
-directory is the file to publish**, not a later, separate pack.
-
-(TP2) Rehearse, with the same file:
-
-```bash
-npm publish <dir>/ta-lib-<version>.tgz --tag latest --dry-run
-```
-
-Check the name, the version and the file list it prints. Keep `--tag latest`: npm 11 refuses
-to publish below the current `latest` without an explicit tag, and `latest` can name the earlier
-package's 0.11.0 ([below](#versions-090-0100-and-0110)). **This is the last reversible step.**
-
-(TP3) Publish:
-
-```bash
-npm publish <dir>/ta-lib-<version>.tgz --tag latest
-```
+(TP3) Publish: run it again, with publish ticked. It publishes the tarball the package gate
+passed in that run, then checks that npm serves it as `latest`, with provenance.
 
 (TP4) Verify from a clean package cache, which is a different thing from verifying the file
 you published:
@@ -147,9 +123,11 @@ cd <empty dir> && npm init -y
 npm_config_cache=<another empty dir> npm install ta-lib@<version>
 node --input-type=module -e "import { sma } from 'ta-lib'; console.log(sma([1, 2, 3], { timePeriod: 2 }))"
 node -e "console.log(require('ta-lib').smaLookback({ timePeriod: 30 }))"
+npm audit signatures
 ```
 
-The two `node` lines print `{ begIdx: 1, values: Float64Array(2) [ 1.5, 2.5 ] }` and `29`. A `latest` other than
+The two `node` lines print `{ begIdx: 1, values: Float64Array(2) [ 1.5, 2.5 ] }` and `29`, and
+`npm audit signatures` counts one package with a verified attestation. A `latest` other than
 `VERSION` sends a bare `npm install ta-lib` to another version: fix it with
 `npm dist-tag add ta-lib@<version> latest`. A `404` right after the
 publish is registry lag: retry in a minute.

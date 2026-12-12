@@ -1030,7 +1030,7 @@ static ErrorNumber testTAFunction_ALL( void )
    DO_TEST( test_func_sar,      "SAR,SAREXT" );
    DO_TEST( test_func_stoch,    "STOCH,STOCHF,STOCHRSI" );
    DO_TEST( test_func_per_hlcv, "MFI,AD,ADOSC" );
-   DO_TEST( test_func_per_cv,   "NVI,PVI,PVT" );
+   DO_TEST( test_func_per_cv,   "NVI,PVI,PVT,OBV" );
    DO_TEST( test_func_1in_2out, "PHASOR,SINE,HT_PHASOR,HT_SINE" );
    DO_TEST( test_func_per_ema,  "TRIX" );
    DO_TEST( test_func_macd,     "MACD,MACDFIX,MACDEXT" );
@@ -1048,6 +1048,7 @@ static ErrorNumber testTAFunction_ALL( void )
    DO_TEST( test_func_kurtosis, "KURTOSIS" );
    DO_TEST( test_func_skew,     "SKEW" );
    DO_TEST( test_func_sharpe,   "SHARPE" );
+   DO_TEST( test_func_hv,       "HV" );
    DO_TEST( test_func_sortino,  "SORTINO" );
    DO_TEST( test_func_median,   "MEDIAN" );
    /* CORREL numerical robustness (#242). Separate from the per_hl group so the
@@ -1156,10 +1157,11 @@ static ErrorNumber testTAFunction_ALL( void )
    DO_TEST( test_func_maxdd,      "MAXDD" );
    DO_TEST( test_func_psy,       "PSY" );
    DO_TEST( test_func_zscore,    "ZSCORE" );
+   DO_TEST( test_func_disparity, "DISPARITY" );
    DO_TEST_LBL( test_func_ema_variation,
             "EMAVARIATION,FIRST_BAR_SEED,EMA,DEMA,TEMA,TRIX,MACD,MACDFIX,MACDEXT,MACDV,"
             "APO,PPO,PVO,TSI,DOSC,CVI,SMI,EFI,ERI,MASSI,STC,WAVETREND,PSO,ZLEMA,KC,KSTEXT,"
-            "MA,MAVP,MAENV,BBANDS,BBW,PERCENTB,STOCH,STOCHF,STOCHRSI,KDJ",
+            "MA,MAVP,MAENV,BBANDS,BBW,PERCENTB,STOCH,STOCHF,STOCHRSI,KDJ,DISPARITY",
             "EMA variation" );
    DO_TEST( test_func_variants,  "TA_S_,VARIANT" );
    DO_TEST( test_candle_precision, "CDLDOJI,CANDLE,VARIANT,PRECISION" );

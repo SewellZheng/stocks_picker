@@ -726,7 +726,7 @@ fn gen_impl_block(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &R
         *body = ir_cleanup::drop_inert_guards(body);
         *body = super::eager_select::rewrite(body, &super::eager_select::Declared::of(func), &func.outputs, helpers);
         let sets = super::fma::build_fma_var_sets(body, &func.outputs, &super::fma::INDEX_PARAM_SEEDS);
-        *body = super::rust_respell::rewrite(body, &sets.view(), helpers, &sets.recurrent_select_targets, &sets.ordered_step_targets);
+        *body = super::rust_respell::rewrite(body, &sets.view(), helpers, &sets.recurrent_select_targets, &sets.ordered_step_targets, true);
     }
     let func = &elected;
 
@@ -2786,6 +2786,12 @@ fn extract_init_value<'a>(stmt: &'a Statement, var_name: &str) -> Option<&'a Exp
     None
 }
 
+fn reads_var(e: &Expr, v: &str) -> bool {
+    let mut reads = false;
+    crate::streaming::walk_expr(e, &mut |x| reads |= matches!(x, Expr::Var(n) if n == v));
+    reads
+}
+
 /// Extract the variable name from an init statement (handles Block wrapping too).
 fn extract_init_var(stmt: &Statement) -> Option<String> {
     match stmt {
@@ -3483,6 +3489,17 @@ impl RustStmt<'_, '_> {
         if !self.ctx.window_loops {
             return None;
         }
+        // A cross-indicator call renders a `return` the plan cannot see: a
+        // window cut at entry would then panic where the loop returns first.
+        let mut cross_call = false;
+        let mut seen = |e: &Expr| crate::streaming::walk_expr(e, &mut |x| cross_call |= matches!(x, Expr::FuncCall(n, a) if self.registry.contains(n) && cross_call_split(n, a, self.registry).is_some()));
+        seen(condition);
+        for s in body.iter().chain(update) {
+            crate::streaming::walk_stmt_exprs(s, &mut seen);
+        }
+        if cross_call {
+            return None;
+        }
         let ctx = self.ctx;
         let index = |n: &str| ctx.index_vars.contains(n) && !ctx.sentinel_vars.contains(n);
         let usize_expr = |e: &Expr| expr_is_usize(e, ctx);
@@ -3515,7 +3532,7 @@ impl RustStmt<'_, '_> {
             as_is.window_loops = false;
             as_is.for_range_lowering = false;
             // The same loop: its carried locals are already declared.
-            if let Statement::While { body, .. } | Statement::DoWhile { body, .. } = as_written {
+            if let Statement::While { body, .. } | Statement::DoWhile { body, .. } | Statement::ForC { body, .. } = as_written {
                 as_is.carry_loop = body.as_ptr() as usize;
             }
             RustStmt { ctx: &as_is, ..*self }.walk_stmt(as_written, indent)
@@ -3527,8 +3544,14 @@ impl RustStmt<'_, '_> {
         let inner_stmt = RustStmt { ctx: &inner, ..*self };
         let idx = |e: &Expr| render_index_expr(e, &inner, self.opt_real_params, self.registry, self.helpers);
         let pad = " ".repeat(indent);
-        let guard = render_condition(&plan.guard, &inner, self.opt_real_params, self.registry, self.helpers);
-        let mut out = format!("{pad}if {guard} {{\n{pad}    let {TRIP}: usize = {};\n", idx(&plan.trip));
+        // Clippy rejects a usize `v >= 0` as always true.
+        let always = matches!(&plan.floor, Some((_, Expr::IntLiteral(0))));
+        let open = if always {
+            String::new()
+        } else {
+            format!("if {} ", render_condition(&plan.guard, &inner, self.opt_real_params, self.registry, self.helpers))
+        };
+        let mut out = format!("{pad}{open}{{\n{pad}    let {TRIP}: usize = {};\n", idx(&plan.trip));
         let len = |extra: i64| if extra == 0 { TRIP.to_string() } else { format!("{TRIP} + {extra}") };
         let deep = if plan.checked {
             let (names, cuts): (Vec<String>, Vec<String>) = plan
@@ -3573,7 +3596,12 @@ impl RustStmt<'_, '_> {
         for s in &plan.body {
             out.push_str(&inner_stmt.walk_stmt(s, indent + deep + 8));
         }
-        out.push_str(&format!("{dpad}    }}\n"));
+        if let Some((v, b)) = &plan.floor {
+            let v = idx(&Expr::Var(v.clone()));
+            out.push_str(&format!("{dpad}        {v} = {v}.wrapping_sub(1);\n{dpad}    }}\n{dpad}    {v} = {};\n", idx(b)));
+        } else {
+            out.push_str(&format!("{dpad}    }}\n"));
+        }
         let last = plan.cond_step.as_ref().map(|c| format!("{c} = {c}.wrapping_sub(1);"));
         if let Some(last) = &last {
             out.push_str(&format!("{dpad}    {last}\n"));
@@ -4301,8 +4329,19 @@ impl StatementEmitter for RustStmt<'_, '_> {
         }
         let mut after_init = for_body.to_vec();
         after_init.push(update.clone());
-        let as_written = Statement::While { condition: condition.clone(), body: after_init };
-        if let Some(out) = self.windowed(condition, for_body, Some(update), &as_written, false, indent) {
+        let as_written = match condition {
+            // The countdown below, its init run again: the counter already
+            // holds that value. A literal start and bound make a few passes
+            // that the window's entry checks would outweigh.
+            Expr::BinOp(c, BinOp::GreaterEq, b) => match (c.as_ref(), b.as_ref()) {
+                (Expr::Var(c), b) if is_simple_decrement(update, c) => extract_init_value(init, c)
+                    .filter(|x| !reads_var(x, c) && !matches!((x, b), (Expr::IntLiteral(_), Expr::IntLiteral(_))))
+                    .map(|_| Statement::ForC { init: Box::new(init.clone()), condition: condition.clone(), update: Box::new(update.clone()), body: for_body.to_vec() }),
+                _ => None,
+            },
+            _ => Some(Statement::While { condition: condition.clone(), body: after_init }),
+        };
+        if let Some(out) = as_written.and_then(|w| self.windowed(condition, for_body, Some(update), &w, false, indent)) {
             let inits = match init {
                 Statement::Block { body } => body.clone(),
                 other => vec![other.clone()],
@@ -5759,18 +5798,26 @@ fn range_type_code(t: super::range_type_copy::RangeType) -> i64 {
 }
 
 /// `body`'s range-type copies, each folded type a literal so the `match` on it
-/// resolves at compile time.
+/// resolves at compile time, each guarded on its averaged periods as shipped.
 pub(crate) fn range_type_copies(body: &[Statement], func: &FuncDef) -> Option<super::range_type_copy::Copies> {
-    super::range_type_copy::split(body, &func.opt_outs, &|t| Expr::IntLiteral(range_type_code(t)))
+    let opt_outs: Vec<crate::ir::OptOut> = func.opt_outs.iter().copied().filter(|o| *o != crate::ir::OptOut::RangeTypeCopy).collect();
+    let mut copies = super::range_type_copy::split(body, &opt_outs, &|t| Expr::IntLiteral(range_type_code(t)))?;
+    super::range_type_copy::guard_avg_periods(&mut copies);
+    Some(copies)
 }
 
 /// The line that opens arm `k` at `pad`, closing the one before; the caller
 /// closes the last with `{pad}}`.
 pub(crate) fn open_range_type_arm(k: usize, arm: &super::range_type_copy::Arm, pad: &str) -> String {
+    use super::range_type_copy::{avg_period_var, range_type_var};
     let Some(guard) = &arm.guard else { return format!("{pad}}} else {{\n") };
+    let periods = arm.periods.iter().map(|(s, nonzero)| {
+        format!("{} {} 0", avg_period_var(s), if *nonzero { "!=" } else { "==" })
+    });
     let cond: Vec<String> = guard
         .iter()
-        .map(|(s, t)| format!("{} == {}", super::range_type_copy::range_type_var(s), range_type_code(*t)))
+        .map(|(s, t)| format!("{} == {}", range_type_var(s), range_type_code(*t)))
+        .chain(periods)
         .collect();
     let close = if k == 0 { "" } else { "} else " };
     format!("{pad}{close}if {} {{\n", cond.join(" && "))
@@ -5842,6 +5889,11 @@ fn render_func_call(
     if let (COLOUR_MAX | COLOUR_MIN, [c, o]) = (fname, args) {
         let [c, o] = [c, o].map(|e| render_expr(e, ctx, opt_real_params, registry, helpers));
         return colour_select(&c, &o, fname == COLOUR_MAX);
+    }
+    if let (super::eager_select::SELECT, [c, t, e]) = (fname, args) {
+        let c = render_condition(c, ctx, opt_real_params, registry, helpers);
+        let [t, e] = [t, e].map(|x| render_expr(x, ctx, opt_real_params, registry, helpers));
+        return format!("std::hint::select_unpredictable({c}, {t}, {e})");
     }
     // Check if this is a call to a helper function that can be inlined
     if let Some(helper) = helpers.get(fname) {
@@ -5995,11 +6047,16 @@ fn render_func_call(
             .collect();
         format!("({})", super::eager_select::join(&atoms, op))
     } else if fname == super::eager_select::EAGER_ALL {
-        let terms: Vec<String> = args
+        let mut terms: Vec<String> = args
             .iter()
             .map(|a| format!("u32::from({})", render_condition(a, ctx, opt_real_params, registry, helpers)))
             .collect();
-        format!("(({}) == {})", super::eager_select::join(&terms, " + "), args.len())
+        if let [_, second] = terms.as_mut_slice() {
+            *second = format!("COUNT_W * {second}");
+            format!("(({}) == COUNT_W + 1)", super::eager_select::join(&terms, " + "))
+        } else {
+            format!("(({}) == {})", super::eager_select::join(&terms, " + "), args.len())
+        }
     } else if fname == super::rust_respell::SELECT_OTHER && args.len() == 3 {
         let r: Vec<String> = args.iter().map(|a| render_expr(a, ctx, opt_real_params, registry, helpers)).collect();
         format!("f64::from_bits(f64::to_bits({}) ^ f64::to_bits({}) ^ f64::to_bits({}))", r[0], r[1], r[2])
@@ -6147,8 +6204,6 @@ fn render_func_call(
         let (rt, open, high, low, close) = (&r[0], &r[1], &r[2], &r[3], &r[4]);
         format!("(match {rt} {{ {} }})", candle_range_arms(open, high, low, close, !ctx.stream_step))
     } else if fname == "ta_candleaverage" && args.len() == 8 {
-        // Inline as a single nested expression (no let bindings) matching C's ternary structure.
-        // This enables LLVM loop unswitching on the invariant rangeType checks.
         // ta_candleaverage(rangeType, avgPeriod, factor, sum, open, high, low, close)
         let r: Vec<String> = args.iter()
             .map(|a| render_expr(a, ctx, opt_real_params, registry, helpers))

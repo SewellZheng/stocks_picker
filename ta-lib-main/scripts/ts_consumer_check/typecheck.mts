@@ -4,6 +4,17 @@ import * as js from 'ta-lib/js';
 import { Functions, ready as abstractReady } from 'ta-lib/abstract';
 import { Functions as JsFunctions, getRuntimeInfo } from 'ta-lib/js/abstract';
 import { callHolder } from './abstract_only.mjs';
+import { MAType as SmaMAType, ready as smaReady, sma as smaOnly } from 'ta-lib/batch/sma';
+import { macdext, type MacdextResult } from 'ta-lib/js/batch/macdext';
+import { htDcperiod } from 'ta-lib/js/batch/htDcperiod';
+import { smaOpenAndFill, type SmaStream } from 'ta-lib/js/stream/sma';
+import { rsiOpen, rsiLookback } from 'ta-lib/stream/rsi';
+// @ts-expect-error a function entry exports no other function
+import { ema as notInSma } from 'ta-lib/js/batch/sma';
+// @ts-expect-error a batch entry exports no stream
+import { smaOpen as notInBatch } from 'ta-lib/js/batch/sma';
+// @ts-expect-error a stream entry exports no batch call
+import { sma as notInStream } from 'ta-lib/js/stream/sma';
 
 const close = new Float64Array(10);
 const out = new Float64Array(close.length);
@@ -35,4 +46,13 @@ import('ta-lib/js/abstract').then((m) => m.ready());
 const cs = Core.DEFAULT.candleSetting(CandleSettingType.NEAR);
 Core.builder().candleSetting(cs.settingType, cs.rangeType, cs.avgPeriod, cs.factor);
 const holderRange = callHolder(JsFunctions.all()[0]!.newCall());
+const onlySma: Float64Array = smaOnly(close, { timePeriod: 3 }).values;
+const smaStatus: Promise<EngineStatus> = smaReady();
+const ext: MacdextResult = macdext(close, { fastMaType: SmaMAType.EMA });
+const sameMAType: MAType = SmaMAType.KAMA;
+const dc: Float64Array = htDcperiod(close).values;
+const filled: SmaStream = smaOpenAndFill(close, { timePeriod: 3 }).stream;
+const next: number = filled.update(11);
+const rsiNext: number = rsiOpen(close, { timePeriod: rsiLookback() }).update(11);
+export { notInSma, notInBatch, notInStream, onlySma, smaStatus, ext, sameMAType, dc, next, rsiNext };
 export { r, values, e, lb, m, sink, a, t, codeOf, retCodeOf, status, sameCore, jsValues, names, jsNames, abstractStatus, engineInfo, holderRange };
