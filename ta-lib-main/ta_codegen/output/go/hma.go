@@ -61,7 +61,8 @@ func (c *Core) hmaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 	var wmaStartIdx int32
 	var today int32
 	var outIdx int32
-	var i int32
+	var runEndIdx int32
+	var runLength int32
 	var dividerFull float64
 	var dividerHalf float64
 	var dividerSqrt float64
@@ -86,11 +87,13 @@ func (c *Core) hmaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 	var ringWalk int32
 	var lookbackFull int32
 	var lookbackHalf int32
-	var barsSinceReseedFull int32
-	var barsSinceReseedHalf int32
-	var barsSinceReseedSqrt int32
+	var barsUntilAnchorFull int32
+	var barsUntilAnchorHalf int32
+	var barsUntilAnchorSqrt int32
 	var tempReal2 float64
-	var w float64
+	var weightFull float64
+	var weightHalf float64
+	var weightSqrt float64
 	var rw float64
 	var dRing []float64
 	var local_dRing [50]float64
@@ -150,75 +153,55 @@ func (c *Core) hmaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 		return Success
 	}
 	wmaStartIdx = startIdx - lookbackSqrt
+	weightFull = float64(optInTimePeriod)
 	dividerFull = float64(float64(optInTimePeriod)*float64(optInTimePeriod+1)) / 2.0
 	lookbackFull = optInTimePeriod - 1
 	periodSubFull = 0.0
 	periodSumFull = 0.0
 	trailingIdxFull = wmaStartIdx - lookbackFull
-	i = trailingIdxFull
-	w = 1.0
-	if _n9 := int(wmaStartIdx) - int(i); _n9 > 0 {
-		_r11 := inReal[i:][:_n9]
-		for _k10 := range _r11 {
-			tempReal = _r11[_k10]
-			periodSubFull += tempReal
-			periodSumFull += float64(tempReal * w)
-			w += 1.0
-		}
-	}
-	barsSinceReseedFull = 8 * optInTimePeriod
+	barsUntilAnchorFull = 1
 	trailingFull = 0.0
 	outIdx = 0
 	if optInTimePeriod == 2 || optInTimePeriod == 3 {
 		today = startIdx
-		if _n12 := int(endIdx) - int(today) + 1; _n12 > 0 {
-			_r14 := inReal[today:][:_n12]
-			_r15 := inReal[trailingIdxFull:][:_n12]
-			_r16 := outReal[outIdx:][:_n12]
-			for _k13 := range _r14 {
-				tempReal = _r14[_k13]
-				periodSubFull += tempReal
-				periodSubFull -= trailingFull
-				periodSumFull += float64(tempReal * float64(optInTimePeriod))
-				barsSinceReseedFull -= 1
-				if barsSinceReseedFull <= 0 {
-					barsSinceReseedFull = 8 * optInTimePeriod
+		if _n9 := int(endIdx) - int(today) + 1; _n9 > 0 {
+			_r11 := inReal[today:][:_n9]
+			_r12 := inReal[trailingIdxFull:][:_n9]
+			_r13 := outReal[outIdx:][:_n9]
+			for _k10 := range _r11 {
+				tempReal = _r11[_k10]
+				barsUntilAnchorFull -= 1
+				if barsUntilAnchorFull <= 0 {
+					barsUntilAnchorFull = 6 * optInTimePeriod
 					periodSubFull = 0.0
 					periodSumFull = 0.0
 					rw = 1.0
-					for jFull = today + int32(_k13) - lookbackFull; jFull <= today+int32(_k13); jFull += 1 {
+					for jFull = today + int32(_k10) - lookbackFull; jFull <= today+int32(_k10); jFull += 1 {
 						tempReal2 = inReal[jFull]
 						periodSubFull += tempReal2
 						periodSumFull += float64(tempReal2 * rw)
 						rw += 1.0
 					}
+				} else {
+					periodSumFull -= periodSubFull - float64(tempReal*weightFull)
+					periodSubFull += tempReal - trailingFull
 				}
-				trailingFull = _r15[_k13]
+				trailingFull = _r12[_k10]
 				fullOut = periodSumFull / dividerFull
-				periodSumFull -= periodSubFull
-				_r16[_k13] = float64(2.0*tempReal) - fullOut
+				_r13[_k10] = float64(2.0*tempReal) - fullOut
 			}
-			outIdx += int32(_n12)
+			outIdx += int32(_n9)
 		}
 	} else {
+		weightHalf = float64(halfPeriod)
+		weightSqrt = float64(sqrtPeriod)
 		dividerHalf = float64(float64(halfPeriod)*float64(halfPeriod+1)) / 2.0
 		dividerSqrt = float64(float64(sqrtPeriod)*float64(sqrtPeriod+1)) / 2.0
 		lookbackHalf = halfPeriod - 1
 		periodSubHalf = 0.0
 		periodSumHalf = 0.0
 		trailingIdxHalf = wmaStartIdx - lookbackHalf
-		i = trailingIdxHalf
-		w = 1.0
-		if _n17 := int(wmaStartIdx) - int(i); _n17 > 0 {
-			_r19 := inReal[i:][:_n17]
-			for _k18 := range _r19 {
-				tempReal = _r19[_k18]
-				periodSubHalf += tempReal
-				periodSumHalf += float64(tempReal * w)
-				w += 1.0
-			}
-		}
-		barsSinceReseedHalf = 8 * halfPeriod
+		barsUntilAnchorHalf = 1
 		trailingHalf = 0.0
 		ringSize = sqrtPeriod
 		if ringSize < 1 {
@@ -232,150 +215,189 @@ func (c *Core) hmaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 		maxIdx_dRing = ringSize - 1
 		dRing_Idx = 0
 		dRing[ringSize-1] = 0.0
-		periodSubSqrt = 0.0
-		periodSumSqrt = 0.0
-		w = 1.0
 		today = wmaStartIdx
-		if _n20 := int(startIdx) - int(today); _n20 > 0 {
-			_r22 := inReal[today:][:_n20]
-			_r23 := inReal[trailingIdxFull:][:_n20]
-			_r24 := inReal[trailingIdxHalf:][:_n20]
-			for _k21 := range _r22 {
-				tempReal = _r22[_k21]
-				periodSubFull += tempReal
-				periodSubFull -= trailingFull
-				periodSumFull += float64(tempReal * float64(optInTimePeriod))
-				barsSinceReseedFull -= 1
-				if barsSinceReseedFull <= 0 {
-					barsSinceReseedFull = 8 * optInTimePeriod
+		if _n14 := int(startIdx) - int(today); _n14 > 0 {
+			_r16 := inReal[today:][:_n14]
+			_r17 := inReal[trailingIdxFull:][:_n14]
+			_r18 := inReal[trailingIdxHalf:][:_n14]
+			for _k15 := range _r16 {
+				tempReal = _r16[_k15]
+				barsUntilAnchorFull -= 1
+				if barsUntilAnchorFull <= 0 {
+					barsUntilAnchorFull = 6 * optInTimePeriod
 					periodSubFull = 0.0
 					periodSumFull = 0.0
 					rw = 1.0
-					for jFull = today + int32(_k21) - lookbackFull; jFull <= today+int32(_k21); jFull += 1 {
+					for jFull = today + int32(_k15) - lookbackFull; jFull <= today+int32(_k15); jFull += 1 {
 						tempReal2 = inReal[jFull]
 						periodSubFull += tempReal2
 						periodSumFull += float64(tempReal2 * rw)
 						rw += 1.0
 					}
+				} else {
+					periodSumFull -= periodSubFull - float64(tempReal*weightFull)
+					periodSubFull += tempReal - trailingFull
 				}
-				trailingFull = _r23[_k21]
+				trailingFull = _r17[_k15]
 				fullOut = periodSumFull / dividerFull
-				periodSumFull -= periodSubFull
-				periodSubHalf += tempReal
-				periodSubHalf -= trailingHalf
-				periodSumHalf += float64(tempReal * float64(halfPeriod))
-				barsSinceReseedHalf -= 1
-				if barsSinceReseedHalf <= 0 {
-					barsSinceReseedHalf = 8 * halfPeriod
+				barsUntilAnchorHalf -= 1
+				if barsUntilAnchorHalf <= 0 {
+					barsUntilAnchorHalf = 6 * halfPeriod
 					periodSubHalf = 0.0
 					periodSumHalf = 0.0
 					rw = 1.0
-					for jHalf = today + int32(_k21) - lookbackHalf; jHalf <= today+int32(_k21); jHalf += 1 {
+					for jHalf = today + int32(_k15) - lookbackHalf; jHalf <= today+int32(_k15); jHalf += 1 {
 						tempReal2 = inReal[jHalf]
 						periodSubHalf += tempReal2
 						periodSumHalf += float64(tempReal2 * rw)
 						rw += 1.0
 					}
+				} else {
+					periodSumHalf -= periodSubHalf - float64(tempReal*weightHalf)
+					periodSubHalf += tempReal - trailingHalf
 				}
-				trailingHalf = _r24[_k21]
+				trailingHalf = _r18[_k15]
 				halfOut = periodSumHalf / dividerHalf
-				periodSumHalf -= periodSubHalf
 				diffReal = float64(2.0*halfOut) - fullOut
-				periodSubSqrt += diffReal
-				periodSumSqrt += float64(diffReal * w)
-				w += 1.0
 				dRing[dRing_Idx] = diffReal
 				dRing_Idx++
 				if dRing_Idx > maxIdx_dRing {
 					dRing_Idx = 0
 				}
 			}
-			trailingIdxFull += int32(_n20)
-			trailingIdxHalf += int32(_n20)
+			trailingIdxFull += int32(_n14)
+			trailingIdxHalf += int32(_n14)
 		}
-		barsSinceReseedSqrt = 8 * sqrtPeriod
+		periodSubSqrt = 0.0
+		periodSumSqrt = 0.0
+		barsUntilAnchorSqrt = 1
 		trailingIdxFull -= 1
 		trailingIdxHalf -= 1
 		subHalf = periodSubHalf
 		today = startIdx
-		if _n25 := int(endIdx) - int(today) + 1; _n25 > 0 {
-			_r27 := inReal[today:][:_n25]
-			_r28 := inReal[trailingIdxFull:][:_n25]
-			_r29 := inReal[trailingIdxHalf:][:_n25]
-			_r30 := outReal[outIdx:][:_n25]
-			for _k26 := range _r27 {
-				tempReal = _r27[_k26]
-				tempReal2 = _r28[_k26]
-				periodSubFull += tempReal
-				periodSubFull -= tempReal2
-				periodSumFull += float64(tempReal * float64(optInTimePeriod))
-				barsSinceReseedFull -= 1
-				if barsSinceReseedFull <= 0 {
-					barsSinceReseedFull = 8 * optInTimePeriod
-					periodSubFull = 0.0
-					periodSumFull = 0.0
-					rw = 1.0
-					for jFull = today + int32(_k26) - lookbackFull; jFull <= today+int32(_k26); jFull += 1 {
-						tempReal2 = inReal[jFull]
+		for today <= endIdx {
+			tempReal = inReal[today]
+			tempReal2 = inReal[trailingIdxFull]
+			trailingIdxFull += 1
+			barsUntilAnchorFull -= 1
+			if barsUntilAnchorFull <= 0 {
+				barsUntilAnchorFull = 6 * optInTimePeriod
+				periodSubFull = 0.0
+				periodSumFull = 0.0
+				rw = 1.0
+				jFull = today - lookbackFull
+				if _n19 := int(today) - int(jFull) + 1; _n19 > 0 {
+					_r21 := inReal[jFull:][:_n19]
+					for _k20 := range _r21 {
+						tempReal2 = _r21[_k20]
 						periodSubFull += tempReal2
 						periodSumFull += float64(tempReal2 * rw)
 						rw += 1.0
 					}
 				}
-				fullOut = periodSumFull / dividerFull
-				periodSumFull -= periodSubFull
-				tempReal2 = _r29[_k26]
-				subHalf += tempReal
-				subHalf -= tempReal2
-				periodSumHalf += float64(tempReal * float64(halfPeriod))
-				barsSinceReseedHalf -= 1
-				if barsSinceReseedHalf <= 0 {
-					barsSinceReseedHalf = 8 * halfPeriod
-					subHalf = 0.0
-					periodSumHalf = 0.0
-					rw = 1.0
-					for jHalf = today + int32(_k26) - lookbackHalf; jHalf <= today+int32(_k26); jHalf += 1 {
-						tempReal2 = inReal[jHalf]
+			} else {
+				periodSumFull -= periodSubFull - float64(tempReal*weightFull)
+				periodSubFull += tempReal - tempReal2
+			}
+			fullOut = periodSumFull / dividerFull
+			tempReal2 = inReal[trailingIdxHalf]
+			trailingIdxHalf += 1
+			barsUntilAnchorHalf -= 1
+			if barsUntilAnchorHalf <= 0 {
+				barsUntilAnchorHalf = 6 * halfPeriod
+				subHalf = 0.0
+				periodSumHalf = 0.0
+				rw = 1.0
+				jHalf = today - lookbackHalf
+				if _n22 := int(today) - int(jHalf) + 1; _n22 > 0 {
+					_r24 := inReal[jHalf:][:_n22]
+					for _k23 := range _r24 {
+						tempReal2 = _r24[_k23]
 						subHalf += tempReal2
 						periodSumHalf += float64(tempReal2 * rw)
 						rw += 1.0
 					}
 				}
-				halfOut = periodSumHalf / dividerHalf
-				periodSumHalf -= subHalf
-				diffReal = float64(2.0*halfOut) - fullOut
-				periodSubSqrt += diffReal
-				periodSubSqrt -= dRing[dRing_Idx]
-				periodSumSqrt += float64(diffReal * float64(sqrtPeriod))
-				barsSinceReseedSqrt -= 1
-				if barsSinceReseedSqrt <= 0 {
-					barsSinceReseedSqrt = 8 * sqrtPeriod
-					periodSubSqrt = 0.0
-					periodSumSqrt = 0.0
-					rw = 1.0
-					ringWalk = dRing_Idx
-					for q = 1; q < ringSize; q += 1 {
-						ringWalk += 1
-						if ringWalk >= ringSize {
-							ringWalk = 0
-						}
-						tempReal2 = dRing[ringWalk]
-						periodSubSqrt += tempReal2
-						periodSumSqrt += float64(tempReal2 * rw)
-						rw += 1.0
-					}
-					periodSubSqrt += diffReal
-					periodSumSqrt += float64(diffReal * float64(sqrtPeriod))
-				}
-				dRing[dRing_Idx] = diffReal
-				dRing_Idx++
-				if dRing_Idx > maxIdx_dRing {
-					dRing_Idx = 0
-				}
-				_r30[_k26] = periodSumSqrt / dividerSqrt
-				periodSumSqrt -= periodSubSqrt
+			} else {
+				periodSumHalf -= subHalf - float64(tempReal*weightHalf)
+				subHalf += tempReal - tempReal2
 			}
-			outIdx += int32(_n25)
+			halfOut = periodSumHalf / dividerHalf
+			diffReal = float64(2.0*halfOut) - fullOut
+			barsUntilAnchorSqrt -= 1
+			if barsUntilAnchorSqrt <= 0 {
+				barsUntilAnchorSqrt = 6 * sqrtPeriod
+				periodSubSqrt = 0.0
+				periodSumSqrt = 0.0
+				rw = 1.0
+				ringWalk = dRing_Idx
+				for q = 1; q < ringSize; q += 1 {
+					ringWalk += 1
+					if ringWalk >= ringSize {
+						ringWalk = 0
+					}
+					tempReal2 = dRing[ringWalk]
+					periodSubSqrt += tempReal2
+					periodSumSqrt += float64(tempReal2 * rw)
+					rw += 1.0
+				}
+				periodSubSqrt += diffReal
+				periodSumSqrt += float64(diffReal * weightSqrt)
+			} else {
+				periodSumSqrt -= periodSubSqrt - float64(diffReal*weightSqrt)
+				periodSubSqrt += diffReal - dRing[dRing_Idx]
+			}
+			dRing[dRing_Idx] = diffReal
+			dRing_Idx++
+			if dRing_Idx > maxIdx_dRing {
+				dRing_Idx = 0
+			}
+			outReal[outIdx] = periodSumSqrt / dividerSqrt
+			outIdx++
+			today += 1
+			runLength = barsUntilAnchorFull
+			if barsUntilAnchorHalf < runLength {
+				runLength = barsUntilAnchorHalf
+			}
+			if barsUntilAnchorSqrt < runLength {
+				runLength = barsUntilAnchorSqrt
+			}
+			runLength -= 1
+			if runLength > endIdx+1-today {
+				runLength = endIdx + 1 - today
+			}
+			barsUntilAnchorFull -= runLength
+			barsUntilAnchorHalf -= runLength
+			barsUntilAnchorSqrt -= runLength
+			runEndIdx = today + runLength
+			if _n25 := int(runEndIdx) - int(today); _n25 > 0 {
+				_r27 := inReal[today:][:_n25]
+				_r28 := inReal[trailingIdxFull:][:_n25]
+				_r29 := inReal[trailingIdxHalf:][:_n25]
+				_r30 := outReal[outIdx:][:_n25]
+				for _k26 := range _r27 {
+					tempReal = _r27[_k26]
+					periodSumFull -= periodSubFull - float64(tempReal*weightFull)
+					periodSubFull += tempReal - _r28[_k26]
+					fullOut = periodSumFull / dividerFull
+					periodSumHalf -= subHalf - float64(tempReal*weightHalf)
+					subHalf += tempReal - _r29[_k26]
+					halfOut = periodSumHalf / dividerHalf
+					diffReal = float64(2.0*halfOut) - fullOut
+					periodSumSqrt -= periodSubSqrt - float64(diffReal*weightSqrt)
+					periodSubSqrt += diffReal - dRing[dRing_Idx]
+					dRing[dRing_Idx] = diffReal
+					dRing_Idx++
+					if dRing_Idx > maxIdx_dRing {
+						dRing_Idx = 0
+					}
+					_r30[_k26] = periodSumSqrt / dividerSqrt
+				}
+				outIdx += int32(_n25)
+				today += int32(_n25)
+				trailingIdxFull += int32(_n25)
+				trailingIdxHalf += int32(_n25)
+			}
 		}
 	}
 	*outBegIdx = startIdx
@@ -484,6 +506,8 @@ func (c *Core) HMA(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 	return OutRange{BegIdx: int(outBegIdx), NBElement: int(outNBElement)}, nil
 }
 
+// Using hma_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES}
+
 // HMAStream is a live HMA over a growing series: [HMAStream.Update] takes each
 // new closed bar and returns the value [Core.HMA] computes at that bar over the
 // same series. Open one with [Core.HMAOpen] or [Core.HMAOpenAndFill].
@@ -497,7 +521,7 @@ type HMAStream struct {
 	periodSumFull               float64
 	trailingFull                float64
 	lookbackFull                int32
-	barsSinceReseedFull         int32
+	barsUntilAnchorFull         int32
 	halfPeriod                  int32
 	sqrtPeriod                  int32
 	ringSize                    int32
@@ -508,8 +532,8 @@ type HMAStream struct {
 	periodSubSqrt               float64
 	periodSumSqrt               float64
 	lookbackHalf                int32
-	barsSinceReseedHalf         int32
-	barsSinceReseedSqrt         int32
+	barsUntilAnchorHalf         int32
+	barsUntilAnchorSqrt         int32
 	dRing_Idx                   int32
 	maxIdx_dRing                int32
 	ringPos_trailingIdxFull     int32
@@ -578,12 +602,9 @@ func (sp *HMAStream) Update(inReal float64) (float64, error) {
 		var win_jFull_inReal []float64
 		sp.win_jFull_inReal[sp.winPos_jFull] = inReal
 		tempReal = inReal
-		sp.periodSubFull += tempReal
-		sp.periodSubFull -= sp.trailingFull
-		sp.periodSumFull += float64(tempReal * float64(sp.optInTimePeriod))
-		sp.barsSinceReseedFull -= 1
-		if sp.barsSinceReseedFull <= 0 {
-			sp.barsSinceReseedFull = 8 * sp.optInTimePeriod
+		sp.barsUntilAnchorFull -= 1
+		if sp.barsUntilAnchorFull <= 0 {
+			sp.barsUntilAnchorFull = 6 * sp.optInTimePeriod
 			sp.periodSubFull = 0.0
 			sp.periodSumFull = 0.0
 			rw = 1.0
@@ -607,10 +628,12 @@ func (sp *HMAStream) Update(inReal float64) (float64, error) {
 			}
 			sp.periodSubFull = periodSubFull
 			sp.periodSumFull = periodSumFull
+		} else {
+			sp.periodSumFull -= sp.periodSubFull - float64(tempReal*float64(sp.optInTimePeriod))
+			sp.periodSubFull += tempReal - sp.trailingFull
 		}
 		sp.trailingFull = sp.ring_trailingIdxFull_inReal[sp.ringPos_trailingIdxFull]
 		fullOut = sp.periodSumFull / sp.dividerFull
-		sp.periodSumFull -= sp.periodSubFull
 		sp.cur_outReal = float64(2.0*tempReal) - fullOut
 		ringCapL_trailingIdxFull = sp.ringCap_trailingIdxFull
 		ringPosL_trailingIdxFull = sp.ringPos_trailingIdxFull
@@ -634,20 +657,18 @@ func (sp *HMAStream) Update(inReal float64) (float64, error) {
 		var q int32
 		var ringWalk int32
 		var tempReal2 float64
+		var windowSub float64
+		var windowSum float64
 		var rw float64
 		var ringPosL_trailingIdxFull int32
 		var ringPosL_trailingIdxHalf int32
 		var ringCapL_trailingIdxFull int32
 		var ringCapL_trailingIdxHalf int32
 		var lookbackFull int32
-		var periodSubFull float64
-		var periodSumFull float64
 		var winCap_jFull int32
 		var winPos_jFull int32
 		var win_jFull_inReal []float64
 		var lookbackHalf int32
-		var periodSumHalf float64
-		var subHalf float64
 		var winCap_jHalf int32
 		var winPos_jHalf int32
 		var win_jHalf_inReal []float64
@@ -659,18 +680,13 @@ func (sp *HMAStream) Update(inReal float64) (float64, error) {
 		sp.win_jHalf_inReal[sp.winPos_jHalf] = inReal
 		tempReal = inReal
 		tempReal2 = sp.ring_trailingIdxFull_inReal[sp.ringPos_trailingIdxFull]
-		sp.periodSubFull += tempReal
-		sp.periodSubFull -= tempReal2
-		sp.periodSumFull += float64(tempReal * float64(sp.optInTimePeriod))
-		sp.barsSinceReseedFull -= 1
-		if sp.barsSinceReseedFull <= 0 {
-			sp.barsSinceReseedFull = 8 * sp.optInTimePeriod
-			sp.periodSubFull = 0.0
-			sp.periodSumFull = 0.0
+		sp.barsUntilAnchorFull -= 1
+		if sp.barsUntilAnchorFull <= 0 {
+			sp.barsUntilAnchorFull = 6 * sp.optInTimePeriod
+			windowSub = 0.0
+			windowSum = 0.0
 			rw = 1.0
 			lookbackFull = sp.lookbackFull
-			periodSubFull = sp.periodSubFull
-			periodSumFull = sp.periodSumFull
 			winCap_jFull = sp.winCap_jFull
 			winPos_jFull = sp.winPos_jFull
 			win_jFull_inReal = sp.win_jFull_inReal
@@ -682,28 +698,25 @@ func (sp *HMAStream) Update(inReal float64) (float64, error) {
 					_T10 = winPos_jFull + winCap_jFull - jFull
 				}
 				tempReal2 = win_jFull_inReal[_T10]
-				periodSubFull += tempReal2
-				periodSumFull += float64(tempReal2 * rw)
+				windowSub += tempReal2
+				windowSum += float64(tempReal2 * rw)
 				rw += 1.0
 			}
-			sp.periodSubFull = periodSubFull
-			sp.periodSumFull = periodSumFull
+			sp.periodSubFull = windowSub
+			sp.periodSumFull = windowSum
+		} else {
+			sp.periodSumFull -= sp.periodSubFull - float64(tempReal*float64(sp.optInTimePeriod))
+			sp.periodSubFull += tempReal - tempReal2
 		}
 		fullOut = sp.periodSumFull / sp.dividerFull
-		sp.periodSumFull -= sp.periodSubFull
 		tempReal2 = sp.ring_trailingIdxHalf_inReal[sp.ringPos_trailingIdxHalf]
-		sp.subHalf += tempReal
-		sp.subHalf -= tempReal2
-		sp.periodSumHalf += float64(tempReal * float64(sp.halfPeriod))
-		sp.barsSinceReseedHalf -= 1
-		if sp.barsSinceReseedHalf <= 0 {
-			sp.barsSinceReseedHalf = 8 * sp.halfPeriod
-			sp.subHalf = 0.0
-			sp.periodSumHalf = 0.0
+		sp.barsUntilAnchorHalf -= 1
+		if sp.barsUntilAnchorHalf <= 0 {
+			sp.barsUntilAnchorHalf = 6 * sp.halfPeriod
+			windowSub = 0.0
+			windowSum = 0.0
 			rw = 1.0
 			lookbackHalf = sp.lookbackHalf
-			periodSumHalf = sp.periodSumHalf
-			subHalf = sp.subHalf
 			winCap_jHalf = sp.winCap_jHalf
 			winPos_jHalf = sp.winPos_jHalf
 			win_jHalf_inReal = sp.win_jHalf_inReal
@@ -715,22 +728,21 @@ func (sp *HMAStream) Update(inReal float64) (float64, error) {
 					_T11 = winPos_jHalf + winCap_jHalf - jHalf
 				}
 				tempReal2 = win_jHalf_inReal[_T11]
-				subHalf += tempReal2
-				periodSumHalf += float64(tempReal2 * rw)
+				windowSub += tempReal2
+				windowSum += float64(tempReal2 * rw)
 				rw += 1.0
 			}
-			sp.periodSumHalf = periodSumHalf
-			sp.subHalf = subHalf
+			sp.subHalf = windowSub
+			sp.periodSumHalf = windowSum
+		} else {
+			sp.periodSumHalf -= sp.subHalf - float64(tempReal*float64(sp.halfPeriod))
+			sp.subHalf += tempReal - tempReal2
 		}
 		halfOut = sp.periodSumHalf / sp.dividerHalf
-		sp.periodSumHalf -= sp.subHalf
 		diffReal = float64(2.0*halfOut) - fullOut
-		sp.periodSubSqrt += diffReal
-		sp.periodSubSqrt -= sp.cb_dRing[sp.dRing_Idx]
-		sp.periodSumSqrt += float64(diffReal * float64(sp.sqrtPeriod))
-		sp.barsSinceReseedSqrt -= 1
-		if sp.barsSinceReseedSqrt <= 0 {
-			sp.barsSinceReseedSqrt = 8 * sp.sqrtPeriod
+		sp.barsUntilAnchorSqrt -= 1
+		if sp.barsUntilAnchorSqrt <= 0 {
+			sp.barsUntilAnchorSqrt = 6 * sp.sqrtPeriod
 			sp.periodSubSqrt = 0.0
 			sp.periodSumSqrt = 0.0
 			rw = 1.0
@@ -753,6 +765,9 @@ func (sp *HMAStream) Update(inReal float64) (float64, error) {
 			sp.periodSumSqrt = periodSumSqrt
 			sp.periodSubSqrt += diffReal
 			sp.periodSumSqrt += float64(diffReal * float64(sp.sqrtPeriod))
+		} else {
+			sp.periodSumSqrt -= sp.periodSubSqrt - float64(diffReal*float64(sp.sqrtPeriod))
+			sp.periodSubSqrt += diffReal - sp.cb_dRing[sp.dRing_Idx]
 		}
 		sp.cb_dRing[sp.dRing_Idx] = diffReal
 		sp.dRing_Idx = sp.dRing_Idx + 1
@@ -760,7 +775,6 @@ func (sp *HMAStream) Update(inReal float64) (float64, error) {
 			sp.dRing_Idx = 0
 		}
 		sp.cur_outReal = sp.periodSumSqrt / sp.dividerSqrt
-		sp.periodSumSqrt -= sp.periodSubSqrt
 		ringCapL_trailingIdxFull = sp.ringCap_trailingIdxFull
 		ringPosL_trailingIdxFull = sp.ringPos_trailingIdxFull
 		sp.ring_trailingIdxFull_inReal[ringPosL_trailingIdxFull] = inReal
@@ -810,7 +824,7 @@ func (sp *HMAStream) Peek(inReal float64) (float64, error) {
 		var winCap_jFull int32
 		var winPos_jFull int32
 		var win_jFull_inReal []float64
-		barsSinceReseedFull := sp.barsSinceReseedFull
+		barsUntilAnchorFull := sp.barsUntilAnchorFull
 		periodSubFull := sp.periodSubFull
 		periodSumFull := sp.periodSumFull
 		trailingFull := sp.trailingFull
@@ -819,11 +833,8 @@ func (sp *HMAStream) Peek(inReal float64) (float64, error) {
 		pkSlot0 = sp.winPos_jFull
 		pkVal0 = inReal
 		tempReal = inReal
-		periodSubFull += tempReal
-		periodSubFull -= trailingFull
-		periodSumFull += float64(tempReal * float64(sp.optInTimePeriod))
-		barsSinceReseedFull -= 1
-		if barsSinceReseedFull <= 0 {
+		barsUntilAnchorFull -= 1
+		if barsUntilAnchorFull <= 0 {
 			periodSubFull = 0.0
 			periodSumFull = 0.0
 			rw = 1.0
@@ -855,9 +866,11 @@ func (sp *HMAStream) Peek(inReal float64) (float64, error) {
 				periodSumFull += float64(tempReal2 * rw)
 				rw += 1.0
 			}
+		} else {
+			periodSumFull -= periodSubFull - float64(tempReal*float64(sp.optInTimePeriod))
+			periodSubFull += tempReal - trailingFull
 		}
 		fullOut = periodSumFull / sp.dividerFull
-		periodSumFull -= periodSubFull
 		cur_outReal = float64(2.0*tempReal) - fullOut
 	} else {
 		var tempReal float64
@@ -869,6 +882,7 @@ func (sp *HMAStream) Peek(inReal float64) (float64, error) {
 		var q int32
 		var ringWalk int32
 		var tempReal2 float64
+		var windowSum float64
 		var rw float64
 		var lookbackFull int32
 		var winCap_jFull int32
@@ -880,11 +894,12 @@ func (sp *HMAStream) Peek(inReal float64) (float64, error) {
 		var win_jHalf_inReal []float64
 		var cb_dRing []float64
 		var ringSize int32
-		barsSinceReseedFull := sp.barsSinceReseedFull
-		barsSinceReseedHalf := sp.barsSinceReseedHalf
-		barsSinceReseedSqrt := sp.barsSinceReseedSqrt
+		barsUntilAnchorFull := sp.barsUntilAnchorFull
+		barsUntilAnchorHalf := sp.barsUntilAnchorHalf
+		barsUntilAnchorSqrt := sp.barsUntilAnchorSqrt
 		dRing_Idx := sp.dRing_Idx
 		periodSubFull := sp.periodSubFull
+		periodSubSqrt := sp.periodSubSqrt
 		periodSumFull := sp.periodSumFull
 		periodSumHalf := sp.periodSumHalf
 		periodSumSqrt := sp.periodSumSqrt
@@ -899,13 +914,9 @@ func (sp *HMAStream) Peek(inReal float64) (float64, error) {
 		pkVal1 = inReal
 		tempReal = inReal
 		tempReal2 = sp.ring_trailingIdxFull_inReal[sp.ringPos_trailingIdxFull]
-		periodSubFull += tempReal
-		periodSubFull -= tempReal2
-		periodSumFull += float64(tempReal * float64(sp.optInTimePeriod))
-		barsSinceReseedFull -= 1
-		if barsSinceReseedFull <= 0 {
-			periodSubFull = 0.0
-			periodSumFull = 0.0
+		barsUntilAnchorFull -= 1
+		if barsUntilAnchorFull <= 0 {
+			windowSum = 0.0
 			rw = 1.0
 			lookbackFull = sp.lookbackFull
 			winCap_jFull = sp.winCap_jFull
@@ -931,21 +942,19 @@ func (sp *HMAStream) Peek(inReal float64) (float64, error) {
 					_T5 = pkVal0
 				}
 				tempReal2 = _T5
-				periodSubFull += tempReal2
-				periodSumFull += float64(tempReal2 * rw)
+				windowSum += float64(tempReal2 * rw)
 				rw += 1.0
 			}
+			periodSumFull = windowSum
+		} else {
+			periodSumFull -= periodSubFull - float64(tempReal*float64(sp.optInTimePeriod))
+			periodSubFull += tempReal - tempReal2
 		}
 		fullOut = periodSumFull / sp.dividerFull
-		periodSumFull -= periodSubFull
 		tempReal2 = sp.ring_trailingIdxHalf_inReal[sp.ringPos_trailingIdxHalf]
-		subHalf += tempReal
-		subHalf -= tempReal2
-		periodSumHalf += float64(tempReal * float64(sp.halfPeriod))
-		barsSinceReseedHalf -= 1
-		if barsSinceReseedHalf <= 0 {
-			subHalf = 0.0
-			periodSumHalf = 0.0
+		barsUntilAnchorHalf -= 1
+		if barsUntilAnchorHalf <= 0 {
+			windowSum = 0.0
 			rw = 1.0
 			lookbackHalf = sp.lookbackHalf
 			winCap_jHalf = sp.winCap_jHalf
@@ -971,17 +980,19 @@ func (sp *HMAStream) Peek(inReal float64) (float64, error) {
 					_T8 = pkVal1
 				}
 				tempReal2 = _T8
-				subHalf += tempReal2
-				periodSumHalf += float64(tempReal2 * rw)
+				windowSum += float64(tempReal2 * rw)
 				rw += 1.0
 			}
+			periodSumHalf = windowSum
+		} else {
+			periodSumHalf -= subHalf - float64(tempReal*float64(sp.halfPeriod))
+			subHalf += tempReal - tempReal2
 		}
 		halfOut = periodSumHalf / sp.dividerHalf
-		periodSumHalf -= subHalf
 		diffReal = float64(2.0*halfOut) - fullOut
-		periodSumSqrt += float64(diffReal * float64(sp.sqrtPeriod))
-		barsSinceReseedSqrt -= 1
-		if barsSinceReseedSqrt <= 0 {
+		barsUntilAnchorSqrt -= 1
+		if barsUntilAnchorSqrt <= 0 {
+			periodSubSqrt = 0.0
 			periodSumSqrt = 0.0
 			rw = 1.0
 			ringWalk = dRing_Idx
@@ -993,10 +1004,15 @@ func (sp *HMAStream) Peek(inReal float64) (float64, error) {
 					ringWalk = 0
 				}
 				tempReal2 = cb_dRing[ringWalk]
+				periodSubSqrt += tempReal2
 				periodSumSqrt += float64(tempReal2 * rw)
 				rw += 1.0
 			}
+			periodSubSqrt += diffReal
 			periodSumSqrt += float64(diffReal * float64(sp.sqrtPeriod))
+		} else {
+			periodSumSqrt -= periodSubSqrt - float64(diffReal*float64(sp.sqrtPeriod))
+			periodSubSqrt += diffReal - sp.cb_dRing[dRing_Idx]
 		}
 		cur_outReal = periodSumSqrt / sp.dividerSqrt
 	}
@@ -1045,7 +1061,7 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 		sp.periodSumFull = 0
 		sp.trailingFull = 0
 		sp.lookbackFull = 0
-		sp.barsSinceReseedFull = 0
+		sp.barsUntilAnchorFull = 0
 		sp.halfPeriod = 0
 		sp.sqrtPeriod = 0
 		sp.ringSize = 0
@@ -1056,8 +1072,8 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 		sp.periodSubSqrt = 0
 		sp.periodSumSqrt = 0
 		sp.lookbackHalf = 0
-		sp.barsSinceReseedHalf = 0
-		sp.barsSinceReseedSqrt = 0
+		sp.barsUntilAnchorHalf = 0
+		sp.barsUntilAnchorSqrt = 0
 		sp.dRing_Idx = 0
 		sp.maxIdx_dRing = 0
 		sp.ringPos_trailingIdxFull = 0
@@ -1094,7 +1110,6 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 		var wmaStartIdx int32
 		var today int32
 		var outIdx int32
-		var i int32
 		var dividerFull float64
 		var dividerHalf float64
 		var dividerSqrt float64
@@ -1111,11 +1126,10 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 		var jFull int32
 		var lookbackFull int32
 		var lookbackHalf int32
-		var barsSinceReseedFull int32
-		var barsSinceReseedHalf int32
-		var barsSinceReseedSqrt int32
+		var barsUntilAnchorFull int32
+		var barsUntilAnchorHalf int32
+		var barsUntilAnchorSqrt int32
 		var tempReal2 float64
-		var w float64
 		var rw float64
 		var dRing_Idx int32
 		var maxIdx_dRing int32
@@ -1137,26 +1151,14 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 		periodSubFull = 0.0
 		periodSumFull = 0.0
 		trailingIdxFull = wmaStartIdx - lookbackFull
-		i = trailingIdxFull
-		w = 1.0
-		for i < wmaStartIdx {
-			tempReal = inReal[i]
-			i += 1
-			periodSubFull += tempReal
-			periodSumFull += float64(tempReal * w)
-			w += 1.0
-		}
-		barsSinceReseedFull = 8 * optInTimePeriod
+		barsUntilAnchorFull = 1
 		trailingFull = 0.0
 		outIdx = 0
 		for today = startIdx; today <= endIdx; today += 1 {
 			tempReal = inReal[today]
-			periodSubFull += tempReal
-			periodSubFull -= trailingFull
-			periodSumFull += float64(tempReal * float64(optInTimePeriod))
-			barsSinceReseedFull -= 1
-			if barsSinceReseedFull <= 0 {
-				barsSinceReseedFull = 8 * optInTimePeriod
+			barsUntilAnchorFull -= 1
+			if barsUntilAnchorFull <= 0 {
+				barsUntilAnchorFull = 6 * optInTimePeriod
 				periodSubFull = 0.0
 				periodSumFull = 0.0
 				rw = 1.0
@@ -1166,11 +1168,13 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 					periodSumFull += float64(tempReal2 * rw)
 					rw += 1.0
 				}
+			} else {
+				periodSumFull -= periodSubFull - float64(tempReal*float64(optInTimePeriod))
+				periodSubFull += tempReal - trailingFull
 			}
 			trailingFull = inReal[trailingIdxFull]
 			trailingIdxFull += 1
 			fullOut = periodSumFull / dividerFull
-			periodSumFull -= periodSubFull
 			outReal[outIdx*outStride] = float64(2.0*tempReal) - fullOut
 			outIdx++
 		}
@@ -1194,7 +1198,7 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 		sp.periodSumFull = periodSumFull
 		sp.trailingFull = trailingFull
 		sp.lookbackFull = lookbackFull
-		sp.barsSinceReseedFull = barsSinceReseedFull
+		sp.barsUntilAnchorFull = barsUntilAnchorFull
 		sp.halfPeriod = halfPeriod
 		sp.sqrtPeriod = sqrtPeriod
 		sp.ringSize = ringSize
@@ -1205,8 +1209,8 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 		sp.periodSubSqrt = periodSubSqrt
 		sp.periodSumSqrt = periodSumSqrt
 		sp.lookbackHalf = lookbackHalf
-		sp.barsSinceReseedHalf = barsSinceReseedHalf
-		sp.barsSinceReseedSqrt = barsSinceReseedSqrt
+		sp.barsUntilAnchorHalf = barsUntilAnchorHalf
+		sp.barsUntilAnchorSqrt = barsUntilAnchorSqrt
 		sp.dRing_Idx = dRing_Idx
 		sp.maxIdx_dRing = maxIdx_dRing
 		sp.ringPos_trailingIdxFull = 0
@@ -1229,7 +1233,6 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 		var wmaStartIdx int32
 		var today int32
 		var outIdx int32
-		var i int32
 		var dividerFull float64
 		var dividerHalf float64
 		var dividerSqrt float64
@@ -1254,11 +1257,12 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 		var ringWalk int32
 		var lookbackFull int32
 		var lookbackHalf int32
-		var barsSinceReseedFull int32
-		var barsSinceReseedHalf int32
-		var barsSinceReseedSqrt int32
+		var barsUntilAnchorFull int32
+		var barsUntilAnchorHalf int32
+		var barsUntilAnchorSqrt int32
 		var tempReal2 float64
-		var w float64
+		var windowSub float64
+		var windowSum float64
 		var rw float64
 		var dRing []float64
 		var dRing_Idx int32
@@ -1281,16 +1285,7 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 		periodSubFull = 0.0
 		periodSumFull = 0.0
 		trailingIdxFull = wmaStartIdx - lookbackFull
-		i = trailingIdxFull
-		w = 1.0
-		for i < wmaStartIdx {
-			tempReal = inReal[i]
-			i += 1
-			periodSubFull += tempReal
-			periodSumFull += float64(tempReal * w)
-			w += 1.0
-		}
-		barsSinceReseedFull = 8 * optInTimePeriod
+		barsUntilAnchorFull = 1
 		trailingFull = 0.0
 		outIdx = 0
 		dividerHalf = float64(float64(halfPeriod)*float64(halfPeriod+1)) / 2.0
@@ -1299,16 +1294,7 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 		periodSubHalf = 0.0
 		periodSumHalf = 0.0
 		trailingIdxHalf = wmaStartIdx - lookbackHalf
-		i = trailingIdxHalf
-		w = 1.0
-		for i < wmaStartIdx {
-			tempReal = inReal[i]
-			i += 1
-			periodSubHalf += tempReal
-			periodSumHalf += float64(tempReal * w)
-			w += 1.0
-		}
-		barsSinceReseedHalf = 8 * halfPeriod
+		barsUntilAnchorHalf = 1
 		trailingHalf = 0.0
 		ringSize = sqrtPeriod
 		if ringSize < 1 {
@@ -1318,17 +1304,11 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 		maxIdx_dRing = ringSize - 1
 		dRing_Idx = 0
 		dRing[ringSize-1] = 0.0
-		periodSubSqrt = 0.0
-		periodSumSqrt = 0.0
-		w = 1.0
 		for today = wmaStartIdx; today < startIdx; today += 1 {
 			tempReal = inReal[today]
-			periodSubFull += tempReal
-			periodSubFull -= trailingFull
-			periodSumFull += float64(tempReal * float64(optInTimePeriod))
-			barsSinceReseedFull -= 1
-			if barsSinceReseedFull <= 0 {
-				barsSinceReseedFull = 8 * optInTimePeriod
+			barsUntilAnchorFull -= 1
+			if barsUntilAnchorFull <= 0 {
+				barsUntilAnchorFull = 6 * optInTimePeriod
 				periodSubFull = 0.0
 				periodSumFull = 0.0
 				rw = 1.0
@@ -1338,17 +1318,16 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 					periodSumFull += float64(tempReal2 * rw)
 					rw += 1.0
 				}
+			} else {
+				periodSumFull -= periodSubFull - float64(tempReal*float64(optInTimePeriod))
+				periodSubFull += tempReal - trailingFull
 			}
 			trailingFull = inReal[trailingIdxFull]
 			trailingIdxFull += 1
 			fullOut = periodSumFull / dividerFull
-			periodSumFull -= periodSubFull
-			periodSubHalf += tempReal
-			periodSubHalf -= trailingHalf
-			periodSumHalf += float64(tempReal * float64(halfPeriod))
-			barsSinceReseedHalf -= 1
-			if barsSinceReseedHalf <= 0 {
-				barsSinceReseedHalf = 8 * halfPeriod
+			barsUntilAnchorHalf -= 1
+			if barsUntilAnchorHalf <= 0 {
+				barsUntilAnchorHalf = 6 * halfPeriod
 				periodSubHalf = 0.0
 				periodSumHalf = 0.0
 				rw = 1.0
@@ -1358,22 +1337,23 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 					periodSumHalf += float64(tempReal2 * rw)
 					rw += 1.0
 				}
+			} else {
+				periodSumHalf -= periodSubHalf - float64(tempReal*float64(halfPeriod))
+				periodSubHalf += tempReal - trailingHalf
 			}
 			trailingHalf = inReal[trailingIdxHalf]
 			trailingIdxHalf += 1
 			halfOut = periodSumHalf / dividerHalf
-			periodSumHalf -= periodSubHalf
 			diffReal = float64(2.0*halfOut) - fullOut
-			periodSubSqrt += diffReal
-			periodSumSqrt += float64(diffReal * w)
-			w += 1.0
 			dRing[dRing_Idx] = diffReal
 			dRing_Idx++
 			if dRing_Idx > maxIdx_dRing {
 				dRing_Idx = 0
 			}
 		}
-		barsSinceReseedSqrt = 8 * sqrtPeriod
+		periodSubSqrt = 0.0
+		periodSumSqrt = 0.0
+		barsUntilAnchorSqrt = 1
 		trailingIdxFull -= 1
 		trailingIdxHalf -= 1
 		subHalf = periodSubHalf
@@ -1381,51 +1361,50 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 			tempReal = inReal[today]
 			tempReal2 = inReal[trailingIdxFull]
 			trailingIdxFull += 1
-			periodSubFull += tempReal
-			periodSubFull -= tempReal2
-			periodSumFull += float64(tempReal * float64(optInTimePeriod))
-			barsSinceReseedFull -= 1
-			if barsSinceReseedFull <= 0 {
-				barsSinceReseedFull = 8 * optInTimePeriod
-				periodSubFull = 0.0
-				periodSumFull = 0.0
+			barsUntilAnchorFull -= 1
+			if barsUntilAnchorFull <= 0 {
+				barsUntilAnchorFull = 6 * optInTimePeriod
+				windowSub = 0.0
+				windowSum = 0.0
 				rw = 1.0
 				for jFull = today - lookbackFull; jFull <= today; jFull += 1 {
 					tempReal2 = inReal[jFull]
-					periodSubFull += tempReal2
-					periodSumFull += float64(tempReal2 * rw)
+					windowSub += tempReal2
+					windowSum += float64(tempReal2 * rw)
 					rw += 1.0
 				}
+				periodSubFull = windowSub
+				periodSumFull = windowSum
+			} else {
+				periodSumFull -= periodSubFull - float64(tempReal*float64(optInTimePeriod))
+				periodSubFull += tempReal - tempReal2
 			}
 			fullOut = periodSumFull / dividerFull
-			periodSumFull -= periodSubFull
 			tempReal2 = inReal[trailingIdxHalf]
 			trailingIdxHalf += 1
-			subHalf += tempReal
-			subHalf -= tempReal2
-			periodSumHalf += float64(tempReal * float64(halfPeriod))
-			barsSinceReseedHalf -= 1
-			if barsSinceReseedHalf <= 0 {
-				barsSinceReseedHalf = 8 * halfPeriod
-				subHalf = 0.0
-				periodSumHalf = 0.0
+			barsUntilAnchorHalf -= 1
+			if barsUntilAnchorHalf <= 0 {
+				barsUntilAnchorHalf = 6 * halfPeriod
+				windowSub = 0.0
+				windowSum = 0.0
 				rw = 1.0
 				for jHalf = today - lookbackHalf; jHalf <= today; jHalf += 1 {
 					tempReal2 = inReal[jHalf]
-					subHalf += tempReal2
-					periodSumHalf += float64(tempReal2 * rw)
+					windowSub += tempReal2
+					windowSum += float64(tempReal2 * rw)
 					rw += 1.0
 				}
+				subHalf = windowSub
+				periodSumHalf = windowSum
+			} else {
+				periodSumHalf -= subHalf - float64(tempReal*float64(halfPeriod))
+				subHalf += tempReal - tempReal2
 			}
 			halfOut = periodSumHalf / dividerHalf
-			periodSumHalf -= subHalf
 			diffReal = float64(2.0*halfOut) - fullOut
-			periodSubSqrt += diffReal
-			periodSubSqrt -= dRing[dRing_Idx]
-			periodSumSqrt += float64(diffReal * float64(sqrtPeriod))
-			barsSinceReseedSqrt -= 1
-			if barsSinceReseedSqrt <= 0 {
-				barsSinceReseedSqrt = 8 * sqrtPeriod
+			barsUntilAnchorSqrt -= 1
+			if barsUntilAnchorSqrt <= 0 {
+				barsUntilAnchorSqrt = 6 * sqrtPeriod
 				periodSubSqrt = 0.0
 				periodSumSqrt = 0.0
 				rw = 1.0
@@ -1442,6 +1421,9 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 				}
 				periodSubSqrt += diffReal
 				periodSumSqrt += float64(diffReal * float64(sqrtPeriod))
+			} else {
+				periodSumSqrt -= periodSubSqrt - float64(diffReal*float64(sqrtPeriod))
+				periodSubSqrt += diffReal - dRing[dRing_Idx]
 			}
 			dRing[dRing_Idx] = diffReal
 			dRing_Idx++
@@ -1450,7 +1432,6 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 			}
 			outReal[outIdx*outStride] = periodSumSqrt / dividerSqrt
 			outIdx++
-			periodSumSqrt -= periodSubSqrt
 		}
 		*outBegIdx = startIdx
 		*outNBElement = outIdx
@@ -1488,7 +1469,7 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 		sp.periodSumFull = periodSumFull
 		sp.trailingFull = trailingFull
 		sp.lookbackFull = lookbackFull
-		sp.barsSinceReseedFull = barsSinceReseedFull
+		sp.barsUntilAnchorFull = barsUntilAnchorFull
 		sp.halfPeriod = halfPeriod
 		sp.sqrtPeriod = sqrtPeriod
 		sp.ringSize = ringSize
@@ -1499,8 +1480,8 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 		sp.periodSubSqrt = periodSubSqrt
 		sp.periodSumSqrt = periodSumSqrt
 		sp.lookbackHalf = lookbackHalf
-		sp.barsSinceReseedHalf = barsSinceReseedHalf
-		sp.barsSinceReseedSqrt = barsSinceReseedSqrt
+		sp.barsUntilAnchorHalf = barsUntilAnchorHalf
+		sp.barsUntilAnchorSqrt = barsUntilAnchorSqrt
 		sp.dRing_Idx = dRing_Idx
 		sp.maxIdx_dRing = maxIdx_dRing
 		sp.ringPos_trailingIdxFull = 0
@@ -1613,12 +1594,9 @@ func hmaStepTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 		var periodSubFull float64
 		var periodSumFull float64
 		tempReal = inReal
-		sp.periodSubFull += tempReal
-		sp.periodSubFull -= sp.trailingFull
-		sp.periodSumFull += float64(tempReal * float64(sp.optInTimePeriod))
-		sp.barsSinceReseedFull -= 1
-		if sp.barsSinceReseedFull <= 0 {
-			sp.barsSinceReseedFull = 8 * sp.optInTimePeriod
+		sp.barsUntilAnchorFull -= 1
+		if sp.barsUntilAnchorFull <= 0 {
+			sp.barsUntilAnchorFull = 6 * sp.optInTimePeriod
 			sp.periodSubFull = 0.0
 			sp.periodSumFull = 0.0
 			rw = 1.0
@@ -1633,10 +1611,12 @@ func hmaStepTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 			}
 			sp.periodSubFull = periodSubFull
 			sp.periodSumFull = periodSumFull
+		} else {
+			sp.periodSumFull -= sp.periodSubFull - float64(tempReal*float64(sp.optInTimePeriod))
+			sp.periodSubFull += tempReal - sp.trailingFull
 		}
 		sp.trailingFull = tape[(tapeBase-sp.ringCap_trailingIdxFull)&tapeMask]
 		fullOut = sp.periodSumFull / sp.dividerFull
-		sp.periodSumFull -= sp.periodSubFull
 		sp.cur_outReal = float64(2.0*tempReal) - fullOut
 	} else {
 		var tempReal float64
@@ -1648,73 +1628,62 @@ func hmaStepTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 		var q int32
 		var ringWalk int32
 		var tempReal2 float64
+		var windowSub float64
+		var windowSum float64
 		var rw float64
 		var lookbackFull int32
-		var periodSubFull float64
-		var periodSumFull float64
 		var lookbackHalf int32
-		var periodSumHalf float64
-		var subHalf float64
 		var cb_dRing []float64
 		var periodSubSqrt float64
 		var periodSumSqrt float64
 		var ringSize int32
 		tempReal = inReal
 		tempReal2 = tape[(tapeBase-sp.ringCap_trailingIdxFull)&tapeMask]
-		sp.periodSubFull += tempReal
-		sp.periodSubFull -= tempReal2
-		sp.periodSumFull += float64(tempReal * float64(sp.optInTimePeriod))
-		sp.barsSinceReseedFull -= 1
-		if sp.barsSinceReseedFull <= 0 {
-			sp.barsSinceReseedFull = 8 * sp.optInTimePeriod
-			sp.periodSubFull = 0.0
-			sp.periodSumFull = 0.0
+		sp.barsUntilAnchorFull -= 1
+		if sp.barsUntilAnchorFull <= 0 {
+			sp.barsUntilAnchorFull = 6 * sp.optInTimePeriod
+			windowSub = 0.0
+			windowSum = 0.0
 			rw = 1.0
 			lookbackFull = sp.lookbackFull
-			periodSubFull = sp.periodSubFull
-			periodSumFull = sp.periodSumFull
 			for jFull = lookbackFull; jFull >= 0; jFull -= 1 {
 				tempReal2 = tape[(tapeBase-jFull)&tapeMask]
-				periodSubFull += tempReal2
-				periodSumFull += float64(tempReal2 * rw)
+				windowSub += tempReal2
+				windowSum += float64(tempReal2 * rw)
 				rw += 1.0
 			}
-			sp.periodSubFull = periodSubFull
-			sp.periodSumFull = periodSumFull
+			sp.periodSubFull = windowSub
+			sp.periodSumFull = windowSum
+		} else {
+			sp.periodSumFull -= sp.periodSubFull - float64(tempReal*float64(sp.optInTimePeriod))
+			sp.periodSubFull += tempReal - tempReal2
 		}
 		fullOut = sp.periodSumFull / sp.dividerFull
-		sp.periodSumFull -= sp.periodSubFull
 		tempReal2 = tape[(tapeBase-sp.ringCap_trailingIdxHalf)&tapeMask]
-		sp.subHalf += tempReal
-		sp.subHalf -= tempReal2
-		sp.periodSumHalf += float64(tempReal * float64(sp.halfPeriod))
-		sp.barsSinceReseedHalf -= 1
-		if sp.barsSinceReseedHalf <= 0 {
-			sp.barsSinceReseedHalf = 8 * sp.halfPeriod
-			sp.subHalf = 0.0
-			sp.periodSumHalf = 0.0
+		sp.barsUntilAnchorHalf -= 1
+		if sp.barsUntilAnchorHalf <= 0 {
+			sp.barsUntilAnchorHalf = 6 * sp.halfPeriod
+			windowSub = 0.0
+			windowSum = 0.0
 			rw = 1.0
 			lookbackHalf = sp.lookbackHalf
-			periodSumHalf = sp.periodSumHalf
-			subHalf = sp.subHalf
 			for jHalf = lookbackHalf; jHalf >= 0; jHalf -= 1 {
 				tempReal2 = tape[(tapeBase-jHalf)&tapeMask]
-				subHalf += tempReal2
-				periodSumHalf += float64(tempReal2 * rw)
+				windowSub += tempReal2
+				windowSum += float64(tempReal2 * rw)
 				rw += 1.0
 			}
-			sp.periodSumHalf = periodSumHalf
-			sp.subHalf = subHalf
+			sp.subHalf = windowSub
+			sp.periodSumHalf = windowSum
+		} else {
+			sp.periodSumHalf -= sp.subHalf - float64(tempReal*float64(sp.halfPeriod))
+			sp.subHalf += tempReal - tempReal2
 		}
 		halfOut = sp.periodSumHalf / sp.dividerHalf
-		sp.periodSumHalf -= sp.subHalf
 		diffReal = float64(2.0*halfOut) - fullOut
-		sp.periodSubSqrt += diffReal
-		sp.periodSubSqrt -= sp.cb_dRing[sp.dRing_Idx]
-		sp.periodSumSqrt += float64(diffReal * float64(sp.sqrtPeriod))
-		sp.barsSinceReseedSqrt -= 1
-		if sp.barsSinceReseedSqrt <= 0 {
-			sp.barsSinceReseedSqrt = 8 * sp.sqrtPeriod
+		sp.barsUntilAnchorSqrt -= 1
+		if sp.barsUntilAnchorSqrt <= 0 {
+			sp.barsUntilAnchorSqrt = 6 * sp.sqrtPeriod
 			sp.periodSubSqrt = 0.0
 			sp.periodSumSqrt = 0.0
 			rw = 1.0
@@ -1737,6 +1706,9 @@ func hmaStepTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 			sp.periodSumSqrt = periodSumSqrt
 			sp.periodSubSqrt += diffReal
 			sp.periodSumSqrt += float64(diffReal * float64(sp.sqrtPeriod))
+		} else {
+			sp.periodSumSqrt -= sp.periodSubSqrt - float64(diffReal*float64(sp.sqrtPeriod))
+			sp.periodSubSqrt += diffReal - sp.cb_dRing[sp.dRing_Idx]
 		}
 		sp.cb_dRing[sp.dRing_Idx] = diffReal
 		sp.dRing_Idx = sp.dRing_Idx + 1
@@ -1744,7 +1716,6 @@ func hmaStepTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 			sp.dRing_Idx = 0
 		}
 		sp.cur_outReal = sp.periodSumSqrt / sp.dividerSqrt
-		sp.periodSumSqrt -= sp.periodSubSqrt
 	}
 	sp.outRangeCount++
 	return sp.cur_outReal
@@ -1759,7 +1730,7 @@ func hmaPeekTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 		var tempReal2 float64
 		var rw float64
 		var lookbackFull int32
-		barsSinceReseedFull := sp.barsSinceReseedFull
+		barsUntilAnchorFull := sp.barsUntilAnchorFull
 		periodSubFull := sp.periodSubFull
 		periodSumFull := sp.periodSumFull
 		trailingFull := sp.trailingFull
@@ -1768,11 +1739,8 @@ func hmaPeekTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 		pkSlot0 = tapeBase & tapeMask
 		pkVal0 = inReal
 		tempReal = inReal
-		periodSubFull += tempReal
-		periodSubFull -= trailingFull
-		periodSumFull += float64(tempReal * float64(sp.optInTimePeriod))
-		barsSinceReseedFull -= 1
-		if barsSinceReseedFull <= 0 {
+		barsUntilAnchorFull -= 1
+		if barsUntilAnchorFull <= 0 {
 			periodSubFull = 0.0
 			periodSumFull = 0.0
 			rw = 1.0
@@ -1789,9 +1757,11 @@ func hmaPeekTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 				periodSumFull += float64(tempReal2 * rw)
 				rw += 1.0
 			}
+		} else {
+			periodSumFull -= periodSubFull - float64(tempReal*float64(sp.optInTimePeriod))
+			periodSubFull += tempReal - trailingFull
 		}
 		fullOut = periodSumFull / sp.dividerFull
-		periodSumFull -= periodSubFull
 		cur_outReal = float64(2.0*tempReal) - fullOut
 	} else {
 		var tempReal float64
@@ -1803,16 +1773,18 @@ func hmaPeekTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 		var q int32
 		var ringWalk int32
 		var tempReal2 float64
+		var windowSum float64
 		var rw float64
 		var lookbackFull int32
 		var lookbackHalf int32
 		var cb_dRing []float64
 		var ringSize int32
-		barsSinceReseedFull := sp.barsSinceReseedFull
-		barsSinceReseedHalf := sp.barsSinceReseedHalf
-		barsSinceReseedSqrt := sp.barsSinceReseedSqrt
+		barsUntilAnchorFull := sp.barsUntilAnchorFull
+		barsUntilAnchorHalf := sp.barsUntilAnchorHalf
+		barsUntilAnchorSqrt := sp.barsUntilAnchorSqrt
 		dRing_Idx := sp.dRing_Idx
 		periodSubFull := sp.periodSubFull
+		periodSubSqrt := sp.periodSubSqrt
 		periodSumFull := sp.periodSumFull
 		periodSumHalf := sp.periodSumHalf
 		periodSumSqrt := sp.periodSumSqrt
@@ -1823,13 +1795,9 @@ func hmaPeekTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 		pkVal0 = inReal
 		tempReal = inReal
 		tempReal2 = tape[(tapeBase-sp.ringCap_trailingIdxFull)&tapeMask]
-		periodSubFull += tempReal
-		periodSubFull -= tempReal2
-		periodSumFull += float64(tempReal * float64(sp.optInTimePeriod))
-		barsSinceReseedFull -= 1
-		if barsSinceReseedFull <= 0 {
-			periodSubFull = 0.0
-			periodSumFull = 0.0
+		barsUntilAnchorFull -= 1
+		if barsUntilAnchorFull <= 0 {
+			windowSum = 0.0
 			rw = 1.0
 			lookbackFull = sp.lookbackFull
 			for jFull = lookbackFull; jFull >= 0; jFull -= 1 {
@@ -1840,21 +1808,19 @@ func hmaPeekTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 					_T13 = pkVal0
 				}
 				tempReal2 = _T13
-				periodSubFull += tempReal2
-				periodSumFull += float64(tempReal2 * rw)
+				windowSum += float64(tempReal2 * rw)
 				rw += 1.0
 			}
+			periodSumFull = windowSum
+		} else {
+			periodSumFull -= periodSubFull - float64(tempReal*float64(sp.optInTimePeriod))
+			periodSubFull += tempReal - tempReal2
 		}
 		fullOut = periodSumFull / sp.dividerFull
-		periodSumFull -= periodSubFull
 		tempReal2 = tape[(tapeBase-sp.ringCap_trailingIdxHalf)&tapeMask]
-		subHalf += tempReal
-		subHalf -= tempReal2
-		periodSumHalf += float64(tempReal * float64(sp.halfPeriod))
-		barsSinceReseedHalf -= 1
-		if barsSinceReseedHalf <= 0 {
-			subHalf = 0.0
-			periodSumHalf = 0.0
+		barsUntilAnchorHalf -= 1
+		if barsUntilAnchorHalf <= 0 {
+			windowSum = 0.0
 			rw = 1.0
 			lookbackHalf = sp.lookbackHalf
 			for jHalf = lookbackHalf; jHalf >= 0; jHalf -= 1 {
@@ -1865,17 +1831,19 @@ func hmaPeekTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 					_T14 = pkVal0
 				}
 				tempReal2 = _T14
-				subHalf += tempReal2
-				periodSumHalf += float64(tempReal2 * rw)
+				windowSum += float64(tempReal2 * rw)
 				rw += 1.0
 			}
+			periodSumHalf = windowSum
+		} else {
+			periodSumHalf -= subHalf - float64(tempReal*float64(sp.halfPeriod))
+			subHalf += tempReal - tempReal2
 		}
 		halfOut = periodSumHalf / sp.dividerHalf
-		periodSumHalf -= subHalf
 		diffReal = float64(2.0*halfOut) - fullOut
-		periodSumSqrt += float64(diffReal * float64(sp.sqrtPeriod))
-		barsSinceReseedSqrt -= 1
-		if barsSinceReseedSqrt <= 0 {
+		barsUntilAnchorSqrt -= 1
+		if barsUntilAnchorSqrt <= 0 {
+			periodSubSqrt = 0.0
 			periodSumSqrt = 0.0
 			rw = 1.0
 			ringWalk = dRing_Idx
@@ -1887,10 +1855,15 @@ func hmaPeekTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 					ringWalk = 0
 				}
 				tempReal2 = cb_dRing[ringWalk]
+				periodSubSqrt += tempReal2
 				periodSumSqrt += float64(tempReal2 * rw)
 				rw += 1.0
 			}
+			periodSubSqrt += diffReal
 			periodSumSqrt += float64(diffReal * float64(sp.sqrtPeriod))
+		} else {
+			periodSumSqrt -= periodSubSqrt - float64(diffReal*float64(sp.sqrtPeriod))
+			periodSubSqrt += diffReal - sp.cb_dRing[dRing_Idx]
 		}
 		cur_outReal = periodSumSqrt / sp.dividerSqrt
 	}

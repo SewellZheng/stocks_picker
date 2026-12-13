@@ -21,6 +21,7 @@ use super::fma::{self, FmaVarSets};
 use super::go::{self, go_ident, Ctx, Ret, Scope, Services};
 use super::go_doc::{self, StreamMethod};
 use super::go_fmt::{GExpr, GOp};
+use super::handle_layout;
 use super::java_stream::{
     build_composed_open_bodies, build_open_body_java, dual_scalar_union, has_return, localize_state_writes,
     managed_lag_cap, managed_lag_open_locals,
@@ -672,7 +673,8 @@ fn emit_loop_shape(o: &mut String, em: &Em, model: &StreamModel, body: &[Stateme
     let fields = state_fields(em.func, model, &step_settings);
     let frame = peek_frame(em, model, &GoNames, &fields, &step_settings, &BTreeSet::new()).map(PeekFrame::falls_through);
     let step = with_core(step_body(em, model, &fields, &step_settings, None));
-    emit_handle(o, em, &fields, &Members::default(), frame.as_ref(), Step::Inline(&step));
+    let lead = handle_layout::lead_fields(em.func, &[model]);
+    emit_handle(o, em, &fields, &lead, &Members::default(), frame.as_ref(), Step::Inline(&step));
     if step_called_by_tape(em, &[model]) {
         o.push_str(&go::func_text(&step_sig(em, false), &step));
     }
@@ -731,14 +733,24 @@ enum Step<'a> {
     Fallible,
 }
 
-fn emit_handle(o: &mut String, em: &Em, fields: &[Field], members: &Members, frame: Option<&PeekFrame>, step: Step) {
+/// `lead` ([`handle_layout::lead_fields`]) is declared right after `core`,
+/// with the two range counts between it and the other fields.
+fn emit_handle(o: &mut String, em: &Em, fields: &[Field], lead: &BTreeSet<String>, members: &Members, frame: Option<&PeekFrame>, step: Step) {
     let func = em.func;
     let st = &em.names.stream;
+    let (first, rest): (Vec<&Field>, Vec<&Field>) = fields.iter().partition(|f| lead.contains(&f.name));
+    assert_eq!(first.len(), lead.len(), "{}: a lead field the handle does not declare: {lead:?}", func.name);
+    let range = [("outRangeBegIdx".to_string(), "int".to_string()), ("outRangeCount".to_string(), "int".to_string())];
     let mut decl: Vec<(String, String)> = vec![("core".to_string(), "*Core".to_string())];
-    decl.extend(fields.iter().map(|f| (f.name.clone(), f.go_ty.clone())));
+    decl.extend(first.iter().map(|f| (f.name.clone(), f.go_ty.clone())));
+    if !first.is_empty() {
+        decl.extend(range.iter().cloned());
+    }
+    decl.extend(rest.iter().map(|f| (f.name.clone(), f.go_ty.clone())));
     decl.extend(members.decls.iter().cloned());
-    decl.push(("outRangeBegIdx".to_string(), "int".to_string()));
-    decl.push(("outRangeCount".to_string(), "int".to_string()));
+    if first.is_empty() {
+        decl.extend(range);
+    }
     o.push_str(&go_doc::stream_type_docs(func));
     o.push_str(&format!("\ntype {st} struct {{\n"));
     for l in struct_lines(&decl) {
@@ -2221,7 +2233,8 @@ fn emit_dual_mode(o: &mut String, em: &Em, dmp: &streaming::DualModePlan) {
     b.extend(step_body(em, mb, &fields, &step_settings, None));
     b.close("}");
     let step = with_core(b.lines);
-    emit_handle(o, em, &fields, &Members::default(), dual_frame.as_ref(), Step::Inline(&step));
+    let lead = handle_layout::lead_fields(func, &[ma, mb]);
+    emit_handle(o, em, &fields, &lead, &Members::default(), dual_frame.as_ref(), Step::Inline(&step));
     if step_called_by_tape(em, &[ma, mb]) {
         o.push_str(&go::func_text(&step_sig(em, false), &step));
     }
@@ -2352,7 +2365,7 @@ fn emit_dispatch(o: &mut String, em: &Em, dp: &streaming::DispatchPlan) {
 
     let frame = dispatch_peek_frame(em, dp, &arms, &classes);
     let step = dispatch_step_lines(em, dp, &arms, &classes);
-    emit_handle(o, em, &fields, &members, Some(&frame), Step::InlineFallible(&step));
+    emit_handle(o, em, &fields, &BTreeSet::new(), &members, Some(&frame), Step::InlineFallible(&step));
     for mode in [OutMode::Scalar, OutMode::Fill, OutMode::FillInternal] {
         emit_dispatch_open(o, em, dp, mode, &ctx);
     }
@@ -2790,7 +2803,7 @@ fn emit_period_bank(o: &mut String, em: &Em, plan: &streaming::PeriodBankPlan) {
     } else {
         tape_peek(&mut peek);
     }
-    emit_handle(o, em, &fields, &members, Some(&PeekFrame::falls_through(peek.lines)), Step::Fallible);
+    emit_handle(o, em, &fields, &BTreeSet::new(), &members, Some(&PeekFrame::falls_through(peek.lines)), Step::Fallible);
 
     let mut b = B::default();
     if windowed {
@@ -3394,7 +3407,7 @@ fn emit_composed(o: &mut String, em: &Em, cp: &streaming::ComposedPlan) {
     }
     let frame = composed_step(em, cp, &step_settings, &outputs, &fields, true).map(PeekFrame::falls_through);
     let step = with_core(composed_step(em, cp, &step_settings, &outputs, &fields, false).expect("a composed step always renders"));
-    emit_handle(o, em, &fields, &members, frame.as_ref(), Step::InlineFallible(&step));
+    emit_handle(o, em, &fields, &BTreeSet::new(), &members, frame.as_ref(), Step::InlineFallible(&step));
     emit_composed_open(o, em, cp, &step_settings, &outputs);
     emit_open_and_fill_internal_wrapper(o, em, true);
     emit_open_wrappers(o, em, true, false, false);
