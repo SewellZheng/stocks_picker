@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 
@@ -352,11 +323,12 @@ public partial class Core
       return RetCode.Success ;
    }
    /// <summary>
-   /// Kaufman Efficiency Ratio (also searched as "KER"): Perry Kaufman's noise
-   /// measure from <i>Smarter Trading</i> (1995) — the net directional movement
-   /// over the period divided by the total path travelled to get there. 1.0 is a
-   /// perfectly efficient (straight-line) move; values near 0 are churn. This is
-   /// exactly the efficiency ratio
+   /// ER divides the absolute net change over a period by the total path
+   /// travelled to get there. Perry Kaufman introduced this noise measure in
+   /// <i>Smarter Trading</i> (1995), and it is also known as the Kaufman
+   /// Efficiency Ratio or KER. A value of 1.0 is a perfectly efficient
+   /// (straight-line) move; values near 0 are churn. This is exactly the
+   /// efficiency ratio
    /// <see href="https://ta-lib.org/functions/kama"><c>KAMA</c></see> computes
    /// internally to set its adaptive smoothing constant, exposed standalone and
    /// kept bit-identical to it.
@@ -436,11 +408,12 @@ public partial class Core
       return new OutRange(outBegIdx, outNBElement);
    }
    /// <summary>
-   /// Kaufman Efficiency Ratio (also searched as "KER"): Perry Kaufman's noise
-   /// measure from <i>Smarter Trading</i> (1995) — the net directional movement
-   /// over the period divided by the total path travelled to get there. 1.0 is a
-   /// perfectly efficient (straight-line) move; values near 0 are churn. This is
-   /// exactly the efficiency ratio
+   /// ER divides the absolute net change over a period by the total path
+   /// travelled to get there. Perry Kaufman introduced this noise measure in
+   /// <i>Smarter Trading</i> (1995), and it is also known as the Kaufman
+   /// Efficiency Ratio or KER. A value of 1.0 is a perfectly efficient
+   /// (straight-line) move; values near 0 are churn. This is exactly the
+   /// efficiency ratio
    /// <see href="https://ta-lib.org/functions/kama"><c>KAMA</c></see> computes
    /// internally to set its adaptive smoothing constant, exposed standalone and
    /// kept bit-identical to it.

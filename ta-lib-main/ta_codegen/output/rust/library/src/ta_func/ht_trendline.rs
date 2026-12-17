@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 /* Important:
@@ -650,6 +621,98 @@ pub struct HtTrendlineStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct HtTrendlineStreamState {
+    a: f64,
+    b: f64,
+    rad2Deg: f64,
+    hilbertIdx: usize,
+    period: f64,
+    streamParity: usize,
+    periodWMASum: f64,
+    ringPos_trailingWMAIdx: usize,
+    periodWMASub: f64,
+    ringCap_trailingWMAIdx: usize,
+    trailingWMAValue: f64,
+    ring_trailingWMAIdx_inReal: Vec<f64>,
+    iTrend1: f64,
+    winPos_i: usize,
+    iTrend2: f64,
+    winCap_i: usize,
+    iTrend3: f64,
+    win_i_inReal: Vec<f64>,
+    detrender_Odd: [f64; 3 as usize],
+    _pad0: u64,
+    detrender_Even: [f64; 3 as usize],
+    _pad1: u64,
+    prev_detrender_Odd: f64,
+    _pad2: u64,
+    prev_detrender_Even: f64,
+    _pad3: u64,
+    prev_detrender_input_Odd: f64,
+    _pad4: u64,
+    prev_detrender_input_Even: f64,
+    _pad5: u64,
+    Q1_Odd: [f64; 3 as usize],
+    _pad6: u64,
+    Q1_Even: [f64; 3 as usize],
+    _pad7: u64,
+    prev_Q1_Odd: f64,
+    _pad8: u64,
+    prev_Q1_Even: f64,
+    _pad9: u64,
+    prev_Q1_input_Odd: f64,
+    _pad10: u64,
+    prev_Q1_input_Even: f64,
+    _pad11: u64,
+    jI_Odd: [f64; 3 as usize],
+    _pad12: u64,
+    jI_Even: [f64; 3 as usize],
+    _pad13: u64,
+    prev_jI_Odd: f64,
+    _pad14: u64,
+    prev_jI_Even: f64,
+    _pad15: u64,
+    prev_jI_input_Odd: f64,
+    _pad16: u64,
+    prev_jI_input_Even: f64,
+    _pad17: u64,
+    jQ_Odd: [f64; 3 as usize],
+    _pad18: u64,
+    jQ_Even: [f64; 3 as usize],
+    _pad19: u64,
+    prev_jQ_Odd: f64,
+    _pad20: u64,
+    prev_jQ_Even: f64,
+    _pad21: u64,
+    prev_jQ_input_Odd: f64,
+    _pad22: u64,
+    prev_jQ_input_Even: f64,
+    _pad23: u64,
+    prevQ2: f64,
+    _pad24: u64,
+    prevI2: f64,
+    _pad25: u64,
+    Re: f64,
+    _pad26: u64,
+    Im: f64,
+    _pad27: u64,
+    I1ForOddPrev2: f64,
+    _pad28: u64,
+    I1ForOddPrev3: f64,
+    _pad29: u64,
+    I1ForEvenPrev2: f64,
+    _pad30: u64,
+    I1ForEvenPrev3: f64,
+    _pad31: u64,
+    smoothPeriod: f64,
+    _pad32: u64,
+    cur_outReal: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct HtTrendlineStreamState {
     period: f64,
@@ -707,7 +770,9 @@ struct HtTrendlineStreamState {
 }
 
 impl Core {
-    fn ht_trendline_step_impl(sp: &mut HtTrendlineStreamState, inReal: f64, outReal: &mut f64) {
+    fn ht_trendline_step_impl(sp: &mut HtTrendlineStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut i: usize = 0_usize;
         let mut tempReal: f64 = 0.0_f64;
         let mut tempReal2: f64 = 0.0_f64;
@@ -908,6 +973,7 @@ impl Core {
             sp.winPos_i = 0;
         }
         sp.streamParity = 1 - sp.streamParity;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::ht_trendline_open_internal`]
@@ -1381,6 +1447,72 @@ impl Core {
             winPos_i: 0_usize,
             winCap_i: cap_i as usize,
             win_i_inReal,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad3: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad4: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad5: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad6: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad7: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad8: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad9: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad10: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad11: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad12: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad13: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad14: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad15: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad16: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad17: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad18: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad19: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad20: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad21: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad22: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad23: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad24: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad25: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad26: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad27: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad28: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad29: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad30: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad31: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad32: 0,
         };
         Ok(HtTrendlineStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }
@@ -1514,8 +1646,7 @@ impl HtTrendlineStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::ht_trendline_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::ht_trendline_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 /* Important:
@@ -535,12 +506,13 @@ impl Core {
         *outNBElement = outIdx;
         return RetCode::Success;
     }
-    /// John Ehlers' Center of Gravity oscillator: the balance point of the last `optInTimePeriod`
-    /// values, each weighted by its value and placed at its position counting back from the current
-    /// bar, which is position 1, negated so that it rises with price. It is smooth and has
-    /// essentially no lag. Ehlers reads turning points from it and trades its crossings with a copy
-    /// of itself delayed by one bar. For a positive series it stays between -optInTimePeriod and
-    /// \-1, and a flat window sits at the midpoint, -(optInTimePeriod+1)/2.
+    /// CG tracks the balance point of recent values as a smooth oscillator with little lag. John
+    /// Ehlers' Center of Gravity oscillator weights each of the last `optInTimePeriod` values by
+    /// its position counting back from the current bar, which is position 1, divides by the sum of
+    /// the values, then negates the result so that it rises with price. Ehlers reads turning points
+    /// from it and trades its crossings with a copy of itself delayed by one bar. For a positive
+    /// series it stays between -optInTimePeriod and -1, and a flat window sits at the midpoint,
+    /// \-(optInTimePeriod+1)/2.
     ///
     /// Formula and more info at [ta-lib.org/functions/cg](https://ta-lib.org/functions/cg).
     ///
@@ -668,13 +640,7 @@ pub struct CgStream {
 struct CgStreamState {
     width: f64,
     ylim: f64,
-    ring_trailingIdx_inReal: Vec<f64>,
-    win_j_inReal: Vec<f64>,
     lookbackTotal: usize,
-    limbs: usize,
-    stickyBars: usize,
-    num: f64,
-    den: f64,
     periodDouble: f64,
     flatValue: f64,
     width2: f64,
@@ -683,21 +649,33 @@ struct CgStreamState {
     ylim3: f64,
     head2: f64,
     head3: f64,
-    scale: f64,
-    invWidth: f64,
-    widthSq: f64,
-    invWidthSq: f64,
-    half: f64,
-    denA: f64,
-    denB: f64,
-    denC: f64,
-    numA: f64,
-    numB: f64,
-    numC: f64,
+    limbs: usize,
+    num: f64,
+    stickyBars: usize,
+    den: f64,
     ringPos_trailingIdx: usize,
+    scale: f64,
     ringCap_trailingIdx: usize,
+    invWidth: f64,
+    ring_trailingIdx_inReal: Vec<f64>,
+    widthSq: f64,
     winPos_j: usize,
+    invWidthSq: f64,
     winCap_j: usize,
+    half: f64,
+    win_j_inReal: Vec<f64>,
+    denA: f64,
+    _pad0: u64,
+    denB: f64,
+    _pad1: u64,
+    denC: f64,
+    _pad2: u64,
+    numA: f64,
+    _pad3: u64,
+    numB: f64,
+    _pad4: u64,
+    numC: f64,
+    _pad5: u64,
     cur_outReal: f64,
 }
 
@@ -740,7 +718,9 @@ struct CgStreamState {
 }
 
 impl Core {
-    fn cg_step_impl(sp: &mut CgStreamState, inReal: f64, outReal: &mut f64) {
+    fn cg_step_impl(sp: &mut CgStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut j: usize = 0_usize;
         let mut k: usize = 0_usize;
         let mut fits: usize = 0_usize;
@@ -1073,6 +1053,7 @@ impl Core {
         if sp.winPos_j >= sp.winCap_j {
             sp.winPos_j = 0;
         }
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::cg_open_internal`]
@@ -1546,6 +1527,18 @@ impl Core {
             winPos_j: 0_usize,
             winCap_j: cap_j as usize,
             win_j_inReal,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad3: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad4: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad5: 0,
         };
         Ok(CgStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }
@@ -1679,8 +1672,7 @@ impl CgStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::cg_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::cg_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

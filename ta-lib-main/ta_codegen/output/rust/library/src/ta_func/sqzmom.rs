@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 /* Important:
@@ -565,6 +536,27 @@ pub struct SqzmomStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct SqzmomStreamState {
+    optInNbDev: f64,
+    optInFactorWide: f64,
+    optInFactorNormal: f64,
+    optInFactorNarrow: f64,
+    _pad0: u64,
+    cur_outMomentum: f64,
+    sub0: MidpriceStream,
+    sub1: SmaStream,
+    sub2: TrangeStream,
+    sub3: SmaStream,
+    sub4: SmaStream,
+    sub5: StddevStream,
+    sub6: LinearregStream,
+    cur_outSqueeze: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct SqzmomStreamState {
     optInNbDev: f64,
@@ -583,7 +575,12 @@ struct SqzmomStreamState {
 }
 
 impl Core {
-    fn sqzmom_step_impl(sp: &mut SqzmomStreamState, inHigh: f64, inLow: f64, inClose: f64, outMomentum: &mut f64, outSqueeze: &mut i32) -> Result<(), RetCode> {
+    #[inline]
+    fn sqzmom_step_impl(sp: &mut SqzmomStreamState, inHigh: f64, inLow: f64, inClose: f64) -> Result<(f64, i32), RetCode> {
+        let mut outMomentum: f64 = 0.0_f64;
+        let outMomentum = &mut outMomentum;
+        let mut outSqueeze: i32 = 0_i32;
+        let outSqueeze = &mut outSqueeze;
         let mut band: f64 = 0.0_f64;
         let mut centre: f64 = 0.0_f64;
         let mut dev: f64 = 0.0_f64;
@@ -626,7 +623,7 @@ impl Core {
         }
         *outMomentum = cur_outMomentum;
         *outSqueeze = cur_outSqueeze;
-        Ok(())
+        Ok((*outMomentum, *outSqueeze))
     }
 
     /// The single whole-history transcription behind [`Core::sqzmom_open_internal`]
@@ -888,6 +885,8 @@ impl Core {
             sub4,
             sub5,
             sub6,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
         };
         state.cur_outMomentum = sc_outMomentum[*outNBElement - 1];
         state.cur_outSqueeze = sc_outSqueeze[*outNBElement - 1];
@@ -1058,9 +1057,7 @@ impl SqzmomStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outMomentum: f64 = 0.0_f64;
-        let mut outSqueeze: i32 = 0_i32;
-        Core::sqzmom_step_impl(&mut self.state, inHigh, inLow, inClose, &mut outMomentum, &mut outSqueeze)?;
+        let (outMomentum, outSqueeze) = Core::sqzmom_step_impl(&mut self.state, inHigh, inLow, inClose)?;
         self.state.cur_outMomentum = outMomentum;
         self.state.cur_outSqueeze = outSqueeze;
         self.out.count += 1;

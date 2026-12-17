@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 /* Important:
@@ -447,6 +418,32 @@ pub struct SkewStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct SkewStreamState {
+    dPeriod: f64,
+    coef: f64,
+    invPeriod: f64,
+    nbInitialElementNeeded: usize,
+    shift: f64,
+    barsSinceReseed: usize,
+    total1: f64,
+    reseedPeriod: usize,
+    total2: f64,
+    x_inReal: Vec<f64>,
+    total3: f64,
+    _pad0: u64,
+    peak2: f64,
+    _pad1: u64,
+    cur_outReal: f64,
+    trailingIdx: i32,
+    j: i32,
+    i: i32,
+    xMask: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct SkewStreamState {
     shift: f64,
@@ -469,7 +466,9 @@ struct SkewStreamState {
 }
 
 impl Core {
-    fn skew_step_impl(sp: &mut SkewStreamState, inReal: f64, outReal: &mut f64) {
+    fn skew_step_impl(sp: &mut SkewStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tempReal: f64 = 0.0_f64;
         let mut dev: f64 = 0.0_f64;
         let mut dev2: f64 = 0.0_f64;
@@ -571,6 +570,7 @@ impl Core {
         *outReal = skewness;
         sp.i += 1;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::skew_open_internal`]
@@ -799,6 +799,10 @@ impl Core {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             xMask: (physX - 1) as i32,
             x_inReal,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
         };
         Ok(SkewStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }
@@ -932,8 +936,7 @@ impl SkewStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::skew_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::skew_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

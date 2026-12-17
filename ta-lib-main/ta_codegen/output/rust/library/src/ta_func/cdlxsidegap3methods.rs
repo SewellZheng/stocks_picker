@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 /* Important:
@@ -336,6 +307,21 @@ pub struct Cdlxsidegap3methodsStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct Cdlxsidegap3methodsStreamState {
+    lag1_inOpen: f64,
+    _pad0: u64,
+    lag2_inOpen: f64,
+    _pad1: u64,
+    lag1_inClose: f64,
+    _pad2: u64,
+    lag2_inClose: f64,
+    cur_outInteger: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct Cdlxsidegap3methodsStreamState {
     lag1_inOpen: f64,
@@ -346,7 +332,9 @@ struct Cdlxsidegap3methodsStreamState {
 }
 
 impl Core {
-    fn cdlxsidegap3methods_step_impl(sp: &mut Cdlxsidegap3methodsStreamState, inOpen: f64, _inHigh: f64, _inLow: f64, inClose: f64, outInteger: &mut i32) {
+    fn cdlxsidegap3methods_step_impl(sp: &mut Cdlxsidegap3methodsStreamState, inOpen: f64, _inHigh: f64, _inLow: f64, inClose: f64) -> i32 {
+        let mut outInteger: i32 = 0_i32;
+        let outInteger = &mut outInteger;
         if (if sp.lag2_inClose >= sp.lag2_inOpen { 1 } else { -1 }) == (if sp.lag1_inClose >= sp.lag1_inOpen { 1 } else { -1 }) && // 1st and 2nd of same color
            (if sp.lag1_inClose >= sp.lag1_inOpen { 1 } else { -1 }) == -(if inClose >= inOpen { 1 } else { -1 }) && // 3rd opposite color
            inOpen < c_max(sp.lag1_inClose, sp.lag1_inOpen) &&                 // 3rd opens within 2nd rb
@@ -369,6 +357,7 @@ impl Core {
         sp.lag1_inOpen = inOpen;
         sp.lag2_inClose = sp.lag1_inClose;
         sp.lag1_inClose = inClose;
+        *outInteger
     }
 
     /// The checks behind [`Core::cdlxsidegap3methods_open_internal`]
@@ -460,6 +449,12 @@ impl Core {
             lag2_inOpen: inOpen[historyLen - 2],
             lag1_inClose: inClose[historyLen - 1],
             lag2_inClose: inClose[historyLen - 2],
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
         };
         Ok(Cdlxsidegap3methodsStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }
@@ -546,6 +541,12 @@ impl Core {
             lag2_inOpen: inOpen[historyLen - 2],
             lag1_inClose: inClose[historyLen - 1],
             lag2_inClose: inClose[historyLen - 2],
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
         };
         Ok(Cdlxsidegap3methodsStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }
@@ -699,8 +700,7 @@ impl Cdlxsidegap3methodsStream {
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outInteger: i32 = 0_i32;
-        Core::cdlxsidegap3methods_step_impl(&mut self.state, inOpen, inHigh, inLow, inClose, &mut outInteger);
+        let outInteger = Core::cdlxsidegap3methods_step_impl(&mut self.state, inOpen, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outInteger)
     }

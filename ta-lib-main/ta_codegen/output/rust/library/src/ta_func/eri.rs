@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 /* Important:
@@ -298,10 +269,10 @@ impl Core {
         *outNBElement = outIdx;
         return RetCode::Success;
     }
-    /// Elder Ray Index: Alexander Elder's Bull Power / Bear Power pair from *Trading for a Living*
-    /// (1993) — how far the bar's high and low sit from an EMA of the close. Bulls strong enough
-    /// to push the high above the average read as positive Bull Power; bears dragging the low below
-    /// it read as negative Bear Power.
+    /// ERI measures bull and bear power as each bar's high and low relative to an EMA of the close.
+    /// Alexander Elder introduced this Bull Power / Bear Power pair as the Elder Ray Index in
+    /// *Trading for a Living* (1993). Bulls strong enough to push the high above the average read
+    /// as positive Bull Power; bears dragging the low below it read as negative Bear Power.
     ///
     /// Formula and more info at [ta-lib.org/functions/eri](https://ta-lib.org/functions/eri).
     ///
@@ -449,6 +420,21 @@ pub struct EriStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct EriStreamState {
+    k: f64,
+    beta: f64,
+    _pad0: u64,
+    prevMA: f64,
+    _pad1: u64,
+    cur_outBullPower: f64,
+    cur_outBearPower: f64,
+    optInTimePeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct EriStreamState {
     optInTimePeriod: i32,
@@ -460,7 +446,11 @@ struct EriStreamState {
 }
 
 impl Core {
-    fn eri_step_impl(sp: &mut EriStreamState, inHigh: f64, inLow: f64, inClose: f64, outBullPower: &mut f64, outBearPower: &mut f64) {
+    fn eri_step_impl(sp: &mut EriStreamState, inHigh: f64, inLow: f64, inClose: f64) -> (f64, f64) {
+        let mut outBullPower: f64 = 0.0_f64;
+        let outBullPower = &mut outBullPower;
+        let mut outBearPower: f64 = 0.0_f64;
+        let outBearPower = &mut outBearPower;
         if sp.optInTimePeriod == 1 {
             let mut tempReal: f64 = 0.0_f64;
             let mut tempHT: f64 = 0.0_f64;
@@ -483,6 +473,7 @@ impl Core {
             sp.cur_outBullPower = *outBullPower;
             sp.cur_outBearPower = *outBearPower;
         }
+        (*outBullPower, *outBearPower)
     }
 
     /// The single whole-history transcription behind [`Core::eri_open_internal`]
@@ -589,6 +580,10 @@ impl Core {
                 beta,
                 cur_outBullPower: outBullPower[(*outNBElement - 1) * outStride],
                 cur_outBearPower: outBearPower[(*outNBElement - 1) * outStride],
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad1: 0,
             };
             Ok(EriStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -686,6 +681,10 @@ impl Core {
                 beta,
                 cur_outBullPower: outBullPower[(*outNBElement - 1) * outStride],
                 cur_outBearPower: outBearPower[(*outNBElement - 1) * outStride],
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad1: 0,
             };
             Ok(EriStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }
@@ -844,9 +843,7 @@ impl EriStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outBullPower: f64 = 0.0_f64;
-        let mut outBearPower: f64 = 0.0_f64;
-        Core::eri_step_impl(&mut self.state, inHigh, inLow, inClose, &mut outBullPower, &mut outBearPower);
+        let (outBullPower, outBearPower) = Core::eri_step_impl(&mut self.state, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok((outBullPower, outBearPower))
     }

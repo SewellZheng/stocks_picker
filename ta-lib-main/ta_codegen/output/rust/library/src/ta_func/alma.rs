@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 /* Important:
@@ -453,14 +424,16 @@ struct AlmaStreamState {
 }
 
 impl Core {
-    fn alma_step_impl(sp: &mut AlmaStreamState, inReal: f64, outReal: &mut f64) {
+    fn alma_step_impl(sp: &mut AlmaStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut sum: f64 = 0.0_f64;
         let mut j: usize = 0_usize;
         let mut w: usize = 0_usize;
         if sp.optInTimePeriod == 1 {
             *outReal = inReal;
             sp.cur_outReal = *outReal;
-            return;
+            return *outReal;
         }
         sp.win_j_inReal[sp.winPos_j] = inReal;
         sum = 0.0;
@@ -479,9 +452,12 @@ impl Core {
         if sp.winPos_j >= sp.winCap_j {
             sp.winPos_j = 0;
         }
+        *outReal
     }
 
-    fn alma_step_tape_impl(sp: &mut AlmaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, _inReal: f64, outReal: &mut f64) {
+    fn alma_step_tape_impl(sp: &mut AlmaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, _inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut sum: f64 = 0.0_f64;
         let mut j: usize = 0_usize;
         let mut w: usize = 0_usize;
@@ -497,6 +473,7 @@ impl Core {
         }
         *outReal = sum;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::alma_open_internal`]
@@ -775,8 +752,7 @@ impl AlmaStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::alma_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::alma_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }
@@ -883,8 +859,7 @@ impl AlmaStream {
 
 impl AlmaStream {
     pub(crate) fn step_tape(&mut self, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
-        let mut outReal: f64 = 0.0_f64;
-        Core::alma_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal, &mut outReal);
+        let outReal = Core::alma_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal);
         self.out.count += 1;
         outReal
     }

@@ -94,8 +94,10 @@ fn test_rust_sma_ring_stream_section() {
     assert!(!s.contains("Mirror"), "no peek mirrors in the Rust tier");
     assert!(!s.contains("peekMode"), "no peekMode in the Rust tier");
     assert!(!s.contains("unsafe"), "stream sections are safe Rust");
-    // Step: ring read-old-then-push order, `(*outReal)` write.
-    assert!(s.contains("fn sma_step_impl(sp: &mut SmaStreamState, inReal: f64, outReal: &mut f64)"));
+    // Step: ring read-old-then-push order, `(*outReal)` write into a local the
+    // step returns.
+    assert!(s.contains("fn sma_step_impl(sp: &mut SmaStreamState, inReal: f64) -> f64 {"));
+    assert!(s.contains("let outReal = Core::sma_step_impl(&mut self.state, inReal);"));
     // `tempReal` is step-local scratch, not a handle field (#252).
     assert!(s.contains("*outReal = tempReal / (sp.optInTimePeriod as f64);"));
     assert!(!s.contains("tempReal: f64,"), "no scratch field on the state struct");
@@ -142,7 +144,10 @@ fn test_rust_macd_three_output_tuple() {
     let s = rust_stream_section("macd");
     assert!(s.contains("-> Result<(MacdStream, (f64, f64, f64)), RetCode>"));
     assert!(s.contains("pub fn update(&mut self, inReal: f64) -> Result<(f64, f64, f64), RetCode> {"));
-    assert!(s.contains(", outMACD: &mut f64, outMACDSignal: &mut f64, outMACDHist: &mut f64)"));
+    // The step returns the three in the same order.
+    assert!(s.contains("(sp: &mut MacdStreamState, inReal: f64) -> (f64, f64, f64) {"));
+    assert!(s.contains("\n        (*outMACD, *outMACDSignal, *outMACDHist)\n    }"));
+    assert!(s.contains("let (outMACD, outMACDSignal, outMACDHist) = Core::macd_step_impl("));
     // Tuple assembled in batch output order.
     assert!(s.contains("(outMACD, outMACDSignal, outMACDHist)"));
 }
@@ -154,7 +159,8 @@ fn test_rust_cdldoji_candle_settings_and_int_output() {
     assert!(s.contains("self.candle_settings"));
     // Integer output end to end.
     assert!(s.contains("pub fn update(&mut self, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> Result<i32, RetCode> {"));
-    assert!(s.contains("outInteger: &mut i32"));
+    assert!(s.contains("inClose: f64) -> i32 {"));
+    assert!(s.contains("let mut outInteger: i32 = 0_i32;"));
     // ONE ring over the computed candle range, not four over the price arrays:
     // #229 collapsed the per-OHLC rings into a derived ring, which is the whole
     // point of that work. This assertion named `_inOpen`/`_inClose` until then,
@@ -542,7 +548,7 @@ fn rust_mavp_window_update_evaluates_before_it_commits() {
     let narrow = format!("if (optInMaxPeriod - optInMinPeriod + 1) < {} {{", ta_codegen_lib::streaming::WINDOW_MIN_BAND);
     assert_eq!(s.matches(&narrow).count(), 2, "both opens keep the bank for a narrow band");
     assert!(
-        s.contains("fn mavp_step_impl(sp: &mut MavpStreamState, inReal: f64, inPeriods: f64, outReal: &mut f64) {"),
+        s.contains("fn mavp_step_impl(sp: &mut MavpStreamState, inReal: f64, inPeriods: f64) -> f64 {"),
         "the bank step stays infallible"
     );
 }
@@ -1071,7 +1077,8 @@ fn a_fused_stream_update_is_fma_dispatched() {
             && s.contains("    fn update_fma(")
             && s.contains("    fn update_scalar(");
         let inlined = s.contains(&format!("    #[inline(always)]\n{step_sig}"));
-        if upd != pays || inlined != pays || s.contains("fn peek_fma(") {
+        let composed_inlines = common::make_registry().is_composed_tuple_sub(&name, ir::Lang::Rust);
+        if upd != pays || inlined != (pays || composed_inlines) || s.contains("fn peek_fma(") {
             drifted.push(format!("{name}: pays={pays}, update dispatched={upd}, step inlined={inlined}"));
         }
         dispatched += usize::from(pays);
@@ -1102,4 +1109,65 @@ fn a_fused_stream_update_is_fma_dispatched() {
         common::sweep_filtered() || declined > 0,
         "every fused step dispatched: the rule declines nothing"
     );
+}
+
+/// A composed stream reads a sub-stream's tuple back from memory unless the
+/// sub's update inlines into its step. The set is taken from the composed plans
+/// here, not from the registry answer the emitter uses.
+#[test]
+fn a_tuple_sub_stream_inlines_into_its_composed_step() {
+    use ta_codegen_lib::streaming::{validate_streamable, StreamPlan};
+    // callee -> (holder, sub index, callee outputs)
+    let mut held: Vec<(String, String, usize, usize)> = Vec::new();
+    for name in common::all_indicators() {
+        let (func, _) = load_indicator(&name);
+        if !func.streaming {
+            continue;
+        }
+        let func = func.resolved_for(ir::Lang::Rust);
+        if let Ok(StreamPlan::Composed(cp)) = validate_streamable(&func, common::make_registry()) {
+            for (k, sub) in cp.subs.iter().enumerate() {
+                held.push((sub.callee.clone(), name.clone(), k, sub.dsts.len()));
+            }
+        }
+    }
+    let inner: BTreeSet<&str> = held.iter().filter(|h| h.3 >= 2).map(|h| h.0.as_str()).collect();
+    assert!(!inner.is_empty(), "no composed stream holds a tuple sub-stream: the rule admits nothing");
+    assert!(
+        held.iter().any(|h| h.0 == "stddev" && h.3 == 1),
+        "STDDEV is no longer a one-output sub-stream: pick another to decline"
+    );
+    let mut drifted: Vec<String> = Vec::new();
+    for name in streaming_indicators() {
+        let s = rust_stream_section(&name);
+        let has_sub = s.contains("fn update_sub(");
+        if !inner.contains(name.as_str()) {
+            if has_sub {
+                drifted.push(format!("{name}: `update_sub` outside the rule"));
+            }
+            continue;
+        }
+        let upd = body_of(&s, "    pub fn update(");
+        let n = name.to_uppercase();
+        if !s.contains(&format!("    #[doc(alias = \"TA_{n}_Update\")]\n    pub fn update("))
+            || upd.lines().count() != 3
+            || !upd.contains("self.update_sub(")
+            || !s.contains("    #[inline(always)]\n    pub(crate) fn update_sub(")
+            || !s.contains(&format!("    #[inline(always)]\n    fn {name}_step_impl("))
+        {
+            drifted.push(format!("{name}: `update` does not delegate to an inlined `update_sub` and step"));
+        }
+    }
+    for (callee, holder, k, outs) in &held {
+        if !common::swept(holder) {
+            continue;
+        }
+        let step = body_of(&rust_stream_section(holder), &format!("    fn {holder}_step_impl("));
+        let (via_sub, via_pub) =
+            (step.contains(&format!("sp.sub{k}.update_sub(")), step.contains(&format!("sp.sub{k}.update(")));
+        if via_sub != (*outs >= 2) || via_pub == via_sub {
+            drifted.push(format!("{holder}: sub{k} ({callee}, {outs} outputs) update_sub={via_sub}, update={via_pub}"));
+        }
+    }
+    assert!(drifted.is_empty(), "tuple sub-stream inlining drifted:\n{}", drifted.join("\n"));
 }

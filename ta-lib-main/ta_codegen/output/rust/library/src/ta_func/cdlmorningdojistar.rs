@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 /* Important:
@@ -749,19 +720,19 @@ struct CdlmorningdojistarStreamState {
     lag2_inLow: f64,
     lag1_inClose: f64,
     lag2_inClose: f64,
-    ring_BodyDojiTrailingIdx_derived: Vec<f64>,
-    ring_BodyLongTrailingIdx_derived: Vec<f64>,
-    ring_BodyShortTrailingIdx_derived: Vec<f64>,
-    optInPenetration: f64,
-    BodyDojiPeriodTotal: f64,
-    BodyLongPeriodTotal: f64,
-    BodyShortPeriodTotal: f64,
     ringPos_BodyDojiTrailingIdx: usize,
+    optInPenetration: f64,
     ringCap_BodyDojiTrailingIdx: usize,
+    BodyDojiPeriodTotal: f64,
+    ring_BodyDojiTrailingIdx_derived: Vec<f64>,
+    BodyLongPeriodTotal: f64,
     ringPos_BodyLongTrailingIdx: usize,
+    BodyShortPeriodTotal: f64,
     ringCap_BodyLongTrailingIdx: usize,
+    ring_BodyLongTrailingIdx_derived: Vec<f64>,
     ringPos_BodyShortTrailingIdx: usize,
     ringCap_BodyShortTrailingIdx: usize,
+    ring_BodyShortTrailingIdx_derived: Vec<f64>,
     cur_outInteger: i32,
 }
 
@@ -793,7 +764,9 @@ struct CdlmorningdojistarStreamState {
 }
 
 impl Core {
-    fn cdlmorningdojistar_step_impl(sp: &mut CdlmorningdojistarStreamState, cs_body_doji: &CandleSetting, cs_body_long: &CandleSetting, cs_body_short: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64, outInteger: &mut i32) {
+    fn cdlmorningdojistar_step_impl(sp: &mut CdlmorningdojistarStreamState, cs_body_doji: &CandleSetting, cs_body_long: &CandleSetting, cs_body_short: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> i32 {
+        let mut outInteger: i32 = 0_i32;
+        let outInteger = &mut outInteger;
         let mut ringPosL_BodyDojiTrailingIdx: usize = 0_usize;
         let mut ringPosL_BodyLongTrailingIdx: usize = 0_usize;
         let mut ringPosL_BodyShortTrailingIdx: usize = 0_usize;
@@ -1001,6 +974,7 @@ impl Core {
             ringPosL_BodyShortTrailingIdx = 0;
         }
         sp.ringPos_BodyShortTrailingIdx = ringPosL_BodyShortTrailingIdx;
+        *outInteger
     }
 
     /// The checks behind [`Core::cdlmorningdojistar_open_internal`]
@@ -2229,8 +2203,7 @@ impl CdlmorningdojistarStream {
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outInteger: i32 = 0_i32;
-        Core::cdlmorningdojistar_step_impl(&mut self.state, &self.cs_body_doji, &self.cs_body_long, &self.cs_body_short, inOpen, inHigh, inLow, inClose, &mut outInteger);
+        let outInteger = Core::cdlmorningdojistar_step_impl(&mut self.state, &self.cs_body_doji, &self.cs_body_long, &self.cs_body_short, inOpen, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outInteger)
     }

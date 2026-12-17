@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 /* Important:
@@ -529,15 +500,14 @@ impl Core {
         *outNBElement = outIdx;
         return RetCode::Success;
     }
-    /// Hull Moving Average, published by Alan Hull in 2005: a moving average built to track price
-    /// with far less lag than an [`SMA`](https://ta-lib.org/functions/sma),
-    /// [`WMA`](https://ta-lib.org/functions/wma) or [`EMA`](https://ta-lib.org/functions/ema) of
-    /// the same length while staying smooth. It first removes lag by doubling a half-period
-    /// [`WMA`](https://ta-lib.org/functions/wma) and subtracting the full-period one —
-    /// extrapolating the average toward current price — then smooths that de-lagged series with a
-    /// final WMA over the square root of the period. HMA is also selectable as a moving-average
-    /// type (`TA_MAType_HMA`) wherever an `optInMAType` parameter is accepted
-    /// ([`MA`](https://ta-lib.org/functions/ma), [`BBANDS`](https://ta-lib.org/functions/bbands),
+    /// HMA is a smooth moving average designed to follow price with far less lag than an SMA, WMA
+    /// or EMA of the same length. Alan Hull published the Hull Moving Average in 2005. It first
+    /// removes lag by doubling a half-period [`WMA`](https://ta-lib.org/functions/wma) and
+    /// subtracting the full-period one — extrapolating the average toward current price — then
+    /// smooths that de-lagged series with a final WMA over the square root of the period. HMA is
+    /// also selectable as a moving-average type (`TA_MAType_HMA`) wherever an `optInMAType`
+    /// parameter is accepted ([`MA`](https://ta-lib.org/functions/ma),
+    /// [`BBANDS`](https://ta-lib.org/functions/bbands),
     /// [`STOCH`](https://ta-lib.org/functions/stoch),
     /// [`MACDEXT`](https://ta-lib.org/functions/macdext), ...).
     ///
@@ -662,6 +632,48 @@ pub struct HmaStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct HmaStreamState {
+    dividerFull: f64,
+    dividerHalf: f64,
+    dividerSqrt: f64,
+    lookbackFull: usize,
+    periodSubFull: f64,
+    barsUntilAnchorFull: usize,
+    periodSumFull: f64,
+    halfPeriod: usize,
+    trailingFull: f64,
+    sqrtPeriod: usize,
+    periodSumHalf: f64,
+    ringSize: usize,
+    subHalf: f64,
+    lookbackHalf: usize,
+    periodSubSqrt: f64,
+    barsUntilAnchorHalf: usize,
+    periodSumSqrt: f64,
+    barsUntilAnchorSqrt: usize,
+    cur_outReal: f64,
+    dRing_Idx: usize,
+    maxIdx_dRing: usize,
+    ringPos_trailingIdxFull: usize,
+    ringCap_trailingIdxFull: usize,
+    ring_trailingIdxFull_inReal: Vec<f64>,
+    winPos_jFull: usize,
+    winCap_jFull: usize,
+    win_jFull_inReal: Vec<f64>,
+    ringPos_trailingIdxHalf: usize,
+    ringCap_trailingIdxHalf: usize,
+    ring_trailingIdxHalf_inReal: Vec<f64>,
+    winPos_jHalf: usize,
+    winCap_jHalf: usize,
+    win_jHalf_inReal: Vec<f64>,
+    cb_dRing: Vec<f64>,
+    optInTimePeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct HmaStreamState {
     optInTimePeriod: i32,
@@ -702,11 +714,13 @@ struct HmaStreamState {
 }
 
 impl Core {
-    fn hma_step_impl(sp: &mut HmaStreamState, inReal: f64, outReal: &mut f64) {
+    fn hma_step_impl(sp: &mut HmaStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         if sp.optInTimePeriod == 1 {
             *outReal = inReal;
             sp.cur_outReal = *outReal;
-            return;
+            return *outReal;
         }
         if sp.optInTimePeriod == 2 || sp.optInTimePeriod == 3 {
             let mut tempReal: f64 = 0.0_f64;
@@ -891,9 +905,12 @@ impl Core {
                 sp.winPos_jHalf = 0;
             }
         }
+        *outReal
     }
 
-    fn hma_step_tape_impl(sp: &mut HmaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64, outReal: &mut f64) {
+    fn hma_step_tape_impl(sp: &mut HmaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         if sp.optInTimePeriod == 2 || sp.optInTimePeriod == 3 {
             let mut tempReal: f64 = 0.0_f64;
             let mut fullOut: f64 = 0.0_f64;
@@ -1032,6 +1049,7 @@ impl Core {
             *outReal = sp.periodSumSqrt / sp.dividerSqrt;
             sp.cur_outReal = *outReal;
         }
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::hma_open_internal`]
@@ -1712,8 +1730,7 @@ impl HmaStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::hma_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::hma_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }
@@ -1934,8 +1951,7 @@ impl HmaStream {
 
 impl HmaStream {
     pub(crate) fn step_tape(&mut self, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
-        let mut outReal: f64 = 0.0_f64;
-        Core::hma_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal, &mut outReal);
+        let outReal = Core::hma_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal);
         self.out.count += 1;
         outReal
     }

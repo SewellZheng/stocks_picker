@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 /* Important:
@@ -274,14 +245,15 @@ impl Core {
         *outNBElement = outIdx;
         return RetCode::Success;
     }
-    /// Zero-Lag Exponential Moving Average: an [`EMA`](https://ta-lib.org/functions/ema) applied
-    /// not to price but to a de-lagged series that extrapolates price forward by the EMA's own lag,
+    /// ZLEMA applies an [`EMA`](https://ta-lib.org/functions/ema) to de-lagged prices so it
+    /// responds to trend changes sooner than a standard EMA. The Zero-Lag Exponential Moving
+    /// Average feeds the EMA a series that extrapolates price forward by the EMA's own lag,
     /// cancelling that lag to first order. It tracks a trend far more closely than an EMA of the
     /// same length, at the cost of overshooting sharp reversals — the extrapolation keeps pushing
-    /// in the old direction for a bar or two. Read it as an EMA that turns sooner: crossings of
-    /// price and average, and changes in its slope, arrive earlier than the equivalent EMA signal,
-    /// and its overshoot after a spike is a property of the filter rather than a move in the
-    /// market. ZLEMA is also selectable as a moving-average type (`TA_MAType_ZLEMA`) wherever an
+    /// in the old direction for a few bars. Read it as an EMA that turns sooner: crossings of price
+    /// and average, and changes in its slope, arrive earlier than the equivalent EMA signal, and
+    /// its overshoot after a spike is a property of the filter rather than a move in the market.
+    /// ZLEMA is also selectable as a moving-average type (`TA_MAType_ZLEMA`) wherever an
     /// `optInMAType` parameter is accepted ([`MA`](https://ta-lib.org/functions/ma),
     /// [`BBANDS`](https://ta-lib.org/functions/bbands),
     /// [`STOCH`](https://ta-lib.org/functions/stoch),
@@ -412,6 +384,21 @@ pub struct ZlemaStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct ZlemaStreamState {
+    emaBeta: f64,
+    optInK_1: f64,
+    ringPos_trailingIdx: usize,
+    prevMA: f64,
+    ringCap_trailingIdx: usize,
+    cur_outReal: f64,
+    ring_trailingIdx_inReal: Vec<f64>,
+    optInTimePeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct ZlemaStreamState {
     optInTimePeriod: i32,
@@ -425,12 +412,14 @@ struct ZlemaStreamState {
 }
 
 impl Core {
-    fn zlema_step_impl(sp: &mut ZlemaStreamState, inReal: f64, outReal: &mut f64) {
+    fn zlema_step_impl(sp: &mut ZlemaStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut ringPosL_trailingIdx: usize = 0_usize;
         if sp.optInTimePeriod == 1 {
             *outReal = inReal;
             sp.cur_outReal = *outReal;
-            return;
+            return *outReal;
         }
         if sp.ringCap_trailingIdx == 0 {
             sp.ring_trailingIdx_inReal[0] = inReal;
@@ -445,12 +434,16 @@ impl Core {
             ringPosL_trailingIdx = 0;
         }
         sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        *outReal
     }
 
-    fn zlema_step_tape_impl(sp: &mut ZlemaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64, outReal: &mut f64) {
+    fn zlema_step_tape_impl(sp: &mut ZlemaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         sp.prevMA = fmadd!(sp.emaBeta, sp.prevMA, (sp.optInK_1 as f64) * (2.0 * inReal - tape[(tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize]));
         *outReal = sp.prevMA;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::zlema_open_internal`]
@@ -747,8 +740,7 @@ impl ZlemaStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::zlema_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::zlema_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }
@@ -846,8 +838,7 @@ impl ZlemaStream {
 
 impl ZlemaStream {
     pub(crate) fn step_tape(&mut self, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
-        let mut outReal: f64 = 0.0_f64;
-        Core::zlema_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal, &mut outReal);
+        let outReal = Core::zlema_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal);
         self.out.count += 1;
         outReal
     }

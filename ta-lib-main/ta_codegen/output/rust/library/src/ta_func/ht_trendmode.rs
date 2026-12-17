@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 /* Important:
@@ -768,6 +739,105 @@ pub struct HtTrendmodeStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct HtTrendmodeStreamState {
+    a: f64,
+    b: f64,
+    rad2Deg: f64,
+    deg2Rad: f64,
+    constDeg2RadBy360: f64,
+    hilbertIdx: usize,
+    period: f64,
+    daysInTrend: usize,
+    periodWMASum: f64,
+    smoothPrice_Idx: usize,
+    periodWMASub: f64,
+    maxIdx_smoothPrice: usize,
+    trailingWMAValue: f64,
+    streamParity: usize,
+    iTrend1: f64,
+    ringPos_trailingWMAIdx: usize,
+    iTrend2: f64,
+    ringCap_trailingWMAIdx: usize,
+    iTrend3: f64,
+    ring_trailingWMAIdx_inReal: Vec<f64>,
+    detrender_Odd: [f64; 3 as usize],
+    winPos_j: usize,
+    detrender_Even: [f64; 3 as usize],
+    winCap_j: usize,
+    prev_detrender_Odd: f64,
+    win_j_inReal: Vec<f64>,
+    prev_detrender_Even: f64,
+    cb_smoothPrice: Vec<f64>,
+    prev_detrender_input_Odd: f64,
+    _pad0: u64,
+    prev_detrender_input_Even: f64,
+    _pad1: u64,
+    Q1_Odd: [f64; 3 as usize],
+    _pad2: u64,
+    Q1_Even: [f64; 3 as usize],
+    _pad3: u64,
+    prev_Q1_Odd: f64,
+    _pad4: u64,
+    prev_Q1_Even: f64,
+    _pad5: u64,
+    prev_Q1_input_Odd: f64,
+    _pad6: u64,
+    prev_Q1_input_Even: f64,
+    _pad7: u64,
+    jI_Odd: [f64; 3 as usize],
+    _pad8: u64,
+    jI_Even: [f64; 3 as usize],
+    _pad9: u64,
+    prev_jI_Odd: f64,
+    _pad10: u64,
+    prev_jI_Even: f64,
+    _pad11: u64,
+    prev_jI_input_Odd: f64,
+    _pad12: u64,
+    prev_jI_input_Even: f64,
+    _pad13: u64,
+    jQ_Odd: [f64; 3 as usize],
+    _pad14: u64,
+    jQ_Even: [f64; 3 as usize],
+    _pad15: u64,
+    prev_jQ_Odd: f64,
+    _pad16: u64,
+    prev_jQ_Even: f64,
+    _pad17: u64,
+    prev_jQ_input_Odd: f64,
+    _pad18: u64,
+    prev_jQ_input_Even: f64,
+    _pad19: u64,
+    prevQ2: f64,
+    _pad20: u64,
+    prevI2: f64,
+    _pad21: u64,
+    Re: f64,
+    _pad22: u64,
+    Im: f64,
+    _pad23: u64,
+    I1ForOddPrev2: f64,
+    _pad24: u64,
+    I1ForOddPrev3: f64,
+    _pad25: u64,
+    I1ForEvenPrev2: f64,
+    _pad26: u64,
+    I1ForEvenPrev3: f64,
+    _pad27: u64,
+    smoothPeriod: f64,
+    _pad28: u64,
+    DCPhase: f64,
+    _pad29: u64,
+    sine: f64,
+    _pad30: u64,
+    leadSine: f64,
+    cur_outInteger: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct HtTrendmodeStreamState {
     period: f64,
@@ -834,7 +904,9 @@ struct HtTrendmodeStreamState {
 }
 
 impl Core {
-    fn ht_trendmode_step_impl(sp: &mut HtTrendmodeStreamState, inReal: f64, outInteger: &mut i32) {
+    fn ht_trendmode_step_impl(sp: &mut HtTrendmodeStreamState, inReal: f64) -> i32 {
+        let mut outInteger: i32 = 0_i32;
+        let outInteger = &mut outInteger;
         let mut i: usize = 0_usize;
         let mut j: usize = 0_usize;
         let mut tempReal: f64 = 0.0_f64;
@@ -1122,6 +1194,7 @@ impl Core {
             sp.winPos_j = 0;
         }
         sp.streamParity = 1 - sp.streamParity;
+        *outInteger
     }
 
     /// The single whole-history transcription behind [`Core::ht_trendmode_open_internal`]
@@ -1706,6 +1779,68 @@ impl Core {
             winCap_j: cap_j as usize,
             win_j_inReal,
             cb_smoothPrice: smoothPrice,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad3: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad4: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad5: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad6: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad7: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad8: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad9: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad10: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad11: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad12: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad13: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad14: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad15: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad16: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad17: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad18: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad19: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad20: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad21: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad22: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad23: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad24: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad25: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad26: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad27: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad28: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad29: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad30: 0,
         };
         Ok(HtTrendmodeStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }
@@ -1838,8 +1973,7 @@ impl HtTrendmodeStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outInteger: i32 = 0_i32;
-        Core::ht_trendmode_step_impl(&mut self.state, inReal, &mut outInteger);
+        let outInteger = Core::ht_trendmode_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outInteger)
     }

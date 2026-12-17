@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 /* Important:
@@ -629,12 +600,17 @@ pub struct MinusDiStream {
 #[derive(Debug, Clone)]
 struct MinusDiStreamState {
     prevClose: f64,
-    _pad: u64,
-    prevHigh: f64,
-    prevLow: f64,
+    _pad0: u64,
     invPeriod: f64,
+    _pad1: u64,
+    prevHigh: f64,
+    _pad2: u64,
+    prevLow: f64,
+    _pad3: u64,
     prevMinusDM: f64,
+    _pad4: u64,
     prevTR: f64,
+    _pad5: u64,
     cur_outReal: f64,
     optInTimePeriod: i32,
 }
@@ -653,7 +629,9 @@ struct MinusDiStreamState {
 }
 
 impl Core {
-    fn minus_di_step_impl(sp: &mut MinusDiStreamState, inHigh: f64, inLow: f64, inClose: f64, outReal: &mut f64) {
+    fn minus_di_step_impl(sp: &mut MinusDiStreamState, inHigh: f64, inLow: f64, inClose: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         if sp.optInTimePeriod <= 1 {
             let mut tempReal: f64 = 0.0_f64;
             let mut diffP: f64 = 0.0_f64;
@@ -732,6 +710,7 @@ impl Core {
             }
             sp.cur_outReal = *outReal;
         }
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::minus_di_open_internal`]
@@ -933,7 +912,17 @@ impl Core {
                 prevTR,
                 cur_outReal: outReal[(*outNBElement - 1) * outStride],
                 #[cfg(target_arch = "aarch64")]
-                _pad: 0,
+                _pad0: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad1: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad2: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad3: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad4: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad5: 0,
             };
             Ok(MinusDiStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -1202,7 +1191,17 @@ impl Core {
                 prevTR,
                 cur_outReal: outReal[(*outNBElement - 1) * outStride],
                 #[cfg(target_arch = "aarch64")]
-                _pad: 0,
+                _pad0: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad1: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad2: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad3: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad4: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad5: 0,
             };
             Ok(MinusDiStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }
@@ -1352,8 +1351,7 @@ impl MinusDiStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::minus_di_step_impl(&mut self.state, inHigh, inLow, inClose, &mut outReal);
+        let outReal = Core::minus_di_step_impl(&mut self.state, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outReal)
     }

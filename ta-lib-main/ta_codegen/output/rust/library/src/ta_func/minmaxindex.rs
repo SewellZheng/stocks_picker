@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 /* Important:
@@ -355,6 +326,24 @@ pub struct MinmaxindexStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct MinmaxindexStreamState {
+    highest: f64,
+    x_inReal: Vec<f64>,
+    lowest: f64,
+    trailingIdx: i32,
+    highestIdx: i32,
+    lowestIdx: i32,
+    i: i32,
+    today: i32,
+    xMask: i32,
+    cur_outMinIdx: i32,
+    cur_outMaxIdx: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct MinmaxindexStreamState {
     highest: f64,
@@ -371,7 +360,11 @@ struct MinmaxindexStreamState {
 }
 
 impl Core {
-    fn minmaxindex_step_impl(sp: &mut MinmaxindexStreamState, inReal: f64, outMinIdx: &mut i32, outMaxIdx: &mut i32) {
+    fn minmaxindex_step_impl(sp: &mut MinmaxindexStreamState, inReal: f64) -> (i32, i32) {
+        let mut outMinIdx: i32 = 0_i32;
+        let outMinIdx = &mut outMinIdx;
+        let mut outMaxIdx: i32 = 0_i32;
+        let outMaxIdx = &mut outMaxIdx;
         let mut tmpHigh: f64 = 0.0_f64;
         let mut tmpLow: f64 = 0.0_f64;
         sp.x_inReal[(sp.today & sp.xMask) as usize] = inReal;
@@ -413,6 +406,7 @@ impl Core {
         sp.today += 1;
         sp.cur_outMinIdx = *outMinIdx;
         sp.cur_outMaxIdx = *outMaxIdx;
+        (*outMinIdx, *outMaxIdx)
     }
 
     /// The single whole-history transcription behind [`Core::minmaxindex_open_internal`]
@@ -685,9 +679,7 @@ impl MinmaxindexStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outMinIdx: i32 = 0_i32;
-        let mut outMaxIdx: i32 = 0_i32;
-        Core::minmaxindex_step_impl(&mut self.state, inReal, &mut outMinIdx, &mut outMaxIdx);
+        let (outMinIdx, outMaxIdx) = Core::minmaxindex_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok((outMinIdx, outMaxIdx))
     }

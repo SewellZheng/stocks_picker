@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 /* Important:
@@ -520,10 +491,12 @@ enum MaSub {
 }
 
 impl Core {
-    fn ma_step_impl(sp: &mut MaStreamState, inReal: f64, outReal: &mut f64) -> Result<(), RetCode> {
+    fn ma_step_impl(sp: &mut MaStreamState, inReal: f64) -> Result<f64, RetCode> {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         if sp.optInTimePeriod == 1 || sp.optInMAType == MAType::DISABLED {
             *outReal = inReal;
-            return Ok(());
+            return Ok(*outReal);
         }
         match &mut sp.sub {
             MaSub::Identity => {
@@ -576,13 +549,15 @@ impl Core {
                 *outReal = sub.update(inReal)?;
             }
         }
-        Ok(())
+        Ok(*outReal)
     }
 
-    fn ma_step_tape_impl(sp: &mut MaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64, outReal: &mut f64) {
+    fn ma_step_tape_impl(sp: &mut MaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         if sp.optInTimePeriod == 1 || sp.optInMAType == MAType::DISABLED {
             *outReal = inReal;
-            return;
+            return *outReal;
         }
         match &mut sp.sub {
             MaSub::Identity => {
@@ -635,6 +610,7 @@ impl Core {
                 *outReal = sub.step_tape(tape, tapeBase, tapeMask, inReal);
             }
         }
+        *outReal
     }
 
     /// Internal startIdx-anchored open behind [`Core::ma_open`] (composition seam).
@@ -1028,8 +1004,7 @@ impl MaStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::ma_step_impl(&mut self.state, inReal, &mut outReal)?;
+        let outReal = Core::ma_step_impl(&mut self.state, inReal)?;
         self.state.cur_outReal = outReal;
         self.out.count += 1;
         Ok(outReal)
@@ -1139,8 +1114,7 @@ impl MaStream {
 
 impl MaStream {
     pub(crate) fn step_tape(&mut self, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
-        let mut outReal: f64 = 0.0_f64;
-        Core::ma_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal, &mut outReal);
+        let outReal = Core::ma_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal);
         self.state.cur_outReal = outReal;
         self.out.count += 1;
         outReal

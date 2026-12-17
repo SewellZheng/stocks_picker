@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 /* List of contributors:
@@ -54,6 +25,7 @@
 /**** Headers ****/
 #include <stdio.h>
 #include <string.h>
+#include <math.h>
 
 #include "ta_test_priv.h"
 #include "ta_test_func.h"
@@ -97,6 +69,7 @@ typedef struct
 /**** Local functions declarations.    ****/
 static ErrorNumber do_test( const TA_History *history,
                             const TA_Test *test );
+static ErrorNumber do_test_sarext( const TA_Test *test );
 
 /**** Local variables definitions.     ****/
 
@@ -156,6 +129,14 @@ ErrorNumber test_func_sar( TA_History *history )
       if( retValue != 0 )
       {
          printf( "%s Failed Test #%d (Code=%d)\n", __FILE__,
+                 i, retValue );
+         return retValue;
+      }
+
+      retValue = do_test_sarext( &tableTest[i] );
+      if( retValue != 0 )
+      {
+         printf( "%s Failed SAREXT Test #%d (Code=%d)\n", __FILE__,
                  i, retValue );
          return retValue;
       }
@@ -300,6 +281,64 @@ static ErrorNumber do_test( const TA_History *history,
    errNb = checkDataSame( gBuffer[1].in, lowPtr, nbPriceBar);
    if( errNb != TA_TEST_PASS )
       return errNb;
+
+   return TA_TEST_PASS;
+}
+
+/* SAREXT set up as SAR: same magnitudes, negative while short. */
+static ErrorNumber do_test_sarext( const TA_Test *test )
+{
+   TA_RetCode retCode;
+   ErrorNumber errNb;
+   TA_Integer outBegIdx;
+   TA_Integer outNbElement;
+   TA_Integer i;
+   const double optParams[8] = { 0.0, 0.0,
+                                 test->optInAcceleration, test->optInAcceleration, test->optInMaximum,
+                                 test->optInAcceleration, test->optInAcceleration, test->optInMaximum };
+
+   clearAllBuffers();
+   setInputBuffer( 0, wilderHigh, WILDER_NB_BAR );
+   setInputBuffer( 1, wilderLow,  WILDER_NB_BAR );
+
+   retCode = TA_SAREXT( test->startIdx,
+                        test->endIdx,
+                        gBuffer[0].in,
+                        gBuffer[1].in,
+                        optParams[0], optParams[1],
+                        optParams[2], optParams[3], optParams[4],
+                        optParams[5], optParams[6], optParams[7],
+                        &outBegIdx,
+                        &outNbElement,
+                        gBuffer[0].out0 );
+
+   if( server_verify_active() )
+   {
+      errNb = server_verify("SAREXT", test->startIdx, test->endIdx, WILDER_NB_BAR,
+                            retCode, outBegIdx, outNbElement,
+                            (const TA_Real*[]){ gBuffer[0].in, gBuffer[1].in, NULL },
+                            optParams, 8,
+                            (const TA_Real*[]){ gBuffer[0].out0, NULL }, NULL);
+      if( errNb != TA_TEST_PASS ) return errNb;
+   }
+
+   /* Wilder's example is long at output 0, short at 35, long again at 36. */
+   if( retCode == TA_SUCCESS && outNbElement == test->expectedNbElement )
+   {
+      if( !(gBuffer[0].out0[0] > 0.0) ||
+          !(gBuffer[0].out0[35] < 0.0) ||
+          !(gBuffer[0].out0[36] > 0.0) )
+      {
+         printf( "SAREXT sign: out[0]=%g out[35]=%g out[36]=%g\n",
+                 gBuffer[0].out0[0], gBuffer[0].out0[35], gBuffer[0].out0[36] );
+         return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+      }
+   }
+
+   for( i=0; i < outNbElement; i++ )
+      gBuffer[0].out1[i] = fabs( gBuffer[0].out0[i] );
+
+   CHECK_EXPECTED_VALUE( gBuffer[0].out1, 0 );
 
    return TA_TEST_PASS;
 }

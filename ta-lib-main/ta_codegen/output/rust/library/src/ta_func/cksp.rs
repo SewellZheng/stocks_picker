@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 /* Important:
@@ -794,21 +765,21 @@ struct CkspStreamState {
 #[derive(Debug, Clone)]
 struct CkspStreamScalars {
     lag1_inClose: f64,
-    _pad: u64,
-    optInMultiplier: f64,
     lastP: usize,
-    lastQ: usize,
-    prevATR: f64,
+    optInMultiplier: f64,
     wAlpha: f64,
     wBeta: f64,
-    hhPre: f64,
-    llPre: f64,
-    hsPre: f64,
-    lsPre: f64,
+    lastQ: usize,
+    prevATR: f64,
     hhBuf_Idx: usize,
+    hhPre: f64,
     hsBuf_Idx: usize,
+    llPre: f64,
     maxIdx_hhBuf: usize,
+    hsPre: f64,
     maxIdx_hsBuf: usize,
+    lsPre: f64,
+    _pad0: u64,
     cur_outHighStop: f64,
     cur_outLowStop: f64,
 }
@@ -836,7 +807,11 @@ struct CkspStreamScalars {
 }
 
 impl Core {
-    fn cksp_step_impl(sp: &mut CkspStreamScalars, cb_hhBuf: &mut [f64], cb_llBuf: &mut [f64], cb_hsBuf: &mut [f64], cb_lsBuf: &mut [f64], inHigh: f64, inLow: f64, inClose: f64, outHighStop: &mut f64, outLowStop: &mut f64) {
+    fn cksp_step_impl(sp: &mut CkspStreamScalars, cb_hhBuf: &mut [f64], cb_llBuf: &mut [f64], cb_hsBuf: &mut [f64], cb_lsBuf: &mut [f64], inHigh: f64, inLow: f64, inClose: f64) -> (f64, f64) {
+        let mut outHighStop: f64 = 0.0_f64;
+        let outHighStop = &mut outHighStop;
+        let mut outLowStop: f64 = 0.0_f64;
+        let outLowStop = &mut outLowStop;
         let mut ip: usize = 0_usize;
         let mut iq: usize = 0_usize;
         let mut val2: f64 = 0.0_f64;
@@ -946,6 +921,7 @@ impl Core {
         sp.cur_outHighStop = *outHighStop;
         sp.cur_outLowStop = *outLowStop;
         sp.lag1_inClose = inClose;
+        (*outHighStop, *outLowStop)
     }
 
     /// The single whole-history transcription behind [`Core::cksp_open_internal`]
@@ -1365,7 +1341,7 @@ impl Core {
                 cur_outLowStop: outLowStop[(*outNBElement - 1) * outStride],
                 lag1_inClose: inClose[historyLen - 1],
                 #[cfg(target_arch = "aarch64")]
-                _pad: 0,
+                _pad0: 0,
             },
             cb_hhBuf: hhBuf,
             cb_llBuf: llBuf,
@@ -1528,9 +1504,7 @@ impl CkspStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outHighStop: f64 = 0.0_f64;
-        let mut outLowStop: f64 = 0.0_f64;
-        Core::cksp_step_impl(&mut self.state.scalars, &mut self.state.cb_hhBuf, &mut self.state.cb_llBuf, &mut self.state.cb_hsBuf, &mut self.state.cb_lsBuf, inHigh, inLow, inClose, &mut outHighStop, &mut outLowStop);
+        let (outHighStop, outLowStop) = Core::cksp_step_impl(&mut self.state.scalars, &mut self.state.cb_hhBuf, &mut self.state.cb_llBuf, &mut self.state.cb_hsBuf, &mut self.state.cb_lsBuf, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok((outHighStop, outLowStop))
     }

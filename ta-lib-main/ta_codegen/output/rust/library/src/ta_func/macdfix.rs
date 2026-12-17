@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 /* Important:
@@ -513,6 +484,30 @@ pub struct MacdfixStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct MacdfixStreamState {
+    slowK: f64,
+    fastK: f64,
+    signalK: f64,
+    slowBeta: f64,
+    fastBeta: f64,
+    signalBeta: f64,
+    _pad0: u64,
+    prevFast: f64,
+    _pad1: u64,
+    prevSlow: f64,
+    _pad2: u64,
+    prevSignal: f64,
+    _pad3: u64,
+    cur_outMACD: f64,
+    cur_outMACDSignal: f64,
+    cur_outMACDHist: f64,
+    optInSignalPeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct MacdfixStreamState {
     optInSignalPeriod: i32,
@@ -532,7 +527,13 @@ struct MacdfixStreamState {
 
 impl Core {
     #[inline(always)]
-    fn macdfix_step_impl(sp: &mut MacdfixStreamState, inReal: f64, outMACD: &mut f64, outMACDSignal: &mut f64, outMACDHist: &mut f64) {
+    fn macdfix_step_impl(sp: &mut MacdfixStreamState, inReal: f64) -> (f64, f64, f64) {
+        let mut outMACD: f64 = 0.0_f64;
+        let outMACD = &mut outMACD;
+        let mut outMACDSignal: f64 = 0.0_f64;
+        let outMACDSignal = &mut outMACDSignal;
+        let mut outMACDHist: f64 = 0.0_f64;
+        let outMACDHist = &mut outMACDHist;
         let mut macdValue: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
         tempReal = inReal;
@@ -550,6 +551,7 @@ impl Core {
         sp.cur_outMACD = *outMACD;
         sp.cur_outMACDSignal = *outMACDSignal;
         sp.cur_outMACDHist = *outMACDHist;
+        (*outMACD, *outMACDSignal, *outMACDHist)
     }
 
     /// The single whole-history transcription behind [`Core::macdfix_open_internal`]
@@ -788,6 +790,14 @@ impl Core {
             cur_outMACD: outMACD[(*outNBElement - 1) * outStride],
             cur_outMACDSignal: outMACDSignal[(*outNBElement - 1) * outStride],
             cur_outMACDHist: outMACDHist[(*outNBElement - 1) * outStride],
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad3: 0,
         };
         Ok(MacdfixStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }
@@ -953,10 +963,7 @@ impl MacdfixStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outMACD: f64 = 0.0_f64;
-        let mut outMACDSignal: f64 = 0.0_f64;
-        let mut outMACDHist: f64 = 0.0_f64;
-        Core::macdfix_step_impl(&mut self.state, inReal, &mut outMACD, &mut outMACDSignal, &mut outMACDHist);
+        let (outMACD, outMACDSignal, outMACDHist) = Core::macdfix_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok((outMACD, outMACDSignal, outMACDHist))
     }

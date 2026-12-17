@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 /* Important:
@@ -762,6 +733,39 @@ struct StcStreamState {
     cb_pfSufLo: Vec<f64>,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct StcStreamScalars {
+    fastK: f64,
+    slowK: f64,
+    fastBeta: f64,
+    slowBeta: f64,
+    lastIdx: usize,
+    prevFast: f64,
+    lineRing_Idx: usize,
+    prevSlow: f64,
+    pfRing_Idx: usize,
+    frac1: f64,
+    maxIdx_lineRing: usize,
+    frac2: f64,
+    maxIdx_pfRing: usize,
+    pf: f64,
+    _pad0: u64,
+    pff: f64,
+    _pad1: u64,
+    lineHi: f64,
+    _pad2: u64,
+    lineLo: f64,
+    _pad3: u64,
+    pfHi: f64,
+    _pad4: u64,
+    pfLo: f64,
+    _pad5: u64,
+    cur_outReal: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct StcStreamScalars {
     prevFast: f64,
@@ -787,7 +791,9 @@ struct StcStreamScalars {
 }
 
 impl Core {
-    fn stc_step_impl(sp: &mut StcStreamScalars, cb_lineRing: &mut [f64], cb_lineSufHi: &mut [f64], cb_lineSufLo: &mut [f64], cb_pfRing: &mut [f64], cb_pfSufHi: &mut [f64], cb_pfSufLo: &mut [f64], inReal: f64, outReal: &mut f64) {
+    fn stc_step_impl(sp: &mut StcStreamScalars, cb_lineRing: &mut [f64], cb_lineSufHi: &mut [f64], cb_lineSufLo: &mut [f64], cb_pfRing: &mut [f64], cb_pfSufHi: &mut [f64], cb_pfSufLo: &mut [f64], inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tempReal: f64 = 0.0_f64;
         let mut lineValue: f64 = 0.0_f64;
         let mut lowest: f64 = 0.0_f64;
@@ -886,6 +892,7 @@ impl Core {
         sp.pff = fmadd!(0.5 as f64, sp.frac2 - sp.pff, sp.pff);
         *outReal = sp.pff;
         sp.cur_outReal = *outReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::stc_open_internal`]
@@ -1342,6 +1349,18 @@ impl Core {
                 maxIdx_lineRing,
                 maxIdx_pfRing,
                 cur_outReal: outReal[(*outNBElement - 1) * outStride],
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad1: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad2: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad3: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad4: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad5: 0,
             },
             cb_lineRing: lineRing,
             cb_lineSufHi: lineSufHi,
@@ -1482,8 +1501,7 @@ impl StcStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::stc_step_impl(&mut self.state.scalars, &mut self.state.cb_lineRing, &mut self.state.cb_lineSufHi, &mut self.state.cb_lineSufLo, &mut self.state.cb_pfRing, &mut self.state.cb_pfSufHi, &mut self.state.cb_pfSufLo, inReal, &mut outReal);
+        let outReal = Core::stc_step_impl(&mut self.state.scalars, &mut self.state.cb_lineRing, &mut self.state.cb_lineSufHi, &mut self.state.cb_lineSufLo, &mut self.state.cb_pfRing, &mut self.state.cb_pfSufHi, &mut self.state.cb_pfSufLo, inReal);
         self.out.count += 1;
         Ok(outReal)
     }

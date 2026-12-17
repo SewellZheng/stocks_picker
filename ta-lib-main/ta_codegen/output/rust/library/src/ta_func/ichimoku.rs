@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 /* Important:
@@ -423,7 +394,16 @@ struct IchimokuStreamState {
 }
 
 impl Core {
-    fn ichimoku_step_impl(sp: &mut IchimokuStreamState, inHigh: f64, inLow: f64, outTenkanSen: &mut f64, outKijunSen: &mut f64, outSenkouSpanA: &mut f64, outSenkouSpanB: &mut f64) -> Result<(), RetCode> {
+    #[inline]
+    fn ichimoku_step_impl(sp: &mut IchimokuStreamState, inHigh: f64, inLow: f64) -> Result<(f64, f64, f64, f64), RetCode> {
+        let mut outTenkanSen: f64 = 0.0_f64;
+        let outTenkanSen = &mut outTenkanSen;
+        let mut outKijunSen: f64 = 0.0_f64;
+        let outKijunSen = &mut outKijunSen;
+        let mut outSenkouSpanA: f64 = 0.0_f64;
+        let outSenkouSpanA = &mut outSenkouSpanA;
+        let mut outSenkouSpanB: f64 = 0.0_f64;
+        let outSenkouSpanB = &mut outSenkouSpanB;
         let mut cur_tempT: f64 = 0.0_f64;
         let mut cur_tempK: f64 = 0.0_f64;
         let mut cur_outSenkouSpanB: f64 = 0.0_f64;
@@ -443,7 +423,7 @@ impl Core {
         *outKijunSen = cur_outKijunSen;
         *outSenkouSpanA = cur_outSenkouSpanA;
         *outSenkouSpanB = cur_outSenkouSpanB;
-        Ok(())
+        Ok((*outTenkanSen, *outKijunSen, *outSenkouSpanA, *outSenkouSpanB))
     }
 
     /// The single whole-history transcription behind [`Core::ichimoku_open_internal`]
@@ -767,11 +747,7 @@ impl IchimokuStream {
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outTenkanSen: f64 = 0.0_f64;
-        let mut outKijunSen: f64 = 0.0_f64;
-        let mut outSenkouSpanA: f64 = 0.0_f64;
-        let mut outSenkouSpanB: f64 = 0.0_f64;
-        Core::ichimoku_step_impl(&mut self.state, inHigh, inLow, &mut outTenkanSen, &mut outKijunSen, &mut outSenkouSpanA, &mut outSenkouSpanB)?;
+        let (outTenkanSen, outKijunSen, outSenkouSpanA, outSenkouSpanB) = Core::ichimoku_step_impl(&mut self.state, inHigh, inLow)?;
         self.state.cur_outTenkanSen = outTenkanSen;
         self.state.cur_outKijunSen = outKijunSen;
         self.state.cur_outSenkouSpanA = outSenkouSpanA;

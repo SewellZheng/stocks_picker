@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 /* Important:
@@ -428,6 +399,23 @@ pub struct ZigzagStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct ZigzagStreamState {
+    up: f64,
+    dn: f64,
+    barsSincePivot: usize,
+    pivot: f64,
+    barIdx: usize,
+    cur_outZigZag: f64,
+    optInMinTrendLength: i32,
+    trend: i32,
+    cur_outTrend: i32,
+    cur_outPivotIdx: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct ZigzagStreamState {
     optInMinTrendLength: i32,
@@ -443,7 +431,13 @@ struct ZigzagStreamState {
 }
 
 impl Core {
-    fn zigzag_step_impl(sp: &mut ZigzagStreamState, inHigh: f64, inLow: f64, outZigZag: &mut f64, outTrend: &mut i32, outPivotIdx: &mut i32) {
+    fn zigzag_step_impl(sp: &mut ZigzagStreamState, inHigh: f64, inLow: f64) -> (f64, i32, i32) {
+        let mut outZigZag: f64 = 0.0_f64;
+        let outZigZag = &mut outZigZag;
+        let mut outTrend: i32 = 0_i32;
+        let outTrend = &mut outTrend;
+        let mut outPivotIdx: i32 = 0_i32;
+        let outPivotIdx = &mut outPivotIdx;
         let mut isExt: usize = 0_usize;
         // The pivot's bar is barIdx - barsSincePivot. Both are carried: a stream
         // has no cursor to read a bar number from.
@@ -484,6 +478,7 @@ impl Core {
         sp.cur_outZigZag = *outZigZag;
         sp.cur_outTrend = *outTrend;
         sp.cur_outPivotIdx = *outPivotIdx;
+        (*outZigZag, *outTrend, *outPivotIdx)
     }
 
     /// The single whole-history transcription behind [`Core::zigzag_open_internal`]
@@ -767,10 +762,7 @@ impl ZigzagStream {
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outZigZag: f64 = 0.0_f64;
-        let mut outTrend: i32 = 0_i32;
-        let mut outPivotIdx: i32 = 0_i32;
-        Core::zigzag_step_impl(&mut self.state, inHigh, inLow, &mut outZigZag, &mut outTrend, &mut outPivotIdx);
+        let (outZigZag, outTrend, outPivotIdx) = Core::zigzag_step_impl(&mut self.state, inHigh, inLow);
         self.out.count += 1;
         Ok((outZigZag, outTrend, outPivotIdx))
     }

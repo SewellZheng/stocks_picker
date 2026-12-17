@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 /* Important:
@@ -262,16 +233,16 @@ impl Core {
         *outBegIdx = startIdx;
         return RetCode::Success;
     }
-    /// Bill Williams' Awesome Oscillator (*New Trading Dimensions*, 1998): market momentum read as
-    /// the spread between a short and a long simple moving average of the median price. It
-    /// contrasts what the recent bars have done against a longer stretch of the same market, using
-    /// the bar midpoint rather than the close so that intrabar range, not the settle, drives the
-    /// reading. Above zero the short window sits higher than the long one and momentum is with the
-    /// bulls; below zero it is with the bears. It is drawn as a zero-centred histogram, and the
-    /// readings that get traded are the zero-line crossings, the twin-peaks divergence, and the run
-    /// of consecutive same-side bars — which is why the sign and the bar-to-bar change matter
-    /// more than the level. The oscillator is the first leg of Williams' Profitunity system,
-    /// alongside the Alligator and the Accelerator/Decelerator
+    /// AO measures market momentum as the spread between short and long simple moving averages of
+    /// the median price. Bill Williams introduced the Awesome Oscillator in *New Trading
+    /// Dimensions* (1998). It contrasts what the recent bars have done against a longer stretch of
+    /// the same market, using the bar midpoint rather than the close so that intrabar range, not
+    /// the settle, drives the reading. Above zero the short window sits higher than the long one
+    /// and momentum is with the bulls; below zero it is with the bears. It is drawn as a
+    /// zero-centred histogram, and the readings that get traded are the zero-line crossings, the
+    /// twin-peaks divergence, and the run of consecutive same-side bars — which is why the sign
+    /// and the bar-to-bar change matter more than the level. The oscillator is the first leg of
+    /// Williams' Profitunity system, alongside the Alligator and the Accelerator/Decelerator
     /// ([`AC`](https://ta-lib.org/functions/ac)).
     ///
     /// Formula and more info at [ta-lib.org/functions/ao](https://ta-lib.org/functions/ao).
@@ -414,6 +385,24 @@ pub struct AoStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct AoStreamState {
+    sumFast: f64,
+    ringPos_trailingFastIdx: usize,
+    sumSlow: f64,
+    ringCap_trailingFastIdx: usize,
+    cur_outReal: f64,
+    ring_trailingFastIdx_derived: Vec<f64>,
+    ringPos_trailingSlowIdx: usize,
+    ringCap_trailingSlowIdx: usize,
+    ring_trailingSlowIdx_derived: Vec<f64>,
+    optInFastPeriod: i32,
+    optInSlowPeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct AoStreamState {
     optInFastPeriod: i32,
@@ -430,7 +419,9 @@ struct AoStreamState {
 }
 
 impl Core {
-    fn ao_step_impl(sp: &mut AoStreamState, inHigh: f64, inLow: f64, outReal: &mut f64) {
+    fn ao_step_impl(sp: &mut AoStreamState, inHigh: f64, inLow: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut medianPrice: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
         let mut ringPosL_trailingFastIdx: usize = 0_usize;
@@ -468,6 +459,7 @@ impl Core {
             ringPosL_trailingSlowIdx = 0;
         }
         sp.ringPos_trailingSlowIdx = ringPosL_trailingSlowIdx;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::ao_open_internal`]
@@ -779,8 +771,7 @@ impl AoStream {
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::ao_step_impl(&mut self.state, inHigh, inLow, &mut outReal);
+        let outReal = Core::ao_step_impl(&mut self.state, inHigh, inLow);
         self.out.count += 1;
         Ok(outReal)
     }

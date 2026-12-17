@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 /* Important:
@@ -929,6 +900,52 @@ pub struct KstStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct KstStreamState {
+    total1: f64,
+    ring1_Idx: usize,
+    total2: f64,
+    ring2_Idx: usize,
+    total3: f64,
+    ring3_Idx: usize,
+    total4: f64,
+    ring4_Idx: usize,
+    sigTotal: f64,
+    sigRing_Idx: usize,
+    cur_outKST: f64,
+    cur_outKSTSignal: f64,
+    maxIdx_ring1: usize,
+    maxIdx_ring2: usize,
+    maxIdx_ring3: usize,
+    maxIdx_ring4: usize,
+    maxIdx_sigRing: usize,
+    ringPos_den1: usize,
+    ringCap_den1: usize,
+    ring_den1_inReal: Vec<f64>,
+    ringPos_den2: usize,
+    ringCap_den2: usize,
+    ring_den2_inReal: Vec<f64>,
+    ringPos_den3: usize,
+    ringCap_den3: usize,
+    ring_den3_inReal: Vec<f64>,
+    ringPos_den4: usize,
+    ringCap_den4: usize,
+    ring_den4_inReal: Vec<f64>,
+    cb_ring1: Vec<f64>,
+    cb_ring2: Vec<f64>,
+    cb_ring3: Vec<f64>,
+    cb_ring4: Vec<f64>,
+    cb_sigRing: Vec<f64>,
+    optInSMA1Period: i32,
+    optInSMA2Period: i32,
+    optInSMA3Period: i32,
+    optInSMA4Period: i32,
+    optInSignalPeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct KstStreamState {
     optInSMA1Period: i32,
@@ -973,7 +990,11 @@ struct KstStreamState {
 }
 
 impl Core {
-    fn kst_step_impl(sp: &mut KstStreamState, inReal: f64, outKST: &mut f64, outKSTSignal: &mut f64) {
+    fn kst_step_impl(sp: &mut KstStreamState, inReal: f64) -> (f64, f64) {
+        let mut outKST: f64 = 0.0_f64;
+        let outKST = &mut outKST;
+        let mut outKSTSignal: f64 = 0.0_f64;
+        let outKSTSignal = &mut outKSTSignal;
         let mut prior: f64 = 0.0_f64;
         let mut roc: f64 = 0.0_f64;
         let mut kst: f64 = 0.0_f64;
@@ -1079,6 +1100,7 @@ impl Core {
             ringPosL_den4 = 0;
         }
         sp.ringPos_den4 = ringPosL_den4;
+        (*outKST, *outKSTSignal)
     }
 
     /// The single whole-history transcription behind [`Core::kst_open_internal`]
@@ -1619,9 +1641,7 @@ impl KstStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outKST: f64 = 0.0_f64;
-        let mut outKSTSignal: f64 = 0.0_f64;
-        Core::kst_step_impl(&mut self.state, inReal, &mut outKST, &mut outKSTSignal);
+        let (outKST, outKSTSignal) = Core::kst_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok((outKST, outKSTSignal))
     }

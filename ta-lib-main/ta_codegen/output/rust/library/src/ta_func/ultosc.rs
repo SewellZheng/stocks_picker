@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 /* Important:
@@ -665,21 +636,21 @@ pub struct UltoscStream {
 #[derive(Debug, Clone)]
 struct UltoscStreamState {
     lag1_inClose: f64,
-    cb_term_closeMinusTrueLow: Vec<f64>,
-    cb_term_trueRange: Vec<f64>,
-    a1Total: f64,
-    b1Total: f64,
-    a2Total: f64,
-    b2Total: f64,
-    a3Total: f64,
-    b3Total: f64,
     negSlot: usize,
+    a1Total: f64,
     trailingPos1: usize,
+    b1Total: f64,
     trailingPos2: usize,
+    a2Total: f64,
     trailingPos3: usize,
+    b2Total: f64,
     nullRun: usize,
+    a3Total: f64,
     term_Idx: usize,
+    b3Total: f64,
+    cb_term_closeMinusTrueLow: Vec<f64>,
     cur_outReal: f64,
+    cb_term_trueRange: Vec<f64>,
     optInTimePeriod1: i32,
     optInTimePeriod2: i32,
     optInTimePeriod3: i32,
@@ -710,7 +681,9 @@ struct UltoscStreamState {
 }
 
 impl Core {
-    fn ultosc_step_impl(sp: &mut UltoscStreamState, inHigh: f64, inLow: f64, inClose: f64, outReal: &mut f64) {
+    fn ultosc_step_impl(sp: &mut UltoscStreamState, inHigh: f64, inLow: f64, inClose: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut trueLow: f64 = 0.0_f64;
         let mut trueRange: f64 = 0.0_f64;
         let mut closeMinusTrueLow: f64 = 0.0_f64;
@@ -868,6 +841,7 @@ impl Core {
         // Increment indexes
         sp.cur_outReal = *outReal;
         sp.lag1_inClose = inClose;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::ultosc_open_internal`]
@@ -1394,8 +1368,7 @@ impl UltoscStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::ultosc_step_impl(&mut self.state, inHigh, inLow, inClose, &mut outReal);
+        let outReal = Core::ultosc_step_impl(&mut self.state, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outReal)
     }

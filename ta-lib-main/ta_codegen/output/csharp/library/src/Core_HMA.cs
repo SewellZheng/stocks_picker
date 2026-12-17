@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 
@@ -827,17 +798,14 @@ public partial class Core
       return RetCode.Success ;
    }
    /// <summary>
-   /// Hull Moving Average, published by Alan Hull in 2005: a moving average
-   /// built to track price with far less lag than an
-   /// <see href="https://ta-lib.org/functions/sma"><c>SMA</c></see>,
-   /// <see href="https://ta-lib.org/functions/wma"><c>WMA</c></see> or
-   /// <see href="https://ta-lib.org/functions/ema"><c>EMA</c></see> of the same
-   /// length while staying smooth. It first removes lag by doubling a
-   /// half-period <see href="https://ta-lib.org/functions/wma"><c>WMA</c></see>
-   /// and subtracting the full-period one — extrapolating the average toward
-   /// current price — then smooths that de-lagged series with a final WMA over
-   /// the square root of the period. HMA is also selectable as a moving-average
-   /// type (<c>TA_MAType_HMA</c>) wherever an <c>optInMAType</c> parameter is
+   /// HMA is a smooth moving average designed to follow price with far less lag
+   /// than an SMA, WMA or EMA of the same length. Alan Hull published the Hull
+   /// Moving Average in 2005. It first removes lag by doubling a half-period
+   /// <see href="https://ta-lib.org/functions/wma"><c>WMA</c></see> and
+   /// subtracting the full-period one — extrapolating the average toward current
+   /// price — then smooths that de-lagged series with a final WMA over the
+   /// square root of the period. HMA is also selectable as a moving-average type
+   /// (<c>TA_MAType_HMA</c>) wherever an <c>optInMAType</c> parameter is
    /// accepted (<see href="https://ta-lib.org/functions/ma"><c>MA</c></see>,
    /// <see href="https://ta-lib.org/functions/bbands"><c>BBANDS</c></see>,
    /// <see href="https://ta-lib.org/functions/stoch"><c>STOCH</c></see>,
@@ -921,17 +889,14 @@ public partial class Core
       return new OutRange(outBegIdx, outNBElement);
    }
    /// <summary>
-   /// Hull Moving Average, published by Alan Hull in 2005: a moving average
-   /// built to track price with far less lag than an
-   /// <see href="https://ta-lib.org/functions/sma"><c>SMA</c></see>,
-   /// <see href="https://ta-lib.org/functions/wma"><c>WMA</c></see> or
-   /// <see href="https://ta-lib.org/functions/ema"><c>EMA</c></see> of the same
-   /// length while staying smooth. It first removes lag by doubling a
-   /// half-period <see href="https://ta-lib.org/functions/wma"><c>WMA</c></see>
-   /// and subtracting the full-period one — extrapolating the average toward
-   /// current price — then smooths that de-lagged series with a final WMA over
-   /// the square root of the period. HMA is also selectable as a moving-average
-   /// type (<c>TA_MAType_HMA</c>) wherever an <c>optInMAType</c> parameter is
+   /// HMA is a smooth moving average designed to follow price with far less lag
+   /// than an SMA, WMA or EMA of the same length. Alan Hull published the Hull
+   /// Moving Average in 2005. It first removes lag by doubling a half-period
+   /// <see href="https://ta-lib.org/functions/wma"><c>WMA</c></see> and
+   /// subtracting the full-period one — extrapolating the average toward current
+   /// price — then smooths that de-lagged series with a final WMA over the
+   /// square root of the period. HMA is also selectable as a moving-average type
+   /// (<c>TA_MAType_HMA</c>) wherever an <c>optInMAType</c> parameter is
    /// accepted (<see href="https://ta-lib.org/functions/ma"><c>MA</c></see>,
    /// <see href="https://ta-lib.org/functions/bbands"><c>BBANDS</c></see>,
    /// <see href="https://ta-lib.org/functions/stoch"><c>STOCH</c></see>,

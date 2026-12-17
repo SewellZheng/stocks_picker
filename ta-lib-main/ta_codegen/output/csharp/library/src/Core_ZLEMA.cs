@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 
@@ -342,18 +313,20 @@ public partial class Core
       return RetCode.Success ;
    }
    /// <summary>
-   /// Zero-Lag Exponential Moving Average: an
-   /// <see href="https://ta-lib.org/functions/ema"><c>EMA</c></see> applied not
-   /// to price but to a de-lagged series that extrapolates price forward by the
-   /// EMA's own lag, cancelling that lag to first order. It tracks a trend far
-   /// more closely than an EMA of the same length, at the cost of overshooting
-   /// sharp reversals — the extrapolation keeps pushing in the old direction for
-   /// a bar or two. Read it as an EMA that turns sooner: crossings of price and
-   /// average, and changes in its slope, arrive earlier than the equivalent EMA
-   /// signal, and its overshoot after a spike is a property of the filter rather
-   /// than a move in the market. ZLEMA is also selectable as a moving-average
-   /// type (<c>TA_MAType_ZLEMA</c>) wherever an <c>optInMAType</c> parameter is
-   /// accepted (<see href="https://ta-lib.org/functions/ma"><c>MA</c></see>,
+   /// ZLEMA applies an
+   /// <see href="https://ta-lib.org/functions/ema"><c>EMA</c></see> to de-lagged
+   /// prices so it responds to trend changes sooner than a standard EMA. The
+   /// Zero-Lag Exponential Moving Average feeds the EMA a series that
+   /// extrapolates price forward by the EMA's own lag, cancelling that lag to
+   /// first order. It tracks a trend far more closely than an EMA of the same
+   /// length, at the cost of overshooting sharp reversals — the extrapolation
+   /// keeps pushing in the old direction for a few bars. Read it as an EMA that
+   /// turns sooner: crossings of price and average, and changes in its slope,
+   /// arrive earlier than the equivalent EMA signal, and its overshoot after a
+   /// spike is a property of the filter rather than a move in the market. ZLEMA
+   /// is also selectable as a moving-average type (<c>TA_MAType_ZLEMA</c>)
+   /// wherever an <c>optInMAType</c> parameter is accepted
+   /// (<see href="https://ta-lib.org/functions/ma"><c>MA</c></see>,
    /// <see href="https://ta-lib.org/functions/bbands"><c>BBANDS</c></see>,
    /// <see href="https://ta-lib.org/functions/stoch"><c>STOCH</c></see>,
    /// <see href="https://ta-lib.org/functions/macdext"><c>MACDEXT</c></see>,
@@ -440,18 +413,20 @@ public partial class Core
       return new OutRange(outBegIdx, outNBElement);
    }
    /// <summary>
-   /// Zero-Lag Exponential Moving Average: an
-   /// <see href="https://ta-lib.org/functions/ema"><c>EMA</c></see> applied not
-   /// to price but to a de-lagged series that extrapolates price forward by the
-   /// EMA's own lag, cancelling that lag to first order. It tracks a trend far
-   /// more closely than an EMA of the same length, at the cost of overshooting
-   /// sharp reversals — the extrapolation keeps pushing in the old direction for
-   /// a bar or two. Read it as an EMA that turns sooner: crossings of price and
-   /// average, and changes in its slope, arrive earlier than the equivalent EMA
-   /// signal, and its overshoot after a spike is a property of the filter rather
-   /// than a move in the market. ZLEMA is also selectable as a moving-average
-   /// type (<c>TA_MAType_ZLEMA</c>) wherever an <c>optInMAType</c> parameter is
-   /// accepted (<see href="https://ta-lib.org/functions/ma"><c>MA</c></see>,
+   /// ZLEMA applies an
+   /// <see href="https://ta-lib.org/functions/ema"><c>EMA</c></see> to de-lagged
+   /// prices so it responds to trend changes sooner than a standard EMA. The
+   /// Zero-Lag Exponential Moving Average feeds the EMA a series that
+   /// extrapolates price forward by the EMA's own lag, cancelling that lag to
+   /// first order. It tracks a trend far more closely than an EMA of the same
+   /// length, at the cost of overshooting sharp reversals — the extrapolation
+   /// keeps pushing in the old direction for a few bars. Read it as an EMA that
+   /// turns sooner: crossings of price and average, and changes in its slope,
+   /// arrive earlier than the equivalent EMA signal, and its overshoot after a
+   /// spike is a property of the filter rather than a move in the market. ZLEMA
+   /// is also selectable as a moving-average type (<c>TA_MAType_ZLEMA</c>)
+   /// wherever an <c>optInMAType</c> parameter is accepted
+   /// (<see href="https://ta-lib.org/functions/ma"><c>MA</c></see>,
    /// <see href="https://ta-lib.org/functions/bbands"><c>BBANDS</c></see>,
    /// <see href="https://ta-lib.org/functions/stoch"><c>STOCH</c></see>,
    /// <see href="https://ta-lib.org/functions/macdext"><c>MACDEXT</c></see>,

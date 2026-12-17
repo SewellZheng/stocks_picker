@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 /* Important:
@@ -535,14 +506,17 @@ pub struct SupertrendStream {
 struct SupertrendStreamState {
     prevClose: f64,
     lag1_inClose: f64,
-    _pad: u64,
-    optInMultiplier: f64,
     isUptrend: usize,
-    prevATR: f64,
+    optInMultiplier: f64,
     wAlpha: f64,
     wBeta: f64,
+    _pad0: u64,
+    prevATR: f64,
+    _pad1: u64,
     finalUpper: f64,
+    _pad2: u64,
     finalLower: f64,
+    _pad3: u64,
     cur_outSupertrend: f64,
     cur_outTrend: i32,
 }
@@ -564,7 +538,11 @@ struct SupertrendStreamState {
 }
 
 impl Core {
-    fn supertrend_step_impl(sp: &mut SupertrendStreamState, inHigh: f64, inLow: f64, inClose: f64, outSupertrend: &mut f64, outTrend: &mut i32) {
+    fn supertrend_step_impl(sp: &mut SupertrendStreamState, inHigh: f64, inLow: f64, inClose: f64) -> (f64, i32) {
+        let mut outSupertrend: f64 = 0.0_f64;
+        let outSupertrend = &mut outSupertrend;
+        let mut outTrend: i32 = 0_i32;
+        let outTrend = &mut outTrend;
         let mut val2: f64 = 0.0_f64;
         let mut val3: f64 = 0.0_f64;
         let mut greatest: f64 = 0.0_f64;
@@ -628,6 +606,7 @@ impl Core {
         sp.cur_outSupertrend = *outSupertrend;
         sp.cur_outTrend = *outTrend;
         sp.lag1_inClose = inClose;
+        (*outSupertrend, *outTrend)
     }
 
     /// The single whole-history transcription behind [`Core::supertrend_open_internal`]
@@ -843,7 +822,13 @@ impl Core {
             cur_outTrend: outTrend[(*outNBElement - 1) * outStride],
             lag1_inClose: inClose[historyLen - 1],
             #[cfg(target_arch = "aarch64")]
-            _pad: 0,
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad3: 0,
         };
         Ok(SupertrendStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }
@@ -1000,9 +985,7 @@ impl SupertrendStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outSupertrend: f64 = 0.0_f64;
-        let mut outTrend: i32 = 0_i32;
-        Core::supertrend_step_impl(&mut self.state, inHigh, inLow, inClose, &mut outSupertrend, &mut outTrend);
+        let (outSupertrend, outTrend) = Core::supertrend_step_impl(&mut self.state, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok((outSupertrend, outTrend))
     }

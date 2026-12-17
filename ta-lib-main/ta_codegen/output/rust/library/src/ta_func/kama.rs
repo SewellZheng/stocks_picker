@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 /* Important:
@@ -523,15 +494,16 @@ pub struct KamaStream {
 #[derive(Debug, Clone)]
 struct KamaStreamState {
     lag1_inReal: f64,
-    ring_trailingIdx_inReal: Vec<f64>,
+    nullRun: usize,
     constMax: f64,
     constDiff: f64,
-    sumROC1: f64,
-    prevKAMA: f64,
-    nullRun: usize,
-    trailingValue: f64,
     ringPos_trailingIdx: usize,
+    sumROC1: f64,
     ringCap_trailingIdx: usize,
+    prevKAMA: f64,
+    ring_trailingIdx_inReal: Vec<f64>,
+    trailingValue: f64,
+    _pad0: u64,
     cur_outReal: f64,
     optInTimePeriod: i32,
 }
@@ -554,7 +526,9 @@ struct KamaStreamState {
 }
 
 impl Core {
-    fn kama_step_impl(sp: &mut KamaStreamState, inReal: f64, outReal: &mut f64) {
+    fn kama_step_impl(sp: &mut KamaStreamState, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tempReal: f64 = 0.0_f64;
         let mut tempReal2: f64 = 0.0_f64;
         let mut periodROC: f64 = 0.0_f64;
@@ -564,7 +538,7 @@ impl Core {
         if sp.optInTimePeriod == 1 {
             *outReal = inReal;
             sp.cur_outReal = *outReal;
-            return;
+            return *outReal;
         }
         tempReal = inReal;
         tempReal2 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
@@ -614,9 +588,12 @@ impl Core {
             ringPosL_trailingIdx = 0;
         }
         sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        *outReal
     }
 
-    fn kama_step_tape_impl(sp: &mut KamaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64, outReal: &mut f64) {
+    fn kama_step_tape_impl(sp: &mut KamaStreamState, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
+        let mut outReal: f64 = 0.0_f64;
+        let outReal = &mut outReal;
         let mut tempReal: f64 = 0.0_f64;
         let mut tempReal2: f64 = 0.0_f64;
         let mut periodROC: f64 = 0.0_f64;
@@ -661,6 +638,7 @@ impl Core {
         *outReal = sp.prevKAMA;
         sp.cur_outReal = *outReal;
         sp.lag1_inReal = inReal;
+        *outReal
     }
 
     /// The single whole-history transcription behind [`Core::kama_open_internal`]
@@ -721,6 +699,8 @@ impl Core {
                 ringPos_trailingIdx: 0_usize,
                 ringCap_trailingIdx: 0_usize,
                 ring_trailingIdx_inReal: vec![0.0_f64; 1],
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
             };
             *outBegIdx = fillLb;
             *outNBElement = historyLen - fillLb;
@@ -937,6 +917,8 @@ impl Core {
             ringPos_trailingIdx: 0_usize,
             ringCap_trailingIdx: cap_trailingIdx as usize,
             ring_trailingIdx_inReal,
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
         };
         Ok(KamaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }
@@ -1070,8 +1052,7 @@ impl KamaStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outReal: f64 = 0.0_f64;
-        Core::kama_step_impl(&mut self.state, inReal, &mut outReal);
+        let outReal = Core::kama_step_impl(&mut self.state, inReal);
         self.out.count += 1;
         Ok(outReal)
     }
@@ -1202,8 +1183,7 @@ impl KamaStream {
 
 impl KamaStream {
     pub(crate) fn step_tape(&mut self, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
-        let mut outReal: f64 = 0.0_f64;
-        Core::kama_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal, &mut outReal);
+        let outReal = Core::kama_step_tape_impl(&mut self.state, tape, tapeBase, tapeMask, inReal);
         self.out.count += 1;
         outReal
     }

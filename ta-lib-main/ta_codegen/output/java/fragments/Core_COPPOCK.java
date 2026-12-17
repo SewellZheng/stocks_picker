@@ -458,9 +458,9 @@
       return RetCode.SUCCESS ;
    }
    /**
-    * Coppock Curve: Edwin S. "Sedge" Coppock's long-term momentum oscillator
-    * (<i>Barron's</i>, originally published as the "Trendex Model"), computed
-    * as a weighted moving average of the <b>sum</b> of two rates of change.
+    * The Coppock Curve is a long-term momentum oscillator: a weighted moving
+    * average of the sum of two rates of change. Edwin S. "Sedge" Coppock
+    * originally published it in <i>Barron's</i> as the "Trendex Model".
     * Unbounded; positive turns from below zero are the signal the indicator was
     * designed for (long-term buying opportunities on monthly index data).
     * <p>Formula and more info at <a
@@ -529,9 +529,9 @@
       return new OutRange(outBegIdx.value, outNBElement.value);
    }
    /**
-    * Coppock Curve: Edwin S. "Sedge" Coppock's long-term momentum oscillator
-    * (<i>Barron's</i>, originally published as the "Trendex Model"), computed
-    * as a weighted moving average of the <b>sum</b> of two rates of change.
+    * The Coppock Curve is a long-term momentum oscillator: a weighted moving
+    * average of the sum of two rates of change. Edwin S. "Sedge" Coppock
+    * originally published it in <i>Barron's</i> as the "Trendex Model".
     * Unbounded; positive turns from below zero are the signal the indicator was
     * designed for (long-term buying opportunities on monthly index data).
     * <p>Formula and more info at <a

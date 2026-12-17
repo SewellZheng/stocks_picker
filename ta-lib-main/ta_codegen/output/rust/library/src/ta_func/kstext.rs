@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 /* Important:
@@ -674,7 +645,12 @@ struct KstextStreamState {
 }
 
 impl Core {
-    fn kstext_step_impl(sp: &mut KstextStreamState, inReal: f64, outKST: &mut f64, outKSTSignal: &mut f64) -> Result<(), RetCode> {
+    #[inline]
+    fn kstext_step_impl(sp: &mut KstextStreamState, inReal: f64) -> Result<(f64, f64), RetCode> {
+        let mut outKST: f64 = 0.0_f64;
+        let outKST = &mut outKST;
+        let mut outKSTSignal: f64 = 0.0_f64;
+        let outKSTSignal = &mut outKSTSignal;
         let mut cur_kstBuffer: f64 = 0.0_f64;
         let mut cur_tempBuffer: f64 = 0.0_f64;
         let mut cur_outKSTSignal: f64 = 0.0_f64;
@@ -697,7 +673,7 @@ impl Core {
         cur_outKSTSignal = sp.sub8.update(cur_kstBuffer)?;
         *outKST = cur_kstBuffer;
         *outKSTSignal = cur_outKSTSignal;
-        Ok(())
+        Ok((*outKST, *outKSTSignal))
     }
 
     /// The single whole-history transcription behind [`Core::kstext_open_internal`]
@@ -1147,9 +1123,7 @@ impl KstextStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outKST: f64 = 0.0_f64;
-        let mut outKSTSignal: f64 = 0.0_f64;
-        Core::kstext_step_impl(&mut self.state, inReal, &mut outKST, &mut outKSTSignal)?;
+        let (outKST, outKSTSignal) = Core::kstext_step_impl(&mut self.state, inReal)?;
         self.state.cur_outKST = outKST;
         self.state.cur_outKSTSignal = outKSTSignal;
         self.out.count += 1;

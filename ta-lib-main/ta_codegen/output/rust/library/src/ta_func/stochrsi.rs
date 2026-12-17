@@ -1,34 +1,5 @@
-/* TA-LIB Copyright (c) 1999-2026, Mario Fortier
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or
- * without modification, are permitted provided that the following
- * conditions are met:
- *
- * - Redistributions of source code must retain the above copyright
- *   notice, this list of conditions and the following disclaimer.
- *
- * - Redistributions in binary form must reproduce the above copyright
- *   notice, this list of conditions and the following disclaimer in
- *   the documentation and/or other materials provided with the
- *   distribution.
- *
- * - Neither name of author nor the names of its contributors
- *   may be used to endorse or promote products derived from this
- *   software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
- * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
- * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
- * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+/* TA-LIB Copyright (c) 1999-2027, Mario Fortier
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
 /* Important:
@@ -400,7 +371,12 @@ struct StochrsiStreamState {
 }
 
 impl Core {
-    fn stochrsi_step_impl(sp: &mut StochrsiStreamState, inReal: f64, outFastK: &mut f64, outFastD: &mut f64) -> Result<(), RetCode> {
+    #[inline]
+    fn stochrsi_step_impl(sp: &mut StochrsiStreamState, inReal: f64) -> Result<(f64, f64), RetCode> {
+        let mut outFastK: f64 = 0.0_f64;
+        let outFastK = &mut outFastK;
+        let mut outFastD: f64 = 0.0_f64;
+        let outFastD = &mut outFastD;
         let mut cur_tempRSIBuffer: f64 = 0.0_f64;
         let mut cur_outFastK: f64 = 0.0_f64;
         let mut cur_outFastD: f64 = 0.0_f64;
@@ -408,13 +384,13 @@ impl Core {
         // Pipeline the new bar through the sub-streams (batch tail order).
         cur_tempRSIBuffer = sp.sub0.update(inReal)?;
         {
-            let _sub_out = sp.sub1.update(cur_tempRSIBuffer, cur_tempRSIBuffer, cur_tempRSIBuffer)?;
+            let _sub_out = sp.sub1.update_sub(cur_tempRSIBuffer, cur_tempRSIBuffer, cur_tempRSIBuffer)?;
             cur_outFastK = _sub_out.0;
             cur_outFastD = _sub_out.1;
         }
         *outFastK = cur_outFastK;
         *outFastD = cur_outFastD;
-        Ok(())
+        Ok((*outFastK, *outFastD))
     }
 
     /// The single whole-history transcription behind [`Core::stochrsi_open_internal`]
@@ -684,9 +660,7 @@ impl StochrsiStream {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let mut outFastK: f64 = 0.0_f64;
-        let mut outFastD: f64 = 0.0_f64;
-        Core::stochrsi_step_impl(&mut self.state, inReal, &mut outFastK, &mut outFastD)?;
+        let (outFastK, outFastD) = Core::stochrsi_step_impl(&mut self.state, inReal)?;
         self.state.cur_outFastK = outFastK;
         self.state.cur_outFastD = outFastD;
         self.out.count += 1;
