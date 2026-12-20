@@ -535,6 +535,38 @@ pub fn strip_block_comments(code: &str) -> String {
     bare
 }
 
+/// A streaming function whose opener splits, with its stream section.
+pub struct Framed {
+    /// The name its frames are spelled from, in the backend's casing.
+    pub base: String,
+    pub section: String,
+    pub outputs: Vec<String>,
+    pub candlestick: bool,
+}
+
+impl Framed {
+    pub fn new(func: &ir::FuncDef, base: String, section: String) -> Self {
+        let outputs = func.outputs.iter().map(|o| o.name.clone()).collect();
+        Framed { base, section, outputs, candlestick: func.is_candlestick() }
+    }
+
+    /// Its sole output, for a check that reads one output's stores.
+    pub fn out(&self) -> &str {
+        let [out] = &self.outputs[..] else {
+            panic!("{}: a split opener with {} outputs", self.base, self.outputs.len())
+        };
+        out
+    }
+}
+
+/// The floor of an unfiltered sweep of the split openers: the candlesticks and,
+/// beyond them, the rolling-window openers.
+pub fn assert_split_floor(framed: &[Framed]) {
+    let candles = framed.iter().filter(|f| f.candlestick).count();
+    let others = framed.len() - candles;
+    assert!(candles >= 50 && others >= 10, "{candles} candlestick and {others} other openers split");
+}
+
 /// A frame body's code lines, `/* */` comments dropped and whitespace
 /// removed, so C# and TypeScript spell a statement alike.
 pub fn squeezed_lines(code: &str) -> Vec<String> {
@@ -660,7 +692,10 @@ pub fn assert_last_pass(name: &str, after: &[String], pass: &[String], out: &str
         "{name}: the last bar must be decided once, into slot 0:\n{after:#?}"
     );
     assert!(carried(after, out) == pass, "{name}: the last pass is not the opener's carried lines:\n{after:#?}");
-    assert!(after.iter().any(|l| l == "outIdx+=1;"), "{name}: the last pass drops the output count:\n{after:#?}");
+    assert!(
+        after.iter().any(|l| l == "outIdx+=1;" || l == "outIdx=outIdx+1;"),
+        "{name}: the last pass drops the output count:\n{after:#?}"
+    );
 }
 
 /// `body` calls an opener of the function whose openers are named `<base>Open*`.

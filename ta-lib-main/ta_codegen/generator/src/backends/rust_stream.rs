@@ -277,6 +277,7 @@ impl Typing {
     fn frame(&self, func: &FuncDef, stride: Stride) -> Typing {
         let mut ctx = self.ctx.clone();
         ctx.window_loops = true;
+        ctx.open_frame = true;
         ctx.int_params = super::rust_lang::int_param_names(func);
         ctx.same_len_inputs = streaming::input_array_names(func).into_iter().collect();
         Typing { ctx, extrema_i32: self.extrema_i32.clone(), stride }
@@ -354,6 +355,7 @@ fn build_typing_from(
         ctx: RustRenderCtx {
             for_range_lowering: true,
             window_loops: false,
+            open_frame: false,
             same_len_inputs: std::collections::HashSet::new(),
             int_params: std::collections::HashSet::new(),
             bounds_asserts: false,
@@ -2455,7 +2457,7 @@ fn emit_open_internal(
     let _ = writeln!(o, "    }}\n");
 }
 
-/// A candlestick opener's two frames, each a whole cleaned region: stride 1's,
+/// An opener's two frames, each a whole cleaned region: stride 1's,
 /// and stride 0's from [`super::open_frames::sink_body`]. `None` keeps the
 /// single strided body.
 fn open_frames(
@@ -2466,7 +2468,7 @@ fn open_frames(
     registry: &Registry,
     helpers: &HelperRegistry,
 ) -> Option<(Vec<Statement>, Vec<Statement>)> {
-    if !super::open_frames::is_framed(func, model) {
+    if !super::open_frames::is_framed(model) {
         return None;
     }
     let fill = fold_open_region(func, typing, &build_open_body_rust(model, selected, false), registry, helpers);
@@ -2523,6 +2525,12 @@ fn emit_open_frames(
     ] {
         emit_open_sig(o, func, mode, enums);
         emit_open_inits(o, func, &model.outputs, &frame, registry, helpers, false);
+        // The frame's typing assumes equal input lengths; without the slices
+        // LLVM checks every input on every read.
+        let indexed = super::rust_lang::indexed_arrays(body);
+        for name in streaming::input_array_names(func).iter().filter(|n| indexed.contains(*n)) {
+            let _ = writeln!(o, "        let {name} = &{name}[..historyLen];");
+        }
         render_open_region(o, func, &frame, body, enums, registry, helpers, counter, &[], &mut |o: &mut String| {
             emit_capture_and_publish(o, func, model, &model.state, &frame, split, registry, helpers, counter, &[]);
         });
@@ -4323,6 +4331,7 @@ fn plan_ctx(func: &FuncDef, enums: &HashMap<String, EnumDef>) -> RustRenderCtx {
     RustRenderCtx {
             for_range_lowering: true,
             window_loops: false,
+            open_frame: false,
             same_len_inputs: std::collections::HashSet::new(),
             int_params: std::collections::HashSet::new(),
         bounds_asserts: false,
