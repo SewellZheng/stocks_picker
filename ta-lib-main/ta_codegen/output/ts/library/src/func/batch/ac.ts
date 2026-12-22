@@ -13,13 +13,17 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  081726 MF,CC  Initial version (#228).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+ *  122026 MF,CC  Stream divides a local copy of each total (#690).
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, acLookbackPositional, acOptionsOf } from '../shared/ac.ts';
 import type { AcOptions, AcResult, acLookback } from '../shared/ac.ts';
 
@@ -43,6 +47,9 @@ export function acImpl(
   let sumSlow = 0;
   let sumSignal = 0;
   let medianPrice = 0;
+  let trailingFast = 0;
+  let trailingSlow = 0;
+  let trailingOsc = 0;
   let osc = 0;
   let tempReal = 0;
   let i = 0;
@@ -51,6 +58,18 @@ export function acImpl(
   let trailingSlowIdx = 0;
   let oscStartIdx = 0;
   let lookbackTotal = 0;
+  let j = 0;
+  let runEndIdx = 0;
+  let fastInterval = 0;
+  let slowInterval = 0;
+  let signalInterval = 0;
+  let fastNext = 0;
+  let slowNext = 0;
+  let signalNext = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
   let oscBuffer!: Float64Array;
   let oscBuffer_Idx = 0;
   let maxIdx_oscBuffer = 0;
@@ -88,12 +107,13 @@ export function acImpl(
    * This is ta_codegen/input/ao/ao.c walking one derived series with a third
    * running sum layered on top: the oscillator is never materialised into an
    * array, it goes straight into a ring of the last `signal` values. The
-   * order is the one ta_codegen/input/sma/sma.c uses -- add the new value,
-   * snapshot the total, subtract the bar leaving the window, divide by the
-   * period -- for all three sums, which is what makes the composed reference
-   * in test_composite.c (TA_AO, TA_SMA and TA_SUB) bit-exact rather than
-   * merely close. Any future drift in either path is then a hard failure
-   * instead of a tolerance argument.
+   * order is the one ta_codegen/input/sma/sma.c uses -- the seed added in
+   * index order, then one add of (new value - leaving value) per bar, then
+   * the divide by the period -- for all three sums. Each leaving value starts
+   * at 0.0, so the first step is the exact add that ends sma.c's seed. That
+   * is what makes the composed reference in test_composite.c (TA_AO, TA_SMA
+   * and TA_SUB) bit-exact rather than merely close. Any future drift in
+   * either path is then a hard failure instead of a tolerance argument.
    *
    * Each total is DIVIDED by its period; it is not multiplied by a
    * precomputed 1/period, for the reason spelled out in ao.c and #117/#118.
@@ -162,68 +182,224 @@ export function acImpl(
     }
     i = i + 1;
   }
-  /* Fill the signal ring with the oscillator values that precede the first
-   * output. This is the same body as the main loop below minus the store --
-   * the window is not full yet, so there is nothing to emit.
-   */
-  while (i < startIdx) {
-    medianPrice = (inHigh[i] + inLow[i]) / 2.0;
-    sumFast += medianPrice;
-    sumSlow += medianPrice;
-    osc = sumFast / optInFastPeriod - sumSlow / optInSlowPeriod;
-    sumFast -= (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
-    sumSlow -= (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
-    trailingFastIdx = trailingFastIdx + 1;
-    trailingSlowIdx = trailingSlowIdx + 1;
-    i = i + 1;
-    oscBuffer[oscBuffer_Idx] = osc;
-    sumSignal += osc;
-    oscBuffer_Idx++;
-    if (oscBuffer_Idx > maxIdx_oscBuffer) {
-      oscBuffer_Idx = 0;
-    }
-  }
-  /* Proceed with the calculation for the requested range.
-   * Note that this algorithm allows outReal to be the same
-   * buffer as either input.
-   */
+  trailingFast = 0.0;
+  trailingSlow = 0.0;
+  trailingOsc = 0.0;
   outIdx = 0;
+  fastInterval = 4096;
+  while (fastInterval < ((32 * optInFastPeriod) | 0)) {
+    fastInterval <<= 1;
+  }
+  slowInterval = 4096;
+  while (slowInterval < ((32 * optInSlowPeriod) | 0)) {
+    slowInterval <<= 1;
+  }
+  signalInterval = 4096;
+  while (signalInterval < ((32 * optInSignalPeriod) | 0)) {
+    signalInterval <<= 1;
+  }
+  fastNext = oscStartIdx + fastInterval;
+  slowNext = oscStartIdx + slowInterval;
+  signalNext = startIdx + signalInterval;
   while (i <= endIdx) {
-    medianPrice = (inHigh[i] + inLow[i]) / 2.0;
-    sumFast += medianPrice;
-    sumSlow += medianPrice;
-    /* Snapshot the oscillator before either total drops its trailing bar,
-     * mirroring the add-new / snapshot / subtract-old order of TA_SMA.
-     */
-    osc = sumFast / optInFastPeriod - sumSlow / optInSlowPeriod;
-    sumFast -= (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
-    sumSlow -= (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
-    trailingFastIdx = trailingFastIdx + 1;
-    trailingSlowIdx = trailingSlowIdx + 1;
-    i = i + 1;
-    /* Today's oscillator enters the signal window at its own slot, and the
-     * bar leaving that window is read only after the ring has advanced onto
-     * it -- writing first is what makes the slot the loop is about to
-     * overwrite the newest value rather than the oldest one.
-     */
-    oscBuffer[oscBuffer_Idx] = osc;
-    sumSignal += osc;
-    tempReal = osc - sumSignal / optInSignalPeriod;
-    oscBuffer_Idx++;
-    if (oscBuffer_Idx > maxIdx_oscBuffer) {
-      oscBuffer_Idx = 0;
+    runEndIdx = endIdx;
+    if (fastNext <= runEndIdx) {
+      runEndIdx = fastNext - 1;
     }
-    sumSignal -= oscBuffer[oscBuffer_Idx];
-    /* Every input read for this bar is done above, so the store is safe
-     * when the caller aliases outReal over inHigh or inLow. Unlike ao.c
-     * there is slack here -- the signal window puts both trailing indices
-     * at least optInSignalPeriod-1 bars ahead of outIdx, so no reachable
-     * parameter makes them collide -- but the order is kept anyway, so
-     * that admitting a signal period of 1 would not silently reintroduce
-     * the collision ao.c has to guard against.
+    if (slowNext <= runEndIdx) {
+      runEndIdx = slowNext - 1;
+    }
+    if (signalNext <= runEndIdx) {
+      runEndIdx = signalNext - 1;
+    }
+    if (i < startIdx) {
+      /* Fill the signal ring with the oscillator values that precede the first
+       * output. This is the same body as the main loop below minus the store --
+       * the window is not full yet, so there is nothing to emit.
+       */
+      if (startIdx <= runEndIdx) {
+        runEndIdx = startIdx - 1;
+      }
+      while (i <= runEndIdx) {
+        medianPrice = (inHigh[i] + inLow[i]) / 2.0;
+        sumFast += medianPrice - trailingFast;
+        sumSlow += medianPrice - trailingSlow;
+        osc = sumFast / optInFastPeriod - sumSlow / optInSlowPeriod;
+        trailingFast = (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
+        trailingSlow = (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
+        trailingFastIdx = trailingFastIdx + 1;
+        trailingSlowIdx = trailingSlowIdx + 1;
+        i = i + 1;
+        oscBuffer[oscBuffer_Idx] = osc;
+        sumSignal += osc;
+        oscBuffer_Idx++;
+        if (oscBuffer_Idx > maxIdx_oscBuffer) {
+          oscBuffer_Idx = 0;
+        }
+      }
+    } else {
+      /* Proceed with the calculation for the requested range.
+       * Note that this algorithm allows outReal to be the same
+       * buffer as either input.
+       */
+      while (i <= runEndIdx) {
+        medianPrice = (inHigh[i] + inLow[i]) / 2.0;
+        sumFast += medianPrice - trailingFast;
+        sumSlow += medianPrice - trailingSlow;
+        osc = sumFast / optInFastPeriod - sumSlow / optInSlowPeriod;
+        trailingFast = (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
+        trailingSlow = (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
+        trailingFastIdx = trailingFastIdx + 1;
+        trailingSlowIdx = trailingSlowIdx + 1;
+        i = i + 1;
+        /* Today's oscillator enters the signal window at its own slot, and the
+         * value leaving that window on the next bar is read only after the ring
+         * has advanced onto it.
+         */
+        oscBuffer[oscBuffer_Idx] = osc;
+        sumSignal += osc - trailingOsc;
+        tempReal = osc - sumSignal / optInSignalPeriod;
+        oscBuffer_Idx++;
+        if (oscBuffer_Idx > maxIdx_oscBuffer) {
+          oscBuffer_Idx = 0;
+        }
+        trailingOsc = oscBuffer[oscBuffer_Idx];
+        /* Every input read for this bar is done above, so the store is safe
+         * when the caller aliases outReal over inHigh or inLow. Unlike ao.c
+         * there is slack here -- the signal window puts both trailing indices
+         * at least optInSignalPeriod-1 bars ahead of outIdx, so no reachable
+         * parameter makes them collide -- but the order is kept anyway, so
+         * that admitting a signal period of 1 would not silently reintroduce
+         * the collision ao.c has to guard against.
+         */
+        outReal[outIdx] = tempReal;
+        outIdx = outIdx + 1;
+      }
+    }
+    /* sma.c's re-sum of the previous window, in its order, on each
+     * sum's own bars: the oscillator's from oscStartIdx, the signal's from
+     * startIdx.
      */
-    outReal[outIdx] = tempReal;
-    outIdx = outIdx + 1;
+    if (i <= endIdx && i === fastNext) {
+      t0 = trailingFast;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = 0.0;
+      j = i - (optInFastPeriod - 1);
+      while (j + 3 < i) {
+        t1 += (inHigh[j] + inLow[j]) / 2.0;
+        t2 += (inHigh[j + 1] + inLow[j + 1]) / 2.0;
+        t3 += (inHigh[j + 2] + inLow[j + 2]) / 2.0;
+        t0 += (inHigh[j + 3] + inLow[j + 3]) / 2.0;
+        j += 4;
+      }
+      if (j < i) {
+        t1 += (inHigh[j] + inLow[j]) / 2.0;
+      }
+      if (j + 1 < i) {
+        t2 += (inHigh[j + 1] + inLow[j + 1]) / 2.0;
+      }
+      if (j + 2 < i) {
+        t3 += (inHigh[j + 2] + inLow[j + 2]) / 2.0;
+      }
+      for (j = optInFastPeriod & 3; j > 0; j -= 1) {
+        tempReal = t0;
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempReal;
+      }
+      sumFast = t0 + t1 + (t2 + t3);
+      fastNext += fastInterval;
+    }
+    if (i <= endIdx && i === slowNext) {
+      t0 = trailingSlow;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = 0.0;
+      j = i - (optInSlowPeriod - 1);
+      while (j + 3 < i) {
+        t1 += (inHigh[j] + inLow[j]) / 2.0;
+        t2 += (inHigh[j + 1] + inLow[j + 1]) / 2.0;
+        t3 += (inHigh[j + 2] + inLow[j + 2]) / 2.0;
+        t0 += (inHigh[j + 3] + inLow[j + 3]) / 2.0;
+        j += 4;
+      }
+      if (j < i) {
+        t1 += (inHigh[j] + inLow[j]) / 2.0;
+      }
+      if (j + 1 < i) {
+        t2 += (inHigh[j + 1] + inLow[j + 1]) / 2.0;
+      }
+      if (j + 2 < i) {
+        t3 += (inHigh[j + 2] + inLow[j + 2]) / 2.0;
+      }
+      for (j = optInSlowPeriod & 3; j > 0; j -= 1) {
+        tempReal = t0;
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempReal;
+      }
+      sumSlow = t0 + t1 + (t2 + t3);
+      slowNext += slowInterval;
+    }
+    if (i <= endIdx && i === signalNext) {
+      t0 = oscBuffer[oscBuffer_Idx];
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = 0.0;
+      j = oscBuffer_Idx + 1;
+      while (j + 3 < optInSignalPeriod) {
+        t1 += oscBuffer[j];
+        t2 += oscBuffer[j + 1];
+        t3 += oscBuffer[j + 2];
+        t0 += oscBuffer[j + 3];
+        j += 4;
+      }
+      if (j < optInSignalPeriod) {
+        t1 += oscBuffer[j];
+      }
+      if (j + 1 < optInSignalPeriod) {
+        t2 += oscBuffer[j + 1];
+      }
+      if (j + 2 < optInSignalPeriod) {
+        t3 += oscBuffer[j + 2];
+      }
+      for (j = (optInSignalPeriod - oscBuffer_Idx) & 3; j > 0; j -= 1) {
+        tempReal = t0;
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempReal;
+      }
+      j = 0;
+      while (j + 3 < oscBuffer_Idx) {
+        t0 += oscBuffer[j];
+        t1 += oscBuffer[j + 1];
+        t2 += oscBuffer[j + 2];
+        t3 += oscBuffer[j + 3];
+        j += 4;
+      }
+      if (j < oscBuffer_Idx) {
+        t0 += oscBuffer[j];
+      }
+      if (j + 1 < oscBuffer_Idx) {
+        t1 += oscBuffer[j + 1];
+      }
+      if (j + 2 < oscBuffer_Idx) {
+        t2 += oscBuffer[j + 2];
+      }
+      for (j = oscBuffer_Idx & 3; j > 0; j -= 1) {
+        tempReal = t0;
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempReal;
+      }
+      sumSignal = t0 + t1 + (t2 + t3);
+      signalNext += signalInterval;
+    }
   }
   if (oscBuffer.length === 32) {
     ac_oscBuffer_slot = oscBuffer;
@@ -246,33 +422,74 @@ export function acPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('AC', 'startIdx', startIdx);
-  endIdx = requireInt32('AC', 'endIdx', endIdx);
-  optInFastPeriod = requireInt32('AC', 'fastPeriod', optInFastPeriod);
-  optInSlowPeriod = requireInt32('AC', 'slowPeriod', optInSlowPeriod);
-  optInSignalPeriod = requireInt32('AC', 'signalPeriod', optInSignalPeriod);
-  requireIndexRange('AC', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('AC', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('AC', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInFastPeriod !== 'number' || (optInFastPeriod | 0) !== optInFastPeriod) {
+    optInFastPeriod = requireInt32('AC', 'fastPeriod', optInFastPeriod);
+  }
+  if (optInFastPeriod === 0) {
+    optInFastPeriod = 0;
+  }
+  if (typeof optInSlowPeriod !== 'number' || (optInSlowPeriod | 0) !== optInSlowPeriod) {
+    optInSlowPeriod = requireInt32('AC', 'slowPeriod', optInSlowPeriod);
+  }
+  if (optInSlowPeriod === 0) {
+    optInSlowPeriod = 0;
+  }
+  if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
+    optInSignalPeriod = requireInt32('AC', 'signalPeriod', optInSignalPeriod);
+  }
+  if (optInSignalPeriod === 0) {
+    optInSignalPeriod = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('AC', startIdx, endIdx);
+  }
   const guardLookback = acLookbackPositional(optInFastPeriod, optInSlowPeriod, optInSignalPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('AC', PARAM_RANGES, optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
   }
-  const guardStart = clampedStart('AC', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('AC', 'prices.high', inHigh, guardInLen);
-  requireLength('AC', 'prices.low', inLow, guardInLen);
-  requireOutput('AC', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('AC', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('AC', 'prices.low', inLow, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0 && Number.isInteger(outReal.length))) {
+    requireOutput('AC', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
-  if (overlapsPartly(outReal, inHighF64)) {
-    throw sharedMemory('AC', 'outReal', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  if (outReal !== inHighF64 && overlaps(outReal, inHighF64)) {
+    if (overlapsPartly(outReal, inHighF64)) {
+      throw sharedMemory('AC', 'outReal', 'prices.high');
+    }
+    inHighBody = outReal;
   }
-  if (overlapsPartly(outReal, inLowF64)) {
-    throw sharedMemory('AC', 'outReal', 'prices.low');
+  if (outReal !== inLowF64 && overlaps(outReal, inLowF64)) {
+    if (overlapsPartly(outReal, inLowF64)) {
+      throw sharedMemory('AC', 'outReal', 'prices.low');
+    }
+    inLowBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = acImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outReal);
+  const retCode = acImpl(core, startIdx, endIdx, inHighBody, inLowBody, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('AC', retCode);
   }
@@ -339,11 +556,17 @@ export function acPositional(
  * @see [`sma`](https://ta-lib.org/functions/sma)
  */
 export function ac(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: AcOptions): AcResult {
-  requireArgument('AC', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('AC', 'prices', prices);
+  }
   const o = acOptionsOf('AC', options);
   if (o.endIdx === undefined) {
-    requireSeries('AC', 'prices.high', prices.high);
-    requireSeries('AC', 'prices.low', prices.low);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('AC', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('AC', 'prices.low', prices.low);
+    }
   }
   let optInFastPeriod = orDefault(o.fastPeriod, Core.INTEGER_DEFAULT);
   let optInSlowPeriod = orDefault(o.slowPeriod, Core.INTEGER_DEFAULT);
@@ -354,36 +577,89 @@ export function ac(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   const inHigh = prices.high;
   const inLow = prices.low;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('AC', 'startIdx', startIdx);
-  endIdx = requireInt32('AC', 'endIdx', endIdx);
-  optInFastPeriod = requireInt32('AC', 'fastPeriod', optInFastPeriod);
-  optInSlowPeriod = requireInt32('AC', 'slowPeriod', optInSlowPeriod);
-  optInSignalPeriod = requireInt32('AC', 'signalPeriod', optInSignalPeriod);
-  requireIndexRange('AC', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('AC', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('AC', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInFastPeriod !== 'number' || (optInFastPeriod | 0) !== optInFastPeriod) {
+    optInFastPeriod = requireInt32('AC', 'fastPeriod', optInFastPeriod);
+  }
+  if (optInFastPeriod === 0) {
+    optInFastPeriod = 0;
+  }
+  if (typeof optInSlowPeriod !== 'number' || (optInSlowPeriod | 0) !== optInSlowPeriod) {
+    optInSlowPeriod = requireInt32('AC', 'slowPeriod', optInSlowPeriod);
+  }
+  if (optInSlowPeriod === 0) {
+    optInSlowPeriod = 0;
+  }
+  if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
+    optInSignalPeriod = requireInt32('AC', 'signalPeriod', optInSignalPeriod);
+  }
+  if (optInSignalPeriod === 0) {
+    optInSignalPeriod = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('AC', startIdx, endIdx);
+  }
   const guardLookback = acLookbackPositional(optInFastPeriod, optInSlowPeriod, optInSignalPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('AC', PARAM_RANGES, optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
   }
-  const guardStart = clampedStart('AC', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('AC', 'prices.high', inHigh, guardInLen);
-  requireLength('AC', 'prices.low', inLow, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('AC', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('AC', 'prices.low', inLow, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0 && Number.isInteger(outRealArg.length))) {
     requireOutput('AC', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
-    throw sharedMemory('AC', 'outReal', 'prices.high');
+  const inHighSlot = Array.isArray(inHigh) ? inputSlot(0, inHigh, endIdx + 1) : null;
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
-    throw sharedMemory('AC', 'outReal', 'prices.low');
+  const inLowSlot = Array.isArray(inLow) ? inputSlot(1, inLow, endIdx + 1) : null;
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  if (outRealArg !== undefined && inHighF64 === inHigh && outReal !== inHighF64 && overlaps(outReal, inHighF64)) {
+    if (overlapsPartly(outReal, inHighF64)) {
+      throw sharedMemory('AC', 'outReal', 'prices.high');
+    }
+    inHighBody = outReal;
+  }
+  if (outRealArg !== undefined && inLowF64 === inLow && outReal !== inLowF64 && overlaps(outReal, inLowF64)) {
+    if (overlapsPartly(outReal, inLowF64)) {
+      throw sharedMemory('AC', 'outReal', 'prices.low');
+    }
+    inLowBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = acImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outReal);
+  const retCode = acImpl(core, startIdx, endIdx, inHighBody, inLowBody, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outReal);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('AC', retCode);
   }

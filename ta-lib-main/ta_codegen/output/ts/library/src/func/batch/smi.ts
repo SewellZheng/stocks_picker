@@ -22,12 +22,13 @@
  */
 
 import { EMAVariation } from '../../enums.ts';
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { emaLookbackPositional } from '../shared/ema.ts';
 import { PARAM_RANGES, smiLookbackPositional, smiOptionsOf } from '../shared/smi.ts';
 import type { SmiOptions, SmiResult, smiLookback } from '../shared/smi.ts';
@@ -110,7 +111,7 @@ export function smiImpl(
   } else if (optInSignalPeriod < 2 || optInSignalPeriod > 100000) {
     return RetCode.BAD_PARAM;
   }
-  if ((outSMI.buffer === outSMISignal.buffer && outSMI.byteOffset === outSMISignal.byteOffset)) {
+  if ((outSMI === outSMISignal)) {
     return RetCode.BAD_PARAM;
   }
   /* Declared Num, Num, Den, Den: the stream state keeps this order, and with
@@ -652,52 +653,115 @@ export function smiPositional(
   outSMISignal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('SMI', 'startIdx', startIdx);
-  endIdx = requireInt32('SMI', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('SMI', 'timePeriod', optInTimePeriod);
-  optInFastPeriod = requireInt32('SMI', 'fastPeriod', optInFastPeriod);
-  optInSlowPeriod = requireInt32('SMI', 'slowPeriod', optInSlowPeriod);
-  optInSignalPeriod = requireInt32('SMI', 'signalPeriod', optInSignalPeriod);
-  requireIndexRange('SMI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('SMI', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('SMI', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('SMI', 'timePeriod', optInTimePeriod);
+  }
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
+  if (typeof optInFastPeriod !== 'number' || (optInFastPeriod | 0) !== optInFastPeriod) {
+    optInFastPeriod = requireInt32('SMI', 'fastPeriod', optInFastPeriod);
+  }
+  if (optInFastPeriod === 0) {
+    optInFastPeriod = 0;
+  }
+  if (typeof optInSlowPeriod !== 'number' || (optInSlowPeriod | 0) !== optInSlowPeriod) {
+    optInSlowPeriod = requireInt32('SMI', 'slowPeriod', optInSlowPeriod);
+  }
+  if (optInSlowPeriod === 0) {
+    optInSlowPeriod = 0;
+  }
+  if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
+    optInSignalPeriod = requireInt32('SMI', 'signalPeriod', optInSignalPeriod);
+  }
+  if (optInSignalPeriod === 0) {
+    optInSignalPeriod = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('SMI', startIdx, endIdx);
+  }
   const guardLookback = smiLookbackPositional(optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('SMI', PARAM_RANGES, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
   }
-  const guardStart = clampedStart('SMI', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('SMI', 'prices.high', inHigh, guardInLen);
-  requireLength('SMI', 'prices.low', inLow, guardInLen);
-  requireLength('SMI', 'prices.close', inClose, guardInLen);
-  requireOutput('SMI', 'outSmi', outSMI, guardOutLen, Float64Array);
-  requireOutput('SMI', 'outSmiSignal', outSMISignal, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('SMI', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('SMI', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('SMI', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outSMI instanceof Float64Array && outSMI.length >= guardOutLen && outSMI.length > 0 && Number.isInteger(outSMI.length))) {
+    requireOutput('SMI', 'outSmi', outSMI, guardOutLen, Float64Array);
+  }
+  if (!(outSMISignal instanceof Float64Array && outSMISignal.length >= guardOutLen && outSMISignal.length > 0 && Number.isInteger(outSMISignal.length))) {
+    requireOutput('SMI', 'outSmiSignal', outSMISignal, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (overlapsPartly(outSMI, inHighF64)) {
-    throw sharedMemory('SMI', 'outSmi', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outSMI !== inHighF64 && overlaps(outSMI, inHighF64)) {
+    if (overlapsPartly(outSMI, inHighF64)) {
+      throw sharedMemory('SMI', 'outSmi', 'prices.high');
+    }
+    inHighBody = outSMI;
   }
-  if (overlapsPartly(outSMI, inLowF64)) {
-    throw sharedMemory('SMI', 'outSmi', 'prices.low');
+  if (outSMI !== inLowF64 && overlaps(outSMI, inLowF64)) {
+    if (overlapsPartly(outSMI, inLowF64)) {
+      throw sharedMemory('SMI', 'outSmi', 'prices.low');
+    }
+    inLowBody = outSMI;
   }
-  if (overlapsPartly(outSMI, inCloseF64)) {
-    throw sharedMemory('SMI', 'outSmi', 'prices.close');
+  if (outSMI !== inCloseF64 && overlaps(outSMI, inCloseF64)) {
+    if (overlapsPartly(outSMI, inCloseF64)) {
+      throw sharedMemory('SMI', 'outSmi', 'prices.close');
+    }
+    inCloseBody = outSMI;
   }
-  if (overlapsPartly(outSMISignal, inHighF64)) {
-    throw sharedMemory('SMI', 'outSmiSignal', 'prices.high');
+  if (outSMISignal !== inHighF64 && overlaps(outSMISignal, inHighF64)) {
+    if (overlapsPartly(outSMISignal, inHighF64)) {
+      throw sharedMemory('SMI', 'outSmiSignal', 'prices.high');
+    }
+    inHighBody = outSMISignal;
   }
-  if (overlapsPartly(outSMISignal, inLowF64)) {
-    throw sharedMemory('SMI', 'outSmiSignal', 'prices.low');
+  if (outSMISignal !== inLowF64 && overlaps(outSMISignal, inLowF64)) {
+    if (overlapsPartly(outSMISignal, inLowF64)) {
+      throw sharedMemory('SMI', 'outSmiSignal', 'prices.low');
+    }
+    inLowBody = outSMISignal;
   }
-  if (overlapsPartly(outSMISignal, inCloseF64)) {
-    throw sharedMemory('SMI', 'outSmiSignal', 'prices.close');
+  if (outSMISignal !== inCloseF64 && overlaps(outSMISignal, inCloseF64)) {
+    if (overlapsPartly(outSMISignal, inCloseF64)) {
+      throw sharedMemory('SMI', 'outSmiSignal', 'prices.close');
+    }
+    inCloseBody = outSMISignal;
   }
   if (overlaps(outSMI, outSMISignal)) {
     throw sharedMemory('SMI', 'outSmi', 'outSmiSignal');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = smiImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outSMI, outSMISignal);
+  const retCode = smiImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outSMI, outSMISignal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('SMI', retCode);
   }
@@ -779,12 +843,20 @@ export function smiPositional(
  * @see [`macd`](https://ta-lib.org/functions/macd)
  */
 export function smi(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: SmiOptions): SmiResult {
-  requireArgument('SMI', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('SMI', 'prices', prices);
+  }
   const o = smiOptionsOf('SMI', options);
   if (o.endIdx === undefined) {
-    requireSeries('SMI', 'prices.high', prices.high);
-    requireSeries('SMI', 'prices.low', prices.low);
-    requireSeries('SMI', 'prices.close', prices.close);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('SMI', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('SMI', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('SMI', 'prices.close', prices.close);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   let optInFastPeriod = orDefault(o.fastPeriod, Core.INTEGER_DEFAULT);
@@ -798,58 +870,138 @@ export function smi(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const inClose = prices.close;
   const outSMIArg = o.outSmi;
   const outSMISignalArg = o.outSmiSignal;
-  startIdx = requireInt32('SMI', 'startIdx', startIdx);
-  endIdx = requireInt32('SMI', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('SMI', 'timePeriod', optInTimePeriod);
-  optInFastPeriod = requireInt32('SMI', 'fastPeriod', optInFastPeriod);
-  optInSlowPeriod = requireInt32('SMI', 'slowPeriod', optInSlowPeriod);
-  optInSignalPeriod = requireInt32('SMI', 'signalPeriod', optInSignalPeriod);
-  requireIndexRange('SMI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('SMI', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('SMI', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('SMI', 'timePeriod', optInTimePeriod);
+  }
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
+  if (typeof optInFastPeriod !== 'number' || (optInFastPeriod | 0) !== optInFastPeriod) {
+    optInFastPeriod = requireInt32('SMI', 'fastPeriod', optInFastPeriod);
+  }
+  if (optInFastPeriod === 0) {
+    optInFastPeriod = 0;
+  }
+  if (typeof optInSlowPeriod !== 'number' || (optInSlowPeriod | 0) !== optInSlowPeriod) {
+    optInSlowPeriod = requireInt32('SMI', 'slowPeriod', optInSlowPeriod);
+  }
+  if (optInSlowPeriod === 0) {
+    optInSlowPeriod = 0;
+  }
+  if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
+    optInSignalPeriod = requireInt32('SMI', 'signalPeriod', optInSignalPeriod);
+  }
+  if (optInSignalPeriod === 0) {
+    optInSignalPeriod = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('SMI', startIdx, endIdx);
+  }
   const guardLookback = smiLookbackPositional(optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('SMI', PARAM_RANGES, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
   }
-  const guardStart = clampedStart('SMI', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('SMI', 'prices.high', inHigh, guardInLen);
-  requireLength('SMI', 'prices.low', inLow, guardInLen);
-  requireLength('SMI', 'prices.close', inClose, guardInLen);
-  if (outSMIArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('SMI', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('SMI', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('SMI', 'prices.close', inClose, guardInLen);
+  }
+  if (outSMIArg !== undefined && !(outSMIArg instanceof Float64Array && outSMIArg.length >= guardOutLen && outSMIArg.length > 0 && Number.isInteger(outSMIArg.length))) {
     requireOutput('SMI', 'outSmi', outSMIArg, guardOutLen, Float64Array);
   }
-  if (outSMISignalArg !== undefined) {
+  if (outSMISignalArg !== undefined && !(outSMISignalArg instanceof Float64Array && outSMISignalArg.length >= guardOutLen && outSMISignalArg.length > 0 && Number.isInteger(outSMISignalArg.length))) {
     requireOutput('SMI', 'outSmiSignal', outSMISignalArg, guardOutLen, Float64Array);
   }
   const outSMI = outSMIArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outSMIArg;
   const outSMISignal = outSMISignalArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outSMISignalArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  const inCloseF64 = float64(inClose);
-  if (outSMIArg !== undefined && overlapsPartly(outSMI, inHighF64)) {
-    throw sharedMemory('SMI', 'outSmi', 'prices.high');
+  const inHighSlot = Array.isArray(inHigh) ? inputSlot(0, inHigh, endIdx + 1) : null;
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
   }
-  if (outSMIArg !== undefined && overlapsPartly(outSMI, inLowF64)) {
-    throw sharedMemory('SMI', 'outSmi', 'prices.low');
+  const inLowSlot = Array.isArray(inLow) ? inputSlot(1, inLow, endIdx + 1) : null;
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
   }
-  if (outSMIArg !== undefined && overlapsPartly(outSMI, inCloseF64)) {
-    throw sharedMemory('SMI', 'outSmi', 'prices.close');
+  const inCloseSlot = Array.isArray(inClose) ? inputSlot(2, inClose, endIdx + 1) : null;
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
   }
-  if (outSMISignalArg !== undefined && overlapsPartly(outSMISignal, inHighF64)) {
-    throw sharedMemory('SMI', 'outSmiSignal', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outSMIArg !== undefined && inHighF64 === inHigh && outSMI !== inHighF64 && overlaps(outSMI, inHighF64)) {
+    if (overlapsPartly(outSMI, inHighF64)) {
+      throw sharedMemory('SMI', 'outSmi', 'prices.high');
+    }
+    inHighBody = outSMI;
   }
-  if (outSMISignalArg !== undefined && overlapsPartly(outSMISignal, inLowF64)) {
-    throw sharedMemory('SMI', 'outSmiSignal', 'prices.low');
+  if (outSMIArg !== undefined && inLowF64 === inLow && outSMI !== inLowF64 && overlaps(outSMI, inLowF64)) {
+    if (overlapsPartly(outSMI, inLowF64)) {
+      throw sharedMemory('SMI', 'outSmi', 'prices.low');
+    }
+    inLowBody = outSMI;
   }
-  if (outSMISignalArg !== undefined && overlapsPartly(outSMISignal, inCloseF64)) {
-    throw sharedMemory('SMI', 'outSmiSignal', 'prices.close');
+  if (outSMIArg !== undefined && inCloseF64 === inClose && outSMI !== inCloseF64 && overlaps(outSMI, inCloseF64)) {
+    if (overlapsPartly(outSMI, inCloseF64)) {
+      throw sharedMemory('SMI', 'outSmi', 'prices.close');
+    }
+    inCloseBody = outSMI;
+  }
+  if (outSMISignalArg !== undefined && inHighF64 === inHigh && outSMISignal !== inHighF64 && overlaps(outSMISignal, inHighF64)) {
+    if (overlapsPartly(outSMISignal, inHighF64)) {
+      throw sharedMemory('SMI', 'outSmiSignal', 'prices.high');
+    }
+    inHighBody = outSMISignal;
+  }
+  if (outSMISignalArg !== undefined && inLowF64 === inLow && outSMISignal !== inLowF64 && overlaps(outSMISignal, inLowF64)) {
+    if (overlapsPartly(outSMISignal, inLowF64)) {
+      throw sharedMemory('SMI', 'outSmiSignal', 'prices.low');
+    }
+    inLowBody = outSMISignal;
+  }
+  if (outSMISignalArg !== undefined && inCloseF64 === inClose && outSMISignal !== inCloseF64 && overlaps(outSMISignal, inCloseF64)) {
+    if (overlapsPartly(outSMISignal, inCloseF64)) {
+      throw sharedMemory('SMI', 'outSmiSignal', 'prices.close');
+    }
+    inCloseBody = outSMISignal;
   }
   if (outSMIArg !== undefined && outSMISignalArg !== undefined && overlaps(outSMI, outSMISignal)) {
     throw sharedMemory('SMI', 'outSmi', 'outSmiSignal');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = smiImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outSMI, outSMISignal);
+  const retCode = smiImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outSMI, outSMISignal);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
+  returnInput(2, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('SMI', retCode);
   }

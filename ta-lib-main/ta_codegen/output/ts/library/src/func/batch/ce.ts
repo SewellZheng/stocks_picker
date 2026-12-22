@@ -15,12 +15,13 @@
  *  103126 MF,CC  Creation (#568).
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, ceLookbackPositional, ceOptionsOf } from '../shared/ce.ts';
 import type { CeOptions, CeResult, ceLookback } from '../shared/ce.ts';
 
@@ -86,7 +87,7 @@ export function ceImpl(
   } else if ((optInMultiplier = +optInMultiplier, !(optInMultiplier >= 0e0 && optInMultiplier <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
-  if ((outRealLong.buffer === outRealShort.buffer && outRealLong.byteOffset === outRealShort.byteOffset)) {
+  if ((outRealLong === outRealShort)) {
     return RetCode.BAD_PARAM;
   }
   outBegIdx.value = 0;
@@ -328,50 +329,100 @@ export function cePositional(
   outRealShort: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('CE', 'startIdx', startIdx);
-  endIdx = requireInt32('CE', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('CE', 'timePeriod', optInTimePeriod);
-  optInMultiplier = requireReal('CE', 'multiplier', optInMultiplier);
-  requireIndexRange('CE', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CE', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CE', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('CE', 'timePeriod', optInTimePeriod);
+  }
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
+  if (typeof optInMultiplier !== 'number') {
+    optInMultiplier = requireReal('CE', 'multiplier', optInMultiplier);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CE', startIdx, endIdx);
+  }
   const guardLookback = ceLookbackPositional(optInTimePeriod, optInMultiplier, core);
   if (guardLookback < 0) {
     throw rejectedParams('CE', PARAM_RANGES, optInTimePeriod, optInMultiplier);
   }
-  const guardStart = clampedStart('CE', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CE', 'prices.high', inHigh, guardInLen);
-  requireLength('CE', 'prices.low', inLow, guardInLen);
-  requireLength('CE', 'prices.close', inClose, guardInLen);
-  requireOutput('CE', 'outLong', outRealLong, guardOutLen, Float64Array);
-  requireOutput('CE', 'outShort', outRealShort, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CE', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CE', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CE', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outRealLong instanceof Float64Array && outRealLong.length >= guardOutLen && outRealLong.length > 0 && Number.isInteger(outRealLong.length))) {
+    requireOutput('CE', 'outLong', outRealLong, guardOutLen, Float64Array);
+  }
+  if (!(outRealShort instanceof Float64Array && outRealShort.length >= guardOutLen && outRealShort.length > 0 && Number.isInteger(outRealShort.length))) {
+    requireOutput('CE', 'outShort', outRealShort, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (overlapsPartly(outRealLong, inHighF64)) {
-    throw sharedMemory('CE', 'outLong', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outRealLong !== inHighF64 && overlaps(outRealLong, inHighF64)) {
+    if (overlapsPartly(outRealLong, inHighF64)) {
+      throw sharedMemory('CE', 'outLong', 'prices.high');
+    }
+    inHighBody = outRealLong;
   }
-  if (overlapsPartly(outRealLong, inLowF64)) {
-    throw sharedMemory('CE', 'outLong', 'prices.low');
+  if (outRealLong !== inLowF64 && overlaps(outRealLong, inLowF64)) {
+    if (overlapsPartly(outRealLong, inLowF64)) {
+      throw sharedMemory('CE', 'outLong', 'prices.low');
+    }
+    inLowBody = outRealLong;
   }
-  if (overlapsPartly(outRealLong, inCloseF64)) {
-    throw sharedMemory('CE', 'outLong', 'prices.close');
+  if (outRealLong !== inCloseF64 && overlaps(outRealLong, inCloseF64)) {
+    if (overlapsPartly(outRealLong, inCloseF64)) {
+      throw sharedMemory('CE', 'outLong', 'prices.close');
+    }
+    inCloseBody = outRealLong;
   }
-  if (overlapsPartly(outRealShort, inHighF64)) {
-    throw sharedMemory('CE', 'outShort', 'prices.high');
+  if (outRealShort !== inHighF64 && overlaps(outRealShort, inHighF64)) {
+    if (overlapsPartly(outRealShort, inHighF64)) {
+      throw sharedMemory('CE', 'outShort', 'prices.high');
+    }
+    inHighBody = outRealShort;
   }
-  if (overlapsPartly(outRealShort, inLowF64)) {
-    throw sharedMemory('CE', 'outShort', 'prices.low');
+  if (outRealShort !== inLowF64 && overlaps(outRealShort, inLowF64)) {
+    if (overlapsPartly(outRealShort, inLowF64)) {
+      throw sharedMemory('CE', 'outShort', 'prices.low');
+    }
+    inLowBody = outRealShort;
   }
-  if (overlapsPartly(outRealShort, inCloseF64)) {
-    throw sharedMemory('CE', 'outShort', 'prices.close');
+  if (outRealShort !== inCloseF64 && overlaps(outRealShort, inCloseF64)) {
+    if (overlapsPartly(outRealShort, inCloseF64)) {
+      throw sharedMemory('CE', 'outShort', 'prices.close');
+    }
+    inCloseBody = outRealShort;
   }
   if (overlaps(outRealLong, outRealShort)) {
     throw sharedMemory('CE', 'outLong', 'outShort');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = ceImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outRealLong, outRealShort);
+  const retCode = ceImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outRealLong, outRealShort);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('CE', retCode);
   }
@@ -456,12 +507,20 @@ export function cePositional(
  * @see [`sar`](https://ta-lib.org/functions/sar)
  */
 export function ce(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CeOptions): CeResult {
-  requireArgument('CE', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('CE', 'prices', prices);
+  }
   const o = ceOptionsOf('CE', options);
   if (o.endIdx === undefined) {
-    requireSeries('CE', 'prices.high', prices.high);
-    requireSeries('CE', 'prices.low', prices.low);
-    requireSeries('CE', 'prices.close', prices.close);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('CE', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('CE', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('CE', 'prices.close', prices.close);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   let optInMultiplier = orDefault(o.multiplier, Core.REAL_DEFAULT);
@@ -473,56 +532,123 @@ export function ce(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   const inClose = prices.close;
   const outRealLongArg = o.outLong;
   const outRealShortArg = o.outShort;
-  startIdx = requireInt32('CE', 'startIdx', startIdx);
-  endIdx = requireInt32('CE', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('CE', 'timePeriod', optInTimePeriod);
-  optInMultiplier = requireReal('CE', 'multiplier', optInMultiplier);
-  requireIndexRange('CE', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CE', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CE', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('CE', 'timePeriod', optInTimePeriod);
+  }
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
+  if (typeof optInMultiplier !== 'number') {
+    optInMultiplier = requireReal('CE', 'multiplier', optInMultiplier);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CE', startIdx, endIdx);
+  }
   const guardLookback = ceLookbackPositional(optInTimePeriod, optInMultiplier, core);
   if (guardLookback < 0) {
     throw rejectedParams('CE', PARAM_RANGES, optInTimePeriod, optInMultiplier);
   }
-  const guardStart = clampedStart('CE', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CE', 'prices.high', inHigh, guardInLen);
-  requireLength('CE', 'prices.low', inLow, guardInLen);
-  requireLength('CE', 'prices.close', inClose, guardInLen);
-  if (outRealLongArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CE', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CE', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CE', 'prices.close', inClose, guardInLen);
+  }
+  if (outRealLongArg !== undefined && !(outRealLongArg instanceof Float64Array && outRealLongArg.length >= guardOutLen && outRealLongArg.length > 0 && Number.isInteger(outRealLongArg.length))) {
     requireOutput('CE', 'outLong', outRealLongArg, guardOutLen, Float64Array);
   }
-  if (outRealShortArg !== undefined) {
+  if (outRealShortArg !== undefined && !(outRealShortArg instanceof Float64Array && outRealShortArg.length >= guardOutLen && outRealShortArg.length > 0 && Number.isInteger(outRealShortArg.length))) {
     requireOutput('CE', 'outShort', outRealShortArg, guardOutLen, Float64Array);
   }
   const outRealLong = outRealLongArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealLongArg;
   const outRealShort = outRealShortArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealShortArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  const inCloseF64 = float64(inClose);
-  if (outRealLongArg !== undefined && overlapsPartly(outRealLong, inHighF64)) {
-    throw sharedMemory('CE', 'outLong', 'prices.high');
+  const inHighSlot = Array.isArray(inHigh) ? inputSlot(0, inHigh, endIdx + 1) : null;
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
   }
-  if (outRealLongArg !== undefined && overlapsPartly(outRealLong, inLowF64)) {
-    throw sharedMemory('CE', 'outLong', 'prices.low');
+  const inLowSlot = Array.isArray(inLow) ? inputSlot(1, inLow, endIdx + 1) : null;
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
   }
-  if (outRealLongArg !== undefined && overlapsPartly(outRealLong, inCloseF64)) {
-    throw sharedMemory('CE', 'outLong', 'prices.close');
+  const inCloseSlot = Array.isArray(inClose) ? inputSlot(2, inClose, endIdx + 1) : null;
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
   }
-  if (outRealShortArg !== undefined && overlapsPartly(outRealShort, inHighF64)) {
-    throw sharedMemory('CE', 'outShort', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outRealLongArg !== undefined && inHighF64 === inHigh && outRealLong !== inHighF64 && overlaps(outRealLong, inHighF64)) {
+    if (overlapsPartly(outRealLong, inHighF64)) {
+      throw sharedMemory('CE', 'outLong', 'prices.high');
+    }
+    inHighBody = outRealLong;
   }
-  if (outRealShortArg !== undefined && overlapsPartly(outRealShort, inLowF64)) {
-    throw sharedMemory('CE', 'outShort', 'prices.low');
+  if (outRealLongArg !== undefined && inLowF64 === inLow && outRealLong !== inLowF64 && overlaps(outRealLong, inLowF64)) {
+    if (overlapsPartly(outRealLong, inLowF64)) {
+      throw sharedMemory('CE', 'outLong', 'prices.low');
+    }
+    inLowBody = outRealLong;
   }
-  if (outRealShortArg !== undefined && overlapsPartly(outRealShort, inCloseF64)) {
-    throw sharedMemory('CE', 'outShort', 'prices.close');
+  if (outRealLongArg !== undefined && inCloseF64 === inClose && outRealLong !== inCloseF64 && overlaps(outRealLong, inCloseF64)) {
+    if (overlapsPartly(outRealLong, inCloseF64)) {
+      throw sharedMemory('CE', 'outLong', 'prices.close');
+    }
+    inCloseBody = outRealLong;
+  }
+  if (outRealShortArg !== undefined && inHighF64 === inHigh && outRealShort !== inHighF64 && overlaps(outRealShort, inHighF64)) {
+    if (overlapsPartly(outRealShort, inHighF64)) {
+      throw sharedMemory('CE', 'outShort', 'prices.high');
+    }
+    inHighBody = outRealShort;
+  }
+  if (outRealShortArg !== undefined && inLowF64 === inLow && outRealShort !== inLowF64 && overlaps(outRealShort, inLowF64)) {
+    if (overlapsPartly(outRealShort, inLowF64)) {
+      throw sharedMemory('CE', 'outShort', 'prices.low');
+    }
+    inLowBody = outRealShort;
+  }
+  if (outRealShortArg !== undefined && inCloseF64 === inClose && outRealShort !== inCloseF64 && overlaps(outRealShort, inCloseF64)) {
+    if (overlapsPartly(outRealShort, inCloseF64)) {
+      throw sharedMemory('CE', 'outShort', 'prices.close');
+    }
+    inCloseBody = outRealShort;
   }
   if (outRealLongArg !== undefined && outRealShortArg !== undefined && overlaps(outRealLong, outRealShort)) {
     throw sharedMemory('CE', 'outLong', 'outShort');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = ceImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outRealLong, outRealShort);
+  const retCode = ceImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outRealLong, outRealShort);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
+  returnInput(2, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('CE', retCode);
   }

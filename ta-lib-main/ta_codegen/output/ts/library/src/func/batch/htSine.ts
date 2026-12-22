@@ -22,6 +22,7 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { htSineLookbackPositional, htSineOptionsOf } from '../shared/htSine.ts';
 import type { HtSineOptions, HtSineResult, htSineLookback } from '../shared/htSine.ts';
 
@@ -111,7 +112,7 @@ export function htSineImpl(
   if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     return RetCode.OUT_OF_RANGE_END_INDEX;
   }
-  if ((outSine.buffer === outLeadSine.buffer && outSine.byteOffset === outLeadSine.byteOffset)) {
+  if ((outSine === outLeadSine)) {
     return RetCode.BAD_PARAM;
   }
   a = 0.0962;
@@ -602,28 +603,53 @@ export function htSinePositional(
   outLeadSine: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('HT_SINE', 'startIdx', startIdx);
-  endIdx = requireInt32('HT_SINE', 'endIdx', endIdx);
-  requireIndexRange('HT_SINE', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('HT_SINE', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('HT_SINE', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('HT_SINE', startIdx, endIdx);
+  }
   const guardStart = clampedStart('HT_SINE', startIdx, htSineLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('HT_SINE', 'real', inReal, guardInLen);
-  requireOutput('HT_SINE', 'outSine', outSine, guardOutLen, Float64Array);
-  requireOutput('HT_SINE', 'outLeadSine', outLeadSine, guardOutLen, Float64Array);
-  const inRealF64 = float64(inReal);
-  if (overlapsPartly(outSine, inRealF64)) {
-    throw sharedMemory('HT_SINE', 'outSine', 'real');
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('HT_SINE', 'real', inReal, guardInLen);
   }
-  if (overlapsPartly(outLeadSine, inRealF64)) {
-    throw sharedMemory('HT_SINE', 'outLeadSine', 'real');
+  if (!(outSine instanceof Float64Array && outSine.length >= guardOutLen && outSine.length > 0 && Number.isInteger(outSine.length))) {
+    requireOutput('HT_SINE', 'outSine', outSine, guardOutLen, Float64Array);
+  }
+  if (!(outLeadSine instanceof Float64Array && outLeadSine.length >= guardOutLen && outLeadSine.length > 0 && Number.isInteger(outLeadSine.length))) {
+    requireOutput('HT_SINE', 'outLeadSine', outLeadSine, guardOutLen, Float64Array);
+  }
+  const inRealF64 = float64(inReal);
+  let inRealBody = inRealF64;
+  if (outSine !== inRealF64 && overlaps(outSine, inRealF64)) {
+    if (overlapsPartly(outSine, inRealF64)) {
+      throw sharedMemory('HT_SINE', 'outSine', 'real');
+    }
+    inRealBody = outSine;
+  }
+  if (outLeadSine !== inRealF64 && overlaps(outLeadSine, inRealF64)) {
+    if (overlapsPartly(outLeadSine, inRealF64)) {
+      throw sharedMemory('HT_SINE', 'outLeadSine', 'real');
+    }
+    inRealBody = outLeadSine;
   }
   if (overlaps(outSine, outLeadSine)) {
     throw sharedMemory('HT_SINE', 'outSine', 'outLeadSine');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = htSineImpl(core, startIdx, endIdx, inRealF64, outBegIdx, outNBElement, outSine, outLeadSine);
+  const retCode = htSineImpl(core, startIdx, endIdx, inRealBody, outBegIdx, outNBElement, outSine, outLeadSine);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('HT_SINE', retCode);
   }
@@ -676,7 +702,9 @@ export function htSinePositional(
 export function htSine(real: ArrayLike<number>, options?: HtSineOptions): HtSineResult {
   const o = htSineOptionsOf('HT_SINE', options);
   if (o.endIdx === undefined) {
-    requireSeries('HT_SINE', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('HT_SINE', 'real', real);
+    }
   }
   const core = coreOf('HT_SINE', o.core);
   let startIdx = orDefault(o.startIdx, 0);
@@ -684,34 +712,62 @@ export function htSine(real: ArrayLike<number>, options?: HtSineOptions): HtSine
   const inReal = real;
   const outSineArg = o.outSine;
   const outLeadSineArg = o.outLeadSine;
-  startIdx = requireInt32('HT_SINE', 'startIdx', startIdx);
-  endIdx = requireInt32('HT_SINE', 'endIdx', endIdx);
-  requireIndexRange('HT_SINE', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('HT_SINE', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('HT_SINE', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('HT_SINE', startIdx, endIdx);
+  }
   const guardStart = clampedStart('HT_SINE', startIdx, htSineLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('HT_SINE', 'real', inReal, guardInLen);
-  if (outSineArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('HT_SINE', 'real', inReal, guardInLen);
+  }
+  if (outSineArg !== undefined && !(outSineArg instanceof Float64Array && outSineArg.length >= guardOutLen && outSineArg.length > 0 && Number.isInteger(outSineArg.length))) {
     requireOutput('HT_SINE', 'outSine', outSineArg, guardOutLen, Float64Array);
   }
-  if (outLeadSineArg !== undefined) {
+  if (outLeadSineArg !== undefined && !(outLeadSineArg instanceof Float64Array && outLeadSineArg.length >= guardOutLen && outLeadSineArg.length > 0 && Number.isInteger(outLeadSineArg.length))) {
     requireOutput('HT_SINE', 'outLeadSine', outLeadSineArg, guardOutLen, Float64Array);
   }
   const outSine = outSineArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outSineArg;
   const outLeadSine = outLeadSineArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outLeadSineArg;
-  const inRealF64 = float64(inReal);
-  if (outSineArg !== undefined && overlapsPartly(outSine, inRealF64)) {
-    throw sharedMemory('HT_SINE', 'outSine', 'real');
+  const inRealSlot = Array.isArray(inReal) ? inputSlot(0, inReal, endIdx + 1) : null;
+  const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
+  if (inRealSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inRealSlot[i] = inReal[i];
+    }
   }
-  if (outLeadSineArg !== undefined && overlapsPartly(outLeadSine, inRealF64)) {
-    throw sharedMemory('HT_SINE', 'outLeadSine', 'real');
+  let inRealBody = inRealF64;
+  if (outSineArg !== undefined && inRealF64 === inReal && outSine !== inRealF64 && overlaps(outSine, inRealF64)) {
+    if (overlapsPartly(outSine, inRealF64)) {
+      throw sharedMemory('HT_SINE', 'outSine', 'real');
+    }
+    inRealBody = outSine;
+  }
+  if (outLeadSineArg !== undefined && inRealF64 === inReal && outLeadSine !== inRealF64 && overlaps(outLeadSine, inRealF64)) {
+    if (overlapsPartly(outLeadSine, inRealF64)) {
+      throw sharedMemory('HT_SINE', 'outLeadSine', 'real');
+    }
+    inRealBody = outLeadSine;
   }
   if (outSineArg !== undefined && outLeadSineArg !== undefined && overlaps(outSine, outLeadSine)) {
     throw sharedMemory('HT_SINE', 'outSine', 'outLeadSine');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = htSineImpl(core, startIdx, endIdx, inRealF64, outBegIdx, outNBElement, outSine, outLeadSine);
+  const retCode = htSineImpl(core, startIdx, endIdx, inRealBody, outBegIdx, outNBElement, outSine, outLeadSine);
+  returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('HT_SINE', retCode);
   }

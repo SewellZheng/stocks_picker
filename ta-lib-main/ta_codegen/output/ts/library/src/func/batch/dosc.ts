@@ -19,15 +19,19 @@
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  *  120226 MF,CC  RSI's 50 once its smoothed total decays below the smallest
  *                normal double (#633).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+ *  122026 MF,CC  Stream divides a local copy of the signal total (#690).
  */
 
 import { EMAVariation } from '../../enums.ts';
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { emaLookbackPositional } from '../shared/ema.ts';
 import { rsiLookbackPositional } from '../shared/rsi.ts';
 import { PARAM_RANGES, doscLookbackPositional, doscOptionsOf } from '../shared/dosc.ts';
@@ -66,6 +70,7 @@ export function doscImpl(
   let sum1 = 0;
   let sum2 = 0;
   let sumSignal = 0;
+  let trailingDS = 0;
   let lookbackTotal = 0;
   let lookbackRSI = 0;
   let lookbackEMA1 = 0;
@@ -78,6 +83,12 @@ export function doscImpl(
   let nRsi = 0;
   let n1 = 0;
   let n2 = 0;
+  let runEndIdx = 0;
+  let resumInterval = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
   let dsBuffer!: Float64Array;
   let dsBuffer_Idx = 0;
   let maxIdx_dsBuffer = 0;
@@ -385,65 +396,134 @@ export function doscImpl(
   if (dsBuffer_Idx > maxIdx_dsBuffer) {
     dsBuffer_Idx = 0;
   }
-  sumSignal = sumSignal - dsBuffer[dsBuffer_Idx];
+  trailingDS = dsBuffer[dsBuffer_Idx];
+  resumInterval = 4096;
+  while (resumInterval < ((32 * optInSignalPeriod) | 0)) {
+    resumInterval <<= 1;
+  }
+  runEndIdx = startIdx + resumInterval - 1;
   /* Stable zone. */
   while (today <= endIdx) {
-    tempValue1 = inReal[today];
-    today = today + 1;
-    tempValue2 = tempValue1 - prevValue;
-    prevValue = tempValue1;
-    prevLoss *= (optInTimePeriod - 1);
-    prevGain *= (optInTimePeriod - 1);
-    gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-    prevGain += gainDelta;
-    prevLoss += gainDelta - tempValue2;
-    prevLoss *= invPeriod;
-    prevGain *= invPeriod;
-    tempValue1 = prevGain + prevLoss;
-    if (tempValue1 >= 2.2250738585072014e-308) {
-      rsiValue = 100.0 * (prevGain / tempValue1);
-    } else {
-      rsiValue = 50.0;
+    if (runEndIdx > endIdx) {
+      runEndIdx = endIdx;
     }
-    {
-      const _a: number = beta1, _b: number = ema1, _c: number = k1 * rsiValue;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      ema1 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    while (today <= runEndIdx) {
+      tempValue1 = inReal[today];
+      today = today + 1;
+      tempValue2 = tempValue1 - prevValue;
+      prevValue = tempValue1;
+      prevLoss *= (optInTimePeriod - 1);
+      prevGain *= (optInTimePeriod - 1);
+      gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
+      prevGain += gainDelta;
+      prevLoss += gainDelta - tempValue2;
+      prevLoss *= invPeriod;
+      prevGain *= invPeriod;
+      tempValue1 = prevGain + prevLoss;
+      if (tempValue1 >= 2.2250738585072014e-308) {
+        rsiValue = 100.0 * (prevGain / tempValue1);
+      } else {
+        rsiValue = 50.0;
+      }
+      {
+        const _a: number = beta1, _b: number = ema1, _c: number = k1 * rsiValue;
+        const _p = _a * _b;
+        let _t = 134217729 * _a;
+        const _ah = _t - (_t - _a), _al = _a - _ah;
+        _t = 134217729 * _b;
+        const _bh = _t - (_t - _b), _bl = _b - _bh;
+        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+        const _v = _tl + _pl, _v2 = _v + _v;
+        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+        ema1 = _w && (_pl === 0 || _v === 0) ? _th
+          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      }
+      {
+        const _a: number = beta2, _b: number = ema2, _c: number = k2 * ema1;
+        const _p = _a * _b;
+        let _t = 134217729 * _a;
+        const _ah = _t - (_t - _a), _al = _a - _ah;
+        _t = 134217729 * _b;
+        const _bh = _t - (_t - _b), _bl = _b - _bh;
+        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+        const _v = _tl + _pl, _v2 = _v + _v;
+        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+        ema2 = _w && (_pl === 0 || _v === 0) ? _th
+          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      }
+      dsBuffer[dsBuffer_Idx] = ema2;
+      sumSignal = sumSignal + (ema2 - trailingDS);
+      outReal[outIdx] = ema2 - sumSignal / optInSignalPeriod;
+      outIdx = outIdx + 1;
+      dsBuffer_Idx++;
+      if (dsBuffer_Idx > maxIdx_dsBuffer) {
+        dsBuffer_Idx = 0;
+      }
+      trailingDS = dsBuffer[dsBuffer_Idx];
     }
-    {
-      const _a: number = beta2, _b: number = ema2, _c: number = k2 * ema1;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      ema2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    /* sma.c's re-sum of the previous window, in its order: the ring's
+     * current slot holds the oldest value.
+     */
+    if (today <= endIdx) {
+      t0 = dsBuffer[dsBuffer_Idx];
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = 0.0;
+      i = dsBuffer_Idx + 1;
+      while (i + 3 < optInSignalPeriod) {
+        t1 += dsBuffer[i];
+        t2 += dsBuffer[i + 1];
+        t3 += dsBuffer[i + 2];
+        t0 += dsBuffer[i + 3];
+        i += 4;
+      }
+      if (i < optInSignalPeriod) {
+        t1 += dsBuffer[i];
+      }
+      if (i + 1 < optInSignalPeriod) {
+        t2 += dsBuffer[i + 1];
+      }
+      if (i + 2 < optInSignalPeriod) {
+        t3 += dsBuffer[i + 2];
+      }
+      for (i = (optInSignalPeriod - dsBuffer_Idx) & 3; i > 0; i -= 1) {
+        tempValue1 = t0;
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempValue1;
+      }
+      i = 0;
+      while (i + 3 < dsBuffer_Idx) {
+        t0 += dsBuffer[i];
+        t1 += dsBuffer[i + 1];
+        t2 += dsBuffer[i + 2];
+        t3 += dsBuffer[i + 3];
+        i += 4;
+      }
+      if (i < dsBuffer_Idx) {
+        t0 += dsBuffer[i];
+      }
+      if (i + 1 < dsBuffer_Idx) {
+        t1 += dsBuffer[i + 1];
+      }
+      if (i + 2 < dsBuffer_Idx) {
+        t2 += dsBuffer[i + 2];
+      }
+      for (i = dsBuffer_Idx & 3; i > 0; i -= 1) {
+        tempValue1 = t0;
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempValue1;
+      }
+      sumSignal = t0 + t1 + (t2 + t3);
+      runEndIdx = today + resumInterval - 1;
     }
-    dsBuffer[dsBuffer_Idx] = ema2;
-    sumSignal = sumSignal + ema2;
-    outReal[outIdx] = ema2 - sumSignal / optInSignalPeriod;
-    outIdx = outIdx + 1;
-    dsBuffer_Idx++;
-    if (dsBuffer_Idx > maxIdx_dsBuffer) {
-      dsBuffer_Idx = 0;
-    }
-    sumSignal = sumSignal - dsBuffer[dsBuffer_Idx];
   }
   if (dsBuffer.length === 32) {
     dosc_dsBuffer_slot = dsBuffer;
@@ -465,29 +545,69 @@ export function doscPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('DOSC', 'startIdx', startIdx);
-  endIdx = requireInt32('DOSC', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('DOSC', 'timePeriod', optInTimePeriod);
-  optInFirstPeriod = requireInt32('DOSC', 'firstPeriod', optInFirstPeriod);
-  optInSecondPeriod = requireInt32('DOSC', 'secondPeriod', optInSecondPeriod);
-  optInSignalPeriod = requireInt32('DOSC', 'signalPeriod', optInSignalPeriod);
-  requireIndexRange('DOSC', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('DOSC', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('DOSC', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('DOSC', 'timePeriod', optInTimePeriod);
+  }
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
+  if (typeof optInFirstPeriod !== 'number' || (optInFirstPeriod | 0) !== optInFirstPeriod) {
+    optInFirstPeriod = requireInt32('DOSC', 'firstPeriod', optInFirstPeriod);
+  }
+  if (optInFirstPeriod === 0) {
+    optInFirstPeriod = 0;
+  }
+  if (typeof optInSecondPeriod !== 'number' || (optInSecondPeriod | 0) !== optInSecondPeriod) {
+    optInSecondPeriod = requireInt32('DOSC', 'secondPeriod', optInSecondPeriod);
+  }
+  if (optInSecondPeriod === 0) {
+    optInSecondPeriod = 0;
+  }
+  if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
+    optInSignalPeriod = requireInt32('DOSC', 'signalPeriod', optInSignalPeriod);
+  }
+  if (optInSignalPeriod === 0) {
+    optInSignalPeriod = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('DOSC', startIdx, endIdx);
+  }
   const guardLookback = doscLookbackPositional(optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('DOSC', PARAM_RANGES, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod);
   }
-  const guardStart = clampedStart('DOSC', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('DOSC', 'real', inReal, guardInLen);
-  requireOutput('DOSC', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('DOSC', 'real', inReal, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0 && Number.isInteger(outReal.length))) {
+    requireOutput('DOSC', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
-  if (overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('DOSC', 'outReal', 'real');
+  let inRealBody = inRealF64;
+  if (outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('DOSC', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = doscImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, outBegIdx, outNBElement, outReal);
+  const retCode = doscImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('DOSC', retCode);
   }
@@ -570,7 +690,9 @@ export function doscPositional(
 export function dosc(real: ArrayLike<number>, options?: DoscOptions): DoscResult {
   const o = doscOptionsOf('DOSC', options);
   if (o.endIdx === undefined) {
-    requireSeries('DOSC', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('DOSC', 'real', real);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   let optInFirstPeriod = orDefault(o.firstPeriod, Core.INTEGER_DEFAULT);
@@ -581,32 +703,77 @@ export function dosc(real: ArrayLike<number>, options?: DoscOptions): DoscResult
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('DOSC', 'startIdx', startIdx);
-  endIdx = requireInt32('DOSC', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('DOSC', 'timePeriod', optInTimePeriod);
-  optInFirstPeriod = requireInt32('DOSC', 'firstPeriod', optInFirstPeriod);
-  optInSecondPeriod = requireInt32('DOSC', 'secondPeriod', optInSecondPeriod);
-  optInSignalPeriod = requireInt32('DOSC', 'signalPeriod', optInSignalPeriod);
-  requireIndexRange('DOSC', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('DOSC', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('DOSC', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('DOSC', 'timePeriod', optInTimePeriod);
+  }
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
+  if (typeof optInFirstPeriod !== 'number' || (optInFirstPeriod | 0) !== optInFirstPeriod) {
+    optInFirstPeriod = requireInt32('DOSC', 'firstPeriod', optInFirstPeriod);
+  }
+  if (optInFirstPeriod === 0) {
+    optInFirstPeriod = 0;
+  }
+  if (typeof optInSecondPeriod !== 'number' || (optInSecondPeriod | 0) !== optInSecondPeriod) {
+    optInSecondPeriod = requireInt32('DOSC', 'secondPeriod', optInSecondPeriod);
+  }
+  if (optInSecondPeriod === 0) {
+    optInSecondPeriod = 0;
+  }
+  if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
+    optInSignalPeriod = requireInt32('DOSC', 'signalPeriod', optInSignalPeriod);
+  }
+  if (optInSignalPeriod === 0) {
+    optInSignalPeriod = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('DOSC', startIdx, endIdx);
+  }
   const guardLookback = doscLookbackPositional(optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('DOSC', PARAM_RANGES, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod);
   }
-  const guardStart = clampedStart('DOSC', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('DOSC', 'real', inReal, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('DOSC', 'real', inReal, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0 && Number.isInteger(outRealArg.length))) {
     requireOutput('DOSC', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inRealF64 = float64(inReal);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('DOSC', 'outReal', 'real');
+  const inRealSlot = Array.isArray(inReal) ? inputSlot(0, inReal, endIdx + 1) : null;
+  const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
+  if (inRealSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inRealSlot[i] = inReal[i];
+    }
+  }
+  let inRealBody = inRealF64;
+  if (outRealArg !== undefined && inRealF64 === inReal && outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('DOSC', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = doscImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, outBegIdx, outNBElement, outReal);
+  const retCode = doscImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, outBegIdx, outNBElement, outReal);
+  returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('DOSC', retCode);
   }

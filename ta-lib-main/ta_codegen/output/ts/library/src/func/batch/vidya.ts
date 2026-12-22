@@ -16,12 +16,13 @@
  *  102326 MF,CC  #554 TA_CMOU's branch-free split and zero run, rare reset.
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, vidyaLookbackPositional, vidyaOptionsOf } from '../shared/vidya.ts';
 import type { VidyaOptions, VidyaResult, vidyaLookback } from '../shared/vidya.ts';
 
@@ -282,27 +283,57 @@ export function vidyaPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('VIDYA', 'startIdx', startIdx);
-  endIdx = requireInt32('VIDYA', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('VIDYA', 'timePeriod', optInTimePeriod);
-  optInCMOPeriod = requireInt32('VIDYA', 'cmoPeriod', optInCMOPeriod);
-  requireIndexRange('VIDYA', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('VIDYA', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('VIDYA', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('VIDYA', 'timePeriod', optInTimePeriod);
+  }
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
+  if (typeof optInCMOPeriod !== 'number' || (optInCMOPeriod | 0) !== optInCMOPeriod) {
+    optInCMOPeriod = requireInt32('VIDYA', 'cmoPeriod', optInCMOPeriod);
+  }
+  if (optInCMOPeriod === 0) {
+    optInCMOPeriod = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('VIDYA', startIdx, endIdx);
+  }
   const guardLookback = vidyaLookbackPositional(optInTimePeriod, optInCMOPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('VIDYA', PARAM_RANGES, optInTimePeriod, optInCMOPeriod);
   }
-  const guardStart = clampedStart('VIDYA', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('VIDYA', 'real', inReal, guardInLen);
-  requireOutput('VIDYA', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('VIDYA', 'real', inReal, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0 && Number.isInteger(outReal.length))) {
+    requireOutput('VIDYA', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
-  if (overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('VIDYA', 'outReal', 'real');
+  let inRealBody = inRealF64;
+  if (outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('VIDYA', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = vidyaImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInCMOPeriod, outBegIdx, outNBElement, outReal);
+  const retCode = vidyaImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, optInCMOPeriod, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('VIDYA', retCode);
   }
@@ -368,7 +399,9 @@ export function vidyaPositional(
 export function vidya(real: ArrayLike<number>, options?: VidyaOptions): VidyaResult {
   const o = vidyaOptionsOf('VIDYA', options);
   if (o.endIdx === undefined) {
-    requireSeries('VIDYA', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('VIDYA', 'real', real);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   let optInCMOPeriod = orDefault(o.cmoPeriod, Core.INTEGER_DEFAULT);
@@ -377,30 +410,65 @@ export function vidya(real: ArrayLike<number>, options?: VidyaOptions): VidyaRes
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('VIDYA', 'startIdx', startIdx);
-  endIdx = requireInt32('VIDYA', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('VIDYA', 'timePeriod', optInTimePeriod);
-  optInCMOPeriod = requireInt32('VIDYA', 'cmoPeriod', optInCMOPeriod);
-  requireIndexRange('VIDYA', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('VIDYA', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('VIDYA', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('VIDYA', 'timePeriod', optInTimePeriod);
+  }
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
+  if (typeof optInCMOPeriod !== 'number' || (optInCMOPeriod | 0) !== optInCMOPeriod) {
+    optInCMOPeriod = requireInt32('VIDYA', 'cmoPeriod', optInCMOPeriod);
+  }
+  if (optInCMOPeriod === 0) {
+    optInCMOPeriod = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('VIDYA', startIdx, endIdx);
+  }
   const guardLookback = vidyaLookbackPositional(optInTimePeriod, optInCMOPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('VIDYA', PARAM_RANGES, optInTimePeriod, optInCMOPeriod);
   }
-  const guardStart = clampedStart('VIDYA', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('VIDYA', 'real', inReal, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('VIDYA', 'real', inReal, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0 && Number.isInteger(outRealArg.length))) {
     requireOutput('VIDYA', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inRealF64 = float64(inReal);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('VIDYA', 'outReal', 'real');
+  const inRealSlot = Array.isArray(inReal) ? inputSlot(0, inReal, endIdx + 1) : null;
+  const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
+  if (inRealSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inRealSlot[i] = inReal[i];
+    }
+  }
+  let inRealBody = inRealF64;
+  if (outRealArg !== undefined && inRealF64 === inReal && outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('VIDYA', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = vidyaImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInCMOPeriod, outBegIdx, outNBElement, outReal);
+  const retCode = vidyaImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, optInCMOPeriod, outBegIdx, outNBElement, outReal);
+  returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('VIDYA', retCode);
   }

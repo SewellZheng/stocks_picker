@@ -13,10 +13,11 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  120826 MF,CC  First Version
+ *  121926 MF,CC  Batch inputs converted into slots (#741).
  */
 
-/** Bounds what each slot holds for the module's lifetime (16 KiB); a longer scratch is allocated per call. */
-const SCRATCH_MAX = 2048;
+/** @internal Bounds what each slot holds for the module's lifetime (16 KiB); a longer scratch is allocated per call. */
+export const SCRATCH_MAX = 2048;
 
 /**
  * @internal A batch body's `n`-element scratch: `pooled` when it holds `n`,
@@ -36,4 +37,56 @@ export function scratchI32(pooled: Int32Array | null, n: number): Int32Array {
 /** @internal What a slot keeps once `buf` is freed: the longer of the two, up to {@link SCRATCH_MAX}. */
 export function keepScratch<T extends Float64Array | Int32Array>(pooled: T | null, buf: T): T | null {
   return buf.length <= SCRATCH_MAX && (pooled === null || pooled.length < buf.length) ? buf : pooled;
+}
+
+/** @internal Inputs a batch call converts through a slot; the generator refuses a function with more. */
+export const INPUT_SLOTS = 8;
+
+const inputSlots: (Float64Array | null)[] = new Array<Float64Array | null>(INPUT_SLOTS).fill(null);
+
+const ARRAY_VALUES = Array.prototype[Symbol.iterator];
+
+/**
+ * @internal The most bars a public batch call copies into its slot itself, by
+ * index; past it {@link inputSlot} has filled the slot with `set`. A loop in
+ * the call beats `set` on a short input, and loses to it on a long one.
+ */
+export const INPUT_LOOP_BARS = 64;
+
+/**
+ * @internal Slot `k`'s array for the first `bars` values of input `array` of a
+ * public batch call, or null when the call converts `array` whole:
+ * `Float64Array.from` iterates, and only an array left with its own iterator
+ * is sure to give its indices. The array arrives dirty, so the body reads no
+ * bar past the ones copied, and a `set` that left the last bar unwritten gives
+ * the slot up: `length` can answer `set` less than it answered the call. The
+ * copy can run caller code that calls back in, so the slot stays empty until
+ * {@link returnInput}.
+ */
+export function inputSlot(k: number, array: ArrayLike<number>, bars: number): Float64Array | null {
+  if (bars > SCRATCH_MAX || !Array.isArray(array) || array[Symbol.iterator] !== ARRAY_VALUES) {
+    return null;
+  }
+  const whole = bars > INPUT_LOOP_BARS;
+  if (whole && array.length > SCRATCH_MAX) {
+    return null;
+  }
+  const buf = inputSlots[k] ?? new Float64Array(SCRATCH_MAX);
+  inputSlots[k] = null;
+  if (whole) {
+    buf[bars - 1] = NaN;
+    buf.set(array);
+    if (buf[bars - 1] !== buf[bars - 1]) {
+      inputSlots[k] = buf;
+      return null;
+    }
+  }
+  return buf;
+}
+
+/** @internal Gives slot `k` back what {@link inputSlot} answered. */
+export function returnInput(k: number, slot: Float64Array | null): void {
+  if (slot !== null) {
+    inputSlots[k] = slot;
+  }
 }

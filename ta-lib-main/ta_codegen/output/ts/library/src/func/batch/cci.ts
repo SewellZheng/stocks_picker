@@ -38,13 +38,17 @@
  *                identical-price window holds a changed sum (#560).
  *  120126 MF,CC  A non-finite sum is rebuilt at once, so a NaN or Inf bar spoils
  *                no output after it leaves the window (#632).
+ *  122026 MF,CC  Fix #747. An identical-price window's sum is its price times the
+ *                period: a plain sum's residue grew with the period and passed
+ *                the flatness band from a period of about 360.
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, cciLookbackPositional, cciOptionsOf } from '../shared/cci.ts';
 import type { CciOptions, CciResult, cciLookback } from '../shared/cci.ts';
 
@@ -76,7 +80,6 @@ export function cciImpl(
   let k = 0;
   let outIdx = 0;
   let lookbackTotal = 0;
-  let sumDirty = 0;
   let flatRun = 0;
   let circBuffer!: Float64Array;
   let circBuffer_Idx = 0;
@@ -160,7 +163,6 @@ export function cciImpl(
   outIdx = 0;
   periodTotal = 0.0;
   periodPeak = 0.0;
-  sumDirty = 0;
   do {
     lastValue = (inHigh[i] + inLow[i] + inClose[i]) / 3;
     if (lastValue === prevValue) {
@@ -168,24 +170,28 @@ export function cciImpl(
     } else {
       flatRun = 0;
     }
-    prevValue = lastValue;
     /* A running sum carries the rounding of every bar it took and gave
      * back, at the scale of the sum when it did. The full pass on the bar
      * that stores into the last slot, and whenever the sum falls below 2/3
      * of the largest it held since the last pass, keeps that rounding at the
-     * scale of the current window. An identical-price window must still
-     * average to its own value, so it takes the full pass too unless the
-     * sum took no change since its last one. Keep the peak test negated: a
-     * NaN sum must take the full pass too.
+     * scale of the current window. An identical-price window's sum is its
+     * price times the period instead: the residue of a plain sum of N equal
+     * prices grows with N, and from about N = 360 the flatness band applied
+     * to the deviation below no longer absorbs it. That sum takes the price of
+     * the bar before, equal on a flat bar, so the average does not wait on
+     * this bar's price.
+     * Keep the peak test negated: a NaN sum must take the full pass too.
      */
     if (circBuffer_Idx !== optInTimePeriod - 1 && lastValue !== circBuffer[circBuffer_Idx]) {
       periodTotal += lastValue - circBuffer[circBuffer_Idx];
-      sumDirty = 1;
     }
     circBuffer[circBuffer_Idx] = lastValue;
     tempReal = Math.abs(periodTotal);
     periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
-    if (circBuffer_Idx === optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) || sumDirty !== 0 && flatRun >= optInTimePeriod - 1) {
+    if (flatRun >= optInTimePeriod - 1) {
+      periodTotal = prevValue * optInTimePeriod;
+      periodPeak = Math.abs(periodTotal);
+    } else if (circBuffer_Idx === optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal)) {
       tempReal = 0;
       for (j = 0; j < circBuffer_Idx; j += 1) {
         tempReal += circBuffer[j];
@@ -196,8 +202,8 @@ export function cciImpl(
       }
       periodTotal = tempReal;
       periodPeak = Math.abs(tempReal);
-      sumDirty = 0;
     }
+    prevValue = lastValue;
     theAverage = periodTotal / optInTimePeriod;
     /* Do the summation of the ABS(TypePrice-average)
      * for the whole period, then its mean.
@@ -263,36 +269,73 @@ export function cciPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('CCI', 'startIdx', startIdx);
-  endIdx = requireInt32('CCI', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('CCI', 'timePeriod', optInTimePeriod);
-  requireIndexRange('CCI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CCI', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CCI', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('CCI', 'timePeriod', optInTimePeriod);
+  }
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CCI', startIdx, endIdx);
+  }
   const guardLookback = cciLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('CCI', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('CCI', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CCI', 'prices.high', inHigh, guardInLen);
-  requireLength('CCI', 'prices.low', inLow, guardInLen);
-  requireLength('CCI', 'prices.close', inClose, guardInLen);
-  requireOutput('CCI', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CCI', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CCI', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CCI', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0 && Number.isInteger(outReal.length))) {
+    requireOutput('CCI', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (overlapsPartly(outReal, inHighF64)) {
-    throw sharedMemory('CCI', 'outReal', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outReal !== inHighF64 && overlaps(outReal, inHighF64)) {
+    if (overlapsPartly(outReal, inHighF64)) {
+      throw sharedMemory('CCI', 'outReal', 'prices.high');
+    }
+    inHighBody = outReal;
   }
-  if (overlapsPartly(outReal, inLowF64)) {
-    throw sharedMemory('CCI', 'outReal', 'prices.low');
+  if (outReal !== inLowF64 && overlaps(outReal, inLowF64)) {
+    if (overlapsPartly(outReal, inLowF64)) {
+      throw sharedMemory('CCI', 'outReal', 'prices.low');
+    }
+    inLowBody = outReal;
   }
-  if (overlapsPartly(outReal, inCloseF64)) {
-    throw sharedMemory('CCI', 'outReal', 'prices.close');
+  if (outReal !== inCloseF64 && overlaps(outReal, inCloseF64)) {
+    if (overlapsPartly(outReal, inCloseF64)) {
+      throw sharedMemory('CCI', 'outReal', 'prices.close');
+    }
+    inCloseBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = cciImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  const retCode = cciImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, optInTimePeriod, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('CCI', retCode);
   }
@@ -343,12 +386,20 @@ export function cciPositional(
  * @see [`sma`](https://ta-lib.org/functions/sma)
  */
 export function cci(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CciOptions): CciResult {
-  requireArgument('CCI', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('CCI', 'prices', prices);
+  }
   const o = cciOptionsOf('CCI', options);
   if (o.endIdx === undefined) {
-    requireSeries('CCI', 'prices.high', prices.high);
-    requireSeries('CCI', 'prices.low', prices.low);
-    requireSeries('CCI', 'prices.close', prices.close);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('CCI', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('CCI', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('CCI', 'prices.close', prices.close);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('CCI', o.core);
@@ -358,39 +409,95 @@ export function cci(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const inLow = prices.low;
   const inClose = prices.close;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('CCI', 'startIdx', startIdx);
-  endIdx = requireInt32('CCI', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('CCI', 'timePeriod', optInTimePeriod);
-  requireIndexRange('CCI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CCI', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CCI', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('CCI', 'timePeriod', optInTimePeriod);
+  }
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CCI', startIdx, endIdx);
+  }
   const guardLookback = cciLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('CCI', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('CCI', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CCI', 'prices.high', inHigh, guardInLen);
-  requireLength('CCI', 'prices.low', inLow, guardInLen);
-  requireLength('CCI', 'prices.close', inClose, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CCI', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CCI', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CCI', 'prices.close', inClose, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0 && Number.isInteger(outRealArg.length))) {
     requireOutput('CCI', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  const inCloseF64 = float64(inClose);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
-    throw sharedMemory('CCI', 'outReal', 'prices.high');
+  const inHighSlot = Array.isArray(inHigh) ? inputSlot(0, inHigh, endIdx + 1) : null;
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
-    throw sharedMemory('CCI', 'outReal', 'prices.low');
+  const inLowSlot = Array.isArray(inLow) ? inputSlot(1, inLow, endIdx + 1) : null;
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inCloseF64)) {
-    throw sharedMemory('CCI', 'outReal', 'prices.close');
+  const inCloseSlot = Array.isArray(inClose) ? inputSlot(2, inClose, endIdx + 1) : null;
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
+  }
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outRealArg !== undefined && inHighF64 === inHigh && outReal !== inHighF64 && overlaps(outReal, inHighF64)) {
+    if (overlapsPartly(outReal, inHighF64)) {
+      throw sharedMemory('CCI', 'outReal', 'prices.high');
+    }
+    inHighBody = outReal;
+  }
+  if (outRealArg !== undefined && inLowF64 === inLow && outReal !== inLowF64 && overlaps(outReal, inLowF64)) {
+    if (overlapsPartly(outReal, inLowF64)) {
+      throw sharedMemory('CCI', 'outReal', 'prices.low');
+    }
+    inLowBody = outReal;
+  }
+  if (outRealArg !== undefined && inCloseF64 === inClose && outReal !== inCloseF64 && overlaps(outReal, inCloseF64)) {
+    if (overlapsPartly(outReal, inCloseF64)) {
+      throw sharedMemory('CCI', 'outReal', 'prices.close');
+    }
+    inCloseBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = cciImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  const retCode = cciImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
+  returnInput(2, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('CCI', retCode);
   }

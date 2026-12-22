@@ -23,6 +23,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { cdlxsidegap3methodsLookbackPositional, cdlxsidegap3methodsOptionsOf } from '../shared/cdlxsidegap3methods.ts';
 import type { Cdlxsidegap3methodsOptions, Cdlxsidegap3methodsResult, cdlxsidegap3methodsLookback } from '../shared/cdlxsidegap3methods.ts';
 
@@ -113,17 +114,39 @@ export function cdlxsidegap3methodsPositional(
   outInteger: Int32Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('CDLXSIDEGAP3METHODS', 'startIdx', startIdx);
-  endIdx = requireInt32('CDLXSIDEGAP3METHODS', 'endIdx', endIdx);
-  requireIndexRange('CDLXSIDEGAP3METHODS', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CDLXSIDEGAP3METHODS', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CDLXSIDEGAP3METHODS', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CDLXSIDEGAP3METHODS', startIdx, endIdx);
+  }
   const guardStart = clampedStart('CDLXSIDEGAP3METHODS', startIdx, cdlxsidegap3methodsLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CDLXSIDEGAP3METHODS', 'prices.open', inOpen, guardInLen);
-  requireLength('CDLXSIDEGAP3METHODS', 'prices.high', inHigh, guardInLen);
-  requireLength('CDLXSIDEGAP3METHODS', 'prices.low', inLow, guardInLen);
-  requireLength('CDLXSIDEGAP3METHODS', 'prices.close', inClose, guardInLen);
-  requireOutput('CDLXSIDEGAP3METHODS', 'outInteger', outInteger, guardOutLen, Int32Array);
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('CDLXSIDEGAP3METHODS', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CDLXSIDEGAP3METHODS', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CDLXSIDEGAP3METHODS', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CDLXSIDEGAP3METHODS', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outInteger instanceof Int32Array && outInteger.length >= guardOutLen && outInteger.length > 0 && Number.isInteger(outInteger.length))) {
+    requireOutput('CDLXSIDEGAP3METHODS', 'outInteger', outInteger, guardOutLen, Int32Array);
+  }
   const inOpenF64 = float64(inOpen);
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
@@ -212,13 +235,23 @@ export function cdlxsidegap3methodsPositional(
  * @see [`cdlrisefall3methods`](https://ta-lib.org/functions/cdlrisefall3methods)
  */
 export function cdlxsidegap3methods(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: Cdlxsidegap3methodsOptions): Cdlxsidegap3methodsResult {
-  requireArgument('CDLXSIDEGAP3METHODS', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('CDLXSIDEGAP3METHODS', 'prices', prices);
+  }
   const o = cdlxsidegap3methodsOptionsOf('CDLXSIDEGAP3METHODS', options);
   if (o.endIdx === undefined) {
-    requireSeries('CDLXSIDEGAP3METHODS', 'prices.open', prices.open);
-    requireSeries('CDLXSIDEGAP3METHODS', 'prices.high', prices.high);
-    requireSeries('CDLXSIDEGAP3METHODS', 'prices.low', prices.low);
-    requireSeries('CDLXSIDEGAP3METHODS', 'prices.close', prices.close);
+    if (prices.open == null || typeof prices.open !== 'object' || !(prices.open.length >= 1) || !Number.isInteger(prices.open.length)) {
+      requireSeries('CDLXSIDEGAP3METHODS', 'prices.open', prices.open);
+    }
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('CDLXSIDEGAP3METHODS', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('CDLXSIDEGAP3METHODS', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('CDLXSIDEGAP3METHODS', 'prices.close', prices.close);
+    }
   }
   const core = coreOf('CDLXSIDEGAP3METHODS', o.core);
   let startIdx = orDefault(o.startIdx, 0);
@@ -228,39 +261,87 @@ export function cdlxsidegap3methods(prices: { open: ArrayLike<number>; high: Arr
   const inLow = prices.low;
   const inClose = prices.close;
   const outIntegerArg = o.outInteger;
-  startIdx = requireInt32('CDLXSIDEGAP3METHODS', 'startIdx', startIdx);
-  endIdx = requireInt32('CDLXSIDEGAP3METHODS', 'endIdx', endIdx);
-  requireIndexRange('CDLXSIDEGAP3METHODS', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CDLXSIDEGAP3METHODS', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CDLXSIDEGAP3METHODS', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CDLXSIDEGAP3METHODS', startIdx, endIdx);
+  }
   const guardStart = clampedStart('CDLXSIDEGAP3METHODS', startIdx, cdlxsidegap3methodsLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CDLXSIDEGAP3METHODS', 'prices.open', inOpen, guardInLen);
-  requireLength('CDLXSIDEGAP3METHODS', 'prices.high', inHigh, guardInLen);
-  requireLength('CDLXSIDEGAP3METHODS', 'prices.low', inLow, guardInLen);
-  requireLength('CDLXSIDEGAP3METHODS', 'prices.close', inClose, guardInLen);
-  if (outIntegerArg !== undefined) {
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('CDLXSIDEGAP3METHODS', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CDLXSIDEGAP3METHODS', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CDLXSIDEGAP3METHODS', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CDLXSIDEGAP3METHODS', 'prices.close', inClose, guardInLen);
+  }
+  if (outIntegerArg !== undefined && !(outIntegerArg instanceof Int32Array && outIntegerArg.length >= guardOutLen && outIntegerArg.length > 0 && Number.isInteger(outIntegerArg.length))) {
     requireOutput('CDLXSIDEGAP3METHODS', 'outInteger', outIntegerArg, guardOutLen, Int32Array);
   }
   const outInteger = outIntegerArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outIntegerArg;
-  const inOpenF64 = float64(inOpen);
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  const inCloseF64 = float64(inClose);
-  if (outIntegerArg !== undefined && overlaps(outInteger, inOpenF64)) {
+  const inOpenSlot = Array.isArray(inOpen) ? inputSlot(0, inOpen, endIdx + 1) : null;
+  const inOpenF64 = inOpenSlot === null ? float64(inOpen) : inOpenSlot;
+  if (inOpenSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inOpenSlot[i] = inOpen[i];
+    }
+  }
+  const inHighSlot = Array.isArray(inHigh) ? inputSlot(1, inHigh, endIdx + 1) : null;
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = Array.isArray(inLow) ? inputSlot(2, inLow, endIdx + 1) : null;
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
+  const inCloseSlot = Array.isArray(inClose) ? inputSlot(3, inClose, endIdx + 1) : null;
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
+  }
+  if (outIntegerArg !== undefined && inOpenF64 === inOpen && overlaps(outInteger, inOpenF64)) {
     throw sharedMemory('CDLXSIDEGAP3METHODS', 'outInteger', 'prices.open');
   }
-  if (outIntegerArg !== undefined && overlaps(outInteger, inHighF64)) {
+  if (outIntegerArg !== undefined && inHighF64 === inHigh && overlaps(outInteger, inHighF64)) {
     throw sharedMemory('CDLXSIDEGAP3METHODS', 'outInteger', 'prices.high');
   }
-  if (outIntegerArg !== undefined && overlaps(outInteger, inLowF64)) {
+  if (outIntegerArg !== undefined && inLowF64 === inLow && overlaps(outInteger, inLowF64)) {
     throw sharedMemory('CDLXSIDEGAP3METHODS', 'outInteger', 'prices.low');
   }
-  if (outIntegerArg !== undefined && overlaps(outInteger, inCloseF64)) {
+  if (outIntegerArg !== undefined && inCloseF64 === inClose && overlaps(outInteger, inCloseF64)) {
     throw sharedMemory('CDLXSIDEGAP3METHODS', 'outInteger', 'prices.close');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = cdlxsidegap3methodsImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outInteger);
+  returnInput(0, inOpenSlot);
+  returnInput(1, inHighSlot);
+  returnInput(2, inLowSlot);
+  returnInput(3, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('CDLXSIDEGAP3METHODS', retCode);
   }

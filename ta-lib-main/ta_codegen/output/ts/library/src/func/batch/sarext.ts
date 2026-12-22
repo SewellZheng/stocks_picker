@@ -22,12 +22,13 @@
  *               the read was of an uninitialised local.
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { minusDmPositional } from '../batch/minusDm.ts';
 import { PARAM_RANGES, sarextLookbackPositional, sarextOptionsOf } from '../shared/sarext.ts';
 import type { SarextOptions, SarextResult, sarextLookback } from '../shared/sarext.ts';
@@ -454,38 +455,80 @@ export function sarextPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('SAREXT', 'startIdx', startIdx);
-  endIdx = requireInt32('SAREXT', 'endIdx', endIdx);
-  optInStartValue = requireReal('SAREXT', 'startValue', optInStartValue);
-  optInOffsetOnReverse = requireReal('SAREXT', 'offsetOnReverse', optInOffsetOnReverse);
-  optInAccelerationInitLong = requireReal('SAREXT', 'accelerationInitLong', optInAccelerationInitLong);
-  optInAccelerationLong = requireReal('SAREXT', 'accelerationLong', optInAccelerationLong);
-  optInAccelerationMaxLong = requireReal('SAREXT', 'accelerationMaxLong', optInAccelerationMaxLong);
-  optInAccelerationInitShort = requireReal('SAREXT', 'accelerationInitShort', optInAccelerationInitShort);
-  optInAccelerationShort = requireReal('SAREXT', 'accelerationShort', optInAccelerationShort);
-  optInAccelerationMaxShort = requireReal('SAREXT', 'accelerationMaxShort', optInAccelerationMaxShort);
-  requireIndexRange('SAREXT', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('SAREXT', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('SAREXT', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInStartValue !== 'number') {
+    optInStartValue = requireReal('SAREXT', 'startValue', optInStartValue);
+  }
+  if (typeof optInOffsetOnReverse !== 'number') {
+    optInOffsetOnReverse = requireReal('SAREXT', 'offsetOnReverse', optInOffsetOnReverse);
+  }
+  if (typeof optInAccelerationInitLong !== 'number') {
+    optInAccelerationInitLong = requireReal('SAREXT', 'accelerationInitLong', optInAccelerationInitLong);
+  }
+  if (typeof optInAccelerationLong !== 'number') {
+    optInAccelerationLong = requireReal('SAREXT', 'accelerationLong', optInAccelerationLong);
+  }
+  if (typeof optInAccelerationMaxLong !== 'number') {
+    optInAccelerationMaxLong = requireReal('SAREXT', 'accelerationMaxLong', optInAccelerationMaxLong);
+  }
+  if (typeof optInAccelerationInitShort !== 'number') {
+    optInAccelerationInitShort = requireReal('SAREXT', 'accelerationInitShort', optInAccelerationInitShort);
+  }
+  if (typeof optInAccelerationShort !== 'number') {
+    optInAccelerationShort = requireReal('SAREXT', 'accelerationShort', optInAccelerationShort);
+  }
+  if (typeof optInAccelerationMaxShort !== 'number') {
+    optInAccelerationMaxShort = requireReal('SAREXT', 'accelerationMaxShort', optInAccelerationMaxShort);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('SAREXT', startIdx, endIdx);
+  }
   const guardLookback = sarextLookbackPositional(optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, core);
   if (guardLookback < 0) {
     throw rejectedParams('SAREXT', PARAM_RANGES, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort);
   }
-  const guardStart = clampedStart('SAREXT', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('SAREXT', 'prices.high', inHigh, guardInLen);
-  requireLength('SAREXT', 'prices.low', inLow, guardInLen);
-  requireOutput('SAREXT', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('SAREXT', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('SAREXT', 'prices.low', inLow, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0 && Number.isInteger(outReal.length))) {
+    requireOutput('SAREXT', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
-  if (overlapsPartly(outReal, inHighF64)) {
-    throw sharedMemory('SAREXT', 'outReal', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  if (outReal !== inHighF64 && overlaps(outReal, inHighF64)) {
+    if (overlapsPartly(outReal, inHighF64)) {
+      throw sharedMemory('SAREXT', 'outReal', 'prices.high');
+    }
+    inHighBody = outReal;
   }
-  if (overlapsPartly(outReal, inLowF64)) {
-    throw sharedMemory('SAREXT', 'outReal', 'prices.low');
+  if (outReal !== inLowF64 && overlaps(outReal, inLowF64)) {
+    if (overlapsPartly(outReal, inLowF64)) {
+      throw sharedMemory('SAREXT', 'outReal', 'prices.low');
+    }
+    inLowBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = sarextImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outBegIdx, outNBElement, outReal);
+  const retCode = sarextImpl(core, startIdx, endIdx, inHighBody, inLowBody, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('SAREXT', retCode);
   }
@@ -545,11 +588,17 @@ export function sarextPositional(
  * @see [`minusDm`](https://ta-lib.org/functions/minus_dm)
  */
 export function sarext(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: SarextOptions): SarextResult {
-  requireArgument('SAREXT', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('SAREXT', 'prices', prices);
+  }
   const o = sarextOptionsOf('SAREXT', options);
   if (o.endIdx === undefined) {
-    requireSeries('SAREXT', 'prices.high', prices.high);
-    requireSeries('SAREXT', 'prices.low', prices.low);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('SAREXT', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('SAREXT', 'prices.low', prices.low);
+    }
   }
   let optInStartValue = orDefault(o.startValue, Core.REAL_DEFAULT);
   let optInOffsetOnReverse = orDefault(o.offsetOnReverse, Core.REAL_DEFAULT);
@@ -565,41 +614,95 @@ export function sarext(prices: { open?: ArrayLike<number> | undefined; high: Arr
   const inHigh = prices.high;
   const inLow = prices.low;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('SAREXT', 'startIdx', startIdx);
-  endIdx = requireInt32('SAREXT', 'endIdx', endIdx);
-  optInStartValue = requireReal('SAREXT', 'startValue', optInStartValue);
-  optInOffsetOnReverse = requireReal('SAREXT', 'offsetOnReverse', optInOffsetOnReverse);
-  optInAccelerationInitLong = requireReal('SAREXT', 'accelerationInitLong', optInAccelerationInitLong);
-  optInAccelerationLong = requireReal('SAREXT', 'accelerationLong', optInAccelerationLong);
-  optInAccelerationMaxLong = requireReal('SAREXT', 'accelerationMaxLong', optInAccelerationMaxLong);
-  optInAccelerationInitShort = requireReal('SAREXT', 'accelerationInitShort', optInAccelerationInitShort);
-  optInAccelerationShort = requireReal('SAREXT', 'accelerationShort', optInAccelerationShort);
-  optInAccelerationMaxShort = requireReal('SAREXT', 'accelerationMaxShort', optInAccelerationMaxShort);
-  requireIndexRange('SAREXT', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('SAREXT', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('SAREXT', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInStartValue !== 'number') {
+    optInStartValue = requireReal('SAREXT', 'startValue', optInStartValue);
+  }
+  if (typeof optInOffsetOnReverse !== 'number') {
+    optInOffsetOnReverse = requireReal('SAREXT', 'offsetOnReverse', optInOffsetOnReverse);
+  }
+  if (typeof optInAccelerationInitLong !== 'number') {
+    optInAccelerationInitLong = requireReal('SAREXT', 'accelerationInitLong', optInAccelerationInitLong);
+  }
+  if (typeof optInAccelerationLong !== 'number') {
+    optInAccelerationLong = requireReal('SAREXT', 'accelerationLong', optInAccelerationLong);
+  }
+  if (typeof optInAccelerationMaxLong !== 'number') {
+    optInAccelerationMaxLong = requireReal('SAREXT', 'accelerationMaxLong', optInAccelerationMaxLong);
+  }
+  if (typeof optInAccelerationInitShort !== 'number') {
+    optInAccelerationInitShort = requireReal('SAREXT', 'accelerationInitShort', optInAccelerationInitShort);
+  }
+  if (typeof optInAccelerationShort !== 'number') {
+    optInAccelerationShort = requireReal('SAREXT', 'accelerationShort', optInAccelerationShort);
+  }
+  if (typeof optInAccelerationMaxShort !== 'number') {
+    optInAccelerationMaxShort = requireReal('SAREXT', 'accelerationMaxShort', optInAccelerationMaxShort);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('SAREXT', startIdx, endIdx);
+  }
   const guardLookback = sarextLookbackPositional(optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, core);
   if (guardLookback < 0) {
     throw rejectedParams('SAREXT', PARAM_RANGES, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort);
   }
-  const guardStart = clampedStart('SAREXT', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('SAREXT', 'prices.high', inHigh, guardInLen);
-  requireLength('SAREXT', 'prices.low', inLow, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('SAREXT', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('SAREXT', 'prices.low', inLow, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0 && Number.isInteger(outRealArg.length))) {
     requireOutput('SAREXT', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
-    throw sharedMemory('SAREXT', 'outReal', 'prices.high');
+  const inHighSlot = Array.isArray(inHigh) ? inputSlot(0, inHigh, endIdx + 1) : null;
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
-    throw sharedMemory('SAREXT', 'outReal', 'prices.low');
+  const inLowSlot = Array.isArray(inLow) ? inputSlot(1, inLow, endIdx + 1) : null;
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  if (outRealArg !== undefined && inHighF64 === inHigh && outReal !== inHighF64 && overlaps(outReal, inHighF64)) {
+    if (overlapsPartly(outReal, inHighF64)) {
+      throw sharedMemory('SAREXT', 'outReal', 'prices.high');
+    }
+    inHighBody = outReal;
+  }
+  if (outRealArg !== undefined && inLowF64 === inLow && outReal !== inLowF64 && overlaps(outReal, inLowF64)) {
+    if (overlapsPartly(outReal, inLowF64)) {
+      throw sharedMemory('SAREXT', 'outReal', 'prices.low');
+    }
+    inLowBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = sarextImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outBegIdx, outNBElement, outReal);
+  const retCode = sarextImpl(core, startIdx, endIdx, inHighBody, inLowBody, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outBegIdx, outNBElement, outReal);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('SAREXT', retCode);
   }

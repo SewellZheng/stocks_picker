@@ -14,11 +14,12 @@
  *  090807 MF     Initial Version
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { subLookbackPositional, subOptionsOf } from '../shared/sub.ts';
 import type { SubOptions, SubResult, subLookback } from '../shared/sub.ts';
 
@@ -75,26 +76,52 @@ export function subPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('SUB', 'startIdx', startIdx);
-  endIdx = requireInt32('SUB', 'endIdx', endIdx);
-  requireIndexRange('SUB', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('SUB', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('SUB', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('SUB', startIdx, endIdx);
+  }
   const guardStart = clampedStart('SUB', startIdx, subLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('SUB', 'real0', inReal0, guardInLen);
-  requireLength('SUB', 'real1', inReal1, guardInLen);
-  requireOutput('SUB', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inReal0 == null || typeof inReal0 !== 'object' || !(inReal0.length >= guardInLen) || !Number.isInteger(inReal0.length)) {
+    requireLength('SUB', 'real0', inReal0, guardInLen);
+  }
+  if (inReal1 == null || typeof inReal1 !== 'object' || !(inReal1.length >= guardInLen) || !Number.isInteger(inReal1.length)) {
+    requireLength('SUB', 'real1', inReal1, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0 && Number.isInteger(outReal.length))) {
+    requireOutput('SUB', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inReal0F64 = float64(inReal0);
   const inReal1F64 = float64(inReal1);
-  if (overlapsPartly(outReal, inReal0F64)) {
-    throw sharedMemory('SUB', 'outReal', 'real0');
+  let inReal0Body = inReal0F64;
+  let inReal1Body = inReal1F64;
+  if (outReal !== inReal0F64 && overlaps(outReal, inReal0F64)) {
+    if (overlapsPartly(outReal, inReal0F64)) {
+      throw sharedMemory('SUB', 'outReal', 'real0');
+    }
+    inReal0Body = outReal;
   }
-  if (overlapsPartly(outReal, inReal1F64)) {
-    throw sharedMemory('SUB', 'outReal', 'real1');
+  if (outReal !== inReal1F64 && overlaps(outReal, inReal1F64)) {
+    if (overlapsPartly(outReal, inReal1F64)) {
+      throw sharedMemory('SUB', 'outReal', 'real1');
+    }
+    inReal1Body = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = subImpl(core, startIdx, endIdx, inReal0F64, inReal1F64, outBegIdx, outNBElement, outReal);
+  const retCode = subImpl(core, startIdx, endIdx, inReal0Body, inReal1Body, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('SUB', retCode);
   }
@@ -143,8 +170,12 @@ export function subPositional(
 export function sub(real0: ArrayLike<number>, real1: ArrayLike<number>, options?: SubOptions): SubResult {
   const o = subOptionsOf('SUB', options);
   if (o.endIdx === undefined) {
-    requireSeries('SUB', 'real0', real0);
-    requireSeries('SUB', 'real1', real1);
+    if (real0 == null || typeof real0 !== 'object' || !(real0.length >= 1) || !Number.isInteger(real0.length)) {
+      requireSeries('SUB', 'real0', real0);
+    }
+    if (real1 == null || typeof real1 !== 'object' || !(real1.length >= 1) || !Number.isInteger(real1.length)) {
+      requireSeries('SUB', 'real1', real1);
+    }
   }
   const core = coreOf('SUB', o.core);
   let startIdx = orDefault(o.startIdx, 0);
@@ -152,29 +183,67 @@ export function sub(real0: ArrayLike<number>, real1: ArrayLike<number>, options?
   const inReal0 = real0;
   const inReal1 = real1;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('SUB', 'startIdx', startIdx);
-  endIdx = requireInt32('SUB', 'endIdx', endIdx);
-  requireIndexRange('SUB', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('SUB', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('SUB', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('SUB', startIdx, endIdx);
+  }
   const guardStart = clampedStart('SUB', startIdx, subLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('SUB', 'real0', inReal0, guardInLen);
-  requireLength('SUB', 'real1', inReal1, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inReal0 == null || typeof inReal0 !== 'object' || !(inReal0.length >= guardInLen) || !Number.isInteger(inReal0.length)) {
+    requireLength('SUB', 'real0', inReal0, guardInLen);
+  }
+  if (inReal1 == null || typeof inReal1 !== 'object' || !(inReal1.length >= guardInLen) || !Number.isInteger(inReal1.length)) {
+    requireLength('SUB', 'real1', inReal1, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0 && Number.isInteger(outRealArg.length))) {
     requireOutput('SUB', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inReal0F64 = float64(inReal0);
-  const inReal1F64 = float64(inReal1);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inReal0F64)) {
-    throw sharedMemory('SUB', 'outReal', 'real0');
+  const inReal0Slot = Array.isArray(inReal0) ? inputSlot(0, inReal0, endIdx + 1) : null;
+  const inReal0F64 = inReal0Slot === null ? float64(inReal0) : inReal0Slot;
+  if (inReal0Slot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inReal0Slot[i] = inReal0[i];
+    }
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inReal1F64)) {
-    throw sharedMemory('SUB', 'outReal', 'real1');
+  const inReal1Slot = Array.isArray(inReal1) ? inputSlot(1, inReal1, endIdx + 1) : null;
+  const inReal1F64 = inReal1Slot === null ? float64(inReal1) : inReal1Slot;
+  if (inReal1Slot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inReal1Slot[i] = inReal1[i];
+    }
+  }
+  let inReal0Body = inReal0F64;
+  let inReal1Body = inReal1F64;
+  if (outRealArg !== undefined && inReal0F64 === inReal0 && outReal !== inReal0F64 && overlaps(outReal, inReal0F64)) {
+    if (overlapsPartly(outReal, inReal0F64)) {
+      throw sharedMemory('SUB', 'outReal', 'real0');
+    }
+    inReal0Body = outReal;
+  }
+  if (outRealArg !== undefined && inReal1F64 === inReal1 && outReal !== inReal1F64 && overlaps(outReal, inReal1F64)) {
+    if (overlapsPartly(outReal, inReal1F64)) {
+      throw sharedMemory('SUB', 'outReal', 'real1');
+    }
+    inReal1Body = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = subImpl(core, startIdx, endIdx, inReal0F64, inReal1F64, outBegIdx, outNBElement, outReal);
+  const retCode = subImpl(core, startIdx, endIdx, inReal0Body, inReal1Body, outBegIdx, outNBElement, outReal);
+  returnInput(0, inReal0Slot);
+  returnInput(1, inReal1Slot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('SUB', retCode);
   }

@@ -18,15 +18,19 @@
  *                period of 2. The fixpoint test waits for a seeded
  *                average.
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121526 MF,CC  Single-mode stream alternate (#690).
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
 import { EMAVariation } from '../../enums.ts';
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { emaLookbackPositional } from '../shared/ema.ts';
 import { PARAM_RANGES, wavetrendLookbackPositional, wavetrendOptionsOf } from '../shared/wavetrend.ts';
 import type { WavetrendOptions, WavetrendResult, wavetrendLookback } from '../shared/wavetrend.ts';
@@ -67,11 +71,19 @@ export function wavetrendImpl(
   let sumD = 0;
   let sumCi = 0;
   let sumSignal = 0;
+  let tempReal = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
   let lookbackTotal = 0;
   let lookbackChannel = 0;
   let lookbackAverage = 0;
   let today = 0;
   let outIdx = 0;
+  let j = 0;
+  let runEndIdx = 0;
+  let resumInterval = 0;
   let nAp = 0;
   let nDev = 0;
   let nCi = 0;
@@ -99,7 +111,7 @@ export function wavetrendImpl(
   } else if (optInSignalPeriod < 1 || optInSignalPeriod > 100000) {
     return RetCode.BAD_PARAM;
   }
-  if ((outWT1.buffer === outWT2.buffer && outWT1.byteOffset === outWT2.byteOffset)) {
+  if ((outWT1 === outWT2)) {
     return RetCode.BAD_PARAM;
   }
   /* LazyBear's WaveTrend Oscillator (TradingView, 2014), lines 14 to 21: the
@@ -409,85 +421,215 @@ export function wavetrendImpl(
   outWT1[0] = wt1;
   outWT2[0] = sumSignal / optInSignalPeriod;
   outIdx = 1;
-  sumSignal = sumSignal - wtBuffer[wtBuffer_Idx];
-  /* Stable zone. One bar past the first output every stage is past its seed,
-   * at every reachable parameter triple: the shortest case, 2/1/1, arrives
-   * with the deviation average and the oscillator smoothing both one bar
-   * into their recursions. So nothing here branches on a counter, and the
-   * stores always run -- which is what keeps the managed backends' peek
-   * frames from carrying a seeded output local.
-   */
-  while (today <= endIdx) {
-    ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
-    {
-      const _a: number = beta1, _b: number = esa, _c: number = k1 * ap;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      esa = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+  if (optInSignalPeriod === 1) {
+    /* sma.c's copy at period 1. */
+    while (today <= endIdx) {
+      ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
+      {
+        const _a: number = beta1, _b: number = esa, _c: number = k1 * ap;
+        const _p = _a * _b;
+        let _t = 134217729 * _a;
+        const _ah = _t - (_t - _a), _al = _a - _ah;
+        _t = 134217729 * _b;
+        const _bh = _t - (_t - _b), _bl = _b - _bh;
+        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+        const _v = _tl + _pl, _v2 = _v + _v;
+        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+        esa = _w && (_pl === 0 || _v === 0) ? _th
+          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      }
+      num = ap - esa;
+      if (ap === prevAp && esa === prevEsa) {
+        num = 0.0;
+      }
+      dev = Math.abs(num);
+      {
+        const _a: number = beta1, _b: number = d, _c: number = k1 * dev;
+        const _p = _a * _b;
+        let _t = 134217729 * _a;
+        const _ah = _t - (_t - _a), _al = _a - _ah;
+        _t = 134217729 * _b;
+        const _bh = _t - (_t - _b), _bl = _b - _bh;
+        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+        const _v = _tl + _pl, _v2 = _v + _v;
+        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+        d = _w && (_pl === 0 || _v === 0) ? _th
+          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      }
+      scaledDev = 0.015 * d;
+      if (scaledDev > 0.0) {
+        ci = num / scaledDev;
+      } else {
+        ci = 0.0;
+      }
+      {
+        const _a: number = beta2, _b: number = wt1, _c: number = k2 * ci;
+        const _p = _a * _b;
+        let _t = 134217729 * _a;
+        const _ah = _t - (_t - _a), _al = _a - _ah;
+        _t = 134217729 * _b;
+        const _bh = _t - (_t - _b), _bl = _b - _bh;
+        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+        const _v = _tl + _pl, _v2 = _v + _v;
+        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+        wt1 = _w && (_pl === 0 || _v === 0) ? _th
+          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      }
+      outWT1[outIdx] = wt1;
+      outWT2[outIdx] = wt1;
+      outIdx = outIdx + 1;
+      prevAp = ap;
+      prevEsa = esa;
+      today = today + 1;
     }
-    num = ap - esa;
-    if (ap === prevAp && esa === prevEsa) {
-      num = 0.0;
+  } else {
+    resumInterval = 4096;
+    while (resumInterval < ((32 * optInSignalPeriod) | 0)) {
+      resumInterval <<= 1;
     }
-    dev = Math.abs(num);
-    {
-      const _a: number = beta1, _b: number = d, _c: number = k1 * dev;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      d = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    runEndIdx = startIdx + resumInterval - 1;
+    while (today <= endIdx) {
+      if (runEndIdx > endIdx) {
+        runEndIdx = endIdx;
+      }
+      while (today <= runEndIdx) {
+        ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
+        {
+          const _a: number = beta1, _b: number = esa, _c: number = k1 * ap;
+          const _p = _a * _b;
+          let _t = 134217729 * _a;
+          const _ah = _t - (_t - _a), _al = _a - _ah;
+          _t = 134217729 * _b;
+          const _bh = _t - (_t - _b), _bl = _b - _bh;
+          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+          const _v = _tl + _pl, _v2 = _v + _v;
+          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+          esa = _w && (_pl === 0 || _v === 0) ? _th
+            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+        }
+        num = ap - esa;
+        if (ap === prevAp && esa === prevEsa) {
+          num = 0.0;
+        }
+        dev = Math.abs(num);
+        {
+          const _a: number = beta1, _b: number = d, _c: number = k1 * dev;
+          const _p = _a * _b;
+          let _t = 134217729 * _a;
+          const _ah = _t - (_t - _a), _al = _a - _ah;
+          _t = 134217729 * _b;
+          const _bh = _t - (_t - _b), _bl = _b - _bh;
+          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+          const _v = _tl + _pl, _v2 = _v + _v;
+          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+          d = _w && (_pl === 0 || _v === 0) ? _th
+            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+        }
+        scaledDev = 0.015 * d;
+        if (scaledDev > 0.0) {
+          ci = num / scaledDev;
+        } else {
+          ci = 0.0;
+        }
+        {
+          const _a: number = beta2, _b: number = wt1, _c: number = k2 * ci;
+          const _p = _a * _b;
+          let _t = 134217729 * _a;
+          const _ah = _t - (_t - _a), _al = _a - _ah;
+          _t = 134217729 * _b;
+          const _bh = _t - (_t - _b), _bl = _b - _bh;
+          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+          const _v = _tl + _pl, _v2 = _v + _v;
+          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+          wt1 = _w && (_pl === 0 || _v === 0) ? _th
+            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+        }
+        /* sma.c's step. */
+        sumSignal = sumSignal + (wt1 - wtBuffer[wtBuffer_Idx]);
+        wtBuffer[wtBuffer_Idx] = wt1;
+        outWT1[outIdx] = wt1;
+        outWT2[outIdx] = sumSignal / optInSignalPeriod;
+        outIdx = outIdx + 1;
+        wtBuffer_Idx++;
+        if (wtBuffer_Idx > maxIdx_wtBuffer) {
+          wtBuffer_Idx = 0;
+        }
+        prevAp = ap;
+        prevEsa = esa;
+        today = today + 1;
+      }
+      /* sma.c's re-sum of the previous window, in its order: the ring's
+       * current slot holds the oldest value.
+       */
+      if (today <= endIdx) {
+        t0 = wtBuffer[wtBuffer_Idx];
+        t1 = 0.0;
+        t2 = 0.0;
+        t3 = 0.0;
+        j = wtBuffer_Idx + 1;
+        while (j + 3 < optInSignalPeriod) {
+          t1 += wtBuffer[j];
+          t2 += wtBuffer[j + 1];
+          t3 += wtBuffer[j + 2];
+          t0 += wtBuffer[j + 3];
+          j += 4;
+        }
+        if (j < optInSignalPeriod) {
+          t1 += wtBuffer[j];
+        }
+        if (j + 1 < optInSignalPeriod) {
+          t2 += wtBuffer[j + 1];
+        }
+        if (j + 2 < optInSignalPeriod) {
+          t3 += wtBuffer[j + 2];
+        }
+        for (j = (optInSignalPeriod - wtBuffer_Idx) & 3; j > 0; j -= 1) {
+          tempReal = t0;
+          t0 = t1;
+          t1 = t2;
+          t2 = t3;
+          t3 = tempReal;
+        }
+        j = 0;
+        while (j + 3 < wtBuffer_Idx) {
+          t0 += wtBuffer[j];
+          t1 += wtBuffer[j + 1];
+          t2 += wtBuffer[j + 2];
+          t3 += wtBuffer[j + 3];
+          j += 4;
+        }
+        if (j < wtBuffer_Idx) {
+          t0 += wtBuffer[j];
+        }
+        if (j + 1 < wtBuffer_Idx) {
+          t1 += wtBuffer[j + 1];
+        }
+        if (j + 2 < wtBuffer_Idx) {
+          t2 += wtBuffer[j + 2];
+        }
+        for (j = wtBuffer_Idx & 3; j > 0; j -= 1) {
+          tempReal = t0;
+          t0 = t1;
+          t1 = t2;
+          t2 = t3;
+          t3 = tempReal;
+        }
+        sumSignal = t0 + t1 + (t2 + t3);
+        runEndIdx = today + resumInterval - 1;
+      }
     }
-    scaledDev = 0.015 * d;
-    if (scaledDev > 0.0) {
-      ci = num / scaledDev;
-    } else {
-      ci = 0.0;
-    }
-    {
-      const _a: number = beta2, _b: number = wt1, _c: number = k2 * ci;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      wt1 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    wtBuffer[wtBuffer_Idx] = wt1;
-    sumSignal = sumSignal + wt1;
-    outWT1[outIdx] = wt1;
-    outWT2[outIdx] = sumSignal / optInSignalPeriod;
-    outIdx = outIdx + 1;
-    wtBuffer_Idx++;
-    if (wtBuffer_Idx > maxIdx_wtBuffer) {
-      wtBuffer_Idx = 0;
-    }
-    sumSignal = sumSignal - wtBuffer[wtBuffer_Idx];
-    prevAp = ap;
-    prevEsa = esa;
-    today = today + 1;
   }
   if (wtBuffer.length === 32) {
     wavetrend_wtBuffer_slot = wtBuffer;
@@ -511,51 +653,109 @@ export function wavetrendPositional(
   outWT2: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('WAVETREND', 'startIdx', startIdx);
-  endIdx = requireInt32('WAVETREND', 'endIdx', endIdx);
-  optInChannelPeriod = requireInt32('WAVETREND', 'channelPeriod', optInChannelPeriod);
-  optInAveragePeriod = requireInt32('WAVETREND', 'averagePeriod', optInAveragePeriod);
-  optInSignalPeriod = requireInt32('WAVETREND', 'signalPeriod', optInSignalPeriod);
-  requireIndexRange('WAVETREND', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('WAVETREND', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('WAVETREND', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInChannelPeriod !== 'number' || (optInChannelPeriod | 0) !== optInChannelPeriod) {
+    optInChannelPeriod = requireInt32('WAVETREND', 'channelPeriod', optInChannelPeriod);
+  }
+  if (optInChannelPeriod === 0) {
+    optInChannelPeriod = 0;
+  }
+  if (typeof optInAveragePeriod !== 'number' || (optInAveragePeriod | 0) !== optInAveragePeriod) {
+    optInAveragePeriod = requireInt32('WAVETREND', 'averagePeriod', optInAveragePeriod);
+  }
+  if (optInAveragePeriod === 0) {
+    optInAveragePeriod = 0;
+  }
+  if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
+    optInSignalPeriod = requireInt32('WAVETREND', 'signalPeriod', optInSignalPeriod);
+  }
+  if (optInSignalPeriod === 0) {
+    optInSignalPeriod = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('WAVETREND', startIdx, endIdx);
+  }
   const guardLookback = wavetrendLookbackPositional(optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('WAVETREND', PARAM_RANGES, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod);
   }
-  const guardStart = clampedStart('WAVETREND', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('WAVETREND', 'prices.high', inHigh, guardInLen);
-  requireLength('WAVETREND', 'prices.low', inLow, guardInLen);
-  requireLength('WAVETREND', 'prices.close', inClose, guardInLen);
-  requireOutput('WAVETREND', 'outWt1', outWT1, guardOutLen, Float64Array);
-  requireOutput('WAVETREND', 'outWt2', outWT2, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('WAVETREND', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('WAVETREND', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('WAVETREND', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outWT1 instanceof Float64Array && outWT1.length >= guardOutLen && outWT1.length > 0 && Number.isInteger(outWT1.length))) {
+    requireOutput('WAVETREND', 'outWt1', outWT1, guardOutLen, Float64Array);
+  }
+  if (!(outWT2 instanceof Float64Array && outWT2.length >= guardOutLen && outWT2.length > 0 && Number.isInteger(outWT2.length))) {
+    requireOutput('WAVETREND', 'outWt2', outWT2, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (overlapsPartly(outWT1, inHighF64)) {
-    throw sharedMemory('WAVETREND', 'outWt1', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outWT1 !== inHighF64 && overlaps(outWT1, inHighF64)) {
+    if (overlapsPartly(outWT1, inHighF64)) {
+      throw sharedMemory('WAVETREND', 'outWt1', 'prices.high');
+    }
+    inHighBody = outWT1;
   }
-  if (overlapsPartly(outWT1, inLowF64)) {
-    throw sharedMemory('WAVETREND', 'outWt1', 'prices.low');
+  if (outWT1 !== inLowF64 && overlaps(outWT1, inLowF64)) {
+    if (overlapsPartly(outWT1, inLowF64)) {
+      throw sharedMemory('WAVETREND', 'outWt1', 'prices.low');
+    }
+    inLowBody = outWT1;
   }
-  if (overlapsPartly(outWT1, inCloseF64)) {
-    throw sharedMemory('WAVETREND', 'outWt1', 'prices.close');
+  if (outWT1 !== inCloseF64 && overlaps(outWT1, inCloseF64)) {
+    if (overlapsPartly(outWT1, inCloseF64)) {
+      throw sharedMemory('WAVETREND', 'outWt1', 'prices.close');
+    }
+    inCloseBody = outWT1;
   }
-  if (overlapsPartly(outWT2, inHighF64)) {
-    throw sharedMemory('WAVETREND', 'outWt2', 'prices.high');
+  if (outWT2 !== inHighF64 && overlaps(outWT2, inHighF64)) {
+    if (overlapsPartly(outWT2, inHighF64)) {
+      throw sharedMemory('WAVETREND', 'outWt2', 'prices.high');
+    }
+    inHighBody = outWT2;
   }
-  if (overlapsPartly(outWT2, inLowF64)) {
-    throw sharedMemory('WAVETREND', 'outWt2', 'prices.low');
+  if (outWT2 !== inLowF64 && overlaps(outWT2, inLowF64)) {
+    if (overlapsPartly(outWT2, inLowF64)) {
+      throw sharedMemory('WAVETREND', 'outWt2', 'prices.low');
+    }
+    inLowBody = outWT2;
   }
-  if (overlapsPartly(outWT2, inCloseF64)) {
-    throw sharedMemory('WAVETREND', 'outWt2', 'prices.close');
+  if (outWT2 !== inCloseF64 && overlaps(outWT2, inCloseF64)) {
+    if (overlapsPartly(outWT2, inCloseF64)) {
+      throw sharedMemory('WAVETREND', 'outWt2', 'prices.close');
+    }
+    inCloseBody = outWT2;
   }
   if (overlaps(outWT1, outWT2)) {
     throw sharedMemory('WAVETREND', 'outWt1', 'outWt2');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = wavetrendImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outBegIdx, outNBElement, outWT1, outWT2);
+  const retCode = wavetrendImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outBegIdx, outNBElement, outWT1, outWT2);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('WAVETREND', retCode);
   }
@@ -641,12 +841,20 @@ export function wavetrendPositional(
  * @see [`tsi`](https://ta-lib.org/functions/tsi)
  */
 export function wavetrend(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: WavetrendOptions): WavetrendResult {
-  requireArgument('WAVETREND', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('WAVETREND', 'prices', prices);
+  }
   const o = wavetrendOptionsOf('WAVETREND', options);
   if (o.endIdx === undefined) {
-    requireSeries('WAVETREND', 'prices.high', prices.high);
-    requireSeries('WAVETREND', 'prices.low', prices.low);
-    requireSeries('WAVETREND', 'prices.close', prices.close);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('WAVETREND', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('WAVETREND', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('WAVETREND', 'prices.close', prices.close);
+    }
   }
   let optInChannelPeriod = orDefault(o.channelPeriod, Core.INTEGER_DEFAULT);
   let optInAveragePeriod = orDefault(o.averagePeriod, Core.INTEGER_DEFAULT);
@@ -659,57 +867,132 @@ export function wavetrend(prices: { open?: ArrayLike<number> | undefined; high: 
   const inClose = prices.close;
   const outWT1Arg = o.outWt1;
   const outWT2Arg = o.outWt2;
-  startIdx = requireInt32('WAVETREND', 'startIdx', startIdx);
-  endIdx = requireInt32('WAVETREND', 'endIdx', endIdx);
-  optInChannelPeriod = requireInt32('WAVETREND', 'channelPeriod', optInChannelPeriod);
-  optInAveragePeriod = requireInt32('WAVETREND', 'averagePeriod', optInAveragePeriod);
-  optInSignalPeriod = requireInt32('WAVETREND', 'signalPeriod', optInSignalPeriod);
-  requireIndexRange('WAVETREND', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('WAVETREND', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('WAVETREND', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInChannelPeriod !== 'number' || (optInChannelPeriod | 0) !== optInChannelPeriod) {
+    optInChannelPeriod = requireInt32('WAVETREND', 'channelPeriod', optInChannelPeriod);
+  }
+  if (optInChannelPeriod === 0) {
+    optInChannelPeriod = 0;
+  }
+  if (typeof optInAveragePeriod !== 'number' || (optInAveragePeriod | 0) !== optInAveragePeriod) {
+    optInAveragePeriod = requireInt32('WAVETREND', 'averagePeriod', optInAveragePeriod);
+  }
+  if (optInAveragePeriod === 0) {
+    optInAveragePeriod = 0;
+  }
+  if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
+    optInSignalPeriod = requireInt32('WAVETREND', 'signalPeriod', optInSignalPeriod);
+  }
+  if (optInSignalPeriod === 0) {
+    optInSignalPeriod = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('WAVETREND', startIdx, endIdx);
+  }
   const guardLookback = wavetrendLookbackPositional(optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('WAVETREND', PARAM_RANGES, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod);
   }
-  const guardStart = clampedStart('WAVETREND', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('WAVETREND', 'prices.high', inHigh, guardInLen);
-  requireLength('WAVETREND', 'prices.low', inLow, guardInLen);
-  requireLength('WAVETREND', 'prices.close', inClose, guardInLen);
-  if (outWT1Arg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('WAVETREND', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('WAVETREND', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('WAVETREND', 'prices.close', inClose, guardInLen);
+  }
+  if (outWT1Arg !== undefined && !(outWT1Arg instanceof Float64Array && outWT1Arg.length >= guardOutLen && outWT1Arg.length > 0 && Number.isInteger(outWT1Arg.length))) {
     requireOutput('WAVETREND', 'outWt1', outWT1Arg, guardOutLen, Float64Array);
   }
-  if (outWT2Arg !== undefined) {
+  if (outWT2Arg !== undefined && !(outWT2Arg instanceof Float64Array && outWT2Arg.length >= guardOutLen && outWT2Arg.length > 0 && Number.isInteger(outWT2Arg.length))) {
     requireOutput('WAVETREND', 'outWt2', outWT2Arg, guardOutLen, Float64Array);
   }
   const outWT1 = outWT1Arg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outWT1Arg;
   const outWT2 = outWT2Arg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outWT2Arg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  const inCloseF64 = float64(inClose);
-  if (outWT1Arg !== undefined && overlapsPartly(outWT1, inHighF64)) {
-    throw sharedMemory('WAVETREND', 'outWt1', 'prices.high');
+  const inHighSlot = Array.isArray(inHigh) ? inputSlot(0, inHigh, endIdx + 1) : null;
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
   }
-  if (outWT1Arg !== undefined && overlapsPartly(outWT1, inLowF64)) {
-    throw sharedMemory('WAVETREND', 'outWt1', 'prices.low');
+  const inLowSlot = Array.isArray(inLow) ? inputSlot(1, inLow, endIdx + 1) : null;
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
   }
-  if (outWT1Arg !== undefined && overlapsPartly(outWT1, inCloseF64)) {
-    throw sharedMemory('WAVETREND', 'outWt1', 'prices.close');
+  const inCloseSlot = Array.isArray(inClose) ? inputSlot(2, inClose, endIdx + 1) : null;
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
   }
-  if (outWT2Arg !== undefined && overlapsPartly(outWT2, inHighF64)) {
-    throw sharedMemory('WAVETREND', 'outWt2', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outWT1Arg !== undefined && inHighF64 === inHigh && outWT1 !== inHighF64 && overlaps(outWT1, inHighF64)) {
+    if (overlapsPartly(outWT1, inHighF64)) {
+      throw sharedMemory('WAVETREND', 'outWt1', 'prices.high');
+    }
+    inHighBody = outWT1;
   }
-  if (outWT2Arg !== undefined && overlapsPartly(outWT2, inLowF64)) {
-    throw sharedMemory('WAVETREND', 'outWt2', 'prices.low');
+  if (outWT1Arg !== undefined && inLowF64 === inLow && outWT1 !== inLowF64 && overlaps(outWT1, inLowF64)) {
+    if (overlapsPartly(outWT1, inLowF64)) {
+      throw sharedMemory('WAVETREND', 'outWt1', 'prices.low');
+    }
+    inLowBody = outWT1;
   }
-  if (outWT2Arg !== undefined && overlapsPartly(outWT2, inCloseF64)) {
-    throw sharedMemory('WAVETREND', 'outWt2', 'prices.close');
+  if (outWT1Arg !== undefined && inCloseF64 === inClose && outWT1 !== inCloseF64 && overlaps(outWT1, inCloseF64)) {
+    if (overlapsPartly(outWT1, inCloseF64)) {
+      throw sharedMemory('WAVETREND', 'outWt1', 'prices.close');
+    }
+    inCloseBody = outWT1;
+  }
+  if (outWT2Arg !== undefined && inHighF64 === inHigh && outWT2 !== inHighF64 && overlaps(outWT2, inHighF64)) {
+    if (overlapsPartly(outWT2, inHighF64)) {
+      throw sharedMemory('WAVETREND', 'outWt2', 'prices.high');
+    }
+    inHighBody = outWT2;
+  }
+  if (outWT2Arg !== undefined && inLowF64 === inLow && outWT2 !== inLowF64 && overlaps(outWT2, inLowF64)) {
+    if (overlapsPartly(outWT2, inLowF64)) {
+      throw sharedMemory('WAVETREND', 'outWt2', 'prices.low');
+    }
+    inLowBody = outWT2;
+  }
+  if (outWT2Arg !== undefined && inCloseF64 === inClose && outWT2 !== inCloseF64 && overlaps(outWT2, inCloseF64)) {
+    if (overlapsPartly(outWT2, inCloseF64)) {
+      throw sharedMemory('WAVETREND', 'outWt2', 'prices.close');
+    }
+    inCloseBody = outWT2;
   }
   if (outWT1Arg !== undefined && outWT2Arg !== undefined && overlaps(outWT1, outWT2)) {
     throw sharedMemory('WAVETREND', 'outWt1', 'outWt2');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = wavetrendImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outBegIdx, outNBElement, outWT1, outWT2);
+  const retCode = wavetrendImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outBegIdx, outNBElement, outWT1, outWT2);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
+  returnInput(2, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('WAVETREND', retCode);
   }

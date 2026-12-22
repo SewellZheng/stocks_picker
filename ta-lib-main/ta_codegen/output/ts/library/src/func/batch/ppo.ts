@@ -27,16 +27,18 @@
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  *  120226 MF,CC  In place, the windowed MA types count zero bars before the
  *                input is overwritten (#633).
+ *  121426 MF,CC  Fix #690. SMA path in TA_SMA's running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
 import { EMAVariation, MAType, MATypes } from '../../enums.ts';
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { keepScratch, scratchF64 } from '../../runtime/scratch.ts';
+import { INPUT_LOOP_BARS, inputSlot, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
 import { emaLookbackPositional } from '../shared/ema.ts';
 import { maLookbackPositional } from '../shared/ma.ts';
 import { maPositional } from '../batch/ma.ts';
@@ -58,6 +60,9 @@ export function ppoImpl(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): RetCode {
+  if (!(inReal.length + outReal.length >= 0)) {
+    return RetCode.BAD_PARAM;
+  }
   let tempBuffer!: Float64Array;
   let tempReal = 0;
   let tempInteger = 0;
@@ -117,8 +122,8 @@ export function ppoImpl(
      * output bar - which is why the fast sum is walked alone over the bars the
      * slow MA does not reach (its running total is path-dependent, so arriving
      * at the first output bar by a shorter route would change the low bits) -
-     * and each quotient is formed as sma.c forms it: the total AFTER adding the
-     * new bar and BEFORE dropping the trailing one, divided by the period.
+     * and each quotient is the total divided by the period. Each leaving value
+     * starts at 0.0, so the first step is the exact add that ends TA_SMA's seed.
      *
      * SMA is one of the windowed types, so the dead-window rule of #454 applies
      * here too: _zeroRun is the same counter the general path keeps, warmed over
@@ -138,8 +143,8 @@ export function ppoImpl(
      */
     let _fastTotal = 0;
     let _slowTotal = 0;
-    let _fastValue = 0;
-    let _slowValue = 0;
+    let _fastLeaving = 0;
+    let _slowLeaving = 0;
     let _slowMA = 0;
     let _i = 0;
     let _j = 0;
@@ -148,6 +153,16 @@ export function ppoImpl(
     let _slowStart = 0;
     let _fastTrailing = 0;
     let _slowTrailing = 0;
+    let _fastInterval = 0;
+    let _slowInterval = 0;
+    let _fastNext = 0;
+    let _slowNext = 0;
+    let _runEndIdx = 0;
+    let t0 = 0;
+    let t1 = 0;
+    let t2 = 0;
+    let t3 = 0;
+    let _tempReal = 0;
     let _slowLookback = 0;
     let _zeroRun = 0;
     /* Make sure slow is really slower than the fast period! if not, swap... */
@@ -166,6 +181,7 @@ export function ppoImpl(
     }
     _fastTrailing = _fastStart - (optInFastPeriod - 1);
     _fastTotal = 0.0;
+    _fastLeaving = 0.0;
     for (_j = _fastTrailing; _j < _fastStart; _j += 1) {
       _fastTotal += inReal[_j];
     }
@@ -177,40 +193,134 @@ export function ppoImpl(
     _zeroRun = 0;
     _slowTrailing = _slowStart - _slowLookback;
     _slowTotal = 0.0;
+    _slowLeaving = 0.0;
     for (_j = _slowTrailing; _j < _slowStart; _j += 1) {
       _slowTotal += inReal[_j];
       _zeroRun = (Math.abs(inReal[_j]) <= 0.0) ? _zeroRun + 1 : 0;
     }
-    /* The bars the fast MA has and the slow one does not: advance the fast sum
-     * alone. No output, but the sum must arrive at _slowStart along the same
-     * path TA_SMA would have taken.
-     */
-    for (_i = _fastStart; _i < _slowStart; _i += 1) {
-      _fastTotal += inReal[_i];
-      _fastTotal -= inReal[_fastTrailing];
-      _fastTrailing += 1;
+    _fastInterval = 4096;
+    while (_fastInterval < ((32 * optInFastPeriod) | 0)) {
+      _fastInterval <<= 1;
     }
+    _slowInterval = 4096;
+    while (_slowInterval < ((32 * optInSlowPeriod) | 0)) {
+      _slowInterval <<= 1;
+    }
+    _fastNext = _fastStart + _fastInterval;
+    _slowNext = _slowStart + _slowInterval;
     _outIdx = 0;
-    for (_i = _slowStart; _i <= endIdx; _i += 1) {
-      _zeroRun = (Math.abs(inReal[_i]) <= 0.0) ? _zeroRun + 1 : 0;
-      _fastTotal += inReal[_i];
-      _fastValue = _fastTotal;
-      _fastTotal -= inReal[_fastTrailing];
-      _fastTrailing += 1;
-      _slowTotal += inReal[_i];
-      _slowValue = _slowTotal;
-      _slowTotal -= inReal[_slowTrailing];
-      _slowTrailing += 1;
-      _slowMA = _slowValue / optInSlowPeriod;
-      if (_zeroRun > _slowLookback) {
-        _zeroRun = _slowLookback;
-        outReal[_outIdx] = 0.0;
-      } else if (!((-0.00000000000001 < _slowMA) && (_slowMA < 0.00000000000001))) {
-        outReal[_outIdx] = (_fastValue / optInFastPeriod - _slowMA) / _slowMA * 100.0;
-      } else {
-        outReal[_outIdx] = 0.0;
+    _i = _fastStart;
+    while (_i <= endIdx) {
+      _runEndIdx = endIdx;
+      if (_fastNext <= _runEndIdx) {
+        _runEndIdx = _fastNext - 1;
       }
-      _outIdx += 1;
+      if (_slowNext <= _runEndIdx) {
+        _runEndIdx = _slowNext - 1;
+      }
+      if (_i < _slowStart) {
+        /* The bars the fast MA has and the slow one does not: advance the fast sum
+         * alone. No output, but the sum must arrive at _slowStart along the same
+         * path TA_SMA would have taken.
+         */
+        if (_slowStart <= _runEndIdx) {
+          _runEndIdx = _slowStart - 1;
+        }
+        while (_i <= _runEndIdx) {
+          _fastTotal += inReal[_i] - _fastLeaving;
+          _fastLeaving = inReal[_fastTrailing];
+          _fastTrailing += 1;
+          _i += 1;
+        }
+      } else {
+        while (_i <= _runEndIdx) {
+          _zeroRun = (Math.abs(inReal[_i]) <= 0.0) ? _zeroRun + 1 : 0;
+          _fastTotal += inReal[_i] - _fastLeaving;
+          _fastLeaving = inReal[_fastTrailing];
+          _fastTrailing += 1;
+          _slowTotal += inReal[_i] - _slowLeaving;
+          _slowLeaving = inReal[_slowTrailing];
+          _slowTrailing += 1;
+          _slowMA = _slowTotal / optInSlowPeriod;
+          if (_zeroRun > _slowLookback) {
+            _zeroRun = _slowLookback;
+            outReal[_outIdx] = 0.0;
+          } else if (!((-0.00000000000001 < _slowMA) && (_slowMA < 0.00000000000001))) {
+            outReal[_outIdx] = (_fastTotal / optInFastPeriod - _slowMA) / _slowMA * 100.0;
+          } else {
+            outReal[_outIdx] = 0.0;
+          }
+          _outIdx += 1;
+          _i += 1;
+        }
+      }
+      /* sma.c's re-sum of the previous window, in its order, on each
+       * sum's own bars.
+       */
+      if (_i <= endIdx && _i === _fastNext) {
+        t0 = _fastLeaving;
+        t1 = 0.0;
+        t2 = 0.0;
+        t3 = 0.0;
+        _j = _i - (optInFastPeriod - 1);
+        while (_j + 3 < _i) {
+          t1 += inReal[_j];
+          t2 += inReal[_j + 1];
+          t3 += inReal[_j + 2];
+          t0 += inReal[_j + 3];
+          _j += 4;
+        }
+        if (_j < _i) {
+          t1 += inReal[_j];
+        }
+        if (_j + 1 < _i) {
+          t2 += inReal[_j + 1];
+        }
+        if (_j + 2 < _i) {
+          t3 += inReal[_j + 2];
+        }
+        for (_j = optInFastPeriod & 3; _j > 0; _j -= 1) {
+          _tempReal = t0;
+          t0 = t1;
+          t1 = t2;
+          t2 = t3;
+          t3 = _tempReal;
+        }
+        _fastTotal = t0 + t1 + (t2 + t3);
+        _fastNext += _fastInterval;
+      }
+      if (_i <= endIdx && _i === _slowNext) {
+        t0 = _slowLeaving;
+        t1 = 0.0;
+        t2 = 0.0;
+        t3 = 0.0;
+        _j = _i - (optInSlowPeriod - 1);
+        while (_j + 3 < _i) {
+          t1 += inReal[_j];
+          t2 += inReal[_j + 1];
+          t3 += inReal[_j + 2];
+          t0 += inReal[_j + 3];
+          _j += 4;
+        }
+        if (_j < _i) {
+          t1 += inReal[_j];
+        }
+        if (_j + 1 < _i) {
+          t2 += inReal[_j + 1];
+        }
+        if (_j + 2 < _i) {
+          t3 += inReal[_j + 2];
+        }
+        for (_j = optInSlowPeriod & 3; _j > 0; _j -= 1) {
+          _tempReal = t0;
+          t0 = t1;
+          t1 = t2;
+          t2 = t3;
+          t3 = _tempReal;
+        }
+        _slowTotal = t0 + t1 + (t2 + t3);
+        _slowNext += _slowInterval;
+      }
     }
     outBegIdx.value = _slowStart;
     outNBElement.value = _outIdx;
@@ -410,7 +520,7 @@ export function ppoImpl(
     optInSlowPeriod = optInFastPeriod;
     optInFastPeriod = tempInteger;
   }
-  if ((inReal.buffer === outReal.buffer && inReal.byteOffset === outReal.byteOffset)) {
+  if ((inReal === outReal)) {
     /* In place, the slow MA in outReal would overwrite the bars the
      * dead-window count reads. So the slow MA goes to tempBuffer and a dead
      * bar's slow MA is zeroed there, which the combine answers with 0 as the
@@ -516,28 +626,63 @@ export function ppoPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('PPO', 'startIdx', startIdx);
-  endIdx = requireInt32('PPO', 'endIdx', endIdx);
-  optInFastPeriod = requireInt32('PPO', 'fastPeriod', optInFastPeriod);
-  optInSlowPeriod = requireInt32('PPO', 'slowPeriod', optInSlowPeriod);
-  optInMAType = requireInt32('PPO', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  requireIndexRange('PPO', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('PPO', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('PPO', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInFastPeriod !== 'number' || (optInFastPeriod | 0) !== optInFastPeriod) {
+    optInFastPeriod = requireInt32('PPO', 'fastPeriod', optInFastPeriod);
+  }
+  if (optInFastPeriod === 0) {
+    optInFastPeriod = 0;
+  }
+  if (typeof optInSlowPeriod !== 'number' || (optInSlowPeriod | 0) !== optInSlowPeriod) {
+    optInSlowPeriod = requireInt32('PPO', 'slowPeriod', optInSlowPeriod);
+  }
+  if (optInSlowPeriod === 0) {
+    optInSlowPeriod = 0;
+  }
+  if (typeof optInMAType !== 'number' || (optInMAType | 0) !== optInMAType) {
+    optInMAType = requireInt32('PPO', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  if (optInMAType === 0) {
+    optInMAType = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('PPO', startIdx, endIdx);
+  }
   const guardLookback = ppoLookbackPositional(optInFastPeriod, optInSlowPeriod, optInMAType, core);
   if (guardLookback < 0) {
     throw rejectedParams('PPO', PARAM_RANGES, optInFastPeriod, optInSlowPeriod, optInMAType);
   }
-  const guardStart = clampedStart('PPO', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('PPO', 'real', inReal, guardInLen);
-  requireOutput('PPO', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('PPO', 'real', inReal, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0 && Number.isInteger(outReal.length))) {
+    requireOutput('PPO', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
-  if (overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('PPO', 'outReal', 'real');
+  let inRealBody = inRealF64;
+  if (outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('PPO', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = ppoImpl(core, startIdx, endIdx, inRealF64, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal);
+  const retCode = ppoImpl(core, startIdx, endIdx, inRealBody, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('PPO', retCode);
   }
@@ -603,7 +748,9 @@ export function ppoPositional(
 export function ppo(real: ArrayLike<number>, options?: PpoOptions): PpoResult {
   const o = ppoOptionsOf('PPO', options);
   if (o.endIdx === undefined) {
-    requireSeries('PPO', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('PPO', 'real', real);
+    }
   }
   let optInFastPeriod = orDefault(o.fastPeriod, Core.INTEGER_DEFAULT);
   let optInSlowPeriod = orDefault(o.slowPeriod, Core.INTEGER_DEFAULT);
@@ -613,31 +760,71 @@ export function ppo(real: ArrayLike<number>, options?: PpoOptions): PpoResult {
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('PPO', 'startIdx', startIdx);
-  endIdx = requireInt32('PPO', 'endIdx', endIdx);
-  optInFastPeriod = requireInt32('PPO', 'fastPeriod', optInFastPeriod);
-  optInSlowPeriod = requireInt32('PPO', 'slowPeriod', optInSlowPeriod);
-  optInMAType = requireInt32('PPO', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  requireIndexRange('PPO', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('PPO', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('PPO', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInFastPeriod !== 'number' || (optInFastPeriod | 0) !== optInFastPeriod) {
+    optInFastPeriod = requireInt32('PPO', 'fastPeriod', optInFastPeriod);
+  }
+  if (optInFastPeriod === 0) {
+    optInFastPeriod = 0;
+  }
+  if (typeof optInSlowPeriod !== 'number' || (optInSlowPeriod | 0) !== optInSlowPeriod) {
+    optInSlowPeriod = requireInt32('PPO', 'slowPeriod', optInSlowPeriod);
+  }
+  if (optInSlowPeriod === 0) {
+    optInSlowPeriod = 0;
+  }
+  if (typeof optInMAType !== 'number' || (optInMAType | 0) !== optInMAType) {
+    optInMAType = requireInt32('PPO', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  if (optInMAType === 0) {
+    optInMAType = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('PPO', startIdx, endIdx);
+  }
   const guardLookback = ppoLookbackPositional(optInFastPeriod, optInSlowPeriod, optInMAType, core);
   if (guardLookback < 0) {
     throw rejectedParams('PPO', PARAM_RANGES, optInFastPeriod, optInSlowPeriod, optInMAType);
   }
-  const guardStart = clampedStart('PPO', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('PPO', 'real', inReal, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('PPO', 'real', inReal, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0 && Number.isInteger(outRealArg.length))) {
     requireOutput('PPO', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inRealF64 = float64(inReal);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('PPO', 'outReal', 'real');
+  const inRealSlot = Array.isArray(inReal) ? inputSlot(0, inReal, endIdx + 1) : null;
+  const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
+  if (inRealSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inRealSlot[i] = inReal[i];
+    }
+  }
+  let inRealBody = inRealF64;
+  if (outRealArg !== undefined && inRealF64 === inReal && outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('PPO', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = ppoImpl(core, startIdx, endIdx, inRealF64, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal);
+  const retCode = ppoImpl(core, startIdx, endIdx, inRealBody, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal);
+  returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('PPO', retCode);
   }

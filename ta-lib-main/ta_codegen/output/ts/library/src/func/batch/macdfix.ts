@@ -21,12 +21,13 @@
  */
 
 import { EMAVariation } from '../../enums.ts';
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { emaLookbackPositional } from '../shared/ema.ts';
 import { PARAM_RANGES, macdfixLookbackPositional, macdfixOptionsOf } from '../shared/macdfix.ts';
 import type { MacdfixOptions, MacdfixResult, macdfixLookback } from '../shared/macdfix.ts';
@@ -73,7 +74,7 @@ export function macdfixImpl(
   } else if (optInSignalPeriod < 1 || optInSignalPeriod > 100000) {
     return RetCode.BAD_PARAM;
   }
-  if ((outMACD.buffer === outMACDSignal.buffer && outMACD.byteOffset === outMACDSignal.byteOffset) || (outMACD.buffer === outMACDHist.buffer && outMACD.byteOffset === outMACDHist.byteOffset) || (outMACDSignal.buffer === outMACDHist.buffer && outMACDSignal.byteOffset === outMACDHist.byteOffset)) {
+  if ((outMACD === outMACDSignal) || (outMACD === outMACDHist) || (outMACDSignal === outMACDHist)) {
     return RetCode.BAD_PARAM;
   }
   optInFastPeriod = 12;
@@ -416,30 +417,65 @@ export function macdfixPositional(
   outMACDHist: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('MACDFIX', 'startIdx', startIdx);
-  endIdx = requireInt32('MACDFIX', 'endIdx', endIdx);
-  optInSignalPeriod = requireInt32('MACDFIX', 'signalPeriod', optInSignalPeriod);
-  requireIndexRange('MACDFIX', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('MACDFIX', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('MACDFIX', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
+    optInSignalPeriod = requireInt32('MACDFIX', 'signalPeriod', optInSignalPeriod);
+  }
+  if (optInSignalPeriod === 0) {
+    optInSignalPeriod = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('MACDFIX', startIdx, endIdx);
+  }
   const guardLookback = macdfixLookbackPositional(optInSignalPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('MACDFIX', PARAM_RANGES, optInSignalPeriod);
   }
-  const guardStart = clampedStart('MACDFIX', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('MACDFIX', 'real', inReal, guardInLen);
-  requireOutput('MACDFIX', 'outMacd', outMACD, guardOutLen, Float64Array);
-  requireOutput('MACDFIX', 'outMacdSignal', outMACDSignal, guardOutLen, Float64Array);
-  requireOutput('MACDFIX', 'outMacdHist', outMACDHist, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('MACDFIX', 'real', inReal, guardInLen);
+  }
+  if (!(outMACD instanceof Float64Array && outMACD.length >= guardOutLen && outMACD.length > 0 && Number.isInteger(outMACD.length))) {
+    requireOutput('MACDFIX', 'outMacd', outMACD, guardOutLen, Float64Array);
+  }
+  if (!(outMACDSignal instanceof Float64Array && outMACDSignal.length >= guardOutLen && outMACDSignal.length > 0 && Number.isInteger(outMACDSignal.length))) {
+    requireOutput('MACDFIX', 'outMacdSignal', outMACDSignal, guardOutLen, Float64Array);
+  }
+  if (!(outMACDHist instanceof Float64Array && outMACDHist.length >= guardOutLen && outMACDHist.length > 0 && Number.isInteger(outMACDHist.length))) {
+    requireOutput('MACDFIX', 'outMacdHist', outMACDHist, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
-  if (overlapsPartly(outMACD, inRealF64)) {
-    throw sharedMemory('MACDFIX', 'outMacd', 'real');
+  let inRealBody = inRealF64;
+  if (outMACD !== inRealF64 && overlaps(outMACD, inRealF64)) {
+    if (overlapsPartly(outMACD, inRealF64)) {
+      throw sharedMemory('MACDFIX', 'outMacd', 'real');
+    }
+    inRealBody = outMACD;
   }
-  if (overlapsPartly(outMACDSignal, inRealF64)) {
-    throw sharedMemory('MACDFIX', 'outMacdSignal', 'real');
+  if (outMACDSignal !== inRealF64 && overlaps(outMACDSignal, inRealF64)) {
+    if (overlapsPartly(outMACDSignal, inRealF64)) {
+      throw sharedMemory('MACDFIX', 'outMacdSignal', 'real');
+    }
+    inRealBody = outMACDSignal;
   }
-  if (overlapsPartly(outMACDHist, inRealF64)) {
-    throw sharedMemory('MACDFIX', 'outMacdHist', 'real');
+  if (outMACDHist !== inRealF64 && overlaps(outMACDHist, inRealF64)) {
+    if (overlapsPartly(outMACDHist, inRealF64)) {
+      throw sharedMemory('MACDFIX', 'outMacdHist', 'real');
+    }
+    inRealBody = outMACDHist;
   }
   if (overlaps(outMACD, outMACDSignal)) {
     throw sharedMemory('MACDFIX', 'outMacd', 'outMacdSignal');
@@ -452,7 +488,7 @@ export function macdfixPositional(
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = macdfixImpl(core, startIdx, endIdx, inRealF64, optInSignalPeriod, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist);
+  const retCode = macdfixImpl(core, startIdx, endIdx, inRealBody, optInSignalPeriod, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MACDFIX', retCode);
   }
@@ -516,7 +552,9 @@ export function macdfixPositional(
 export function macdfix(real: ArrayLike<number>, options?: MacdfixOptions): MacdfixResult {
   const o = macdfixOptionsOf('MACDFIX', options);
   if (o.endIdx === undefined) {
-    requireSeries('MACDFIX', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('MACDFIX', 'real', real);
+    }
   }
   let optInSignalPeriod = orDefault(o.signalPeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('MACDFIX', o.core);
@@ -526,39 +564,74 @@ export function macdfix(real: ArrayLike<number>, options?: MacdfixOptions): Macd
   const outMACDArg = o.outMacd;
   const outMACDSignalArg = o.outMacdSignal;
   const outMACDHistArg = o.outMacdHist;
-  startIdx = requireInt32('MACDFIX', 'startIdx', startIdx);
-  endIdx = requireInt32('MACDFIX', 'endIdx', endIdx);
-  optInSignalPeriod = requireInt32('MACDFIX', 'signalPeriod', optInSignalPeriod);
-  requireIndexRange('MACDFIX', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('MACDFIX', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('MACDFIX', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
+    optInSignalPeriod = requireInt32('MACDFIX', 'signalPeriod', optInSignalPeriod);
+  }
+  if (optInSignalPeriod === 0) {
+    optInSignalPeriod = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('MACDFIX', startIdx, endIdx);
+  }
   const guardLookback = macdfixLookbackPositional(optInSignalPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('MACDFIX', PARAM_RANGES, optInSignalPeriod);
   }
-  const guardStart = clampedStart('MACDFIX', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('MACDFIX', 'real', inReal, guardInLen);
-  if (outMACDArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('MACDFIX', 'real', inReal, guardInLen);
+  }
+  if (outMACDArg !== undefined && !(outMACDArg instanceof Float64Array && outMACDArg.length >= guardOutLen && outMACDArg.length > 0 && Number.isInteger(outMACDArg.length))) {
     requireOutput('MACDFIX', 'outMacd', outMACDArg, guardOutLen, Float64Array);
   }
-  if (outMACDSignalArg !== undefined) {
+  if (outMACDSignalArg !== undefined && !(outMACDSignalArg instanceof Float64Array && outMACDSignalArg.length >= guardOutLen && outMACDSignalArg.length > 0 && Number.isInteger(outMACDSignalArg.length))) {
     requireOutput('MACDFIX', 'outMacdSignal', outMACDSignalArg, guardOutLen, Float64Array);
   }
-  if (outMACDHistArg !== undefined) {
+  if (outMACDHistArg !== undefined && !(outMACDHistArg instanceof Float64Array && outMACDHistArg.length >= guardOutLen && outMACDHistArg.length > 0 && Number.isInteger(outMACDHistArg.length))) {
     requireOutput('MACDFIX', 'outMacdHist', outMACDHistArg, guardOutLen, Float64Array);
   }
   const outMACD = outMACDArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDArg;
   const outMACDSignal = outMACDSignalArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDSignalArg;
   const outMACDHist = outMACDHistArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDHistArg;
-  const inRealF64 = float64(inReal);
-  if (outMACDArg !== undefined && overlapsPartly(outMACD, inRealF64)) {
-    throw sharedMemory('MACDFIX', 'outMacd', 'real');
+  const inRealSlot = Array.isArray(inReal) ? inputSlot(0, inReal, endIdx + 1) : null;
+  const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
+  if (inRealSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inRealSlot[i] = inReal[i];
+    }
   }
-  if (outMACDSignalArg !== undefined && overlapsPartly(outMACDSignal, inRealF64)) {
-    throw sharedMemory('MACDFIX', 'outMacdSignal', 'real');
+  let inRealBody = inRealF64;
+  if (outMACDArg !== undefined && inRealF64 === inReal && outMACD !== inRealF64 && overlaps(outMACD, inRealF64)) {
+    if (overlapsPartly(outMACD, inRealF64)) {
+      throw sharedMemory('MACDFIX', 'outMacd', 'real');
+    }
+    inRealBody = outMACD;
   }
-  if (outMACDHistArg !== undefined && overlapsPartly(outMACDHist, inRealF64)) {
-    throw sharedMemory('MACDFIX', 'outMacdHist', 'real');
+  if (outMACDSignalArg !== undefined && inRealF64 === inReal && outMACDSignal !== inRealF64 && overlaps(outMACDSignal, inRealF64)) {
+    if (overlapsPartly(outMACDSignal, inRealF64)) {
+      throw sharedMemory('MACDFIX', 'outMacdSignal', 'real');
+    }
+    inRealBody = outMACDSignal;
+  }
+  if (outMACDHistArg !== undefined && inRealF64 === inReal && outMACDHist !== inRealF64 && overlaps(outMACDHist, inRealF64)) {
+    if (overlapsPartly(outMACDHist, inRealF64)) {
+      throw sharedMemory('MACDFIX', 'outMacdHist', 'real');
+    }
+    inRealBody = outMACDHist;
   }
   if (outMACDArg !== undefined && outMACDSignalArg !== undefined && overlaps(outMACD, outMACDSignal)) {
     throw sharedMemory('MACDFIX', 'outMacd', 'outMacdSignal');
@@ -571,7 +644,8 @@ export function macdfix(real: ArrayLike<number>, options?: MacdfixOptions): Macd
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = macdfixImpl(core, startIdx, endIdx, inRealF64, optInSignalPeriod, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist);
+  const retCode = macdfixImpl(core, startIdx, endIdx, inRealBody, optInSignalPeriod, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist);
+  returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MACDFIX', retCode);
   }

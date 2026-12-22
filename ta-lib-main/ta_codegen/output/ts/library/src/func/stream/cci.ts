@@ -32,8 +32,6 @@ export class CciStream {
   /** @internal */
   prevValue: number = 0;
   /** @internal */
-  sumDirty: number = 0;
-  /** @internal */
   flatRun: number = 0;
   /** @internal */
   circBuffer_Idx: number = 0;
@@ -132,7 +130,6 @@ export class CciStream {
     let periodPeak = sp.periodPeak;
     let periodTotal = sp.periodTotal;
     let prevValue = sp.prevValue;
-    let sumDirty = sp.sumDirty;
     lastValue = (inHigh + inLow + inClose) / 3;
     if (lastValue === prevValue) {
       flatRun += +(flatRun < sp.optInTimePeriod);
@@ -143,18 +140,23 @@ export class CciStream {
      * back, at the scale of the sum when it did. The full pass on the bar
      * that stores into the last slot, and whenever the sum falls below 2/3
      * of the largest it held since the last pass, keeps that rounding at the
-     * scale of the current window. An identical-price window must still
-     * average to its own value, so it takes the full pass too unless the
-     * sum took no change since its last one. Keep the peak test negated: a
-     * NaN sum must take the full pass too.
+     * scale of the current window. An identical-price window's sum is its
+     * price times the period instead: the residue of a plain sum of N equal
+     * prices grows with N, and from about N = 360 the flatness band applied
+     * to the deviation below no longer absorbs it. That sum takes the price of
+     * the bar before, equal on a flat bar, so the average does not wait on
+     * this bar's price.
+     * Keep the peak test negated: a NaN sum must take the full pass too.
      */
     if (sp.circBuffer_Idx !== sp.optInTimePeriod - 1 && lastValue !== sp.cb_circBuffer[sp.circBuffer_Idx]) {
       periodTotal += lastValue - sp.cb_circBuffer[sp.circBuffer_Idx];
-      sumDirty = 1;
     }
     tempReal = Math.abs(periodTotal);
     periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
-    if (sp.circBuffer_Idx === sp.optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) || sumDirty !== 0 && flatRun >= sp.optInTimePeriod - 1) {
+    if (flatRun >= sp.optInTimePeriod - 1) {
+      periodTotal = prevValue * sp.optInTimePeriod;
+      periodPeak = Math.abs(periodTotal);
+    } else if (sp.circBuffer_Idx === sp.optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal)) {
       tempReal = 0;
       for (j = 0; j < sp.circBuffer_Idx; j += 1) {
         tempReal += sp.cb_circBuffer[j];
@@ -223,7 +225,6 @@ export class CciStream {
     c.periodTotal = this.periodTotal;
     c.periodPeak = this.periodPeak;
     c.prevValue = this.prevValue;
-    c.sumDirty = this.sumDirty;
     c.flatRun = this.flatRun;
     c.circBuffer_Idx = this.circBuffer_Idx;
     c.maxIdx_circBuffer = this.maxIdx_circBuffer;
@@ -248,24 +249,28 @@ function cciStepImpl(sp: CciStream, inHigh: number, inLow: number, inClose: numb
   } else {
     sp.flatRun = 0;
   }
-  sp.prevValue = lastValue;
   /* A running sum carries the rounding of every bar it took and gave
    * back, at the scale of the sum when it did. The full pass on the bar
    * that stores into the last slot, and whenever the sum falls below 2/3
    * of the largest it held since the last pass, keeps that rounding at the
-   * scale of the current window. An identical-price window must still
-   * average to its own value, so it takes the full pass too unless the
-   * sum took no change since its last one. Keep the peak test negated: a
-   * NaN sum must take the full pass too.
+   * scale of the current window. An identical-price window's sum is its
+   * price times the period instead: the residue of a plain sum of N equal
+   * prices grows with N, and from about N = 360 the flatness band applied
+   * to the deviation below no longer absorbs it. That sum takes the price of
+   * the bar before, equal on a flat bar, so the average does not wait on
+   * this bar's price.
+   * Keep the peak test negated: a NaN sum must take the full pass too.
    */
   if (sp.circBuffer_Idx !== sp.optInTimePeriod - 1 && lastValue !== sp.cb_circBuffer[sp.circBuffer_Idx]) {
     sp.periodTotal += lastValue - sp.cb_circBuffer[sp.circBuffer_Idx];
-    sp.sumDirty = 1;
   }
   sp.cb_circBuffer[sp.circBuffer_Idx] = lastValue;
   tempReal = Math.abs(sp.periodTotal);
   sp.periodPeak = (tempReal > sp.periodPeak) ? tempReal : sp.periodPeak;
-  if (sp.circBuffer_Idx === sp.optInTimePeriod - 1 || !(sp.periodPeak <= 1.5 * tempReal) || sp.sumDirty !== 0 && sp.flatRun >= sp.optInTimePeriod - 1) {
+  if (sp.flatRun >= sp.optInTimePeriod - 1) {
+    sp.periodTotal = sp.prevValue * sp.optInTimePeriod;
+    sp.periodPeak = Math.abs(sp.periodTotal);
+  } else if (sp.circBuffer_Idx === sp.optInTimePeriod - 1 || !(sp.periodPeak <= 1.5 * tempReal)) {
     tempReal = 0;
     for (j = 0; j < sp.circBuffer_Idx; j += 1) {
       tempReal += sp.cb_circBuffer[j];
@@ -276,8 +281,8 @@ function cciStepImpl(sp: CciStream, inHigh: number, inLow: number, inClose: numb
     }
     sp.periodTotal = tempReal;
     sp.periodPeak = Math.abs(tempReal);
-    sp.sumDirty = 0;
   }
+  sp.prevValue = lastValue;
   theAverage = sp.periodTotal / sp.optInTimePeriod;
   /* Do the summation of the ABS(TypePrice-average)
    * for the whole period, then its mean.
@@ -347,7 +352,6 @@ function cciOpenImpl(
   let k = 0;
   let outIdx = 0;
   let lookbackTotal = 0;
-  let sumDirty = 0;
   let flatRun = 0;
   let circBuffer!: Float64Array;
   let circBuffer_Idx = 0;
@@ -430,7 +434,6 @@ function cciOpenImpl(
   outIdx = 0;
   periodTotal = 0.0;
   periodPeak = 0.0;
-  sumDirty = 0;
   do {
     lastValue = (inHigh[i] + inLow[i] + inClose[i]) / 3;
     if (lastValue === prevValue) {
@@ -438,24 +441,28 @@ function cciOpenImpl(
     } else {
       flatRun = 0;
     }
-    prevValue = lastValue;
     /* A running sum carries the rounding of every bar it took and gave
      * back, at the scale of the sum when it did. The full pass on the bar
      * that stores into the last slot, and whenever the sum falls below 2/3
      * of the largest it held since the last pass, keeps that rounding at the
-     * scale of the current window. An identical-price window must still
-     * average to its own value, so it takes the full pass too unless the
-     * sum took no change since its last one. Keep the peak test negated: a
-     * NaN sum must take the full pass too.
+     * scale of the current window. An identical-price window's sum is its
+     * price times the period instead: the residue of a plain sum of N equal
+     * prices grows with N, and from about N = 360 the flatness band applied
+     * to the deviation below no longer absorbs it. That sum takes the price of
+     * the bar before, equal on a flat bar, so the average does not wait on
+     * this bar's price.
+     * Keep the peak test negated: a NaN sum must take the full pass too.
      */
     if (circBuffer_Idx !== optInTimePeriod - 1 && lastValue !== circBuffer[circBuffer_Idx]) {
       periodTotal += lastValue - circBuffer[circBuffer_Idx];
-      sumDirty = 1;
     }
     circBuffer[circBuffer_Idx] = lastValue;
     tempReal = Math.abs(periodTotal);
     periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
-    if (circBuffer_Idx === optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) || sumDirty !== 0 && flatRun >= optInTimePeriod - 1) {
+    if (flatRun >= optInTimePeriod - 1) {
+      periodTotal = prevValue * optInTimePeriod;
+      periodPeak = Math.abs(periodTotal);
+    } else if (circBuffer_Idx === optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal)) {
       tempReal = 0;
       for (j = 0; j < circBuffer_Idx; j += 1) {
         tempReal += circBuffer[j];
@@ -466,8 +473,8 @@ function cciOpenImpl(
       }
       periodTotal = tempReal;
       periodPeak = Math.abs(tempReal);
-      sumDirty = 0;
     }
+    prevValue = lastValue;
     theAverage = periodTotal / optInTimePeriod;
     /* Do the summation of the ABS(TypePrice-average)
      * for the whole period, then its mean.
@@ -524,7 +531,6 @@ function cciOpenImpl(
   sp.periodTotal = periodTotal;
   sp.periodPeak = periodPeak;
   sp.prevValue = prevValue;
-  sp.sumDirty = sumDirty;
   sp.flatRun = flatRun;
   sp.circBuffer_Idx = circBuffer_Idx;
   sp.maxIdx_circBuffer = maxIdx_circBuffer;

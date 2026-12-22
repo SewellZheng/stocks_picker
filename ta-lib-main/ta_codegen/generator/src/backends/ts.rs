@@ -543,6 +543,24 @@ pub fn generate_module(
     }
 }
 
+/// Whether `module`'s `<n>Impl` reads its `core`, which the emitted text says
+/// by naming the parameter `core` rather than `_core`.
+///
+/// # Panics
+/// When the batch part declares `<n>Impl` with neither first parameter.
+#[must_use]
+pub fn impl_reads_core(func: &FuncDef, module: &TsModule) -> bool {
+    let head = format!("export function {}(\n  ", ts_names(&func.name).body);
+    let at = module.batch.find(&head).unwrap_or_else(|| panic!("{}: no `{head}` in its batch module", func.name)) + head.len();
+    let first = &module.batch[at..];
+    if first.starts_with("core: Core,") {
+        true
+    } else {
+        assert!(first.starts_with("_core: Core,"), "{}: `{}` takes no core first", func.name, ts_names(&func.name).body);
+        false
+    }
+}
+
 /// The names a module declares with a top-level `export`.
 #[derive(Default)]
 struct Exports {
@@ -576,6 +594,9 @@ const RUNTIME_IMPORTS: &[(&str, &str)] = &[
     ("scratchF64", "../runtime/scratch.ts"),
     ("scratchI32", "../runtime/scratch.ts"),
     ("keepScratch", "../runtime/scratch.ts"),
+    ("inputSlot", "../runtime/scratch.ts"),
+    ("INPUT_LOOP_BARS", "../runtime/scratch.ts"),
+    ("returnInput", "../runtime/scratch.ts"),
     ("fmaSlow", "../runtime/fma.ts"),
     ("clampedStart", "../runtime/checks.ts"),
     ("failure", "../runtime/checks.ts"),
@@ -1463,6 +1484,40 @@ pub(crate) fn require_arg_types(func: &FuncDef, entry: &str) -> String {
     out
 }
 
+/// [`require_arg_types`] for the batch tiers, each helper's test written out
+/// ahead of its call. A test may be wider than its helper's, never narrower:
+/// the helper decides.
+fn batch_arg_types(func: &FuncDef, entry: &str) -> String {
+    let mut out = String::new();
+    for o in &func.optional_inputs {
+        let key = param_key(&o.name);
+        match &o.param_type {
+            ParamType::Integer => out.push_str(&int32_check(entry, &o.name, &key, "")),
+            ParamType::Enum(_) => out.push_str(&int32_check(entry, &o.name, &key, &format!(" as {}", opt_ts_type(o)))),
+            ParamType::Real => {
+                let _ = writeln!(out, "  if (typeof {0} !== 'number') {{\n    {0} = requireReal('{entry}', '{key}', {0});\n  }}", o.name);
+            }
+            ParamType::Price(_) => {}
+        }
+    }
+    out
+}
+
+/// `requireInt32`, inlined. A -0 then becomes 0 by compare-and-assign, never by `| 0`,
+/// in both tiers: behind a bound the engine knows to be an int32, an inlined body
+/// carries its indices as doubles or sign-extends them on every bar. Either form
+/// gives the same values, so only a timing shows a swap.
+fn int32_check(entry: &str, name: &str, key: &str, cast: &str) -> String {
+    format!(
+        "  if (typeof {name} !== 'number' || ({name} | 0) !== {name}) {{\n    {name} = requireInt32('{entry}', '{key}', {name}){cast};\n  }}\n  if ({name} === 0) {{\n    {name} = 0;\n  }}\n"
+    )
+}
+
+/// The inlined test of `requireLength` on a series that must hold `required >= 1` bars.
+fn short_series(array: &str, required: &str) -> String {
+    format!("{array} == null || typeof {array} !== 'object' || !({array}.length >= {required}) || !Number.isInteger({array}.length)")
+}
+
 /// What a message calls an input: the public argument that carries it
 /// (`real`, `prices.high`).
 pub fn input_label(func: &FuncDef, input: &str) -> String {
@@ -1676,19 +1731,45 @@ fn impl_params(func: &FuncDef, private: bool) -> Vec<String> {
     params
 }
 
-/// C pointer equality over two typed arrays (H15): the same buffer at the
-/// same offset. `===` would miss two views of one buffer.
+/// C pointer equality in a body (H15). Identity is enough only because the
+/// public tier hands the body one object per start address: an output in place
+/// on an input arrives as both.
 pub(crate) fn same_start(a: &str, b: &str) -> String {
-    format!("({a}.buffer === {b}.buffer && {a}.byteOffset === {b}.byteOffset)")
+    format!("({a} === {b})")
 }
 
-/// The body's rejection of two outputs at one address. Every pair, cross-typed
-/// too: unlike Java's arrays, an Int32Array and a Float64Array can view one
-/// buffer, and C compares through `const void *`.
-pub(crate) fn shared_output_condition(func: &FuncDef) -> Option<String> {
+/// Whether the body's own statements compare two arrays by identity.
+fn compares_arrays(body: &[Statement], ctx: &TsCtx) -> bool {
+    let mut found = false;
+    for s in body {
+        crate::streaming::walk_stmt_exprs(s, &mut |top| {
+            crate::streaming::walk_expr(top, &mut |e| {
+                found |= matches!(e, Expr::BinOp(l, BinOp::Eq | BinOp::NotEq, _) if ctx.ty(l).is_pointer());
+            });
+        });
+    }
+    found
+}
+
+/// A rejection no array can trigger, reading the length of every array
+/// parameter in signature order.
+fn array_entry_guard(func: &FuncDef) -> String {
+    let lengths: Vec<String> = func.inputs.iter().map(|i| &i.name).chain(func.outputs.iter().map(|o| &o.name)).map(|n| format!("{n}.length")).collect();
+    format!("  if (!({} >= 0)) {{\n    return RetCode.BAD_PARAM;\n  }}\n", lengths.join(" + "))
+}
+
+/// The tier's local for the array the body reads input `name` from.
+fn body_input(func: &FuncDef, name: &str) -> String {
+    let in_place = func.outputs.iter().any(|o| o.param_type == ParamType::Real);
+    format!("{name}{}", if in_place { "Body" } else { "F64" })
+}
+
+/// The body's rejection of one array as two outputs. Two views of one buffer,
+/// an Int32Array and a Float64Array too, are the public tier's to reject.
+fn shared_output_condition(func: &FuncDef) -> Option<String> {
     let mut pairs = Vec::new();
     for (i, a) in func.outputs.iter().enumerate() {
-        for b in &func.outputs[i + 1..] {
+        for b in func.outputs[i + 1..].iter().filter(|b| array_ts_type(&b.param_type) == array_ts_type(&a.param_type)) {
             pairs.push(same_start(&a.name, &b.name));
         }
     }
@@ -1734,6 +1815,11 @@ fn gen_impl(func: &FuncDef, private: bool, svc: &Services) -> String {
     }
     ctx.pool = pool;
     let _ = writeln!(out, "/** @internal */\nexport function {name}(\n  {},\n): RetCode {{", impl_params(func, private).join(",\n  "));
+    // Reading every array's length first has V8 check each array's type once, at entry;
+    // without it a body that picks its buffers by identity runs BBANDS ~15% slower on Node.
+    if compares_arrays(body, &ctx) {
+        out.push_str(&array_entry_guard(func));
+    }
 
     for stmt in body {
         if let Statement::CircBuf(CircBuf::Prolog { id, layout, static_size }) = stmt {
@@ -1827,21 +1913,23 @@ fn positional_checks(func: &FuncDef, buffers: Buffers) -> String {
 
     let mut b = String::new();
     for n in ["startIdx", "endIdx"] {
-        let _ = writeln!(b, "  {n} = requireInt32('{canonical}', '{n}', {n});");
+        b.push_str(&int32_check(canonical, n, n, ""));
     }
-    b.push_str(&require_arg_types(func, canonical));
-    let _ = writeln!(b, "  requireIndexRange('{canonical}', startIdx, endIdx);");
+    b.push_str(&batch_arg_types(func, canonical));
+    let _ = writeln!(
+        b,
+        "  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {{\n    requireIndexRange('{canonical}', startIdx, endIdx);\n  }}"
+    );
     if !func.inputs.is_empty() || !func.outputs.is_empty() {
         let mut lb = opt_args(func);
         lb.push("core".to_string());
         let lookback = format!("{}({})", names.lookback_positional, lb.join(", "));
-        let lookback = if let Some(reject) = param_range_rejection(func, canonical) {
+        if let Some(reject) = param_range_rejection(func, canonical) {
             let _ = writeln!(b, "  const guardLookback = {lookback};\n  if (guardLookback < 0) {{\n    throw {reject};\n  }}");
-            "guardLookback".to_string()
+            b.push_str("  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;\n");
         } else {
-            lookback
-        };
-        let _ = writeln!(b, "  const guardStart = clampedStart('{canonical}', startIdx, {lookback});");
+            let _ = writeln!(b, "  const guardStart = clampedStart('{canonical}', startIdx, {lookback});");
+        }
         if !func.inputs.is_empty() {
             b.push_str("  const guardInLen = endIdx + 1;\n");
         }
@@ -1849,19 +1937,25 @@ fn positional_checks(func: &FuncDef, buffers: Buffers) -> String {
             b.push_str("  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;\n");
         }
         for i in &func.inputs {
-            let _ = writeln!(b, "  requireLength('{canonical}', '{}', {}, guardInLen);", input_label(func, &i.name), i.name);
+            let _ = writeln!(
+                b,
+                "  if ({}) {{\n    requireLength('{canonical}', '{}', {}, guardInLen);\n  }}",
+                short_series(&i.name, "guardInLen"),
+                input_label(func, &i.name),
+                i.name
+            );
         }
         for o in &func.outputs {
             let ty = array_ts_type(&o.param_type);
             let label = output_label(func, &o.name);
-            match caller_buffer(&o.name) {
-                None => {
-                    let _ = writeln!(b, "  requireOutput('{canonical}', '{label}', {}, guardOutLen, {ty});", o.name);
-                }
-                Some(given) => {
-                    let _ = writeln!(b, "  if ({given} !== undefined) {{\n    requireOutput('{canonical}', '{label}', {given}, guardOutLen, {ty});\n  }}");
-                }
-            }
+            let (given, guard) = match caller_buffer(&o.name) {
+                None => (o.name.clone(), String::new()),
+                Some(given) => (given.clone(), format!("{given} !== undefined && ")),
+            };
+            let _ = writeln!(
+                b,
+                "  if ({guard}!({given} instanceof {ty} && {given}.length >= guardOutLen && {given}.length > 0 && Number.isInteger({given}.length))) {{\n    requireOutput('{canonical}', '{label}', {given}, guardOutLen, {ty});\n  }}"
+            );
         }
         if buffers == Buffers::Optional {
             // Never empty: the body only ever sees buffers the positional tier accepts.
@@ -1876,13 +1970,63 @@ fn positional_checks(func: &FuncDef, buffers: Buffers) -> String {
             }
         }
     }
+    assert!(func.inputs.len() <= INPUT_SLOTS, "{}: more inputs than runtime/scratch.ts has slots", func.name);
+    for (k, i) in func.inputs.iter().enumerate() {
+        match buffers {
+            Buffers::Given => {
+                let _ = writeln!(b, "  const {0}F64 = float64({0});", i.name);
+            }
+            // The short copy is a loop here, not in a shared helper: a loop every function
+            // runs sees every kind of array and its element loads stop being specialised.
+            // `inputSlot` is called only for an Array, or it takes the body's place in the
+            // caller's inlining budget for typed-array callers too.
+            Buffers::Optional => {
+                let _ = writeln!(
+                    b,
+                    "  const {0}Slot = Array.isArray({0}) ? inputSlot({k}, {0}, endIdx + 1) : null;\n  const {0}F64 = {0}Slot === null ? float64({0}) : {0}Slot;\n  if ({0}Slot !== null && endIdx < INPUT_LOOP_BARS) {{\n    for (let i = 0; i <= endIdx; i++) {{\n      {0}Slot[i] = {0}[i];\n    }}\n  }}",
+                    i.name
+                );
+            }
+        }
+    }
+    b.push_str(&overlap_checks(func, buffers));
+    b
+}
+
+/// [`batch_overlap_pairs`]' rejections, and the arrays the body reads its inputs from.
+fn overlap_checks(func: &FuncDef, buffers: Buffers) -> String {
+    let canonical = &func.name;
+    let caller_buffer = |name: &str| -> Option<String> {
+        (buffers == Buffers::Optional && func.outputs.iter().any(|o| o.name == name)).then(|| given_buffer(name))
+    };
+    let mut b = String::new();
     for i in &func.inputs {
-        let _ = writeln!(b, "  const {0}F64 = float64({0});", i.name);
+        let body = body_input(func, &i.name);
+        if body != format!("{}F64", i.name) {
+            let _ = writeln!(b, "  let {body} = {}F64;", i.name);
+        }
     }
     for (test, a, b_arr, a_label, b_label) in batch_overlap_pairs(func) {
         let mut cond: Vec<String> = [&a, &b_arr].iter().filter_map(|n| caller_buffer(n)).map(|g| format!("{g} !== undefined")).collect();
-        cond.push(format!("{test}({a}, {b_arr})"));
-        let _ = writeln!(b, "  if ({}) {{\n    throw sharedMemory('{canonical}', '{a_label}', '{b_label}');\n  }}", cond.join(" && "));
+        let input = b_arr.strip_suffix("F64").filter(|n| func.inputs.iter().any(|i| &i.name == n));
+        // A converted input is the call's own copy: nothing of the caller's shares its memory.
+        if let (Buffers::Optional, Some(input)) = (buffers, input) {
+            cond.push(format!("{b_arr} === {input}"));
+        }
+        let throw = format!("throw sharedMemory('{canonical}', '{a_label}', '{b_label}');");
+        // The body tells an output in place by identity, so it gets the output as that input.
+        if let Some(input) = input.filter(|_| test == "overlapsPartly") {
+            cond.push(format!("{a} !== {b_arr} && overlaps({a}, {b_arr})"));
+            let _ = writeln!(
+                b,
+                "  if ({}) {{\n    if ({test}({a}, {b_arr})) {{\n      {throw}\n    }}\n    {} = {a};\n  }}",
+                cond.join(" && "),
+                body_input(func, input)
+            );
+        } else {
+            cond.push(format!("{test}({a}, {b_arr})"));
+            let _ = writeln!(b, "  if ({}) {{\n    {throw}\n  }}", cond.join(" && "));
+        }
     }
     b
 }
@@ -1893,19 +2037,27 @@ fn given_buffer(name: &str) -> String {
     format!("{name}Arg")
 }
 
+/// Mirrors `INPUT_SLOTS` of `runtime/scratch.ts`.
+const INPUT_SLOTS: usize = 8;
+
 /// The body call after [`positional_checks`], and a throw for its rejection.
-fn checked_body_call(func: &FuncDef) -> String {
+fn checked_body_call(func: &FuncDef, buffers: Buffers) -> String {
     let names = ts_names(&func.name);
     let mut b = String::from("  const outBegIdx = new MInteger();\n  const outNBElement = new MInteger();\n");
     let mut args = vec!["core".to_string(), "startIdx".to_string(), "endIdx".to_string()];
     for i in &func.inputs {
-        args.push(format!("{}F64", i.name));
+        args.push(body_input(func, &i.name));
     }
     args.extend(opt_args(func));
     args.push("outBegIdx".to_string());
     args.push("outNBElement".to_string());
     args.extend(func.outputs.iter().map(|o| o.name.clone()));
     let _ = writeln!(b, "  const retCode = {}({});", names.body, args.join(", "));
+    if buffers == Buffers::Optional {
+        for (k, i) in func.inputs.iter().enumerate() {
+            let _ = writeln!(b, "  returnInput({k}, {0}Slot);", i.name);
+        }
+    }
     let _ = writeln!(b, "  if (retCode !== RetCode.SUCCESS) {{\n    throw failure('{}', retCode);\n  }}", func.name);
     b
 }
@@ -1915,7 +2067,7 @@ fn gen_public(func: &FuncDef) -> String {
     let names = ts_names(&func.name);
     let params = positional_params(func);
     let mut b = positional_checks(func, Buffers::Given);
-    b.push_str(&checked_body_call(func));
+    b.push_str(&checked_body_call(func, Buffers::Given));
     b.push_str("  return new OutRange(outBegIdx.value, outNBElement.value);\n");
     format!("\n/** @internal */\nexport function {}(\n  {},\n): OutRange {{\n{b}}}\n", names.positional, params.join(",\n  "))
 }
@@ -1958,18 +2110,25 @@ pub(crate) fn api_prologue(func: &FuncDef, entry: &str, batch: bool) -> String {
     let mut s = String::new();
     let inputs = api_inputs(func);
     for a in inputs.iter().filter(|a| a.is_price) {
-        let _ = writeln!(s, "  requireArgument('{entry}', '{0}', {0});", a.name);
+        if batch {
+            let _ = writeln!(s, "  if ({0} == null || typeof {0} !== 'object') {{\n    requireArgument('{entry}', '{0}', {0});\n  }}", a.name);
+        } else {
+            let _ = writeln!(s, "  requireArgument('{entry}', '{0}', {0});", a.name);
+        }
     }
     let _ = writeln!(s, "  const o = {}('{entry}', options);", ts_names(&func.name).options_of);
     if batch && !inputs.is_empty() {
         s.push_str("  if (o.endIdx === undefined) {\n");
+        let mut series = |expr: &str| {
+            let _ = writeln!(s, "    if ({}) {{\n      requireSeries('{entry}', '{expr}', {expr});\n    }}", short_series(expr, "1"));
+        };
         for a in &inputs {
             if a.is_price {
                 for (_, expr) in &a.legs {
-                    let _ = writeln!(s, "    requireSeries('{entry}', '{expr}', {expr});");
+                    series(expr);
                 }
             } else {
-                let _ = writeln!(s, "    requireSeries('{entry}', '{0}', {0});", a.name);
+                series(&a.name);
             }
         }
         s.push_str("  }\n");
@@ -2133,7 +2292,7 @@ fn gen_api_batch(func: &FuncDef, svc: &Services) -> String {
         let _ = writeln!(b, "  const {} = o.{};", given_buffer(&out.name), buffer_key(func, out));
     }
     b.push_str(&positional_checks(func, Buffers::Optional));
-    b.push_str(&checked_body_call(func));
+    b.push_str(&checked_body_call(func, Buffers::Optional));
     b.push_str("  const count = outNBElement.value;\n");
     let mut fields = vec!["begIdx: outBegIdx.value".to_string()];
     fields.extend(api_result_fields(func, "count"));

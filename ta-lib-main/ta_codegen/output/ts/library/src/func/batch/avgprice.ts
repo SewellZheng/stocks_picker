@@ -17,11 +17,12 @@
  *  112605 MF   Fix outBegIdx when startIdx != 0
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { avgpriceLookbackPositional, avgpriceOptionsOf } from '../shared/avgprice.ts';
 import type { AvgpriceOptions, AvgpriceResult, avgpriceLookback } from '../shared/avgprice.ts';
 
@@ -84,36 +85,74 @@ export function avgpricePositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('AVGPRICE', 'startIdx', startIdx);
-  endIdx = requireInt32('AVGPRICE', 'endIdx', endIdx);
-  requireIndexRange('AVGPRICE', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('AVGPRICE', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('AVGPRICE', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('AVGPRICE', startIdx, endIdx);
+  }
   const guardStart = clampedStart('AVGPRICE', startIdx, avgpriceLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('AVGPRICE', 'prices.open', inOpen, guardInLen);
-  requireLength('AVGPRICE', 'prices.high', inHigh, guardInLen);
-  requireLength('AVGPRICE', 'prices.low', inLow, guardInLen);
-  requireLength('AVGPRICE', 'prices.close', inClose, guardInLen);
-  requireOutput('AVGPRICE', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('AVGPRICE', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('AVGPRICE', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('AVGPRICE', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('AVGPRICE', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0 && Number.isInteger(outReal.length))) {
+    requireOutput('AVGPRICE', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inOpenF64 = float64(inOpen);
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (overlapsPartly(outReal, inOpenF64)) {
-    throw sharedMemory('AVGPRICE', 'outReal', 'prices.open');
+  let inOpenBody = inOpenF64;
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outReal !== inOpenF64 && overlaps(outReal, inOpenF64)) {
+    if (overlapsPartly(outReal, inOpenF64)) {
+      throw sharedMemory('AVGPRICE', 'outReal', 'prices.open');
+    }
+    inOpenBody = outReal;
   }
-  if (overlapsPartly(outReal, inHighF64)) {
-    throw sharedMemory('AVGPRICE', 'outReal', 'prices.high');
+  if (outReal !== inHighF64 && overlaps(outReal, inHighF64)) {
+    if (overlapsPartly(outReal, inHighF64)) {
+      throw sharedMemory('AVGPRICE', 'outReal', 'prices.high');
+    }
+    inHighBody = outReal;
   }
-  if (overlapsPartly(outReal, inLowF64)) {
-    throw sharedMemory('AVGPRICE', 'outReal', 'prices.low');
+  if (outReal !== inLowF64 && overlaps(outReal, inLowF64)) {
+    if (overlapsPartly(outReal, inLowF64)) {
+      throw sharedMemory('AVGPRICE', 'outReal', 'prices.low');
+    }
+    inLowBody = outReal;
   }
-  if (overlapsPartly(outReal, inCloseF64)) {
-    throw sharedMemory('AVGPRICE', 'outReal', 'prices.close');
+  if (outReal !== inCloseF64 && overlaps(outReal, inCloseF64)) {
+    if (overlapsPartly(outReal, inCloseF64)) {
+      throw sharedMemory('AVGPRICE', 'outReal', 'prices.close');
+    }
+    inCloseBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = avgpriceImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outReal);
+  const retCode = avgpriceImpl(core, startIdx, endIdx, inOpenBody, inHighBody, inLowBody, inCloseBody, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('AVGPRICE', retCode);
   }
@@ -165,13 +204,23 @@ export function avgpricePositional(
  * @see [`wclprice`](https://ta-lib.org/functions/wclprice)
  */
 export function avgprice(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: AvgpriceOptions): AvgpriceResult {
-  requireArgument('AVGPRICE', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('AVGPRICE', 'prices', prices);
+  }
   const o = avgpriceOptionsOf('AVGPRICE', options);
   if (o.endIdx === undefined) {
-    requireSeries('AVGPRICE', 'prices.open', prices.open);
-    requireSeries('AVGPRICE', 'prices.high', prices.high);
-    requireSeries('AVGPRICE', 'prices.low', prices.low);
-    requireSeries('AVGPRICE', 'prices.close', prices.close);
+    if (prices.open == null || typeof prices.open !== 'object' || !(prices.open.length >= 1) || !Number.isInteger(prices.open.length)) {
+      requireSeries('AVGPRICE', 'prices.open', prices.open);
+    }
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('AVGPRICE', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('AVGPRICE', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('AVGPRICE', 'prices.close', prices.close);
+    }
   }
   const core = coreOf('AVGPRICE', o.core);
   let startIdx = orDefault(o.startIdx, 0);
@@ -181,39 +230,103 @@ export function avgprice(prices: { open: ArrayLike<number>; high: ArrayLike<numb
   const inLow = prices.low;
   const inClose = prices.close;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('AVGPRICE', 'startIdx', startIdx);
-  endIdx = requireInt32('AVGPRICE', 'endIdx', endIdx);
-  requireIndexRange('AVGPRICE', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('AVGPRICE', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('AVGPRICE', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('AVGPRICE', startIdx, endIdx);
+  }
   const guardStart = clampedStart('AVGPRICE', startIdx, avgpriceLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('AVGPRICE', 'prices.open', inOpen, guardInLen);
-  requireLength('AVGPRICE', 'prices.high', inHigh, guardInLen);
-  requireLength('AVGPRICE', 'prices.low', inLow, guardInLen);
-  requireLength('AVGPRICE', 'prices.close', inClose, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('AVGPRICE', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('AVGPRICE', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('AVGPRICE', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('AVGPRICE', 'prices.close', inClose, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0 && Number.isInteger(outRealArg.length))) {
     requireOutput('AVGPRICE', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inOpenF64 = float64(inOpen);
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  const inCloseF64 = float64(inClose);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inOpenF64)) {
-    throw sharedMemory('AVGPRICE', 'outReal', 'prices.open');
+  const inOpenSlot = Array.isArray(inOpen) ? inputSlot(0, inOpen, endIdx + 1) : null;
+  const inOpenF64 = inOpenSlot === null ? float64(inOpen) : inOpenSlot;
+  if (inOpenSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inOpenSlot[i] = inOpen[i];
+    }
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
-    throw sharedMemory('AVGPRICE', 'outReal', 'prices.high');
+  const inHighSlot = Array.isArray(inHigh) ? inputSlot(1, inHigh, endIdx + 1) : null;
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
-    throw sharedMemory('AVGPRICE', 'outReal', 'prices.low');
+  const inLowSlot = Array.isArray(inLow) ? inputSlot(2, inLow, endIdx + 1) : null;
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inCloseF64)) {
-    throw sharedMemory('AVGPRICE', 'outReal', 'prices.close');
+  const inCloseSlot = Array.isArray(inClose) ? inputSlot(3, inClose, endIdx + 1) : null;
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
+  }
+  let inOpenBody = inOpenF64;
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outRealArg !== undefined && inOpenF64 === inOpen && outReal !== inOpenF64 && overlaps(outReal, inOpenF64)) {
+    if (overlapsPartly(outReal, inOpenF64)) {
+      throw sharedMemory('AVGPRICE', 'outReal', 'prices.open');
+    }
+    inOpenBody = outReal;
+  }
+  if (outRealArg !== undefined && inHighF64 === inHigh && outReal !== inHighF64 && overlaps(outReal, inHighF64)) {
+    if (overlapsPartly(outReal, inHighF64)) {
+      throw sharedMemory('AVGPRICE', 'outReal', 'prices.high');
+    }
+    inHighBody = outReal;
+  }
+  if (outRealArg !== undefined && inLowF64 === inLow && outReal !== inLowF64 && overlaps(outReal, inLowF64)) {
+    if (overlapsPartly(outReal, inLowF64)) {
+      throw sharedMemory('AVGPRICE', 'outReal', 'prices.low');
+    }
+    inLowBody = outReal;
+  }
+  if (outRealArg !== undefined && inCloseF64 === inClose && outReal !== inCloseF64 && overlaps(outReal, inCloseF64)) {
+    if (overlapsPartly(outReal, inCloseF64)) {
+      throw sharedMemory('AVGPRICE', 'outReal', 'prices.close');
+    }
+    inCloseBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = avgpriceImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outReal);
+  const retCode = avgpriceImpl(core, startIdx, endIdx, inOpenBody, inHighBody, inLowBody, inCloseBody, outBegIdx, outNBElement, outReal);
+  returnInput(0, inOpenSlot);
+  returnInput(1, inHighSlot);
+  returnInput(2, inLowSlot);
+  returnInput(3, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('AVGPRICE', retCode);
   }

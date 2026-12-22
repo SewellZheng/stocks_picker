@@ -16,11 +16,12 @@
  *  100426 MF,CC  Display shift (#500).
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, fractalLookbackPositional, fractalOptionsOf } from '../shared/fractal.ts';
 import type { FractalOptions, FractalResult, fractalLookback } from '../shared/fractal.ts';
 
@@ -64,7 +65,7 @@ export function fractalImpl(
   } else if (optInRightBars < 1 || optInRightBars > 100000) {
     return RetCode.BAD_PARAM;
   }
-  if ((outSwingHigh.buffer === outSwingLow.buffer && outSwingHigh.byteOffset === outSwingLow.byteOffset)) {
+  if ((outSwingHigh === outSwingLow)) {
     return RetCode.BAD_PARAM;
   }
   outBegIdx.value = 0;
@@ -135,22 +136,52 @@ export function fractalPositional(
   outSwingLow: Int32Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('FRACTAL', 'startIdx', startIdx);
-  endIdx = requireInt32('FRACTAL', 'endIdx', endIdx);
-  optInLeftBars = requireInt32('FRACTAL', 'leftBars', optInLeftBars);
-  optInRightBars = requireInt32('FRACTAL', 'rightBars', optInRightBars);
-  requireIndexRange('FRACTAL', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('FRACTAL', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('FRACTAL', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInLeftBars !== 'number' || (optInLeftBars | 0) !== optInLeftBars) {
+    optInLeftBars = requireInt32('FRACTAL', 'leftBars', optInLeftBars);
+  }
+  if (optInLeftBars === 0) {
+    optInLeftBars = 0;
+  }
+  if (typeof optInRightBars !== 'number' || (optInRightBars | 0) !== optInRightBars) {
+    optInRightBars = requireInt32('FRACTAL', 'rightBars', optInRightBars);
+  }
+  if (optInRightBars === 0) {
+    optInRightBars = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('FRACTAL', startIdx, endIdx);
+  }
   const guardLookback = fractalLookbackPositional(optInLeftBars, optInRightBars, core);
   if (guardLookback < 0) {
     throw rejectedParams('FRACTAL', PARAM_RANGES, optInLeftBars, optInRightBars);
   }
-  const guardStart = clampedStart('FRACTAL', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('FRACTAL', 'prices.high', inHigh, guardInLen);
-  requireLength('FRACTAL', 'prices.low', inLow, guardInLen);
-  requireOutput('FRACTAL', 'outSwingHigh', outSwingHigh, guardOutLen, Int32Array);
-  requireOutput('FRACTAL', 'outSwingLow', outSwingLow, guardOutLen, Int32Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('FRACTAL', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('FRACTAL', 'prices.low', inLow, guardInLen);
+  }
+  if (!(outSwingHigh instanceof Int32Array && outSwingHigh.length >= guardOutLen && outSwingHigh.length > 0 && Number.isInteger(outSwingHigh.length))) {
+    requireOutput('FRACTAL', 'outSwingHigh', outSwingHigh, guardOutLen, Int32Array);
+  }
+  if (!(outSwingLow instanceof Int32Array && outSwingLow.length >= guardOutLen && outSwingLow.length > 0 && Number.isInteger(outSwingLow.length))) {
+    requireOutput('FRACTAL', 'outSwingLow', outSwingLow, guardOutLen, Int32Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   if (overlaps(outSwingHigh, inHighF64)) {
@@ -247,11 +278,17 @@ export function fractalPositional(
  * @see [`minmaxindex`](https://ta-lib.org/functions/minmaxindex)
  */
 export function fractal(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: FractalOptions): FractalResult {
-  requireArgument('FRACTAL', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('FRACTAL', 'prices', prices);
+  }
   const o = fractalOptionsOf('FRACTAL', options);
   if (o.endIdx === undefined) {
-    requireSeries('FRACTAL', 'prices.high', prices.high);
-    requireSeries('FRACTAL', 'prices.low', prices.low);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('FRACTAL', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('FRACTAL', 'prices.low', prices.low);
+    }
   }
   let optInLeftBars = orDefault(o.leftBars, Core.INTEGER_DEFAULT);
   let optInRightBars = orDefault(o.rightBars, Core.INTEGER_DEFAULT);
@@ -262,40 +299,78 @@ export function fractal(prices: { open?: ArrayLike<number> | undefined; high: Ar
   const inLow = prices.low;
   const outSwingHighArg = o.outSwingHigh;
   const outSwingLowArg = o.outSwingLow;
-  startIdx = requireInt32('FRACTAL', 'startIdx', startIdx);
-  endIdx = requireInt32('FRACTAL', 'endIdx', endIdx);
-  optInLeftBars = requireInt32('FRACTAL', 'leftBars', optInLeftBars);
-  optInRightBars = requireInt32('FRACTAL', 'rightBars', optInRightBars);
-  requireIndexRange('FRACTAL', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('FRACTAL', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('FRACTAL', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInLeftBars !== 'number' || (optInLeftBars | 0) !== optInLeftBars) {
+    optInLeftBars = requireInt32('FRACTAL', 'leftBars', optInLeftBars);
+  }
+  if (optInLeftBars === 0) {
+    optInLeftBars = 0;
+  }
+  if (typeof optInRightBars !== 'number' || (optInRightBars | 0) !== optInRightBars) {
+    optInRightBars = requireInt32('FRACTAL', 'rightBars', optInRightBars);
+  }
+  if (optInRightBars === 0) {
+    optInRightBars = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('FRACTAL', startIdx, endIdx);
+  }
   const guardLookback = fractalLookbackPositional(optInLeftBars, optInRightBars, core);
   if (guardLookback < 0) {
     throw rejectedParams('FRACTAL', PARAM_RANGES, optInLeftBars, optInRightBars);
   }
-  const guardStart = clampedStart('FRACTAL', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('FRACTAL', 'prices.high', inHigh, guardInLen);
-  requireLength('FRACTAL', 'prices.low', inLow, guardInLen);
-  if (outSwingHighArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('FRACTAL', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('FRACTAL', 'prices.low', inLow, guardInLen);
+  }
+  if (outSwingHighArg !== undefined && !(outSwingHighArg instanceof Int32Array && outSwingHighArg.length >= guardOutLen && outSwingHighArg.length > 0 && Number.isInteger(outSwingHighArg.length))) {
     requireOutput('FRACTAL', 'outSwingHigh', outSwingHighArg, guardOutLen, Int32Array);
   }
-  if (outSwingLowArg !== undefined) {
+  if (outSwingLowArg !== undefined && !(outSwingLowArg instanceof Int32Array && outSwingLowArg.length >= guardOutLen && outSwingLowArg.length > 0 && Number.isInteger(outSwingLowArg.length))) {
     requireOutput('FRACTAL', 'outSwingLow', outSwingLowArg, guardOutLen, Int32Array);
   }
   const outSwingHigh = outSwingHighArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outSwingHighArg;
   const outSwingLow = outSwingLowArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outSwingLowArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  if (outSwingHighArg !== undefined && overlaps(outSwingHigh, inHighF64)) {
+  const inHighSlot = Array.isArray(inHigh) ? inputSlot(0, inHigh, endIdx + 1) : null;
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = Array.isArray(inLow) ? inputSlot(1, inLow, endIdx + 1) : null;
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
+  if (outSwingHighArg !== undefined && inHighF64 === inHigh && overlaps(outSwingHigh, inHighF64)) {
     throw sharedMemory('FRACTAL', 'outSwingHigh', 'prices.high');
   }
-  if (outSwingHighArg !== undefined && overlaps(outSwingHigh, inLowF64)) {
+  if (outSwingHighArg !== undefined && inLowF64 === inLow && overlaps(outSwingHigh, inLowF64)) {
     throw sharedMemory('FRACTAL', 'outSwingHigh', 'prices.low');
   }
-  if (outSwingLowArg !== undefined && overlaps(outSwingLow, inHighF64)) {
+  if (outSwingLowArg !== undefined && inHighF64 === inHigh && overlaps(outSwingLow, inHighF64)) {
     throw sharedMemory('FRACTAL', 'outSwingLow', 'prices.high');
   }
-  if (outSwingLowArg !== undefined && overlaps(outSwingLow, inLowF64)) {
+  if (outSwingLowArg !== undefined && inLowF64 === inLow && overlaps(outSwingLow, inLowF64)) {
     throw sharedMemory('FRACTAL', 'outSwingLow', 'prices.low');
   }
   if (outSwingHighArg !== undefined && outSwingLowArg !== undefined && overlaps(outSwingHigh, outSwingLow)) {
@@ -304,6 +379,8 @@ export function fractal(prices: { open?: ArrayLike<number> | undefined; high: Ar
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = fractalImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInLeftBars, optInRightBars, outBegIdx, outNBElement, outSwingHigh, outSwingLow);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('FRACTAL', retCode);
   }

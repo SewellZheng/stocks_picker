@@ -19,11 +19,12 @@
  *  103126 MF,CC  Nest the cheap, selective pre-check conjuncts in an outer if
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { CandleSettingType, Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, cdleveningdojistarLookbackPositional, cdleveningdojistarOptionsOf } from '../shared/cdleveningdojistar.ts';
 import type { CdleveningdojistarOptions, CdleveningdojistarResult, cdleveningdojistarLookback } from '../shared/cdleveningdojistar.ts';
 
@@ -163,22 +164,46 @@ export function cdleveningdojistarPositional(
   outInteger: Int32Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('CDLEVENINGDOJISTAR', 'startIdx', startIdx);
-  endIdx = requireInt32('CDLEVENINGDOJISTAR', 'endIdx', endIdx);
-  optInPenetration = requireReal('CDLEVENINGDOJISTAR', 'penetration', optInPenetration);
-  requireIndexRange('CDLEVENINGDOJISTAR', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CDLEVENINGDOJISTAR', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CDLEVENINGDOJISTAR', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInPenetration !== 'number') {
+    optInPenetration = requireReal('CDLEVENINGDOJISTAR', 'penetration', optInPenetration);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CDLEVENINGDOJISTAR', startIdx, endIdx);
+  }
   const guardLookback = cdleveningdojistarLookbackPositional(optInPenetration, core);
   if (guardLookback < 0) {
     throw rejectedParams('CDLEVENINGDOJISTAR', PARAM_RANGES, optInPenetration);
   }
-  const guardStart = clampedStart('CDLEVENINGDOJISTAR', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CDLEVENINGDOJISTAR', 'prices.open', inOpen, guardInLen);
-  requireLength('CDLEVENINGDOJISTAR', 'prices.high', inHigh, guardInLen);
-  requireLength('CDLEVENINGDOJISTAR', 'prices.low', inLow, guardInLen);
-  requireLength('CDLEVENINGDOJISTAR', 'prices.close', inClose, guardInLen);
-  requireOutput('CDLEVENINGDOJISTAR', 'outInteger', outInteger, guardOutLen, Int32Array);
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('CDLEVENINGDOJISTAR', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CDLEVENINGDOJISTAR', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CDLEVENINGDOJISTAR', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CDLEVENINGDOJISTAR', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outInteger instanceof Int32Array && outInteger.length >= guardOutLen && outInteger.length > 0 && Number.isInteger(outInteger.length))) {
+    requireOutput('CDLEVENINGDOJISTAR', 'outInteger', outInteger, guardOutLen, Int32Array);
+  }
   const inOpenF64 = float64(inOpen);
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
@@ -262,13 +287,23 @@ export function cdleveningdojistarPositional(
  * @see [`cdlabandonedbaby`](https://ta-lib.org/functions/cdlabandonedbaby)
  */
 export function cdleveningdojistar(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CdleveningdojistarOptions): CdleveningdojistarResult {
-  requireArgument('CDLEVENINGDOJISTAR', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('CDLEVENINGDOJISTAR', 'prices', prices);
+  }
   const o = cdleveningdojistarOptionsOf('CDLEVENINGDOJISTAR', options);
   if (o.endIdx === undefined) {
-    requireSeries('CDLEVENINGDOJISTAR', 'prices.open', prices.open);
-    requireSeries('CDLEVENINGDOJISTAR', 'prices.high', prices.high);
-    requireSeries('CDLEVENINGDOJISTAR', 'prices.low', prices.low);
-    requireSeries('CDLEVENINGDOJISTAR', 'prices.close', prices.close);
+    if (prices.open == null || typeof prices.open !== 'object' || !(prices.open.length >= 1) || !Number.isInteger(prices.open.length)) {
+      requireSeries('CDLEVENINGDOJISTAR', 'prices.open', prices.open);
+    }
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('CDLEVENINGDOJISTAR', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('CDLEVENINGDOJISTAR', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('CDLEVENINGDOJISTAR', 'prices.close', prices.close);
+    }
   }
   let optInPenetration = orDefault(o.penetration, Core.REAL_DEFAULT);
   const core = coreOf('CDLEVENINGDOJISTAR', o.core);
@@ -279,44 +314,94 @@ export function cdleveningdojistar(prices: { open: ArrayLike<number>; high: Arra
   const inLow = prices.low;
   const inClose = prices.close;
   const outIntegerArg = o.outInteger;
-  startIdx = requireInt32('CDLEVENINGDOJISTAR', 'startIdx', startIdx);
-  endIdx = requireInt32('CDLEVENINGDOJISTAR', 'endIdx', endIdx);
-  optInPenetration = requireReal('CDLEVENINGDOJISTAR', 'penetration', optInPenetration);
-  requireIndexRange('CDLEVENINGDOJISTAR', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('CDLEVENINGDOJISTAR', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('CDLEVENINGDOJISTAR', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInPenetration !== 'number') {
+    optInPenetration = requireReal('CDLEVENINGDOJISTAR', 'penetration', optInPenetration);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('CDLEVENINGDOJISTAR', startIdx, endIdx);
+  }
   const guardLookback = cdleveningdojistarLookbackPositional(optInPenetration, core);
   if (guardLookback < 0) {
     throw rejectedParams('CDLEVENINGDOJISTAR', PARAM_RANGES, optInPenetration);
   }
-  const guardStart = clampedStart('CDLEVENINGDOJISTAR', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('CDLEVENINGDOJISTAR', 'prices.open', inOpen, guardInLen);
-  requireLength('CDLEVENINGDOJISTAR', 'prices.high', inHigh, guardInLen);
-  requireLength('CDLEVENINGDOJISTAR', 'prices.low', inLow, guardInLen);
-  requireLength('CDLEVENINGDOJISTAR', 'prices.close', inClose, guardInLen);
-  if (outIntegerArg !== undefined) {
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('CDLEVENINGDOJISTAR', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('CDLEVENINGDOJISTAR', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('CDLEVENINGDOJISTAR', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('CDLEVENINGDOJISTAR', 'prices.close', inClose, guardInLen);
+  }
+  if (outIntegerArg !== undefined && !(outIntegerArg instanceof Int32Array && outIntegerArg.length >= guardOutLen && outIntegerArg.length > 0 && Number.isInteger(outIntegerArg.length))) {
     requireOutput('CDLEVENINGDOJISTAR', 'outInteger', outIntegerArg, guardOutLen, Int32Array);
   }
   const outInteger = outIntegerArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outIntegerArg;
-  const inOpenF64 = float64(inOpen);
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  const inCloseF64 = float64(inClose);
-  if (outIntegerArg !== undefined && overlaps(outInteger, inOpenF64)) {
+  const inOpenSlot = Array.isArray(inOpen) ? inputSlot(0, inOpen, endIdx + 1) : null;
+  const inOpenF64 = inOpenSlot === null ? float64(inOpen) : inOpenSlot;
+  if (inOpenSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inOpenSlot[i] = inOpen[i];
+    }
+  }
+  const inHighSlot = Array.isArray(inHigh) ? inputSlot(1, inHigh, endIdx + 1) : null;
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
+  }
+  const inLowSlot = Array.isArray(inLow) ? inputSlot(2, inLow, endIdx + 1) : null;
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
+  }
+  const inCloseSlot = Array.isArray(inClose) ? inputSlot(3, inClose, endIdx + 1) : null;
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
+  }
+  if (outIntegerArg !== undefined && inOpenF64 === inOpen && overlaps(outInteger, inOpenF64)) {
     throw sharedMemory('CDLEVENINGDOJISTAR', 'outInteger', 'prices.open');
   }
-  if (outIntegerArg !== undefined && overlaps(outInteger, inHighF64)) {
+  if (outIntegerArg !== undefined && inHighF64 === inHigh && overlaps(outInteger, inHighF64)) {
     throw sharedMemory('CDLEVENINGDOJISTAR', 'outInteger', 'prices.high');
   }
-  if (outIntegerArg !== undefined && overlaps(outInteger, inLowF64)) {
+  if (outIntegerArg !== undefined && inLowF64 === inLow && overlaps(outInteger, inLowF64)) {
     throw sharedMemory('CDLEVENINGDOJISTAR', 'outInteger', 'prices.low');
   }
-  if (outIntegerArg !== undefined && overlaps(outInteger, inCloseF64)) {
+  if (outIntegerArg !== undefined && inCloseF64 === inClose && overlaps(outInteger, inCloseF64)) {
     throw sharedMemory('CDLEVENINGDOJISTAR', 'outInteger', 'prices.close');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const retCode = cdleveningdojistarImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, optInPenetration, outBegIdx, outNBElement, outInteger);
+  returnInput(0, inOpenSlot);
+  returnInput(1, inHighSlot);
+  returnInput(2, inLowSlot);
+  returnInput(3, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('CDLEVENINGDOJISTAR', retCode);
   }

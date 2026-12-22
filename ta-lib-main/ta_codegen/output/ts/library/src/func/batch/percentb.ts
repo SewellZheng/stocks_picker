@@ -17,16 +17,18 @@
  *  120526 KM     Avoid input scratch copy when output is separate.
  *  120526 MF,CC  #655 the Java batch arm copies x again, which C2
  *                vectorizes. Bit-identical.
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
 import { MAType, MATypes } from '../../enums.ts';
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { keepScratch, scratchF64 } from '../../runtime/scratch.ts';
+import { INPUT_LOOP_BARS, inputSlot, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
 import { maPositional } from '../batch/ma.ts';
 import { varPositional } from '../batch/var.ts';
 import { PARAM_RANGES, percentbLookbackPositional, percentbOptionsOf } from '../shared/percentb.ts';
@@ -49,6 +51,9 @@ export function percentbImpl(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): RetCode {
+  if (!(inReal.length + outReal.length >= 0)) {
+    return RetCode.BAD_PARAM;
+  }
   let i = 0;
   const maBegIdx = new MInteger();
   const maNbElement = new MInteger();
@@ -100,6 +105,7 @@ export function percentbImpl(
     const _mid = new Float64Array(256);
     const _x = new Float64Array(256);
     let maTotal = 0;
+    let maTrailing = 0;
     let shift = 0;
     let varTotal1 = 0;
     let varTotal2 = 0;
@@ -118,6 +124,12 @@ export function percentbImpl(
     let _windowStart = 0;
     let _lookbackTotal = 0;
     let _barsSinceReseed = 0;
+    let _resumInterval = 0;
+    let _resumNext = 0;
+    let t0 = 0;
+    let t1 = 0;
+    let t2 = 0;
+    let t3 = 0;
     _lookbackTotal = optInTimePeriod - 1;
     if (startIdx < _lookbackTotal) {
       startIdx = _lookbackTotal;
@@ -131,6 +143,7 @@ export function percentbImpl(
     _trailingIdx = startIdx - _lookbackTotal;
     shift = inReal[_trailingIdx];
     maTotal = 0.0;
+    maTrailing = 0.0;
     varTotal1 = 0.0;
     varTotal2 = 0.0;
     for (_j = _trailingIdx; _j < startIdx; _j += 1) {
@@ -144,16 +157,24 @@ export function percentbImpl(
     _outIdx = 0;
     _barsSinceReseed = ((32 * optInTimePeriod) | 0);
     _peakTotal2 = varTotal2;
+    _resumInterval = 4096;
+    while (_resumInterval < ((32 * optInTimePeriod) | 0)) {
+      _resumInterval <<= 1;
+    }
+    _resumNext = startIdx + _resumInterval;
     do {
       if (endIdx - _i > 255) {
         _tileEnd = _i + 255;
       } else {
         _tileEnd = endIdx;
       }
+      if (_tileEnd >= _resumNext) {
+        _tileEnd = _resumNext - 1;
+      }
       _tileBase = _outIdx;
       do {
         _x[_outIdx - _tileBase] = inReal[_i];
-        maTotal += inReal[_i];
+        maTotal += inReal[_i] - maTrailing;
         _tempReal = inReal[_i] - shift;
         varTotal1 += _tempReal;
         _tempReal *= _tempReal;
@@ -162,7 +183,7 @@ export function percentbImpl(
         meanValue1 = varTotal1 * _invPeriod;
         variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
         _mid[_outIdx - _tileBase] = maTotal / optInTimePeriod;
-        maTotal -= inReal[_trailingIdx];
+        maTrailing = inReal[_trailingIdx];
         _tempReal = inReal[_trailingIdx] - shift;
         varTotal1 -= _tempReal;
         _tempReal *= _tempReal;
@@ -262,6 +283,39 @@ export function percentbImpl(
           }
         }
       }
+      /* sma.c's re-sum of the previous window, in its order. */
+      if (_i <= endIdx && _i === _resumNext) {
+        t0 = maTrailing;
+        t1 = 0.0;
+        t2 = 0.0;
+        t3 = 0.0;
+        _j = _trailingIdx;
+        while (_j + 3 < _i) {
+          t1 += inReal[_j];
+          t2 += inReal[_j + 1];
+          t3 += inReal[_j + 2];
+          t0 += inReal[_j + 3];
+          _j += 4;
+        }
+        if (_j < _i) {
+          t1 += inReal[_j];
+        }
+        if (_j + 1 < _i) {
+          t2 += inReal[_j + 1];
+        }
+        if (_j + 2 < _i) {
+          t3 += inReal[_j + 2];
+        }
+        for (_j = optInTimePeriod & 3; _j > 0; _j -= 1) {
+          _tempReal = t0;
+          t0 = t1;
+          t1 = t2;
+          t2 = t3;
+          t3 = _tempReal;
+        }
+        maTotal = t0 + t1 + (t2 + t3);
+        _resumNext += _resumInterval;
+      }
     } while (_i <= endIdx);
     outNBElement.value = _outIdx;
     outBegIdx.value = startIdx;
@@ -272,7 +326,7 @@ export function percentbImpl(
     outNBElement.value = 0;
     return RetCode.SUCCESS;
   }
-  if ((inReal.buffer === outReal.buffer && inReal.byteOffset === outReal.byteOffset)) {
+  if ((inReal === outReal)) {
     tempMA = scratchF64(percentb_tempMA_slot, endIdx - startIdx + 1);
     percentb_tempMA_slot = null;
     tempX = scratchF64(percentb_tempX_slot, endIdx - startIdx + 1);
@@ -403,29 +457,63 @@ export function percentbPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('PERCENTB', 'startIdx', startIdx);
-  endIdx = requireInt32('PERCENTB', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('PERCENTB', 'timePeriod', optInTimePeriod);
-  optInNbDevUp = requireReal('PERCENTB', 'nbDevUp', optInNbDevUp);
-  optInNbDevDn = requireReal('PERCENTB', 'nbDevDn', optInNbDevDn);
-  optInMAType = requireInt32('PERCENTB', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  requireIndexRange('PERCENTB', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('PERCENTB', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('PERCENTB', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('PERCENTB', 'timePeriod', optInTimePeriod);
+  }
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
+  if (typeof optInNbDevUp !== 'number') {
+    optInNbDevUp = requireReal('PERCENTB', 'nbDevUp', optInNbDevUp);
+  }
+  if (typeof optInNbDevDn !== 'number') {
+    optInNbDevDn = requireReal('PERCENTB', 'nbDevDn', optInNbDevDn);
+  }
+  if (typeof optInMAType !== 'number' || (optInMAType | 0) !== optInMAType) {
+    optInMAType = requireInt32('PERCENTB', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  if (optInMAType === 0) {
+    optInMAType = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('PERCENTB', startIdx, endIdx);
+  }
   const guardLookback = percentbLookbackPositional(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, core);
   if (guardLookback < 0) {
     throw rejectedParams('PERCENTB', PARAM_RANGES, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
   }
-  const guardStart = clampedStart('PERCENTB', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('PERCENTB', 'real', inReal, guardInLen);
-  requireOutput('PERCENTB', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('PERCENTB', 'real', inReal, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0 && Number.isInteger(outReal.length))) {
+    requireOutput('PERCENTB', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
-  if (overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('PERCENTB', 'outReal', 'real');
+  let inRealBody = inRealF64;
+  if (outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('PERCENTB', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = percentbImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outReal);
+  const retCode = percentbImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('PERCENTB', retCode);
   }
@@ -491,7 +579,9 @@ export function percentbPositional(
 export function percentb(real: ArrayLike<number>, options?: PercentbOptions): PercentbResult {
   const o = percentbOptionsOf('PERCENTB', options);
   if (o.endIdx === undefined) {
-    requireSeries('PERCENTB', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('PERCENTB', 'real', real);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   let optInNbDevUp = orDefault(o.nbDevUp, Core.REAL_DEFAULT);
@@ -502,32 +592,71 @@ export function percentb(real: ArrayLike<number>, options?: PercentbOptions): Pe
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('PERCENTB', 'startIdx', startIdx);
-  endIdx = requireInt32('PERCENTB', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('PERCENTB', 'timePeriod', optInTimePeriod);
-  optInNbDevUp = requireReal('PERCENTB', 'nbDevUp', optInNbDevUp);
-  optInNbDevDn = requireReal('PERCENTB', 'nbDevDn', optInNbDevDn);
-  optInMAType = requireInt32('PERCENTB', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  requireIndexRange('PERCENTB', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('PERCENTB', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('PERCENTB', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('PERCENTB', 'timePeriod', optInTimePeriod);
+  }
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
+  if (typeof optInNbDevUp !== 'number') {
+    optInNbDevUp = requireReal('PERCENTB', 'nbDevUp', optInNbDevUp);
+  }
+  if (typeof optInNbDevDn !== 'number') {
+    optInNbDevDn = requireReal('PERCENTB', 'nbDevDn', optInNbDevDn);
+  }
+  if (typeof optInMAType !== 'number' || (optInMAType | 0) !== optInMAType) {
+    optInMAType = requireInt32('PERCENTB', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  if (optInMAType === 0) {
+    optInMAType = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('PERCENTB', startIdx, endIdx);
+  }
   const guardLookback = percentbLookbackPositional(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, core);
   if (guardLookback < 0) {
     throw rejectedParams('PERCENTB', PARAM_RANGES, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
   }
-  const guardStart = clampedStart('PERCENTB', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('PERCENTB', 'real', inReal, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('PERCENTB', 'real', inReal, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0 && Number.isInteger(outRealArg.length))) {
     requireOutput('PERCENTB', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inRealF64 = float64(inReal);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('PERCENTB', 'outReal', 'real');
+  const inRealSlot = Array.isArray(inReal) ? inputSlot(0, inReal, endIdx + 1) : null;
+  const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
+  if (inRealSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inRealSlot[i] = inReal[i];
+    }
+  }
+  let inRealBody = inRealF64;
+  if (outRealArg !== undefined && inRealF64 === inReal && outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('PERCENTB', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = percentbImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outReal);
+  const retCode = percentbImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outReal);
+  returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('PERCENTB', retCode);
   }

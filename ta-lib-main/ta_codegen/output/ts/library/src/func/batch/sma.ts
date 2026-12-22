@@ -14,13 +14,20 @@
  *  -------------------------------------------------------------------
  *  112400 MF   Template creation.
  *  052603 MF   Adapt code to compile with .NET Managed C++
+ *  121426 MF,CC Fix #690. Faster: one add per bar; batch takes the divide
+ *               off the loop with an exactly rounded quotient.
+ *  121526 MF,CC Stream alternate reads the leaving value at its step (#690).
+ *  121526 MF,CC Re-sum the window every 4096 outputs, doubled while under
+ *               32 periods: the running total kept the rounding of values
+ *               long gone.
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, smaLookbackPositional, smaOptionsOf } from '../shared/sma.ts';
 import type { SmaOptions, SmaResult, smaLookback } from '../shared/sma.ts';
 
@@ -36,8 +43,16 @@ export function smaImpl(
   outReal: Float64Array,
 ): RetCode {
   let periodTotal = 0;
+  let trailingValue = 0;
   let tempReal = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
   let i = 0;
+  let j = 0;
+  let runEndIdx = 0;
+  let resumInterval = 0;
   let outIdx = 0;
   let trailingIdx = 0;
   let lookbackTotal = 0;
@@ -68,30 +83,105 @@ export function smaImpl(
     outNBElement.value = 0;
     return RetCode.SUCCESS;
   }
-  /* Do the MA calculation using tight loops. */
-  /* Add-up the initial period, except for the last value. */
+  /* The running total below is not a bit copy of the input at period 1. */
+  if (optInTimePeriod === 1) {
+    outBegIdx.value = startIdx;
+    outNBElement.value = endIdx - startIdx + 1;
+    i = startIdx;
+    outIdx = 0;
+    if (outIdx < outNBElement.value) {
+      const _wn = outNBElement.value - outIdx;
+      const _w1_0 = outIdx;
+      const _w0_0 = i;
+      for (let _wk = 0; _wk < (_wn & ~3); _wk = (_wk + 4) | 0) {
+        outReal[(_w1_0 + _wk) | 0] = inReal[(_w0_0 + _wk) | 0];
+        outReal[(_w1_0 + _wk + 1) | 0] = inReal[(_w0_0 + _wk + 1) | 0];
+        outReal[(_w1_0 + _wk + 2) | 0] = inReal[(_w0_0 + _wk + 2) | 0];
+        outReal[(_w1_0 + _wk + 3) | 0] = inReal[(_w0_0 + _wk + 3) | 0];
+      }
+      for (let _wk = _wn & ~3; _wk < _wn; _wk = (_wk + 1) | 0) {
+        outReal[(_w1_0 + _wk) | 0] = inReal[(_w0_0 + _wk) | 0];
+      }
+      i += _wn;
+      outIdx += _wn;
+    }
+    return RetCode.SUCCESS;
+  }
+  resumInterval = 4096;
+  while (resumInterval < ((32 * optInTimePeriod) | 0)) {
+    resumInterval <<= 1;
+  }
   periodTotal = 0.0;
   trailingIdx = startIdx - lookbackTotal;
   i = trailingIdx;
-  if (optInTimePeriod > 1) {
-    while (i < startIdx) {
-      periodTotal += inReal[i];
-      i = i + 1;
-    }
-  }
-  /* Proceed with the calculation for the requested range.
-   * Note that this algorithm allows the inReal and
-   * outReal to be the same buffer.
-   */
-  outIdx = 0;
-  while (i <= endIdx) {
+  while (i <= startIdx) {
     periodTotal += inReal[i];
-    i = i + 1;
-    tempReal = periodTotal;
-    periodTotal -= inReal[trailingIdx];
-    trailingIdx = trailingIdx + 1;
-    outReal[outIdx] = tempReal / optInTimePeriod;
-    outIdx = outIdx + 1;
+    i += 1;
+  }
+  /* Read each leaving value before the store: at outReal == inReal it can
+   * be the same slot.
+   */
+  trailingValue = inReal[trailingIdx];
+  trailingIdx += 1;
+  outIdx = 0;
+  outReal[outIdx] = periodTotal / optInTimePeriod;
+  outIdx += 1;
+  runEndIdx = startIdx + resumInterval - 1;
+  while (i <= endIdx) {
+    if (runEndIdx > endIdx) {
+      runEndIdx = endIdx;
+    }
+    trailingIdx = i - lookbackTotal;
+    while (i <= runEndIdx) {
+      /* One parenthesised step: an add then a subtract on the total would
+       * be two dependent operations per bar.
+       */
+      periodTotal += inReal[i] - trailingValue;
+      i += 1;
+      trailingValue = inReal[trailingIdx];
+      trailingIdx += 1;
+      outReal[outIdx] = periodTotal / optInTimePeriod;
+      outIdx += 1;
+    }
+    /* Every resumInterval outputs, re-sum the previous window and step
+     * from it: the running total keeps the rounding of values long gone,
+     * which grows the relative error when prices fall. The stream re-sums
+     * on the same bars in the same order, so both give the same bits: keep
+     * every body's re-sum identical. The oldest bar comes from
+     * trailingValue, since at outReal == inReal its slot is overwritten.
+     */
+    if (i <= endIdx) {
+      t0 = trailingValue;
+      t1 = 0.0;
+      t2 = 0.0;
+      t3 = 0.0;
+      j = i - lookbackTotal;
+      while (j + 3 < i) {
+        t1 += inReal[j];
+        t2 += inReal[j + 1];
+        t3 += inReal[j + 2];
+        t0 += inReal[j + 3];
+        j += 4;
+      }
+      if (j < i) {
+        t1 += inReal[j];
+      }
+      if (j + 1 < i) {
+        t2 += inReal[j + 1];
+      }
+      if (j + 2 < i) {
+        t3 += inReal[j + 2];
+      }
+      for (j = (optInTimePeriod & 3); j > 0; j -= 1) {
+        tempReal = t0;
+        t0 = t1;
+        t1 = t2;
+        t2 = t3;
+        t3 = tempReal;
+      }
+      periodTotal = t0 + t1 + (t2 + t3);
+      runEndIdx = i + resumInterval - 1;
+    }
   }
   /* All done. Indicate the output limits and return. */
   outNBElement.value = outIdx;
@@ -108,26 +198,51 @@ export function smaPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('SMA', 'startIdx', startIdx);
-  endIdx = requireInt32('SMA', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('SMA', 'timePeriod', optInTimePeriod);
-  requireIndexRange('SMA', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('SMA', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('SMA', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('SMA', 'timePeriod', optInTimePeriod);
+  }
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('SMA', startIdx, endIdx);
+  }
   const guardLookback = smaLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('SMA', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('SMA', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('SMA', 'real', inReal, guardInLen);
-  requireOutput('SMA', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('SMA', 'real', inReal, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0 && Number.isInteger(outReal.length))) {
+    requireOutput('SMA', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
-  if (overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('SMA', 'outReal', 'real');
+  let inRealBody = inRealF64;
+  if (outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('SMA', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = smaImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  const retCode = smaImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('SMA', retCode);
   }
@@ -181,7 +296,9 @@ export function smaPositional(
 export function sma(real: ArrayLike<number>, options?: SmaOptions): SmaResult {
   const o = smaOptionsOf('SMA', options);
   if (o.endIdx === undefined) {
-    requireSeries('SMA', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('SMA', 'real', real);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('SMA', o.core);
@@ -189,29 +306,59 @@ export function sma(real: ArrayLike<number>, options?: SmaOptions): SmaResult {
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('SMA', 'startIdx', startIdx);
-  endIdx = requireInt32('SMA', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('SMA', 'timePeriod', optInTimePeriod);
-  requireIndexRange('SMA', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('SMA', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('SMA', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('SMA', 'timePeriod', optInTimePeriod);
+  }
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('SMA', startIdx, endIdx);
+  }
   const guardLookback = smaLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('SMA', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('SMA', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('SMA', 'real', inReal, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('SMA', 'real', inReal, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0 && Number.isInteger(outRealArg.length))) {
     requireOutput('SMA', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inRealF64 = float64(inReal);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('SMA', 'outReal', 'real');
+  const inRealSlot = Array.isArray(inReal) ? inputSlot(0, inReal, endIdx + 1) : null;
+  const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
+  if (inRealSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inRealSlot[i] = inReal[i];
+    }
+  }
+  let inRealBody = inRealF64;
+  if (outRealArg !== undefined && inRealF64 === inReal && outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('SMA', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = smaImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  const retCode = smaImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('SMA', retCode);
   }

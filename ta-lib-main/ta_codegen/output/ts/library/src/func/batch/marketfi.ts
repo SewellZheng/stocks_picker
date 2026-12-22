@@ -16,11 +16,12 @@
  *               vectorizes the loop.
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { marketfiLookbackPositional, marketfiOptionsOf } from '../shared/marketfi.ts';
 import type { MarketfiOptions, MarketfiResult, marketfiLookback } from '../shared/marketfi.ts';
 
@@ -91,31 +92,63 @@ export function marketfiPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('MARKETFI', 'startIdx', startIdx);
-  endIdx = requireInt32('MARKETFI', 'endIdx', endIdx);
-  requireIndexRange('MARKETFI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('MARKETFI', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('MARKETFI', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('MARKETFI', startIdx, endIdx);
+  }
   const guardStart = clampedStart('MARKETFI', startIdx, marketfiLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('MARKETFI', 'prices.high', inHigh, guardInLen);
-  requireLength('MARKETFI', 'prices.low', inLow, guardInLen);
-  requireLength('MARKETFI', 'prices.volume', inVolume, guardInLen);
-  requireOutput('MARKETFI', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('MARKETFI', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('MARKETFI', 'prices.low', inLow, guardInLen);
+  }
+  if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
+    requireLength('MARKETFI', 'prices.volume', inVolume, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0 && Number.isInteger(outReal.length))) {
+    requireOutput('MARKETFI', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inVolumeF64 = float64(inVolume);
-  if (overlapsPartly(outReal, inHighF64)) {
-    throw sharedMemory('MARKETFI', 'outReal', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inVolumeBody = inVolumeF64;
+  if (outReal !== inHighF64 && overlaps(outReal, inHighF64)) {
+    if (overlapsPartly(outReal, inHighF64)) {
+      throw sharedMemory('MARKETFI', 'outReal', 'prices.high');
+    }
+    inHighBody = outReal;
   }
-  if (overlapsPartly(outReal, inLowF64)) {
-    throw sharedMemory('MARKETFI', 'outReal', 'prices.low');
+  if (outReal !== inLowF64 && overlaps(outReal, inLowF64)) {
+    if (overlapsPartly(outReal, inLowF64)) {
+      throw sharedMemory('MARKETFI', 'outReal', 'prices.low');
+    }
+    inLowBody = outReal;
   }
-  if (overlapsPartly(outReal, inVolumeF64)) {
-    throw sharedMemory('MARKETFI', 'outReal', 'prices.volume');
+  if (outReal !== inVolumeF64 && overlaps(outReal, inVolumeF64)) {
+    if (overlapsPartly(outReal, inVolumeF64)) {
+      throw sharedMemory('MARKETFI', 'outReal', 'prices.volume');
+    }
+    inVolumeBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = marketfiImpl(core, startIdx, endIdx, inHighF64, inLowF64, inVolumeF64, outBegIdx, outNBElement, outReal);
+  const retCode = marketfiImpl(core, startIdx, endIdx, inHighBody, inLowBody, inVolumeBody, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MARKETFI', retCode);
   }
@@ -175,12 +208,20 @@ export function marketfiPositional(
  * @see [`pvi`](https://ta-lib.org/functions/pvi)
  */
 export function marketfi(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: MarketfiOptions): MarketfiResult {
-  requireArgument('MARKETFI', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('MARKETFI', 'prices', prices);
+  }
   const o = marketfiOptionsOf('MARKETFI', options);
   if (o.endIdx === undefined) {
-    requireSeries('MARKETFI', 'prices.high', prices.high);
-    requireSeries('MARKETFI', 'prices.low', prices.low);
-    requireSeries('MARKETFI', 'prices.volume', prices.volume);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('MARKETFI', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('MARKETFI', 'prices.low', prices.low);
+    }
+    if (prices.volume == null || typeof prices.volume !== 'object' || !(prices.volume.length >= 1) || !Number.isInteger(prices.volume.length)) {
+      requireSeries('MARKETFI', 'prices.volume', prices.volume);
+    }
   }
   const core = coreOf('MARKETFI', o.core);
   let startIdx = orDefault(o.startIdx, 0);
@@ -189,34 +230,85 @@ export function marketfi(prices: { open?: ArrayLike<number> | undefined; high: A
   const inLow = prices.low;
   const inVolume = prices.volume;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('MARKETFI', 'startIdx', startIdx);
-  endIdx = requireInt32('MARKETFI', 'endIdx', endIdx);
-  requireIndexRange('MARKETFI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('MARKETFI', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('MARKETFI', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('MARKETFI', startIdx, endIdx);
+  }
   const guardStart = clampedStart('MARKETFI', startIdx, marketfiLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('MARKETFI', 'prices.high', inHigh, guardInLen);
-  requireLength('MARKETFI', 'prices.low', inLow, guardInLen);
-  requireLength('MARKETFI', 'prices.volume', inVolume, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('MARKETFI', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('MARKETFI', 'prices.low', inLow, guardInLen);
+  }
+  if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
+    requireLength('MARKETFI', 'prices.volume', inVolume, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0 && Number.isInteger(outRealArg.length))) {
     requireOutput('MARKETFI', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  const inVolumeF64 = float64(inVolume);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
-    throw sharedMemory('MARKETFI', 'outReal', 'prices.high');
+  const inHighSlot = Array.isArray(inHigh) ? inputSlot(0, inHigh, endIdx + 1) : null;
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
-    throw sharedMemory('MARKETFI', 'outReal', 'prices.low');
+  const inLowSlot = Array.isArray(inLow) ? inputSlot(1, inLow, endIdx + 1) : null;
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inVolumeF64)) {
-    throw sharedMemory('MARKETFI', 'outReal', 'prices.volume');
+  const inVolumeSlot = Array.isArray(inVolume) ? inputSlot(2, inVolume, endIdx + 1) : null;
+  const inVolumeF64 = inVolumeSlot === null ? float64(inVolume) : inVolumeSlot;
+  if (inVolumeSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inVolumeSlot[i] = inVolume[i];
+    }
+  }
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inVolumeBody = inVolumeF64;
+  if (outRealArg !== undefined && inHighF64 === inHigh && outReal !== inHighF64 && overlaps(outReal, inHighF64)) {
+    if (overlapsPartly(outReal, inHighF64)) {
+      throw sharedMemory('MARKETFI', 'outReal', 'prices.high');
+    }
+    inHighBody = outReal;
+  }
+  if (outRealArg !== undefined && inLowF64 === inLow && outReal !== inLowF64 && overlaps(outReal, inLowF64)) {
+    if (overlapsPartly(outReal, inLowF64)) {
+      throw sharedMemory('MARKETFI', 'outReal', 'prices.low');
+    }
+    inLowBody = outReal;
+  }
+  if (outRealArg !== undefined && inVolumeF64 === inVolume && outReal !== inVolumeF64 && overlaps(outReal, inVolumeF64)) {
+    if (overlapsPartly(outReal, inVolumeF64)) {
+      throw sharedMemory('MARKETFI', 'outReal', 'prices.volume');
+    }
+    inVolumeBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = marketfiImpl(core, startIdx, endIdx, inHighF64, inLowF64, inVolumeF64, outBegIdx, outNBElement, outReal);
+  const retCode = marketfiImpl(core, startIdx, endIdx, inHighBody, inLowBody, inVolumeBody, outBegIdx, outNBElement, outReal);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
+  returnInput(2, inVolumeSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MARKETFI', retCode);
   }

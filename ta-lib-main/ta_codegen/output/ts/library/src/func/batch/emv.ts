@@ -14,13 +14,16 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092826 KL,CC  First version (#465).
+ *  122026 MF,CC  #742 carry the running sum's rounding error: a far
+ *                larger bar no longer costs the later bars their digits.
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, emvLookbackPositional, emvOptionsOf } from '../shared/emv.ts';
 import type { EmvOptions, EmvResult, emvLookback } from '../shared/emv.ts';
 
@@ -41,12 +44,15 @@ export function emvImpl(
   outReal: Float64Array,
 ): RetCode {
   let periodTotal = 0;
+  let periodError = 0;
   let prevMid = 0;
   let mid = 0;
   let range = 0;
   let boxRatio = 0;
   let raw = 0;
   let tempReal = 0;
+  let virtualTerm = 0;
+  let trailingRaw = 0;
   let lookbackTotal = 0;
   let outIdx = 0;
   let i = 0;
@@ -96,9 +102,15 @@ export function emvImpl(
   }
   maxIdx_rawBuffer = optInTimePeriod - 1;
   rawBuffer_Idx = 0;
-  /* Keep the operand order and sma.c's add / snapshot / subtract order: the
-   * composite gate rebuilds this from MEDPRICE, MOM, SUB, DIV and SMA and
-   * compares bitwise.
+  /* Keep the operand order of the one-bar value: the composite gate rebuilds
+   * it from MEDPRICE, MOM, SUB and DIV and compares bitwise.
+   *
+   * The one-bar value is a product of two price differences, so one bad tick
+   * is squared in the sum. periodError accumulates the rounding error of
+   * every add and subtract on periodTotal, each one exact, so what such a
+   * bar leaves behind is the rounding of periodError alone. Each error term
+   * is zero in real arithmetic: write it in another order, or build with a
+   * flag that lets the compiler reorder it, and it becomes zero silently.
    *
    * The zero guards are exact != 0.0 tests, never TA_IS_ZERO: the output
    * scale follows the volume and the divisor, so no absolute band fits. A
@@ -108,6 +120,7 @@ export function emvImpl(
   prevMid = (inHigh[i] + inLow[i]) / 2.0;
   i = i + 1;
   periodTotal = 0.0;
+  periodError = 0.0;
   while (i < startIdx) {
     mid = (inHigh[i] + inLow[i]) / 2.0;
     range = inHigh[i] - inLow[i];
@@ -121,7 +134,10 @@ export function emvImpl(
     prevMid = mid;
     i = i + 1;
     rawBuffer[rawBuffer_Idx] = raw;
-    periodTotal += raw;
+    tempReal = periodTotal + raw;
+    virtualTerm = tempReal - periodTotal;
+    periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+    periodTotal = tempReal;
     rawBuffer_Idx++;
     if (rawBuffer_Idx > maxIdx_rawBuffer) {
       rawBuffer_Idx = 0;
@@ -141,14 +157,20 @@ export function emvImpl(
     prevMid = mid;
     i = i + 1;
     rawBuffer[rawBuffer_Idx] = raw;
-    periodTotal += raw;
-    tempReal = periodTotal;
+    tempReal = periodTotal + raw;
+    virtualTerm = tempReal - periodTotal;
+    periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
+    periodTotal = tempReal;
+    outReal[outIdx] = (periodTotal + periodError) / optInTimePeriod;
     rawBuffer_Idx++;
     if (rawBuffer_Idx > maxIdx_rawBuffer) {
       rawBuffer_Idx = 0;
     }
-    periodTotal -= rawBuffer[rawBuffer_Idx];
-    outReal[outIdx] = tempReal / optInTimePeriod;
+    trailingRaw = rawBuffer[rawBuffer_Idx];
+    tempReal = periodTotal - trailingRaw;
+    virtualTerm = tempReal - periodTotal;
+    periodError += periodTotal - (tempReal - virtualTerm) - (trailingRaw + virtualTerm);
+    periodTotal = tempReal;
     outIdx = outIdx + 1;
   }
   if (rawBuffer.length === 50) {
@@ -171,37 +193,76 @@ export function emvPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('EMV', 'startIdx', startIdx);
-  endIdx = requireInt32('EMV', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('EMV', 'timePeriod', optInTimePeriod);
-  optInVolumeDivisor = requireReal('EMV', 'volumeDivisor', optInVolumeDivisor);
-  requireIndexRange('EMV', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('EMV', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('EMV', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('EMV', 'timePeriod', optInTimePeriod);
+  }
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
+  if (typeof optInVolumeDivisor !== 'number') {
+    optInVolumeDivisor = requireReal('EMV', 'volumeDivisor', optInVolumeDivisor);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('EMV', startIdx, endIdx);
+  }
   const guardLookback = emvLookbackPositional(optInTimePeriod, optInVolumeDivisor, core);
   if (guardLookback < 0) {
     throw rejectedParams('EMV', PARAM_RANGES, optInTimePeriod, optInVolumeDivisor);
   }
-  const guardStart = clampedStart('EMV', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('EMV', 'prices.high', inHigh, guardInLen);
-  requireLength('EMV', 'prices.low', inLow, guardInLen);
-  requireLength('EMV', 'prices.volume', inVolume, guardInLen);
-  requireOutput('EMV', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('EMV', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('EMV', 'prices.low', inLow, guardInLen);
+  }
+  if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
+    requireLength('EMV', 'prices.volume', inVolume, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0 && Number.isInteger(outReal.length))) {
+    requireOutput('EMV', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inVolumeF64 = float64(inVolume);
-  if (overlapsPartly(outReal, inHighF64)) {
-    throw sharedMemory('EMV', 'outReal', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inVolumeBody = inVolumeF64;
+  if (outReal !== inHighF64 && overlaps(outReal, inHighF64)) {
+    if (overlapsPartly(outReal, inHighF64)) {
+      throw sharedMemory('EMV', 'outReal', 'prices.high');
+    }
+    inHighBody = outReal;
   }
-  if (overlapsPartly(outReal, inLowF64)) {
-    throw sharedMemory('EMV', 'outReal', 'prices.low');
+  if (outReal !== inLowF64 && overlaps(outReal, inLowF64)) {
+    if (overlapsPartly(outReal, inLowF64)) {
+      throw sharedMemory('EMV', 'outReal', 'prices.low');
+    }
+    inLowBody = outReal;
   }
-  if (overlapsPartly(outReal, inVolumeF64)) {
-    throw sharedMemory('EMV', 'outReal', 'prices.volume');
+  if (outReal !== inVolumeF64 && overlaps(outReal, inVolumeF64)) {
+    if (overlapsPartly(outReal, inVolumeF64)) {
+      throw sharedMemory('EMV', 'outReal', 'prices.volume');
+    }
+    inVolumeBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = emvImpl(core, startIdx, endIdx, inHighF64, inLowF64, inVolumeF64, optInTimePeriod, optInVolumeDivisor, outBegIdx, outNBElement, outReal);
+  const retCode = emvImpl(core, startIdx, endIdx, inHighBody, inLowBody, inVolumeBody, optInTimePeriod, optInVolumeDivisor, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('EMV', retCode);
   }
@@ -232,6 +293,10 @@ export function emvPositional(
  * - A period of 1 returns the unsmoothed one-bar values. Smoothing is a simple
  *   moving average; for an exponential one, apply `EMA` to this function's output
  *   at a period of 1.
+ * - A one-bar value multiplies two price differences, so a bad tick is squared in
+ *   the window's sum. The sum is carried together with its rounding error, so such
+ *   a bar does not cost the bars after it their digits. The result can differ in
+ *   the last digits from `SMA` applied to the period-1 output.
  *
  * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
  * long as the number of values written, and nothing is padded. A range that ends
@@ -275,12 +340,20 @@ export function emvPositional(
  * @see [`ema`](https://ta-lib.org/functions/ema)
  */
 export function emv(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: EmvOptions): EmvResult {
-  requireArgument('EMV', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('EMV', 'prices', prices);
+  }
   const o = emvOptionsOf('EMV', options);
   if (o.endIdx === undefined) {
-    requireSeries('EMV', 'prices.high', prices.high);
-    requireSeries('EMV', 'prices.low', prices.low);
-    requireSeries('EMV', 'prices.volume', prices.volume);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('EMV', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('EMV', 'prices.low', prices.low);
+    }
+    if (prices.volume == null || typeof prices.volume !== 'object' || !(prices.volume.length >= 1) || !Number.isInteger(prices.volume.length)) {
+      requireSeries('EMV', 'prices.volume', prices.volume);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   let optInVolumeDivisor = orDefault(o.volumeDivisor, Core.REAL_DEFAULT);
@@ -291,40 +364,98 @@ export function emv(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const inLow = prices.low;
   const inVolume = prices.volume;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('EMV', 'startIdx', startIdx);
-  endIdx = requireInt32('EMV', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('EMV', 'timePeriod', optInTimePeriod);
-  optInVolumeDivisor = requireReal('EMV', 'volumeDivisor', optInVolumeDivisor);
-  requireIndexRange('EMV', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('EMV', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('EMV', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('EMV', 'timePeriod', optInTimePeriod);
+  }
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
+  if (typeof optInVolumeDivisor !== 'number') {
+    optInVolumeDivisor = requireReal('EMV', 'volumeDivisor', optInVolumeDivisor);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('EMV', startIdx, endIdx);
+  }
   const guardLookback = emvLookbackPositional(optInTimePeriod, optInVolumeDivisor, core);
   if (guardLookback < 0) {
     throw rejectedParams('EMV', PARAM_RANGES, optInTimePeriod, optInVolumeDivisor);
   }
-  const guardStart = clampedStart('EMV', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('EMV', 'prices.high', inHigh, guardInLen);
-  requireLength('EMV', 'prices.low', inLow, guardInLen);
-  requireLength('EMV', 'prices.volume', inVolume, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('EMV', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('EMV', 'prices.low', inLow, guardInLen);
+  }
+  if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
+    requireLength('EMV', 'prices.volume', inVolume, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0 && Number.isInteger(outRealArg.length))) {
     requireOutput('EMV', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  const inVolumeF64 = float64(inVolume);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
-    throw sharedMemory('EMV', 'outReal', 'prices.high');
+  const inHighSlot = Array.isArray(inHigh) ? inputSlot(0, inHigh, endIdx + 1) : null;
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
-    throw sharedMemory('EMV', 'outReal', 'prices.low');
+  const inLowSlot = Array.isArray(inLow) ? inputSlot(1, inLow, endIdx + 1) : null;
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inVolumeF64)) {
-    throw sharedMemory('EMV', 'outReal', 'prices.volume');
+  const inVolumeSlot = Array.isArray(inVolume) ? inputSlot(2, inVolume, endIdx + 1) : null;
+  const inVolumeF64 = inVolumeSlot === null ? float64(inVolume) : inVolumeSlot;
+  if (inVolumeSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inVolumeSlot[i] = inVolume[i];
+    }
+  }
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inVolumeBody = inVolumeF64;
+  if (outRealArg !== undefined && inHighF64 === inHigh && outReal !== inHighF64 && overlaps(outReal, inHighF64)) {
+    if (overlapsPartly(outReal, inHighF64)) {
+      throw sharedMemory('EMV', 'outReal', 'prices.high');
+    }
+    inHighBody = outReal;
+  }
+  if (outRealArg !== undefined && inLowF64 === inLow && outReal !== inLowF64 && overlaps(outReal, inLowF64)) {
+    if (overlapsPartly(outReal, inLowF64)) {
+      throw sharedMemory('EMV', 'outReal', 'prices.low');
+    }
+    inLowBody = outReal;
+  }
+  if (outRealArg !== undefined && inVolumeF64 === inVolume && outReal !== inVolumeF64 && overlaps(outReal, inVolumeF64)) {
+    if (overlapsPartly(outReal, inVolumeF64)) {
+      throw sharedMemory('EMV', 'outReal', 'prices.volume');
+    }
+    inVolumeBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = emvImpl(core, startIdx, endIdx, inHighF64, inLowF64, inVolumeF64, optInTimePeriod, optInVolumeDivisor, outBegIdx, outNBElement, outReal);
+  const retCode = emvImpl(core, startIdx, endIdx, inHighBody, inLowBody, inVolumeBody, optInTimePeriod, optInVolumeDivisor, outBegIdx, outNBElement, outReal);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
+  returnInput(2, inVolumeSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('EMV', retCode);
   }

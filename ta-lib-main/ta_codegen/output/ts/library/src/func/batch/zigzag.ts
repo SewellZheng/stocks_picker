@@ -17,11 +17,12 @@
  *  101126 MF,CC  The extension step is a select; the pivot index is derived (#546).
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, zigzagLookbackPositional, zigzagOptionsOf } from '../shared/zigzag.ts';
 import type { ZigzagOptions, ZigzagResult, zigzagLookback } from '../shared/zigzag.ts';
 
@@ -67,7 +68,7 @@ export function zigzagImpl(
   } else if (optInMinTrendLength < 1 || optInMinTrendLength > 100000) {
     return RetCode.BAD_PARAM;
   }
-  if ((outZigZag.buffer === outTrend.buffer && outZigZag.byteOffset === outTrend.byteOffset) || (outZigZag.buffer === outPivotIdx.buffer && outZigZag.byteOffset === outPivotIdx.byteOffset) || (outTrend.buffer === outPivotIdx.buffer && outTrend.byteOffset === outPivotIdx.byteOffset)) {
+  if ((outTrend === outPivotIdx)) {
     return RetCode.BAD_PARAM;
   }
   lookbackTotal = zigzagLookbackPositional(optInSensitivity, optInMinTrendLength, core);
@@ -161,30 +162,67 @@ export function zigzagPositional(
   outPivotIdx: Int32Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('ZIGZAG', 'startIdx', startIdx);
-  endIdx = requireInt32('ZIGZAG', 'endIdx', endIdx);
-  optInSensitivity = requireReal('ZIGZAG', 'sensitivity', optInSensitivity);
-  optInMinTrendLength = requireInt32('ZIGZAG', 'minTrendLength', optInMinTrendLength);
-  requireIndexRange('ZIGZAG', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('ZIGZAG', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('ZIGZAG', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInSensitivity !== 'number') {
+    optInSensitivity = requireReal('ZIGZAG', 'sensitivity', optInSensitivity);
+  }
+  if (typeof optInMinTrendLength !== 'number' || (optInMinTrendLength | 0) !== optInMinTrendLength) {
+    optInMinTrendLength = requireInt32('ZIGZAG', 'minTrendLength', optInMinTrendLength);
+  }
+  if (optInMinTrendLength === 0) {
+    optInMinTrendLength = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('ZIGZAG', startIdx, endIdx);
+  }
   const guardLookback = zigzagLookbackPositional(optInSensitivity, optInMinTrendLength, core);
   if (guardLookback < 0) {
     throw rejectedParams('ZIGZAG', PARAM_RANGES, optInSensitivity, optInMinTrendLength);
   }
-  const guardStart = clampedStart('ZIGZAG', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('ZIGZAG', 'prices.high', inHigh, guardInLen);
-  requireLength('ZIGZAG', 'prices.low', inLow, guardInLen);
-  requireOutput('ZIGZAG', 'outZigZag', outZigZag, guardOutLen, Float64Array);
-  requireOutput('ZIGZAG', 'outTrend', outTrend, guardOutLen, Int32Array);
-  requireOutput('ZIGZAG', 'outPivotIdx', outPivotIdx, guardOutLen, Int32Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('ZIGZAG', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('ZIGZAG', 'prices.low', inLow, guardInLen);
+  }
+  if (!(outZigZag instanceof Float64Array && outZigZag.length >= guardOutLen && outZigZag.length > 0 && Number.isInteger(outZigZag.length))) {
+    requireOutput('ZIGZAG', 'outZigZag', outZigZag, guardOutLen, Float64Array);
+  }
+  if (!(outTrend instanceof Int32Array && outTrend.length >= guardOutLen && outTrend.length > 0 && Number.isInteger(outTrend.length))) {
+    requireOutput('ZIGZAG', 'outTrend', outTrend, guardOutLen, Int32Array);
+  }
+  if (!(outPivotIdx instanceof Int32Array && outPivotIdx.length >= guardOutLen && outPivotIdx.length > 0 && Number.isInteger(outPivotIdx.length))) {
+    requireOutput('ZIGZAG', 'outPivotIdx', outPivotIdx, guardOutLen, Int32Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
-  if (overlapsPartly(outZigZag, inHighF64)) {
-    throw sharedMemory('ZIGZAG', 'outZigZag', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  if (outZigZag !== inHighF64 && overlaps(outZigZag, inHighF64)) {
+    if (overlapsPartly(outZigZag, inHighF64)) {
+      throw sharedMemory('ZIGZAG', 'outZigZag', 'prices.high');
+    }
+    inHighBody = outZigZag;
   }
-  if (overlapsPartly(outZigZag, inLowF64)) {
-    throw sharedMemory('ZIGZAG', 'outZigZag', 'prices.low');
+  if (outZigZag !== inLowF64 && overlaps(outZigZag, inLowF64)) {
+    if (overlapsPartly(outZigZag, inLowF64)) {
+      throw sharedMemory('ZIGZAG', 'outZigZag', 'prices.low');
+    }
+    inLowBody = outZigZag;
   }
   if (overlaps(outTrend, inHighF64)) {
     throw sharedMemory('ZIGZAG', 'outTrend', 'prices.high');
@@ -209,7 +247,7 @@ export function zigzagPositional(
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = zigzagImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInSensitivity, optInMinTrendLength, outBegIdx, outNBElement, outZigZag, outTrend, outPivotIdx);
+  const retCode = zigzagImpl(core, startIdx, endIdx, inHighBody, inLowBody, optInSensitivity, optInMinTrendLength, outBegIdx, outNBElement, outZigZag, outTrend, outPivotIdx);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('ZIGZAG', retCode);
   }
@@ -316,11 +354,17 @@ export function zigzagPositional(
  * @see [`midprice`](https://ta-lib.org/functions/midprice)
  */
 export function zigzag(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: ZigzagOptions): ZigzagResult {
-  requireArgument('ZIGZAG', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('ZIGZAG', 'prices', prices);
+  }
   const o = zigzagOptionsOf('ZIGZAG', options);
   if (o.endIdx === undefined) {
-    requireSeries('ZIGZAG', 'prices.high', prices.high);
-    requireSeries('ZIGZAG', 'prices.low', prices.low);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('ZIGZAG', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('ZIGZAG', 'prices.low', prices.low);
+    }
   }
   let optInSensitivity = orDefault(o.sensitivity, Core.REAL_DEFAULT);
   let optInMinTrendLength = orDefault(o.minTrendLength, Core.INTEGER_DEFAULT);
@@ -332,50 +376,93 @@ export function zigzag(prices: { open?: ArrayLike<number> | undefined; high: Arr
   const outZigZagArg = o.outZigZag;
   const outTrendArg = o.outTrend;
   const outPivotIdxArg = o.outPivotIdx;
-  startIdx = requireInt32('ZIGZAG', 'startIdx', startIdx);
-  endIdx = requireInt32('ZIGZAG', 'endIdx', endIdx);
-  optInSensitivity = requireReal('ZIGZAG', 'sensitivity', optInSensitivity);
-  optInMinTrendLength = requireInt32('ZIGZAG', 'minTrendLength', optInMinTrendLength);
-  requireIndexRange('ZIGZAG', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('ZIGZAG', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('ZIGZAG', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInSensitivity !== 'number') {
+    optInSensitivity = requireReal('ZIGZAG', 'sensitivity', optInSensitivity);
+  }
+  if (typeof optInMinTrendLength !== 'number' || (optInMinTrendLength | 0) !== optInMinTrendLength) {
+    optInMinTrendLength = requireInt32('ZIGZAG', 'minTrendLength', optInMinTrendLength);
+  }
+  if (optInMinTrendLength === 0) {
+    optInMinTrendLength = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('ZIGZAG', startIdx, endIdx);
+  }
   const guardLookback = zigzagLookbackPositional(optInSensitivity, optInMinTrendLength, core);
   if (guardLookback < 0) {
     throw rejectedParams('ZIGZAG', PARAM_RANGES, optInSensitivity, optInMinTrendLength);
   }
-  const guardStart = clampedStart('ZIGZAG', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('ZIGZAG', 'prices.high', inHigh, guardInLen);
-  requireLength('ZIGZAG', 'prices.low', inLow, guardInLen);
-  if (outZigZagArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('ZIGZAG', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('ZIGZAG', 'prices.low', inLow, guardInLen);
+  }
+  if (outZigZagArg !== undefined && !(outZigZagArg instanceof Float64Array && outZigZagArg.length >= guardOutLen && outZigZagArg.length > 0 && Number.isInteger(outZigZagArg.length))) {
     requireOutput('ZIGZAG', 'outZigZag', outZigZagArg, guardOutLen, Float64Array);
   }
-  if (outTrendArg !== undefined) {
+  if (outTrendArg !== undefined && !(outTrendArg instanceof Int32Array && outTrendArg.length >= guardOutLen && outTrendArg.length > 0 && Number.isInteger(outTrendArg.length))) {
     requireOutput('ZIGZAG', 'outTrend', outTrendArg, guardOutLen, Int32Array);
   }
-  if (outPivotIdxArg !== undefined) {
+  if (outPivotIdxArg !== undefined && !(outPivotIdxArg instanceof Int32Array && outPivotIdxArg.length >= guardOutLen && outPivotIdxArg.length > 0 && Number.isInteger(outPivotIdxArg.length))) {
     requireOutput('ZIGZAG', 'outPivotIdx', outPivotIdxArg, guardOutLen, Int32Array);
   }
   const outZigZag = outZigZagArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outZigZagArg;
   const outTrend = outTrendArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outTrendArg;
   const outPivotIdx = outPivotIdxArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outPivotIdxArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  if (outZigZagArg !== undefined && overlapsPartly(outZigZag, inHighF64)) {
-    throw sharedMemory('ZIGZAG', 'outZigZag', 'prices.high');
+  const inHighSlot = Array.isArray(inHigh) ? inputSlot(0, inHigh, endIdx + 1) : null;
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
   }
-  if (outZigZagArg !== undefined && overlapsPartly(outZigZag, inLowF64)) {
-    throw sharedMemory('ZIGZAG', 'outZigZag', 'prices.low');
+  const inLowSlot = Array.isArray(inLow) ? inputSlot(1, inLow, endIdx + 1) : null;
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
   }
-  if (outTrendArg !== undefined && overlaps(outTrend, inHighF64)) {
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  if (outZigZagArg !== undefined && inHighF64 === inHigh && outZigZag !== inHighF64 && overlaps(outZigZag, inHighF64)) {
+    if (overlapsPartly(outZigZag, inHighF64)) {
+      throw sharedMemory('ZIGZAG', 'outZigZag', 'prices.high');
+    }
+    inHighBody = outZigZag;
+  }
+  if (outZigZagArg !== undefined && inLowF64 === inLow && outZigZag !== inLowF64 && overlaps(outZigZag, inLowF64)) {
+    if (overlapsPartly(outZigZag, inLowF64)) {
+      throw sharedMemory('ZIGZAG', 'outZigZag', 'prices.low');
+    }
+    inLowBody = outZigZag;
+  }
+  if (outTrendArg !== undefined && inHighF64 === inHigh && overlaps(outTrend, inHighF64)) {
     throw sharedMemory('ZIGZAG', 'outTrend', 'prices.high');
   }
-  if (outTrendArg !== undefined && overlaps(outTrend, inLowF64)) {
+  if (outTrendArg !== undefined && inLowF64 === inLow && overlaps(outTrend, inLowF64)) {
     throw sharedMemory('ZIGZAG', 'outTrend', 'prices.low');
   }
-  if (outPivotIdxArg !== undefined && overlaps(outPivotIdx, inHighF64)) {
+  if (outPivotIdxArg !== undefined && inHighF64 === inHigh && overlaps(outPivotIdx, inHighF64)) {
     throw sharedMemory('ZIGZAG', 'outPivotIdx', 'prices.high');
   }
-  if (outPivotIdxArg !== undefined && overlaps(outPivotIdx, inLowF64)) {
+  if (outPivotIdxArg !== undefined && inLowF64 === inLow && overlaps(outPivotIdx, inLowF64)) {
     throw sharedMemory('ZIGZAG', 'outPivotIdx', 'prices.low');
   }
   if (outZigZagArg !== undefined && outTrendArg !== undefined && overlaps(outZigZag, outTrend)) {
@@ -389,7 +476,9 @@ export function zigzag(prices: { open?: ArrayLike<number> | undefined; high: Arr
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = zigzagImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInSensitivity, optInMinTrendLength, outBegIdx, outNBElement, outZigZag, outTrend, outPivotIdx);
+  const retCode = zigzagImpl(core, startIdx, endIdx, inHighBody, inLowBody, optInSensitivity, optInMinTrendLength, outBegIdx, outNBElement, outZigZag, outTrend, outPivotIdx);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('ZIGZAG', retCode);
   }

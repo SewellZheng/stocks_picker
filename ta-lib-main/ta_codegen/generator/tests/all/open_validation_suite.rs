@@ -1123,7 +1123,10 @@ fn every_declared_input_is_checked_in_every_backend() {
                 (
                     "ts",
                     &ts,
-                    format!("requireLength('{f}', '{}', {n}, guardInLen);", backends::ts::input_label(&func, n)),
+                    format!(
+                        "if ({n} == null || typeof {n} !== 'object' || !({n}.length >= guardInLen) || !Number.isInteger({n}.length)) {{\n    requireLength('{f}', '{}', {n}, guardInLen);\n  }}",
+                        backends::ts::input_label(&func, n)
+                    ),
                     1,
                 ),
                 // The public function reads a length only after a check that the
@@ -1133,7 +1136,9 @@ fn every_declared_input_is_checked_in_every_backend() {
                     &ts_api,
                     {
                         let leg = &backends::ts::api_leg_args(&func, std::slice::from_ref(n))[0];
-                        format!("requireSeries('{f}', '{leg}', {leg});")
+                        format!(
+                            "if ({leg} == null || typeof {leg} !== 'object' || !({leg}.length >= 1) || !Number.isInteger({leg}.length)) {{\n      requireSeries('{f}', '{leg}', {leg});\n    }}"
+                        )
                     },
                     1,
                 ),
@@ -1220,7 +1225,10 @@ fn every_declared_input_is_checked_in_every_backend() {
                 "csharp: {f}.{leg}"
             );
             assert!(
-                ts.contains(&format!("requireLength('{f}', '{}', {leg}, guardInLen);", backends::ts::input_label(&func, leg))),
+                ts.contains(&format!(
+                    "if ({leg} == null || typeof {leg} !== 'object' || !({leg}.length >= guardInLen) || !Number.isInteger({leg}.length)) {{\n    requireLength('{f}', '{}', {leg}, guardInLen);\n  }}",
+                    backends::ts::input_label(&func, leg)
+                )),
                 "ts: {f}.{leg}"
             );
             assert!(go.contains(&format!("if len({leg}) < endIdx+1 {{")), "go: {f}.{leg}");
@@ -1815,4 +1823,57 @@ fn bare_decl(l: &str) -> Option<&str> {
     let (ty, name) = (words.next()?, words.next()?);
     let word = |w: &str| !w.is_empty() && w.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '[' || c == ']');
     (words.next().is_none() && word(ty) && word(name) && !["return", "throw", "goto", "case", "else"].contains(&ty)).then_some(name)
+}
+
+/// Both TypeScript batch tiers make a -0 range bound or integer parameter 0 by
+/// compare-and-assign right after its int32 test, never by a `| 0` assignment,
+/// and the public tier calls `inputSlot` only for an Array. Both are speed rules
+/// no value gate can see: either form gives the same results.
+#[test]
+fn ts_batch_tiers_clear_a_minus_zero_by_compare_and_slot_only_an_array() {
+    let (mut ints, mut enum_params, mut slots) = (0usize, 0usize, 0usize);
+    for name in discover_indicators() {
+        let Some((func, enums)) = try_load_indicator(&name) else { continue };
+        let f = &func.name;
+        let names = backends::ts::ts_names(f);
+        let mut int_args: Vec<(&str, bool)> = vec![("startIdx", false), ("endIdx", false)];
+        for p in &func.optional_inputs {
+            match p.param_type {
+                ir::ParamType::Integer => int_args.push((&p.name, false)),
+                ir::ParamType::Enum(_) => int_args.push((&p.name, true)),
+                ir::ParamType::Real | ir::ParamType::Price(_) => {}
+            }
+        }
+        for sym in [&names.positional, &names.public] {
+            let body = ts_entry(&func, &enums, sym);
+            for &(n, is_enum) in &int_args {
+                let test = format!("  if (typeof {n} !== 'number' || ({n} | 0) !== {n}) {{\n");
+                let at = body.find(&test).unwrap_or_else(|| panic!("{f} {sym}: no int32 test of `{n}`")) + test.len();
+                let after = &body[at..];
+                let next = after.find("\n  }\n").unwrap_or_else(|| panic!("{f} {sym}: `{n}`'s int32 test never closes")) + 5;
+                let clear = format!("  if ({n} === 0) {{\n    {n} = 0;\n  }}\n");
+                assert!(after[next..].starts_with(&clear), "{f} {sym}: `{n}`'s int32 test is not followed by\n{clear}got\n{}", &after[next..after.len().min(next + 120)]);
+                if is_enum {
+                    enum_params += 1;
+                } else {
+                    ints += 1;
+                }
+            }
+            for line in body.lines().map(str::trim_start) {
+                assert!(!line.contains("|= 0;"), "{f} {sym}: `{line}`");
+                if let Some((lhs, rhs)) = line.split_once(" = ") {
+                    assert!(!rhs.starts_with(&format!("({lhs} | 0)")), "{f} {sym}: `{line}`");
+                }
+            }
+        }
+        let public = ts_entry(&func, &enums, &names.public);
+        assert_eq!(public.matches("inputSlot(").count(), func.inputs.len(), "{f}: one slot call per input");
+        for (k, i) in func.inputs.iter().enumerate() {
+            let n = &i.name;
+            let line = format!("  const {n}Slot = Array.isArray({n}) ? inputSlot({k}, {n}, endIdx + 1) : null;\n");
+            assert!(public.contains(&line), "{f}: no\n{line}");
+            slots += 1;
+        }
+    }
+    assert!(common::sweep_filtered() || (ints > 0 && enum_params > 0 && slots > 0), "VACUOUS: {ints} integer, {enum_params} enum, {slots} slot sites");
 }

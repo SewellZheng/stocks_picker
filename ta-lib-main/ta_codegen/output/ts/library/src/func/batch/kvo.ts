@@ -17,12 +17,13 @@
  *  101426 MF,CC  The EMA step is TA_EMA's.
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, kvoLookbackPositional, kvoOptionsOf } from '../shared/kvo.ts';
 import type { KvoOptions, KvoResult, kvoLookback } from '../shared/kvo.ts';
 
@@ -85,7 +86,7 @@ export function kvoImpl(
   } else if (optInSignalPeriod < 2 || optInSignalPeriod > 100000) {
     return RetCode.BAD_PARAM;
   }
-  if ((outKVO.buffer === outKVOSignal.buffer && outKVO.byteOffset === outKVOSignal.byteOffset)) {
+  if ((outKVO === outKVOSignal)) {
     return RetCode.BAD_PARAM;
   }
   /* The C stream struct follows this order, and a bad one can stall every
@@ -339,59 +340,126 @@ export function kvoPositional(
   outKVOSignal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('KVO', 'startIdx', startIdx);
-  endIdx = requireInt32('KVO', 'endIdx', endIdx);
-  optInFastPeriod = requireInt32('KVO', 'fastPeriod', optInFastPeriod);
-  optInSlowPeriod = requireInt32('KVO', 'slowPeriod', optInSlowPeriod);
-  optInSignalPeriod = requireInt32('KVO', 'signalPeriod', optInSignalPeriod);
-  requireIndexRange('KVO', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('KVO', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('KVO', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInFastPeriod !== 'number' || (optInFastPeriod | 0) !== optInFastPeriod) {
+    optInFastPeriod = requireInt32('KVO', 'fastPeriod', optInFastPeriod);
+  }
+  if (optInFastPeriod === 0) {
+    optInFastPeriod = 0;
+  }
+  if (typeof optInSlowPeriod !== 'number' || (optInSlowPeriod | 0) !== optInSlowPeriod) {
+    optInSlowPeriod = requireInt32('KVO', 'slowPeriod', optInSlowPeriod);
+  }
+  if (optInSlowPeriod === 0) {
+    optInSlowPeriod = 0;
+  }
+  if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
+    optInSignalPeriod = requireInt32('KVO', 'signalPeriod', optInSignalPeriod);
+  }
+  if (optInSignalPeriod === 0) {
+    optInSignalPeriod = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('KVO', startIdx, endIdx);
+  }
   const guardLookback = kvoLookbackPositional(optInFastPeriod, optInSlowPeriod, optInSignalPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('KVO', PARAM_RANGES, optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
   }
-  const guardStart = clampedStart('KVO', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('KVO', 'prices.high', inHigh, guardInLen);
-  requireLength('KVO', 'prices.low', inLow, guardInLen);
-  requireLength('KVO', 'prices.close', inClose, guardInLen);
-  requireLength('KVO', 'prices.volume', inVolume, guardInLen);
-  requireOutput('KVO', 'outKvo', outKVO, guardOutLen, Float64Array);
-  requireOutput('KVO', 'outKvoSignal', outKVOSignal, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('KVO', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('KVO', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('KVO', 'prices.close', inClose, guardInLen);
+  }
+  if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
+    requireLength('KVO', 'prices.volume', inVolume, guardInLen);
+  }
+  if (!(outKVO instanceof Float64Array && outKVO.length >= guardOutLen && outKVO.length > 0 && Number.isInteger(outKVO.length))) {
+    requireOutput('KVO', 'outKvo', outKVO, guardOutLen, Float64Array);
+  }
+  if (!(outKVOSignal instanceof Float64Array && outKVOSignal.length >= guardOutLen && outKVOSignal.length > 0 && Number.isInteger(outKVOSignal.length))) {
+    requireOutput('KVO', 'outKvoSignal', outKVOSignal, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
   const inVolumeF64 = float64(inVolume);
-  if (overlapsPartly(outKVO, inHighF64)) {
-    throw sharedMemory('KVO', 'outKvo', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  let inVolumeBody = inVolumeF64;
+  if (outKVO !== inHighF64 && overlaps(outKVO, inHighF64)) {
+    if (overlapsPartly(outKVO, inHighF64)) {
+      throw sharedMemory('KVO', 'outKvo', 'prices.high');
+    }
+    inHighBody = outKVO;
   }
-  if (overlapsPartly(outKVO, inLowF64)) {
-    throw sharedMemory('KVO', 'outKvo', 'prices.low');
+  if (outKVO !== inLowF64 && overlaps(outKVO, inLowF64)) {
+    if (overlapsPartly(outKVO, inLowF64)) {
+      throw sharedMemory('KVO', 'outKvo', 'prices.low');
+    }
+    inLowBody = outKVO;
   }
-  if (overlapsPartly(outKVO, inCloseF64)) {
-    throw sharedMemory('KVO', 'outKvo', 'prices.close');
+  if (outKVO !== inCloseF64 && overlaps(outKVO, inCloseF64)) {
+    if (overlapsPartly(outKVO, inCloseF64)) {
+      throw sharedMemory('KVO', 'outKvo', 'prices.close');
+    }
+    inCloseBody = outKVO;
   }
-  if (overlapsPartly(outKVO, inVolumeF64)) {
-    throw sharedMemory('KVO', 'outKvo', 'prices.volume');
+  if (outKVO !== inVolumeF64 && overlaps(outKVO, inVolumeF64)) {
+    if (overlapsPartly(outKVO, inVolumeF64)) {
+      throw sharedMemory('KVO', 'outKvo', 'prices.volume');
+    }
+    inVolumeBody = outKVO;
   }
-  if (overlapsPartly(outKVOSignal, inHighF64)) {
-    throw sharedMemory('KVO', 'outKvoSignal', 'prices.high');
+  if (outKVOSignal !== inHighF64 && overlaps(outKVOSignal, inHighF64)) {
+    if (overlapsPartly(outKVOSignal, inHighF64)) {
+      throw sharedMemory('KVO', 'outKvoSignal', 'prices.high');
+    }
+    inHighBody = outKVOSignal;
   }
-  if (overlapsPartly(outKVOSignal, inLowF64)) {
-    throw sharedMemory('KVO', 'outKvoSignal', 'prices.low');
+  if (outKVOSignal !== inLowF64 && overlaps(outKVOSignal, inLowF64)) {
+    if (overlapsPartly(outKVOSignal, inLowF64)) {
+      throw sharedMemory('KVO', 'outKvoSignal', 'prices.low');
+    }
+    inLowBody = outKVOSignal;
   }
-  if (overlapsPartly(outKVOSignal, inCloseF64)) {
-    throw sharedMemory('KVO', 'outKvoSignal', 'prices.close');
+  if (outKVOSignal !== inCloseF64 && overlaps(outKVOSignal, inCloseF64)) {
+    if (overlapsPartly(outKVOSignal, inCloseF64)) {
+      throw sharedMemory('KVO', 'outKvoSignal', 'prices.close');
+    }
+    inCloseBody = outKVOSignal;
   }
-  if (overlapsPartly(outKVOSignal, inVolumeF64)) {
-    throw sharedMemory('KVO', 'outKvoSignal', 'prices.volume');
+  if (outKVOSignal !== inVolumeF64 && overlaps(outKVOSignal, inVolumeF64)) {
+    if (overlapsPartly(outKVOSignal, inVolumeF64)) {
+      throw sharedMemory('KVO', 'outKvoSignal', 'prices.volume');
+    }
+    inVolumeBody = outKVOSignal;
   }
   if (overlaps(outKVO, outKVOSignal)) {
     throw sharedMemory('KVO', 'outKvo', 'outKvoSignal');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = kvoImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, inVolumeF64, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outKVO, outKVOSignal);
+  const retCode = kvoImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, inVolumeBody, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outKVO, outKVOSignal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('KVO', retCode);
   }
@@ -479,13 +547,23 @@ export function kvoPositional(
  * @see [`ad`](https://ta-lib.org/functions/ad)
  */
 export function kvo(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: KvoOptions): KvoResult {
-  requireArgument('KVO', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('KVO', 'prices', prices);
+  }
   const o = kvoOptionsOf('KVO', options);
   if (o.endIdx === undefined) {
-    requireSeries('KVO', 'prices.high', prices.high);
-    requireSeries('KVO', 'prices.low', prices.low);
-    requireSeries('KVO', 'prices.close', prices.close);
-    requireSeries('KVO', 'prices.volume', prices.volume);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('KVO', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('KVO', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('KVO', 'prices.close', prices.close);
+    }
+    if (prices.volume == null || typeof prices.volume !== 'object' || !(prices.volume.length >= 1) || !Number.isInteger(prices.volume.length)) {
+      requireSeries('KVO', 'prices.volume', prices.volume);
+    }
   }
   let optInFastPeriod = orDefault(o.fastPeriod, Core.INTEGER_DEFAULT);
   let optInSlowPeriod = orDefault(o.slowPeriod, Core.INTEGER_DEFAULT);
@@ -499,65 +577,156 @@ export function kvo(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const inVolume = prices.volume;
   const outKVOArg = o.outKvo;
   const outKVOSignalArg = o.outKvoSignal;
-  startIdx = requireInt32('KVO', 'startIdx', startIdx);
-  endIdx = requireInt32('KVO', 'endIdx', endIdx);
-  optInFastPeriod = requireInt32('KVO', 'fastPeriod', optInFastPeriod);
-  optInSlowPeriod = requireInt32('KVO', 'slowPeriod', optInSlowPeriod);
-  optInSignalPeriod = requireInt32('KVO', 'signalPeriod', optInSignalPeriod);
-  requireIndexRange('KVO', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('KVO', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('KVO', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInFastPeriod !== 'number' || (optInFastPeriod | 0) !== optInFastPeriod) {
+    optInFastPeriod = requireInt32('KVO', 'fastPeriod', optInFastPeriod);
+  }
+  if (optInFastPeriod === 0) {
+    optInFastPeriod = 0;
+  }
+  if (typeof optInSlowPeriod !== 'number' || (optInSlowPeriod | 0) !== optInSlowPeriod) {
+    optInSlowPeriod = requireInt32('KVO', 'slowPeriod', optInSlowPeriod);
+  }
+  if (optInSlowPeriod === 0) {
+    optInSlowPeriod = 0;
+  }
+  if (typeof optInSignalPeriod !== 'number' || (optInSignalPeriod | 0) !== optInSignalPeriod) {
+    optInSignalPeriod = requireInt32('KVO', 'signalPeriod', optInSignalPeriod);
+  }
+  if (optInSignalPeriod === 0) {
+    optInSignalPeriod = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('KVO', startIdx, endIdx);
+  }
   const guardLookback = kvoLookbackPositional(optInFastPeriod, optInSlowPeriod, optInSignalPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('KVO', PARAM_RANGES, optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
   }
-  const guardStart = clampedStart('KVO', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('KVO', 'prices.high', inHigh, guardInLen);
-  requireLength('KVO', 'prices.low', inLow, guardInLen);
-  requireLength('KVO', 'prices.close', inClose, guardInLen);
-  requireLength('KVO', 'prices.volume', inVolume, guardInLen);
-  if (outKVOArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('KVO', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('KVO', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('KVO', 'prices.close', inClose, guardInLen);
+  }
+  if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
+    requireLength('KVO', 'prices.volume', inVolume, guardInLen);
+  }
+  if (outKVOArg !== undefined && !(outKVOArg instanceof Float64Array && outKVOArg.length >= guardOutLen && outKVOArg.length > 0 && Number.isInteger(outKVOArg.length))) {
     requireOutput('KVO', 'outKvo', outKVOArg, guardOutLen, Float64Array);
   }
-  if (outKVOSignalArg !== undefined) {
+  if (outKVOSignalArg !== undefined && !(outKVOSignalArg instanceof Float64Array && outKVOSignalArg.length >= guardOutLen && outKVOSignalArg.length > 0 && Number.isInteger(outKVOSignalArg.length))) {
     requireOutput('KVO', 'outKvoSignal', outKVOSignalArg, guardOutLen, Float64Array);
   }
   const outKVO = outKVOArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKVOArg;
   const outKVOSignal = outKVOSignalArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKVOSignalArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  const inCloseF64 = float64(inClose);
-  const inVolumeF64 = float64(inVolume);
-  if (outKVOArg !== undefined && overlapsPartly(outKVO, inHighF64)) {
-    throw sharedMemory('KVO', 'outKvo', 'prices.high');
+  const inHighSlot = Array.isArray(inHigh) ? inputSlot(0, inHigh, endIdx + 1) : null;
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
   }
-  if (outKVOArg !== undefined && overlapsPartly(outKVO, inLowF64)) {
-    throw sharedMemory('KVO', 'outKvo', 'prices.low');
+  const inLowSlot = Array.isArray(inLow) ? inputSlot(1, inLow, endIdx + 1) : null;
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
   }
-  if (outKVOArg !== undefined && overlapsPartly(outKVO, inCloseF64)) {
-    throw sharedMemory('KVO', 'outKvo', 'prices.close');
+  const inCloseSlot = Array.isArray(inClose) ? inputSlot(2, inClose, endIdx + 1) : null;
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
   }
-  if (outKVOArg !== undefined && overlapsPartly(outKVO, inVolumeF64)) {
-    throw sharedMemory('KVO', 'outKvo', 'prices.volume');
+  const inVolumeSlot = Array.isArray(inVolume) ? inputSlot(3, inVolume, endIdx + 1) : null;
+  const inVolumeF64 = inVolumeSlot === null ? float64(inVolume) : inVolumeSlot;
+  if (inVolumeSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inVolumeSlot[i] = inVolume[i];
+    }
   }
-  if (outKVOSignalArg !== undefined && overlapsPartly(outKVOSignal, inHighF64)) {
-    throw sharedMemory('KVO', 'outKvoSignal', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  let inVolumeBody = inVolumeF64;
+  if (outKVOArg !== undefined && inHighF64 === inHigh && outKVO !== inHighF64 && overlaps(outKVO, inHighF64)) {
+    if (overlapsPartly(outKVO, inHighF64)) {
+      throw sharedMemory('KVO', 'outKvo', 'prices.high');
+    }
+    inHighBody = outKVO;
   }
-  if (outKVOSignalArg !== undefined && overlapsPartly(outKVOSignal, inLowF64)) {
-    throw sharedMemory('KVO', 'outKvoSignal', 'prices.low');
+  if (outKVOArg !== undefined && inLowF64 === inLow && outKVO !== inLowF64 && overlaps(outKVO, inLowF64)) {
+    if (overlapsPartly(outKVO, inLowF64)) {
+      throw sharedMemory('KVO', 'outKvo', 'prices.low');
+    }
+    inLowBody = outKVO;
   }
-  if (outKVOSignalArg !== undefined && overlapsPartly(outKVOSignal, inCloseF64)) {
-    throw sharedMemory('KVO', 'outKvoSignal', 'prices.close');
+  if (outKVOArg !== undefined && inCloseF64 === inClose && outKVO !== inCloseF64 && overlaps(outKVO, inCloseF64)) {
+    if (overlapsPartly(outKVO, inCloseF64)) {
+      throw sharedMemory('KVO', 'outKvo', 'prices.close');
+    }
+    inCloseBody = outKVO;
   }
-  if (outKVOSignalArg !== undefined && overlapsPartly(outKVOSignal, inVolumeF64)) {
-    throw sharedMemory('KVO', 'outKvoSignal', 'prices.volume');
+  if (outKVOArg !== undefined && inVolumeF64 === inVolume && outKVO !== inVolumeF64 && overlaps(outKVO, inVolumeF64)) {
+    if (overlapsPartly(outKVO, inVolumeF64)) {
+      throw sharedMemory('KVO', 'outKvo', 'prices.volume');
+    }
+    inVolumeBody = outKVO;
+  }
+  if (outKVOSignalArg !== undefined && inHighF64 === inHigh && outKVOSignal !== inHighF64 && overlaps(outKVOSignal, inHighF64)) {
+    if (overlapsPartly(outKVOSignal, inHighF64)) {
+      throw sharedMemory('KVO', 'outKvoSignal', 'prices.high');
+    }
+    inHighBody = outKVOSignal;
+  }
+  if (outKVOSignalArg !== undefined && inLowF64 === inLow && outKVOSignal !== inLowF64 && overlaps(outKVOSignal, inLowF64)) {
+    if (overlapsPartly(outKVOSignal, inLowF64)) {
+      throw sharedMemory('KVO', 'outKvoSignal', 'prices.low');
+    }
+    inLowBody = outKVOSignal;
+  }
+  if (outKVOSignalArg !== undefined && inCloseF64 === inClose && outKVOSignal !== inCloseF64 && overlaps(outKVOSignal, inCloseF64)) {
+    if (overlapsPartly(outKVOSignal, inCloseF64)) {
+      throw sharedMemory('KVO', 'outKvoSignal', 'prices.close');
+    }
+    inCloseBody = outKVOSignal;
+  }
+  if (outKVOSignalArg !== undefined && inVolumeF64 === inVolume && outKVOSignal !== inVolumeF64 && overlaps(outKVOSignal, inVolumeF64)) {
+    if (overlapsPartly(outKVOSignal, inVolumeF64)) {
+      throw sharedMemory('KVO', 'outKvoSignal', 'prices.volume');
+    }
+    inVolumeBody = outKVOSignal;
   }
   if (outKVOArg !== undefined && outKVOSignalArg !== undefined && overlaps(outKVO, outKVOSignal)) {
     throw sharedMemory('KVO', 'outKvo', 'outKvoSignal');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = kvoImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, inVolumeF64, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outKVO, outKVOSignal);
+  const retCode = kvoImpl(core, startIdx, endIdx, inHighBody, inLowBody, inCloseBody, inVolumeBody, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outKVO, outKVOSignal);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
+  returnInput(2, inCloseSlot);
+  returnInput(3, inVolumeSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('KVO', retCode);
   }

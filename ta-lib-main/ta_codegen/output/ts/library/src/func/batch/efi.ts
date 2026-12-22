@@ -16,12 +16,13 @@
  */
 
 import { EMAVariation } from '../../enums.ts';
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, efiLookbackPositional, efiOptionsOf } from '../shared/efi.ts';
 import type { EfiOptions, EfiResult, efiLookback } from '../shared/efi.ts';
 
@@ -182,31 +183,62 @@ export function efiPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('EFI', 'startIdx', startIdx);
-  endIdx = requireInt32('EFI', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('EFI', 'timePeriod', optInTimePeriod);
-  requireIndexRange('EFI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('EFI', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('EFI', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('EFI', 'timePeriod', optInTimePeriod);
+  }
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('EFI', startIdx, endIdx);
+  }
   const guardLookback = efiLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('EFI', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('EFI', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('EFI', 'prices.close', inClose, guardInLen);
-  requireLength('EFI', 'prices.volume', inVolume, guardInLen);
-  requireOutput('EFI', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('EFI', 'prices.close', inClose, guardInLen);
+  }
+  if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
+    requireLength('EFI', 'prices.volume', inVolume, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0 && Number.isInteger(outReal.length))) {
+    requireOutput('EFI', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inCloseF64 = float64(inClose);
   const inVolumeF64 = float64(inVolume);
-  if (overlapsPartly(outReal, inCloseF64)) {
-    throw sharedMemory('EFI', 'outReal', 'prices.close');
+  let inCloseBody = inCloseF64;
+  let inVolumeBody = inVolumeF64;
+  if (outReal !== inCloseF64 && overlaps(outReal, inCloseF64)) {
+    if (overlapsPartly(outReal, inCloseF64)) {
+      throw sharedMemory('EFI', 'outReal', 'prices.close');
+    }
+    inCloseBody = outReal;
   }
-  if (overlapsPartly(outReal, inVolumeF64)) {
-    throw sharedMemory('EFI', 'outReal', 'prices.volume');
+  if (outReal !== inVolumeF64 && overlaps(outReal, inVolumeF64)) {
+    if (overlapsPartly(outReal, inVolumeF64)) {
+      throw sharedMemory('EFI', 'outReal', 'prices.volume');
+    }
+    inVolumeBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = efiImpl(core, startIdx, endIdx, inCloseF64, inVolumeF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  const retCode = efiImpl(core, startIdx, endIdx, inCloseBody, inVolumeBody, optInTimePeriod, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('EFI', retCode);
   }
@@ -267,11 +299,17 @@ export function efiPositional(
  * @see [`pvo`](https://ta-lib.org/functions/pvo)
  */
 export function efi(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLike<number> | undefined; low?: ArrayLike<number> | undefined; close: ArrayLike<number>; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: EfiOptions): EfiResult {
-  requireArgument('EFI', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('EFI', 'prices', prices);
+  }
   const o = efiOptionsOf('EFI', options);
   if (o.endIdx === undefined) {
-    requireSeries('EFI', 'prices.close', prices.close);
-    requireSeries('EFI', 'prices.volume', prices.volume);
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('EFI', 'prices.close', prices.close);
+    }
+    if (prices.volume == null || typeof prices.volume !== 'object' || !(prices.volume.length >= 1) || !Number.isInteger(prices.volume.length)) {
+      requireSeries('EFI', 'prices.volume', prices.volume);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('EFI', o.core);
@@ -280,34 +318,77 @@ export function efi(prices: { open?: ArrayLike<number> | undefined; high?: Array
   const inClose = prices.close;
   const inVolume = prices.volume;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('EFI', 'startIdx', startIdx);
-  endIdx = requireInt32('EFI', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('EFI', 'timePeriod', optInTimePeriod);
-  requireIndexRange('EFI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('EFI', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('EFI', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('EFI', 'timePeriod', optInTimePeriod);
+  }
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('EFI', startIdx, endIdx);
+  }
   const guardLookback = efiLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('EFI', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('EFI', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('EFI', 'prices.close', inClose, guardInLen);
-  requireLength('EFI', 'prices.volume', inVolume, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('EFI', 'prices.close', inClose, guardInLen);
+  }
+  if (inVolume == null || typeof inVolume !== 'object' || !(inVolume.length >= guardInLen) || !Number.isInteger(inVolume.length)) {
+    requireLength('EFI', 'prices.volume', inVolume, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0 && Number.isInteger(outRealArg.length))) {
     requireOutput('EFI', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inCloseF64 = float64(inClose);
-  const inVolumeF64 = float64(inVolume);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inCloseF64)) {
-    throw sharedMemory('EFI', 'outReal', 'prices.close');
+  const inCloseSlot = Array.isArray(inClose) ? inputSlot(0, inClose, endIdx + 1) : null;
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inVolumeF64)) {
-    throw sharedMemory('EFI', 'outReal', 'prices.volume');
+  const inVolumeSlot = Array.isArray(inVolume) ? inputSlot(1, inVolume, endIdx + 1) : null;
+  const inVolumeF64 = inVolumeSlot === null ? float64(inVolume) : inVolumeSlot;
+  if (inVolumeSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inVolumeSlot[i] = inVolume[i];
+    }
+  }
+  let inCloseBody = inCloseF64;
+  let inVolumeBody = inVolumeF64;
+  if (outRealArg !== undefined && inCloseF64 === inClose && outReal !== inCloseF64 && overlaps(outReal, inCloseF64)) {
+    if (overlapsPartly(outReal, inCloseF64)) {
+      throw sharedMemory('EFI', 'outReal', 'prices.close');
+    }
+    inCloseBody = outReal;
+  }
+  if (outRealArg !== undefined && inVolumeF64 === inVolume && outReal !== inVolumeF64 && overlaps(outReal, inVolumeF64)) {
+    if (overlapsPartly(outReal, inVolumeF64)) {
+      throw sharedMemory('EFI', 'outReal', 'prices.volume');
+    }
+    inVolumeBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = efiImpl(core, startIdx, endIdx, inCloseF64, inVolumeF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  const retCode = efiImpl(core, startIdx, endIdx, inCloseBody, inVolumeBody, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  returnInput(0, inCloseSlot);
+  returnInput(1, inVolumeSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('EFI', retCode);
   }

@@ -22,6 +22,7 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { haLookbackPositional, haOptionsOf } from '../shared/ha.ts';
 import type { HaOptions, HaResult, haLookback } from '../shared/ha.ts';
 
@@ -59,7 +60,7 @@ export function haImpl(
   if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
     return RetCode.OUT_OF_RANGE_END_INDEX;
   }
-  if ((outHAOpen.buffer === outHAHigh.buffer && outHAOpen.byteOffset === outHAHigh.byteOffset) || (outHAOpen.buffer === outHALow.buffer && outHAOpen.byteOffset === outHALow.byteOffset) || (outHAOpen.buffer === outHAClose.buffer && outHAOpen.byteOffset === outHAClose.byteOffset) || (outHAHigh.buffer === outHALow.buffer && outHAHigh.byteOffset === outHALow.byteOffset) || (outHAHigh.buffer === outHAClose.buffer && outHAHigh.byteOffset === outHAClose.byteOffset) || (outHALow.buffer === outHAClose.buffer && outHALow.byteOffset === outHAClose.byteOffset)) {
+  if ((outHAOpen === outHAHigh) || (outHAOpen === outHALow) || (outHAOpen === outHAClose) || (outHAHigh === outHALow) || (outHAHigh === outHAClose) || (outHALow === outHAClose)) {
     return RetCode.BAD_PARAM;
   }
   outBegIdx.value = 0;
@@ -171,71 +172,151 @@ export function haPositional(
   outHAClose: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('HA', 'startIdx', startIdx);
-  endIdx = requireInt32('HA', 'endIdx', endIdx);
-  requireIndexRange('HA', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('HA', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('HA', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('HA', startIdx, endIdx);
+  }
   const guardStart = clampedStart('HA', startIdx, haLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('HA', 'prices.open', inOpen, guardInLen);
-  requireLength('HA', 'prices.high', inHigh, guardInLen);
-  requireLength('HA', 'prices.low', inLow, guardInLen);
-  requireLength('HA', 'prices.close', inClose, guardInLen);
-  requireOutput('HA', 'outHaOpen', outHAOpen, guardOutLen, Float64Array);
-  requireOutput('HA', 'outHaHigh', outHAHigh, guardOutLen, Float64Array);
-  requireOutput('HA', 'outHaLow', outHALow, guardOutLen, Float64Array);
-  requireOutput('HA', 'outHaClose', outHAClose, guardOutLen, Float64Array);
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('HA', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('HA', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('HA', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('HA', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outHAOpen instanceof Float64Array && outHAOpen.length >= guardOutLen && outHAOpen.length > 0 && Number.isInteger(outHAOpen.length))) {
+    requireOutput('HA', 'outHaOpen', outHAOpen, guardOutLen, Float64Array);
+  }
+  if (!(outHAHigh instanceof Float64Array && outHAHigh.length >= guardOutLen && outHAHigh.length > 0 && Number.isInteger(outHAHigh.length))) {
+    requireOutput('HA', 'outHaHigh', outHAHigh, guardOutLen, Float64Array);
+  }
+  if (!(outHALow instanceof Float64Array && outHALow.length >= guardOutLen && outHALow.length > 0 && Number.isInteger(outHALow.length))) {
+    requireOutput('HA', 'outHaLow', outHALow, guardOutLen, Float64Array);
+  }
+  if (!(outHAClose instanceof Float64Array && outHAClose.length >= guardOutLen && outHAClose.length > 0 && Number.isInteger(outHAClose.length))) {
+    requireOutput('HA', 'outHaClose', outHAClose, guardOutLen, Float64Array);
+  }
   const inOpenF64 = float64(inOpen);
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (overlapsPartly(outHAOpen, inOpenF64)) {
-    throw sharedMemory('HA', 'outHaOpen', 'prices.open');
+  let inOpenBody = inOpenF64;
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outHAOpen !== inOpenF64 && overlaps(outHAOpen, inOpenF64)) {
+    if (overlapsPartly(outHAOpen, inOpenF64)) {
+      throw sharedMemory('HA', 'outHaOpen', 'prices.open');
+    }
+    inOpenBody = outHAOpen;
   }
-  if (overlapsPartly(outHAOpen, inHighF64)) {
-    throw sharedMemory('HA', 'outHaOpen', 'prices.high');
+  if (outHAOpen !== inHighF64 && overlaps(outHAOpen, inHighF64)) {
+    if (overlapsPartly(outHAOpen, inHighF64)) {
+      throw sharedMemory('HA', 'outHaOpen', 'prices.high');
+    }
+    inHighBody = outHAOpen;
   }
-  if (overlapsPartly(outHAOpen, inLowF64)) {
-    throw sharedMemory('HA', 'outHaOpen', 'prices.low');
+  if (outHAOpen !== inLowF64 && overlaps(outHAOpen, inLowF64)) {
+    if (overlapsPartly(outHAOpen, inLowF64)) {
+      throw sharedMemory('HA', 'outHaOpen', 'prices.low');
+    }
+    inLowBody = outHAOpen;
   }
-  if (overlapsPartly(outHAOpen, inCloseF64)) {
-    throw sharedMemory('HA', 'outHaOpen', 'prices.close');
+  if (outHAOpen !== inCloseF64 && overlaps(outHAOpen, inCloseF64)) {
+    if (overlapsPartly(outHAOpen, inCloseF64)) {
+      throw sharedMemory('HA', 'outHaOpen', 'prices.close');
+    }
+    inCloseBody = outHAOpen;
   }
-  if (overlapsPartly(outHAHigh, inOpenF64)) {
-    throw sharedMemory('HA', 'outHaHigh', 'prices.open');
+  if (outHAHigh !== inOpenF64 && overlaps(outHAHigh, inOpenF64)) {
+    if (overlapsPartly(outHAHigh, inOpenF64)) {
+      throw sharedMemory('HA', 'outHaHigh', 'prices.open');
+    }
+    inOpenBody = outHAHigh;
   }
-  if (overlapsPartly(outHAHigh, inHighF64)) {
-    throw sharedMemory('HA', 'outHaHigh', 'prices.high');
+  if (outHAHigh !== inHighF64 && overlaps(outHAHigh, inHighF64)) {
+    if (overlapsPartly(outHAHigh, inHighF64)) {
+      throw sharedMemory('HA', 'outHaHigh', 'prices.high');
+    }
+    inHighBody = outHAHigh;
   }
-  if (overlapsPartly(outHAHigh, inLowF64)) {
-    throw sharedMemory('HA', 'outHaHigh', 'prices.low');
+  if (outHAHigh !== inLowF64 && overlaps(outHAHigh, inLowF64)) {
+    if (overlapsPartly(outHAHigh, inLowF64)) {
+      throw sharedMemory('HA', 'outHaHigh', 'prices.low');
+    }
+    inLowBody = outHAHigh;
   }
-  if (overlapsPartly(outHAHigh, inCloseF64)) {
-    throw sharedMemory('HA', 'outHaHigh', 'prices.close');
+  if (outHAHigh !== inCloseF64 && overlaps(outHAHigh, inCloseF64)) {
+    if (overlapsPartly(outHAHigh, inCloseF64)) {
+      throw sharedMemory('HA', 'outHaHigh', 'prices.close');
+    }
+    inCloseBody = outHAHigh;
   }
-  if (overlapsPartly(outHALow, inOpenF64)) {
-    throw sharedMemory('HA', 'outHaLow', 'prices.open');
+  if (outHALow !== inOpenF64 && overlaps(outHALow, inOpenF64)) {
+    if (overlapsPartly(outHALow, inOpenF64)) {
+      throw sharedMemory('HA', 'outHaLow', 'prices.open');
+    }
+    inOpenBody = outHALow;
   }
-  if (overlapsPartly(outHALow, inHighF64)) {
-    throw sharedMemory('HA', 'outHaLow', 'prices.high');
+  if (outHALow !== inHighF64 && overlaps(outHALow, inHighF64)) {
+    if (overlapsPartly(outHALow, inHighF64)) {
+      throw sharedMemory('HA', 'outHaLow', 'prices.high');
+    }
+    inHighBody = outHALow;
   }
-  if (overlapsPartly(outHALow, inLowF64)) {
-    throw sharedMemory('HA', 'outHaLow', 'prices.low');
+  if (outHALow !== inLowF64 && overlaps(outHALow, inLowF64)) {
+    if (overlapsPartly(outHALow, inLowF64)) {
+      throw sharedMemory('HA', 'outHaLow', 'prices.low');
+    }
+    inLowBody = outHALow;
   }
-  if (overlapsPartly(outHALow, inCloseF64)) {
-    throw sharedMemory('HA', 'outHaLow', 'prices.close');
+  if (outHALow !== inCloseF64 && overlaps(outHALow, inCloseF64)) {
+    if (overlapsPartly(outHALow, inCloseF64)) {
+      throw sharedMemory('HA', 'outHaLow', 'prices.close');
+    }
+    inCloseBody = outHALow;
   }
-  if (overlapsPartly(outHAClose, inOpenF64)) {
-    throw sharedMemory('HA', 'outHaClose', 'prices.open');
+  if (outHAClose !== inOpenF64 && overlaps(outHAClose, inOpenF64)) {
+    if (overlapsPartly(outHAClose, inOpenF64)) {
+      throw sharedMemory('HA', 'outHaClose', 'prices.open');
+    }
+    inOpenBody = outHAClose;
   }
-  if (overlapsPartly(outHAClose, inHighF64)) {
-    throw sharedMemory('HA', 'outHaClose', 'prices.high');
+  if (outHAClose !== inHighF64 && overlaps(outHAClose, inHighF64)) {
+    if (overlapsPartly(outHAClose, inHighF64)) {
+      throw sharedMemory('HA', 'outHaClose', 'prices.high');
+    }
+    inHighBody = outHAClose;
   }
-  if (overlapsPartly(outHAClose, inLowF64)) {
-    throw sharedMemory('HA', 'outHaClose', 'prices.low');
+  if (outHAClose !== inLowF64 && overlaps(outHAClose, inLowF64)) {
+    if (overlapsPartly(outHAClose, inLowF64)) {
+      throw sharedMemory('HA', 'outHaClose', 'prices.low');
+    }
+    inLowBody = outHAClose;
   }
-  if (overlapsPartly(outHAClose, inCloseF64)) {
-    throw sharedMemory('HA', 'outHaClose', 'prices.close');
+  if (outHAClose !== inCloseF64 && overlaps(outHAClose, inCloseF64)) {
+    if (overlapsPartly(outHAClose, inCloseF64)) {
+      throw sharedMemory('HA', 'outHaClose', 'prices.close');
+    }
+    inCloseBody = outHAClose;
   }
   if (overlaps(outHAOpen, outHAHigh)) {
     throw sharedMemory('HA', 'outHaOpen', 'outHaHigh');
@@ -257,7 +338,7 @@ export function haPositional(
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = haImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outHAOpen, outHAHigh, outHALow, outHAClose);
+  const retCode = haImpl(core, startIdx, endIdx, inOpenBody, inHighBody, inLowBody, inCloseBody, outBegIdx, outNBElement, outHAOpen, outHAHigh, outHALow, outHAClose);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('HA', retCode);
   }
@@ -344,13 +425,23 @@ export function haPositional(
  * @see [`wclprice`](https://ta-lib.org/functions/wclprice)
  */
 export function ha(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: HaOptions): HaResult {
-  requireArgument('HA', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('HA', 'prices', prices);
+  }
   const o = haOptionsOf('HA', options);
   if (o.endIdx === undefined) {
-    requireSeries('HA', 'prices.open', prices.open);
-    requireSeries('HA', 'prices.high', prices.high);
-    requireSeries('HA', 'prices.low', prices.low);
-    requireSeries('HA', 'prices.close', prices.close);
+    if (prices.open == null || typeof prices.open !== 'object' || !(prices.open.length >= 1) || !Number.isInteger(prices.open.length)) {
+      requireSeries('HA', 'prices.open', prices.open);
+    }
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('HA', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('HA', 'prices.low', prices.low);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('HA', 'prices.close', prices.close);
+    }
   }
   const core = coreOf('HA', o.core);
   let startIdx = orDefault(o.startIdx, 0);
@@ -363,83 +454,179 @@ export function ha(prices: { open: ArrayLike<number>; high: ArrayLike<number>; l
   const outHAHighArg = o.outHaHigh;
   const outHALowArg = o.outHaLow;
   const outHACloseArg = o.outHaClose;
-  startIdx = requireInt32('HA', 'startIdx', startIdx);
-  endIdx = requireInt32('HA', 'endIdx', endIdx);
-  requireIndexRange('HA', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('HA', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('HA', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('HA', startIdx, endIdx);
+  }
   const guardStart = clampedStart('HA', startIdx, haLookbackPositional(core));
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('HA', 'prices.open', inOpen, guardInLen);
-  requireLength('HA', 'prices.high', inHigh, guardInLen);
-  requireLength('HA', 'prices.low', inLow, guardInLen);
-  requireLength('HA', 'prices.close', inClose, guardInLen);
-  if (outHAOpenArg !== undefined) {
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('HA', 'prices.open', inOpen, guardInLen);
+  }
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('HA', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('HA', 'prices.low', inLow, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('HA', 'prices.close', inClose, guardInLen);
+  }
+  if (outHAOpenArg !== undefined && !(outHAOpenArg instanceof Float64Array && outHAOpenArg.length >= guardOutLen && outHAOpenArg.length > 0 && Number.isInteger(outHAOpenArg.length))) {
     requireOutput('HA', 'outHaOpen', outHAOpenArg, guardOutLen, Float64Array);
   }
-  if (outHAHighArg !== undefined) {
+  if (outHAHighArg !== undefined && !(outHAHighArg instanceof Float64Array && outHAHighArg.length >= guardOutLen && outHAHighArg.length > 0 && Number.isInteger(outHAHighArg.length))) {
     requireOutput('HA', 'outHaHigh', outHAHighArg, guardOutLen, Float64Array);
   }
-  if (outHALowArg !== undefined) {
+  if (outHALowArg !== undefined && !(outHALowArg instanceof Float64Array && outHALowArg.length >= guardOutLen && outHALowArg.length > 0 && Number.isInteger(outHALowArg.length))) {
     requireOutput('HA', 'outHaLow', outHALowArg, guardOutLen, Float64Array);
   }
-  if (outHACloseArg !== undefined) {
+  if (outHACloseArg !== undefined && !(outHACloseArg instanceof Float64Array && outHACloseArg.length >= guardOutLen && outHACloseArg.length > 0 && Number.isInteger(outHACloseArg.length))) {
     requireOutput('HA', 'outHaClose', outHACloseArg, guardOutLen, Float64Array);
   }
   const outHAOpen = outHAOpenArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outHAOpenArg;
   const outHAHigh = outHAHighArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outHAHighArg;
   const outHALow = outHALowArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outHALowArg;
   const outHAClose = outHACloseArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outHACloseArg;
-  const inOpenF64 = float64(inOpen);
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  const inCloseF64 = float64(inClose);
-  if (outHAOpenArg !== undefined && overlapsPartly(outHAOpen, inOpenF64)) {
-    throw sharedMemory('HA', 'outHaOpen', 'prices.open');
+  const inOpenSlot = Array.isArray(inOpen) ? inputSlot(0, inOpen, endIdx + 1) : null;
+  const inOpenF64 = inOpenSlot === null ? float64(inOpen) : inOpenSlot;
+  if (inOpenSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inOpenSlot[i] = inOpen[i];
+    }
   }
-  if (outHAOpenArg !== undefined && overlapsPartly(outHAOpen, inHighF64)) {
-    throw sharedMemory('HA', 'outHaOpen', 'prices.high');
+  const inHighSlot = Array.isArray(inHigh) ? inputSlot(1, inHigh, endIdx + 1) : null;
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
   }
-  if (outHAOpenArg !== undefined && overlapsPartly(outHAOpen, inLowF64)) {
-    throw sharedMemory('HA', 'outHaOpen', 'prices.low');
+  const inLowSlot = Array.isArray(inLow) ? inputSlot(2, inLow, endIdx + 1) : null;
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
   }
-  if (outHAOpenArg !== undefined && overlapsPartly(outHAOpen, inCloseF64)) {
-    throw sharedMemory('HA', 'outHaOpen', 'prices.close');
+  const inCloseSlot = Array.isArray(inClose) ? inputSlot(3, inClose, endIdx + 1) : null;
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
   }
-  if (outHAHighArg !== undefined && overlapsPartly(outHAHigh, inOpenF64)) {
-    throw sharedMemory('HA', 'outHaHigh', 'prices.open');
+  let inOpenBody = inOpenF64;
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  let inCloseBody = inCloseF64;
+  if (outHAOpenArg !== undefined && inOpenF64 === inOpen && outHAOpen !== inOpenF64 && overlaps(outHAOpen, inOpenF64)) {
+    if (overlapsPartly(outHAOpen, inOpenF64)) {
+      throw sharedMemory('HA', 'outHaOpen', 'prices.open');
+    }
+    inOpenBody = outHAOpen;
   }
-  if (outHAHighArg !== undefined && overlapsPartly(outHAHigh, inHighF64)) {
-    throw sharedMemory('HA', 'outHaHigh', 'prices.high');
+  if (outHAOpenArg !== undefined && inHighF64 === inHigh && outHAOpen !== inHighF64 && overlaps(outHAOpen, inHighF64)) {
+    if (overlapsPartly(outHAOpen, inHighF64)) {
+      throw sharedMemory('HA', 'outHaOpen', 'prices.high');
+    }
+    inHighBody = outHAOpen;
   }
-  if (outHAHighArg !== undefined && overlapsPartly(outHAHigh, inLowF64)) {
-    throw sharedMemory('HA', 'outHaHigh', 'prices.low');
+  if (outHAOpenArg !== undefined && inLowF64 === inLow && outHAOpen !== inLowF64 && overlaps(outHAOpen, inLowF64)) {
+    if (overlapsPartly(outHAOpen, inLowF64)) {
+      throw sharedMemory('HA', 'outHaOpen', 'prices.low');
+    }
+    inLowBody = outHAOpen;
   }
-  if (outHAHighArg !== undefined && overlapsPartly(outHAHigh, inCloseF64)) {
-    throw sharedMemory('HA', 'outHaHigh', 'prices.close');
+  if (outHAOpenArg !== undefined && inCloseF64 === inClose && outHAOpen !== inCloseF64 && overlaps(outHAOpen, inCloseF64)) {
+    if (overlapsPartly(outHAOpen, inCloseF64)) {
+      throw sharedMemory('HA', 'outHaOpen', 'prices.close');
+    }
+    inCloseBody = outHAOpen;
   }
-  if (outHALowArg !== undefined && overlapsPartly(outHALow, inOpenF64)) {
-    throw sharedMemory('HA', 'outHaLow', 'prices.open');
+  if (outHAHighArg !== undefined && inOpenF64 === inOpen && outHAHigh !== inOpenF64 && overlaps(outHAHigh, inOpenF64)) {
+    if (overlapsPartly(outHAHigh, inOpenF64)) {
+      throw sharedMemory('HA', 'outHaHigh', 'prices.open');
+    }
+    inOpenBody = outHAHigh;
   }
-  if (outHALowArg !== undefined && overlapsPartly(outHALow, inHighF64)) {
-    throw sharedMemory('HA', 'outHaLow', 'prices.high');
+  if (outHAHighArg !== undefined && inHighF64 === inHigh && outHAHigh !== inHighF64 && overlaps(outHAHigh, inHighF64)) {
+    if (overlapsPartly(outHAHigh, inHighF64)) {
+      throw sharedMemory('HA', 'outHaHigh', 'prices.high');
+    }
+    inHighBody = outHAHigh;
   }
-  if (outHALowArg !== undefined && overlapsPartly(outHALow, inLowF64)) {
-    throw sharedMemory('HA', 'outHaLow', 'prices.low');
+  if (outHAHighArg !== undefined && inLowF64 === inLow && outHAHigh !== inLowF64 && overlaps(outHAHigh, inLowF64)) {
+    if (overlapsPartly(outHAHigh, inLowF64)) {
+      throw sharedMemory('HA', 'outHaHigh', 'prices.low');
+    }
+    inLowBody = outHAHigh;
   }
-  if (outHALowArg !== undefined && overlapsPartly(outHALow, inCloseF64)) {
-    throw sharedMemory('HA', 'outHaLow', 'prices.close');
+  if (outHAHighArg !== undefined && inCloseF64 === inClose && outHAHigh !== inCloseF64 && overlaps(outHAHigh, inCloseF64)) {
+    if (overlapsPartly(outHAHigh, inCloseF64)) {
+      throw sharedMemory('HA', 'outHaHigh', 'prices.close');
+    }
+    inCloseBody = outHAHigh;
   }
-  if (outHACloseArg !== undefined && overlapsPartly(outHAClose, inOpenF64)) {
-    throw sharedMemory('HA', 'outHaClose', 'prices.open');
+  if (outHALowArg !== undefined && inOpenF64 === inOpen && outHALow !== inOpenF64 && overlaps(outHALow, inOpenF64)) {
+    if (overlapsPartly(outHALow, inOpenF64)) {
+      throw sharedMemory('HA', 'outHaLow', 'prices.open');
+    }
+    inOpenBody = outHALow;
   }
-  if (outHACloseArg !== undefined && overlapsPartly(outHAClose, inHighF64)) {
-    throw sharedMemory('HA', 'outHaClose', 'prices.high');
+  if (outHALowArg !== undefined && inHighF64 === inHigh && outHALow !== inHighF64 && overlaps(outHALow, inHighF64)) {
+    if (overlapsPartly(outHALow, inHighF64)) {
+      throw sharedMemory('HA', 'outHaLow', 'prices.high');
+    }
+    inHighBody = outHALow;
   }
-  if (outHACloseArg !== undefined && overlapsPartly(outHAClose, inLowF64)) {
-    throw sharedMemory('HA', 'outHaClose', 'prices.low');
+  if (outHALowArg !== undefined && inLowF64 === inLow && outHALow !== inLowF64 && overlaps(outHALow, inLowF64)) {
+    if (overlapsPartly(outHALow, inLowF64)) {
+      throw sharedMemory('HA', 'outHaLow', 'prices.low');
+    }
+    inLowBody = outHALow;
   }
-  if (outHACloseArg !== undefined && overlapsPartly(outHAClose, inCloseF64)) {
-    throw sharedMemory('HA', 'outHaClose', 'prices.close');
+  if (outHALowArg !== undefined && inCloseF64 === inClose && outHALow !== inCloseF64 && overlaps(outHALow, inCloseF64)) {
+    if (overlapsPartly(outHALow, inCloseF64)) {
+      throw sharedMemory('HA', 'outHaLow', 'prices.close');
+    }
+    inCloseBody = outHALow;
+  }
+  if (outHACloseArg !== undefined && inOpenF64 === inOpen && outHAClose !== inOpenF64 && overlaps(outHAClose, inOpenF64)) {
+    if (overlapsPartly(outHAClose, inOpenF64)) {
+      throw sharedMemory('HA', 'outHaClose', 'prices.open');
+    }
+    inOpenBody = outHAClose;
+  }
+  if (outHACloseArg !== undefined && inHighF64 === inHigh && outHAClose !== inHighF64 && overlaps(outHAClose, inHighF64)) {
+    if (overlapsPartly(outHAClose, inHighF64)) {
+      throw sharedMemory('HA', 'outHaClose', 'prices.high');
+    }
+    inHighBody = outHAClose;
+  }
+  if (outHACloseArg !== undefined && inLowF64 === inLow && outHAClose !== inLowF64 && overlaps(outHAClose, inLowF64)) {
+    if (overlapsPartly(outHAClose, inLowF64)) {
+      throw sharedMemory('HA', 'outHaClose', 'prices.low');
+    }
+    inLowBody = outHAClose;
+  }
+  if (outHACloseArg !== undefined && inCloseF64 === inClose && outHAClose !== inCloseF64 && overlaps(outHAClose, inCloseF64)) {
+    if (overlapsPartly(outHAClose, inCloseF64)) {
+      throw sharedMemory('HA', 'outHaClose', 'prices.close');
+    }
+    inCloseBody = outHAClose;
   }
   if (outHAOpenArg !== undefined && outHAHighArg !== undefined && overlaps(outHAOpen, outHAHigh)) {
     throw sharedMemory('HA', 'outHaOpen', 'outHaHigh');
@@ -461,7 +648,11 @@ export function ha(prices: { open: ArrayLike<number>; high: ArrayLike<number>; l
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = haImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outHAOpen, outHAHigh, outHALow, outHAClose);
+  const retCode = haImpl(core, startIdx, endIdx, inOpenBody, inHighBody, inLowBody, inCloseBody, outBegIdx, outNBElement, outHAOpen, outHAHigh, outHALow, outHAClose);
+  returnInput(0, inOpenSlot);
+  returnInput(1, inHighSlot);
+  returnInput(2, inLowSlot);
+  returnInput(3, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('HA', retCode);
   }

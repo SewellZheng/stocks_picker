@@ -17,12 +17,13 @@
  *  052603 MF   Adapt code to compile with .NET Managed C++
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, mamaLookbackPositional, mamaOptionsOf } from '../shared/mama.ts';
 import type { MamaOptions, MamaResult, mamaLookback } from '../shared/mama.ts';
 
@@ -115,7 +116,7 @@ export function mamaImpl(
   } else if ((optInSlowLimit = +optInSlowLimit, !(optInSlowLimit >= 1e-2 && optInSlowLimit <= 9.9e-1))) {
     return RetCode.BAD_PARAM;
   }
-  if ((outMAMA.buffer === outFAMA.buffer && outMAMA.byteOffset === outFAMA.byteOffset)) {
+  if ((outMAMA === outFAMA)) {
     return RetCode.BAD_PARAM;
   }
   a = 0.0962;
@@ -589,34 +590,63 @@ export function mamaPositional(
   outFAMA: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('MAMA', 'startIdx', startIdx);
-  endIdx = requireInt32('MAMA', 'endIdx', endIdx);
-  optInFastLimit = requireReal('MAMA', 'fastLimit', optInFastLimit);
-  optInSlowLimit = requireReal('MAMA', 'slowLimit', optInSlowLimit);
-  requireIndexRange('MAMA', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('MAMA', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('MAMA', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInFastLimit !== 'number') {
+    optInFastLimit = requireReal('MAMA', 'fastLimit', optInFastLimit);
+  }
+  if (typeof optInSlowLimit !== 'number') {
+    optInSlowLimit = requireReal('MAMA', 'slowLimit', optInSlowLimit);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('MAMA', startIdx, endIdx);
+  }
   const guardLookback = mamaLookbackPositional(optInFastLimit, optInSlowLimit, core);
   if (guardLookback < 0) {
     throw rejectedParams('MAMA', PARAM_RANGES, optInFastLimit, optInSlowLimit);
   }
-  const guardStart = clampedStart('MAMA', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('MAMA', 'real', inReal, guardInLen);
-  requireOutput('MAMA', 'outMama', outMAMA, guardOutLen, Float64Array);
-  requireOutput('MAMA', 'outFama', outFAMA, guardOutLen, Float64Array);
-  const inRealF64 = float64(inReal);
-  if (overlapsPartly(outMAMA, inRealF64)) {
-    throw sharedMemory('MAMA', 'outMama', 'real');
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('MAMA', 'real', inReal, guardInLen);
   }
-  if (overlapsPartly(outFAMA, inRealF64)) {
-    throw sharedMemory('MAMA', 'outFama', 'real');
+  if (!(outMAMA instanceof Float64Array && outMAMA.length >= guardOutLen && outMAMA.length > 0 && Number.isInteger(outMAMA.length))) {
+    requireOutput('MAMA', 'outMama', outMAMA, guardOutLen, Float64Array);
+  }
+  if (!(outFAMA instanceof Float64Array && outFAMA.length >= guardOutLen && outFAMA.length > 0 && Number.isInteger(outFAMA.length))) {
+    requireOutput('MAMA', 'outFama', outFAMA, guardOutLen, Float64Array);
+  }
+  const inRealF64 = float64(inReal);
+  let inRealBody = inRealF64;
+  if (outMAMA !== inRealF64 && overlaps(outMAMA, inRealF64)) {
+    if (overlapsPartly(outMAMA, inRealF64)) {
+      throw sharedMemory('MAMA', 'outMama', 'real');
+    }
+    inRealBody = outMAMA;
+  }
+  if (outFAMA !== inRealF64 && overlaps(outFAMA, inRealF64)) {
+    if (overlapsPartly(outFAMA, inRealF64)) {
+      throw sharedMemory('MAMA', 'outFama', 'real');
+    }
+    inRealBody = outFAMA;
   }
   if (overlaps(outMAMA, outFAMA)) {
     throw sharedMemory('MAMA', 'outMama', 'outFama');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = mamaImpl(core, startIdx, endIdx, inRealF64, optInFastLimit, optInSlowLimit, outBegIdx, outNBElement, outMAMA, outFAMA);
+  const retCode = mamaImpl(core, startIdx, endIdx, inRealBody, optInFastLimit, optInSlowLimit, outBegIdx, outNBElement, outMAMA, outFAMA);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MAMA', retCode);
   }
@@ -672,7 +702,9 @@ export function mamaPositional(
 export function mama(real: ArrayLike<number>, options?: MamaOptions): MamaResult {
   const o = mamaOptionsOf('MAMA', options);
   if (o.endIdx === undefined) {
-    requireSeries('MAMA', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('MAMA', 'real', real);
+    }
   }
   let optInFastLimit = orDefault(o.fastLimit, Core.REAL_DEFAULT);
   let optInSlowLimit = orDefault(o.slowLimit, Core.REAL_DEFAULT);
@@ -682,40 +714,72 @@ export function mama(real: ArrayLike<number>, options?: MamaOptions): MamaResult
   const inReal = real;
   const outMAMAArg = o.outMama;
   const outFAMAArg = o.outFama;
-  startIdx = requireInt32('MAMA', 'startIdx', startIdx);
-  endIdx = requireInt32('MAMA', 'endIdx', endIdx);
-  optInFastLimit = requireReal('MAMA', 'fastLimit', optInFastLimit);
-  optInSlowLimit = requireReal('MAMA', 'slowLimit', optInSlowLimit);
-  requireIndexRange('MAMA', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('MAMA', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('MAMA', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInFastLimit !== 'number') {
+    optInFastLimit = requireReal('MAMA', 'fastLimit', optInFastLimit);
+  }
+  if (typeof optInSlowLimit !== 'number') {
+    optInSlowLimit = requireReal('MAMA', 'slowLimit', optInSlowLimit);
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('MAMA', startIdx, endIdx);
+  }
   const guardLookback = mamaLookbackPositional(optInFastLimit, optInSlowLimit, core);
   if (guardLookback < 0) {
     throw rejectedParams('MAMA', PARAM_RANGES, optInFastLimit, optInSlowLimit);
   }
-  const guardStart = clampedStart('MAMA', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('MAMA', 'real', inReal, guardInLen);
-  if (outMAMAArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('MAMA', 'real', inReal, guardInLen);
+  }
+  if (outMAMAArg !== undefined && !(outMAMAArg instanceof Float64Array && outMAMAArg.length >= guardOutLen && outMAMAArg.length > 0 && Number.isInteger(outMAMAArg.length))) {
     requireOutput('MAMA', 'outMama', outMAMAArg, guardOutLen, Float64Array);
   }
-  if (outFAMAArg !== undefined) {
+  if (outFAMAArg !== undefined && !(outFAMAArg instanceof Float64Array && outFAMAArg.length >= guardOutLen && outFAMAArg.length > 0 && Number.isInteger(outFAMAArg.length))) {
     requireOutput('MAMA', 'outFama', outFAMAArg, guardOutLen, Float64Array);
   }
   const outMAMA = outMAMAArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMAMAArg;
   const outFAMA = outFAMAArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outFAMAArg;
-  const inRealF64 = float64(inReal);
-  if (outMAMAArg !== undefined && overlapsPartly(outMAMA, inRealF64)) {
-    throw sharedMemory('MAMA', 'outMama', 'real');
+  const inRealSlot = Array.isArray(inReal) ? inputSlot(0, inReal, endIdx + 1) : null;
+  const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
+  if (inRealSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inRealSlot[i] = inReal[i];
+    }
   }
-  if (outFAMAArg !== undefined && overlapsPartly(outFAMA, inRealF64)) {
-    throw sharedMemory('MAMA', 'outFama', 'real');
+  let inRealBody = inRealF64;
+  if (outMAMAArg !== undefined && inRealF64 === inReal && outMAMA !== inRealF64 && overlaps(outMAMA, inRealF64)) {
+    if (overlapsPartly(outMAMA, inRealF64)) {
+      throw sharedMemory('MAMA', 'outMama', 'real');
+    }
+    inRealBody = outMAMA;
+  }
+  if (outFAMAArg !== undefined && inRealF64 === inReal && outFAMA !== inRealF64 && overlaps(outFAMA, inRealF64)) {
+    if (overlapsPartly(outFAMA, inRealF64)) {
+      throw sharedMemory('MAMA', 'outFama', 'real');
+    }
+    inRealBody = outFAMA;
   }
   if (outMAMAArg !== undefined && outFAMAArg !== undefined && overlaps(outMAMA, outFAMA)) {
     throw sharedMemory('MAMA', 'outMama', 'outFama');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = mamaImpl(core, startIdx, endIdx, inRealF64, optInFastLimit, optInSlowLimit, outBegIdx, outNBElement, outMAMA, outFAMA);
+  const retCode = mamaImpl(core, startIdx, endIdx, inRealBody, optInFastLimit, optInSlowLimit, outBegIdx, outNBElement, outMAMA, outFAMA);
+  returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('MAMA', retCode);
   }

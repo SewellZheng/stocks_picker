@@ -16,12 +16,13 @@
  *  092226 MF,CC  #434 the three variance steps follow var.c.
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, rviLookbackPositional, rviOptionsOf } from '../shared/rvi.ts';
 import type { RviOptions, RviResult, rviLookback } from '../shared/rvi.ts';
 
@@ -409,27 +410,57 @@ export function rviPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('RVI', 'startIdx', startIdx);
-  endIdx = requireInt32('RVI', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('RVI', 'timePeriod', optInTimePeriod);
-  optInStdDevPeriod = requireInt32('RVI', 'stdDevPeriod', optInStdDevPeriod);
-  requireIndexRange('RVI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('RVI', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('RVI', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('RVI', 'timePeriod', optInTimePeriod);
+  }
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
+  if (typeof optInStdDevPeriod !== 'number' || (optInStdDevPeriod | 0) !== optInStdDevPeriod) {
+    optInStdDevPeriod = requireInt32('RVI', 'stdDevPeriod', optInStdDevPeriod);
+  }
+  if (optInStdDevPeriod === 0) {
+    optInStdDevPeriod = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('RVI', startIdx, endIdx);
+  }
   const guardLookback = rviLookbackPositional(optInTimePeriod, optInStdDevPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('RVI', PARAM_RANGES, optInTimePeriod, optInStdDevPeriod);
   }
-  const guardStart = clampedStart('RVI', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('RVI', 'real', inReal, guardInLen);
-  requireOutput('RVI', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('RVI', 'real', inReal, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0 && Number.isInteger(outReal.length))) {
+    requireOutput('RVI', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
-  if (overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('RVI', 'outReal', 'real');
+  let inRealBody = inRealF64;
+  if (outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('RVI', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = rviImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, outReal);
+  const retCode = rviImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('RVI', retCode);
   }
@@ -493,7 +524,9 @@ export function rviPositional(
 export function rvi(real: ArrayLike<number>, options?: RviOptions): RviResult {
   const o = rviOptionsOf('RVI', options);
   if (o.endIdx === undefined) {
-    requireSeries('RVI', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('RVI', 'real', real);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   let optInStdDevPeriod = orDefault(o.stdDevPeriod, Core.INTEGER_DEFAULT);
@@ -502,30 +535,65 @@ export function rvi(real: ArrayLike<number>, options?: RviOptions): RviResult {
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('RVI', 'startIdx', startIdx);
-  endIdx = requireInt32('RVI', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('RVI', 'timePeriod', optInTimePeriod);
-  optInStdDevPeriod = requireInt32('RVI', 'stdDevPeriod', optInStdDevPeriod);
-  requireIndexRange('RVI', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('RVI', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('RVI', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('RVI', 'timePeriod', optInTimePeriod);
+  }
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
+  if (typeof optInStdDevPeriod !== 'number' || (optInStdDevPeriod | 0) !== optInStdDevPeriod) {
+    optInStdDevPeriod = requireInt32('RVI', 'stdDevPeriod', optInStdDevPeriod);
+  }
+  if (optInStdDevPeriod === 0) {
+    optInStdDevPeriod = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('RVI', startIdx, endIdx);
+  }
   const guardLookback = rviLookbackPositional(optInTimePeriod, optInStdDevPeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('RVI', PARAM_RANGES, optInTimePeriod, optInStdDevPeriod);
   }
-  const guardStart = clampedStart('RVI', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('RVI', 'real', inReal, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('RVI', 'real', inReal, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0 && Number.isInteger(outRealArg.length))) {
     requireOutput('RVI', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inRealF64 = float64(inReal);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('RVI', 'outReal', 'real');
+  const inRealSlot = Array.isArray(inReal) ? inputSlot(0, inReal, endIdx + 1) : null;
+  const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
+  if (inRealSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inRealSlot[i] = inReal[i];
+    }
+  }
+  let inRealBody = inRealF64;
+  if (outRealArg !== undefined && inRealF64 === inReal && outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('RVI', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = rviImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, outReal);
+  const retCode = rviImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, outReal);
+  returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('RVI', retCode);
   }

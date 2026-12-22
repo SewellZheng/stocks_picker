@@ -15,12 +15,12 @@
  *  110726 MF,CC  First version (issue #583).
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { keepScratch, scratchF64 } from '../../runtime/scratch.ts';
+import { INPUT_LOOP_BARS, inputSlot, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
 import { medpricePositional } from '../batch/medprice.ts';
 import { rmaPositional } from '../batch/rma.ts';
 import { PARAM_RANGES, gatorLookbackPositional, gatorOptionsOf } from '../shared/gator.ts';
@@ -100,7 +100,7 @@ export function gatorImpl(
   } else if (optInLipsShift < 0 || optInLipsShift > 100000) {
     return RetCode.BAD_PARAM;
   }
-  if ((outUpper.buffer === outLower.buffer && outUpper.byteOffset === outLower.byteOffset)) {
+  if ((outUpper === outLower)) {
     return RetCode.BAD_PARAM;
   }
   lookbackTotal = gatorLookbackPositional(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, core);
@@ -201,46 +201,110 @@ export function gatorPositional(
   outLower: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('GATOR', 'startIdx', startIdx);
-  endIdx = requireInt32('GATOR', 'endIdx', endIdx);
-  optInJawPeriod = requireInt32('GATOR', 'jawPeriod', optInJawPeriod);
-  optInJawShift = requireInt32('GATOR', 'jawShift', optInJawShift);
-  optInTeethPeriod = requireInt32('GATOR', 'teethPeriod', optInTeethPeriod);
-  optInTeethShift = requireInt32('GATOR', 'teethShift', optInTeethShift);
-  optInLipsPeriod = requireInt32('GATOR', 'lipsPeriod', optInLipsPeriod);
-  optInLipsShift = requireInt32('GATOR', 'lipsShift', optInLipsShift);
-  requireIndexRange('GATOR', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('GATOR', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('GATOR', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInJawPeriod !== 'number' || (optInJawPeriod | 0) !== optInJawPeriod) {
+    optInJawPeriod = requireInt32('GATOR', 'jawPeriod', optInJawPeriod);
+  }
+  if (optInJawPeriod === 0) {
+    optInJawPeriod = 0;
+  }
+  if (typeof optInJawShift !== 'number' || (optInJawShift | 0) !== optInJawShift) {
+    optInJawShift = requireInt32('GATOR', 'jawShift', optInJawShift);
+  }
+  if (optInJawShift === 0) {
+    optInJawShift = 0;
+  }
+  if (typeof optInTeethPeriod !== 'number' || (optInTeethPeriod | 0) !== optInTeethPeriod) {
+    optInTeethPeriod = requireInt32('GATOR', 'teethPeriod', optInTeethPeriod);
+  }
+  if (optInTeethPeriod === 0) {
+    optInTeethPeriod = 0;
+  }
+  if (typeof optInTeethShift !== 'number' || (optInTeethShift | 0) !== optInTeethShift) {
+    optInTeethShift = requireInt32('GATOR', 'teethShift', optInTeethShift);
+  }
+  if (optInTeethShift === 0) {
+    optInTeethShift = 0;
+  }
+  if (typeof optInLipsPeriod !== 'number' || (optInLipsPeriod | 0) !== optInLipsPeriod) {
+    optInLipsPeriod = requireInt32('GATOR', 'lipsPeriod', optInLipsPeriod);
+  }
+  if (optInLipsPeriod === 0) {
+    optInLipsPeriod = 0;
+  }
+  if (typeof optInLipsShift !== 'number' || (optInLipsShift | 0) !== optInLipsShift) {
+    optInLipsShift = requireInt32('GATOR', 'lipsShift', optInLipsShift);
+  }
+  if (optInLipsShift === 0) {
+    optInLipsShift = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('GATOR', startIdx, endIdx);
+  }
   const guardLookback = gatorLookbackPositional(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, core);
   if (guardLookback < 0) {
     throw rejectedParams('GATOR', PARAM_RANGES, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
   }
-  const guardStart = clampedStart('GATOR', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('GATOR', 'prices.high', inHigh, guardInLen);
-  requireLength('GATOR', 'prices.low', inLow, guardInLen);
-  requireOutput('GATOR', 'outUpper', outUpper, guardOutLen, Float64Array);
-  requireOutput('GATOR', 'outLower', outLower, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('GATOR', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('GATOR', 'prices.low', inLow, guardInLen);
+  }
+  if (!(outUpper instanceof Float64Array && outUpper.length >= guardOutLen && outUpper.length > 0 && Number.isInteger(outUpper.length))) {
+    requireOutput('GATOR', 'outUpper', outUpper, guardOutLen, Float64Array);
+  }
+  if (!(outLower instanceof Float64Array && outLower.length >= guardOutLen && outLower.length > 0 && Number.isInteger(outLower.length))) {
+    requireOutput('GATOR', 'outLower', outLower, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
-  if (overlapsPartly(outUpper, inHighF64)) {
-    throw sharedMemory('GATOR', 'outUpper', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  if (outUpper !== inHighF64 && overlaps(outUpper, inHighF64)) {
+    if (overlapsPartly(outUpper, inHighF64)) {
+      throw sharedMemory('GATOR', 'outUpper', 'prices.high');
+    }
+    inHighBody = outUpper;
   }
-  if (overlapsPartly(outUpper, inLowF64)) {
-    throw sharedMemory('GATOR', 'outUpper', 'prices.low');
+  if (outUpper !== inLowF64 && overlaps(outUpper, inLowF64)) {
+    if (overlapsPartly(outUpper, inLowF64)) {
+      throw sharedMemory('GATOR', 'outUpper', 'prices.low');
+    }
+    inLowBody = outUpper;
   }
-  if (overlapsPartly(outLower, inHighF64)) {
-    throw sharedMemory('GATOR', 'outLower', 'prices.high');
+  if (outLower !== inHighF64 && overlaps(outLower, inHighF64)) {
+    if (overlapsPartly(outLower, inHighF64)) {
+      throw sharedMemory('GATOR', 'outLower', 'prices.high');
+    }
+    inHighBody = outLower;
   }
-  if (overlapsPartly(outLower, inLowF64)) {
-    throw sharedMemory('GATOR', 'outLower', 'prices.low');
+  if (outLower !== inLowF64 && overlaps(outLower, inLowF64)) {
+    if (overlapsPartly(outLower, inLowF64)) {
+      throw sharedMemory('GATOR', 'outLower', 'prices.low');
+    }
+    inLowBody = outLower;
   }
   if (overlaps(outUpper, outLower)) {
     throw sharedMemory('GATOR', 'outUpper', 'outLower');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = gatorImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower);
+  const retCode = gatorImpl(core, startIdx, endIdx, inHighBody, inLowBody, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('GATOR', retCode);
   }
@@ -317,11 +381,17 @@ export function gatorPositional(
  * @see [`rma`](https://ta-lib.org/functions/rma)
  */
 export function gator(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: GatorOptions): GatorResult {
-  requireArgument('GATOR', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('GATOR', 'prices', prices);
+  }
   const o = gatorOptionsOf('GATOR', options);
   if (o.endIdx === undefined) {
-    requireSeries('GATOR', 'prices.high', prices.high);
-    requireSeries('GATOR', 'prices.low', prices.low);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('GATOR', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('GATOR', 'prices.low', prices.low);
+    }
   }
   let optInJawPeriod = orDefault(o.jawPeriod, Core.INTEGER_DEFAULT);
   let optInJawShift = orDefault(o.jawShift, Core.INTEGER_DEFAULT);
@@ -336,52 +406,126 @@ export function gator(prices: { open?: ArrayLike<number> | undefined; high: Arra
   const inLow = prices.low;
   const outUpperArg = o.outUpper;
   const outLowerArg = o.outLower;
-  startIdx = requireInt32('GATOR', 'startIdx', startIdx);
-  endIdx = requireInt32('GATOR', 'endIdx', endIdx);
-  optInJawPeriod = requireInt32('GATOR', 'jawPeriod', optInJawPeriod);
-  optInJawShift = requireInt32('GATOR', 'jawShift', optInJawShift);
-  optInTeethPeriod = requireInt32('GATOR', 'teethPeriod', optInTeethPeriod);
-  optInTeethShift = requireInt32('GATOR', 'teethShift', optInTeethShift);
-  optInLipsPeriod = requireInt32('GATOR', 'lipsPeriod', optInLipsPeriod);
-  optInLipsShift = requireInt32('GATOR', 'lipsShift', optInLipsShift);
-  requireIndexRange('GATOR', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('GATOR', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('GATOR', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInJawPeriod !== 'number' || (optInJawPeriod | 0) !== optInJawPeriod) {
+    optInJawPeriod = requireInt32('GATOR', 'jawPeriod', optInJawPeriod);
+  }
+  if (optInJawPeriod === 0) {
+    optInJawPeriod = 0;
+  }
+  if (typeof optInJawShift !== 'number' || (optInJawShift | 0) !== optInJawShift) {
+    optInJawShift = requireInt32('GATOR', 'jawShift', optInJawShift);
+  }
+  if (optInJawShift === 0) {
+    optInJawShift = 0;
+  }
+  if (typeof optInTeethPeriod !== 'number' || (optInTeethPeriod | 0) !== optInTeethPeriod) {
+    optInTeethPeriod = requireInt32('GATOR', 'teethPeriod', optInTeethPeriod);
+  }
+  if (optInTeethPeriod === 0) {
+    optInTeethPeriod = 0;
+  }
+  if (typeof optInTeethShift !== 'number' || (optInTeethShift | 0) !== optInTeethShift) {
+    optInTeethShift = requireInt32('GATOR', 'teethShift', optInTeethShift);
+  }
+  if (optInTeethShift === 0) {
+    optInTeethShift = 0;
+  }
+  if (typeof optInLipsPeriod !== 'number' || (optInLipsPeriod | 0) !== optInLipsPeriod) {
+    optInLipsPeriod = requireInt32('GATOR', 'lipsPeriod', optInLipsPeriod);
+  }
+  if (optInLipsPeriod === 0) {
+    optInLipsPeriod = 0;
+  }
+  if (typeof optInLipsShift !== 'number' || (optInLipsShift | 0) !== optInLipsShift) {
+    optInLipsShift = requireInt32('GATOR', 'lipsShift', optInLipsShift);
+  }
+  if (optInLipsShift === 0) {
+    optInLipsShift = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('GATOR', startIdx, endIdx);
+  }
   const guardLookback = gatorLookbackPositional(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, core);
   if (guardLookback < 0) {
     throw rejectedParams('GATOR', PARAM_RANGES, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
   }
-  const guardStart = clampedStart('GATOR', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('GATOR', 'prices.high', inHigh, guardInLen);
-  requireLength('GATOR', 'prices.low', inLow, guardInLen);
-  if (outUpperArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('GATOR', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('GATOR', 'prices.low', inLow, guardInLen);
+  }
+  if (outUpperArg !== undefined && !(outUpperArg instanceof Float64Array && outUpperArg.length >= guardOutLen && outUpperArg.length > 0 && Number.isInteger(outUpperArg.length))) {
     requireOutput('GATOR', 'outUpper', outUpperArg, guardOutLen, Float64Array);
   }
-  if (outLowerArg !== undefined) {
+  if (outLowerArg !== undefined && !(outLowerArg instanceof Float64Array && outLowerArg.length >= guardOutLen && outLowerArg.length > 0 && Number.isInteger(outLowerArg.length))) {
     requireOutput('GATOR', 'outLower', outLowerArg, guardOutLen, Float64Array);
   }
   const outUpper = outUpperArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outUpperArg;
   const outLower = outLowerArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outLowerArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  if (outUpperArg !== undefined && overlapsPartly(outUpper, inHighF64)) {
-    throw sharedMemory('GATOR', 'outUpper', 'prices.high');
+  const inHighSlot = Array.isArray(inHigh) ? inputSlot(0, inHigh, endIdx + 1) : null;
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
   }
-  if (outUpperArg !== undefined && overlapsPartly(outUpper, inLowF64)) {
-    throw sharedMemory('GATOR', 'outUpper', 'prices.low');
+  const inLowSlot = Array.isArray(inLow) ? inputSlot(1, inLow, endIdx + 1) : null;
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
   }
-  if (outLowerArg !== undefined && overlapsPartly(outLower, inHighF64)) {
-    throw sharedMemory('GATOR', 'outLower', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  if (outUpperArg !== undefined && inHighF64 === inHigh && outUpper !== inHighF64 && overlaps(outUpper, inHighF64)) {
+    if (overlapsPartly(outUpper, inHighF64)) {
+      throw sharedMemory('GATOR', 'outUpper', 'prices.high');
+    }
+    inHighBody = outUpper;
   }
-  if (outLowerArg !== undefined && overlapsPartly(outLower, inLowF64)) {
-    throw sharedMemory('GATOR', 'outLower', 'prices.low');
+  if (outUpperArg !== undefined && inLowF64 === inLow && outUpper !== inLowF64 && overlaps(outUpper, inLowF64)) {
+    if (overlapsPartly(outUpper, inLowF64)) {
+      throw sharedMemory('GATOR', 'outUpper', 'prices.low');
+    }
+    inLowBody = outUpper;
+  }
+  if (outLowerArg !== undefined && inHighF64 === inHigh && outLower !== inHighF64 && overlaps(outLower, inHighF64)) {
+    if (overlapsPartly(outLower, inHighF64)) {
+      throw sharedMemory('GATOR', 'outLower', 'prices.high');
+    }
+    inHighBody = outLower;
+  }
+  if (outLowerArg !== undefined && inLowF64 === inLow && outLower !== inLowF64 && overlaps(outLower, inLowF64)) {
+    if (overlapsPartly(outLower, inLowF64)) {
+      throw sharedMemory('GATOR', 'outLower', 'prices.low');
+    }
+    inLowBody = outLower;
   }
   if (outUpperArg !== undefined && outLowerArg !== undefined && overlaps(outUpper, outLower)) {
     throw sharedMemory('GATOR', 'outUpper', 'outLower');
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = gatorImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower);
+  const retCode = gatorImpl(core, startIdx, endIdx, inHighBody, inLowBody, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('GATOR', retCode);
   }

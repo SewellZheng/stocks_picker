@@ -15,12 +15,12 @@
  *  110726 MF,CC  First version (issue #584).
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { keepScratch, scratchF64 } from '../../runtime/scratch.ts';
+import { INPUT_LOOP_BARS, inputSlot, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
 import { medpricePositional } from '../batch/medprice.ts';
 import { rmaPositional } from '../batch/rma.ts';
 import { PARAM_RANGES, alligatorLookbackPositional, alligatorOptionsOf } from '../shared/alligator.ts';
@@ -89,7 +89,7 @@ export function alligatorImpl(
   } else if (optInLipsShift < 0 || optInLipsShift > 100000) {
     return RetCode.BAD_PARAM;
   }
-  if ((outJaw.buffer === outTeeth.buffer && outJaw.byteOffset === outTeeth.byteOffset) || (outJaw.buffer === outLips.buffer && outJaw.byteOffset === outLips.byteOffset) || (outTeeth.buffer === outLips.buffer && outTeeth.byteOffset === outLips.byteOffset)) {
+  if ((outJaw === outTeeth) || (outJaw === outLips) || (outTeeth === outLips)) {
     return RetCode.BAD_PARAM;
   }
   lookbackTotal = alligatorLookbackPositional(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, core);
@@ -172,46 +172,118 @@ export function alligatorPositional(
   outLips: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('ALLIGATOR', 'startIdx', startIdx);
-  endIdx = requireInt32('ALLIGATOR', 'endIdx', endIdx);
-  optInJawPeriod = requireInt32('ALLIGATOR', 'jawPeriod', optInJawPeriod);
-  optInJawShift = requireInt32('ALLIGATOR', 'jawShift', optInJawShift);
-  optInTeethPeriod = requireInt32('ALLIGATOR', 'teethPeriod', optInTeethPeriod);
-  optInTeethShift = requireInt32('ALLIGATOR', 'teethShift', optInTeethShift);
-  optInLipsPeriod = requireInt32('ALLIGATOR', 'lipsPeriod', optInLipsPeriod);
-  optInLipsShift = requireInt32('ALLIGATOR', 'lipsShift', optInLipsShift);
-  requireIndexRange('ALLIGATOR', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('ALLIGATOR', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('ALLIGATOR', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInJawPeriod !== 'number' || (optInJawPeriod | 0) !== optInJawPeriod) {
+    optInJawPeriod = requireInt32('ALLIGATOR', 'jawPeriod', optInJawPeriod);
+  }
+  if (optInJawPeriod === 0) {
+    optInJawPeriod = 0;
+  }
+  if (typeof optInJawShift !== 'number' || (optInJawShift | 0) !== optInJawShift) {
+    optInJawShift = requireInt32('ALLIGATOR', 'jawShift', optInJawShift);
+  }
+  if (optInJawShift === 0) {
+    optInJawShift = 0;
+  }
+  if (typeof optInTeethPeriod !== 'number' || (optInTeethPeriod | 0) !== optInTeethPeriod) {
+    optInTeethPeriod = requireInt32('ALLIGATOR', 'teethPeriod', optInTeethPeriod);
+  }
+  if (optInTeethPeriod === 0) {
+    optInTeethPeriod = 0;
+  }
+  if (typeof optInTeethShift !== 'number' || (optInTeethShift | 0) !== optInTeethShift) {
+    optInTeethShift = requireInt32('ALLIGATOR', 'teethShift', optInTeethShift);
+  }
+  if (optInTeethShift === 0) {
+    optInTeethShift = 0;
+  }
+  if (typeof optInLipsPeriod !== 'number' || (optInLipsPeriod | 0) !== optInLipsPeriod) {
+    optInLipsPeriod = requireInt32('ALLIGATOR', 'lipsPeriod', optInLipsPeriod);
+  }
+  if (optInLipsPeriod === 0) {
+    optInLipsPeriod = 0;
+  }
+  if (typeof optInLipsShift !== 'number' || (optInLipsShift | 0) !== optInLipsShift) {
+    optInLipsShift = requireInt32('ALLIGATOR', 'lipsShift', optInLipsShift);
+  }
+  if (optInLipsShift === 0) {
+    optInLipsShift = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('ALLIGATOR', startIdx, endIdx);
+  }
   const guardLookback = alligatorLookbackPositional(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, core);
   if (guardLookback < 0) {
     throw rejectedParams('ALLIGATOR', PARAM_RANGES, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
   }
-  const guardStart = clampedStart('ALLIGATOR', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('ALLIGATOR', 'prices.high', inHigh, guardInLen);
-  requireLength('ALLIGATOR', 'prices.low', inLow, guardInLen);
-  requireOutput('ALLIGATOR', 'outJaw', outJaw, guardOutLen, Float64Array);
-  requireOutput('ALLIGATOR', 'outTeeth', outTeeth, guardOutLen, Float64Array);
-  requireOutput('ALLIGATOR', 'outLips', outLips, guardOutLen, Float64Array);
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('ALLIGATOR', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('ALLIGATOR', 'prices.low', inLow, guardInLen);
+  }
+  if (!(outJaw instanceof Float64Array && outJaw.length >= guardOutLen && outJaw.length > 0 && Number.isInteger(outJaw.length))) {
+    requireOutput('ALLIGATOR', 'outJaw', outJaw, guardOutLen, Float64Array);
+  }
+  if (!(outTeeth instanceof Float64Array && outTeeth.length >= guardOutLen && outTeeth.length > 0 && Number.isInteger(outTeeth.length))) {
+    requireOutput('ALLIGATOR', 'outTeeth', outTeeth, guardOutLen, Float64Array);
+  }
+  if (!(outLips instanceof Float64Array && outLips.length >= guardOutLen && outLips.length > 0 && Number.isInteger(outLips.length))) {
+    requireOutput('ALLIGATOR', 'outLips', outLips, guardOutLen, Float64Array);
+  }
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
-  if (overlapsPartly(outJaw, inHighF64)) {
-    throw sharedMemory('ALLIGATOR', 'outJaw', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  if (outJaw !== inHighF64 && overlaps(outJaw, inHighF64)) {
+    if (overlapsPartly(outJaw, inHighF64)) {
+      throw sharedMemory('ALLIGATOR', 'outJaw', 'prices.high');
+    }
+    inHighBody = outJaw;
   }
-  if (overlapsPartly(outJaw, inLowF64)) {
-    throw sharedMemory('ALLIGATOR', 'outJaw', 'prices.low');
+  if (outJaw !== inLowF64 && overlaps(outJaw, inLowF64)) {
+    if (overlapsPartly(outJaw, inLowF64)) {
+      throw sharedMemory('ALLIGATOR', 'outJaw', 'prices.low');
+    }
+    inLowBody = outJaw;
   }
-  if (overlapsPartly(outTeeth, inHighF64)) {
-    throw sharedMemory('ALLIGATOR', 'outTeeth', 'prices.high');
+  if (outTeeth !== inHighF64 && overlaps(outTeeth, inHighF64)) {
+    if (overlapsPartly(outTeeth, inHighF64)) {
+      throw sharedMemory('ALLIGATOR', 'outTeeth', 'prices.high');
+    }
+    inHighBody = outTeeth;
   }
-  if (overlapsPartly(outTeeth, inLowF64)) {
-    throw sharedMemory('ALLIGATOR', 'outTeeth', 'prices.low');
+  if (outTeeth !== inLowF64 && overlaps(outTeeth, inLowF64)) {
+    if (overlapsPartly(outTeeth, inLowF64)) {
+      throw sharedMemory('ALLIGATOR', 'outTeeth', 'prices.low');
+    }
+    inLowBody = outTeeth;
   }
-  if (overlapsPartly(outLips, inHighF64)) {
-    throw sharedMemory('ALLIGATOR', 'outLips', 'prices.high');
+  if (outLips !== inHighF64 && overlaps(outLips, inHighF64)) {
+    if (overlapsPartly(outLips, inHighF64)) {
+      throw sharedMemory('ALLIGATOR', 'outLips', 'prices.high');
+    }
+    inHighBody = outLips;
   }
-  if (overlapsPartly(outLips, inLowF64)) {
-    throw sharedMemory('ALLIGATOR', 'outLips', 'prices.low');
+  if (outLips !== inLowF64 && overlaps(outLips, inLowF64)) {
+    if (overlapsPartly(outLips, inLowF64)) {
+      throw sharedMemory('ALLIGATOR', 'outLips', 'prices.low');
+    }
+    inLowBody = outLips;
   }
   if (overlaps(outJaw, outTeeth)) {
     throw sharedMemory('ALLIGATOR', 'outJaw', 'outTeeth');
@@ -224,7 +296,7 @@ export function alligatorPositional(
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = alligatorImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outJaw, outTeeth, outLips);
+  const retCode = alligatorImpl(core, startIdx, endIdx, inHighBody, inLowBody, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outJaw, outTeeth, outLips);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('ALLIGATOR', retCode);
   }
@@ -305,11 +377,17 @@ export function alligatorPositional(
  * @see [`ichimoku`](https://ta-lib.org/functions/ichimoku)
  */
 export function alligator(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: AlligatorOptions): AlligatorResult {
-  requireArgument('ALLIGATOR', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('ALLIGATOR', 'prices', prices);
+  }
   const o = alligatorOptionsOf('ALLIGATOR', options);
   if (o.endIdx === undefined) {
-    requireSeries('ALLIGATOR', 'prices.high', prices.high);
-    requireSeries('ALLIGATOR', 'prices.low', prices.low);
+    if (prices.high == null || typeof prices.high !== 'object' || !(prices.high.length >= 1) || !Number.isInteger(prices.high.length)) {
+      requireSeries('ALLIGATOR', 'prices.high', prices.high);
+    }
+    if (prices.low == null || typeof prices.low !== 'object' || !(prices.low.length >= 1) || !Number.isInteger(prices.low.length)) {
+      requireSeries('ALLIGATOR', 'prices.low', prices.low);
+    }
   }
   let optInJawPeriod = orDefault(o.jawPeriod, Core.INTEGER_DEFAULT);
   let optInJawShift = orDefault(o.jawShift, Core.INTEGER_DEFAULT);
@@ -325,55 +403,133 @@ export function alligator(prices: { open?: ArrayLike<number> | undefined; high: 
   const outJawArg = o.outJaw;
   const outTeethArg = o.outTeeth;
   const outLipsArg = o.outLips;
-  startIdx = requireInt32('ALLIGATOR', 'startIdx', startIdx);
-  endIdx = requireInt32('ALLIGATOR', 'endIdx', endIdx);
-  optInJawPeriod = requireInt32('ALLIGATOR', 'jawPeriod', optInJawPeriod);
-  optInJawShift = requireInt32('ALLIGATOR', 'jawShift', optInJawShift);
-  optInTeethPeriod = requireInt32('ALLIGATOR', 'teethPeriod', optInTeethPeriod);
-  optInTeethShift = requireInt32('ALLIGATOR', 'teethShift', optInTeethShift);
-  optInLipsPeriod = requireInt32('ALLIGATOR', 'lipsPeriod', optInLipsPeriod);
-  optInLipsShift = requireInt32('ALLIGATOR', 'lipsShift', optInLipsShift);
-  requireIndexRange('ALLIGATOR', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('ALLIGATOR', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('ALLIGATOR', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInJawPeriod !== 'number' || (optInJawPeriod | 0) !== optInJawPeriod) {
+    optInJawPeriod = requireInt32('ALLIGATOR', 'jawPeriod', optInJawPeriod);
+  }
+  if (optInJawPeriod === 0) {
+    optInJawPeriod = 0;
+  }
+  if (typeof optInJawShift !== 'number' || (optInJawShift | 0) !== optInJawShift) {
+    optInJawShift = requireInt32('ALLIGATOR', 'jawShift', optInJawShift);
+  }
+  if (optInJawShift === 0) {
+    optInJawShift = 0;
+  }
+  if (typeof optInTeethPeriod !== 'number' || (optInTeethPeriod | 0) !== optInTeethPeriod) {
+    optInTeethPeriod = requireInt32('ALLIGATOR', 'teethPeriod', optInTeethPeriod);
+  }
+  if (optInTeethPeriod === 0) {
+    optInTeethPeriod = 0;
+  }
+  if (typeof optInTeethShift !== 'number' || (optInTeethShift | 0) !== optInTeethShift) {
+    optInTeethShift = requireInt32('ALLIGATOR', 'teethShift', optInTeethShift);
+  }
+  if (optInTeethShift === 0) {
+    optInTeethShift = 0;
+  }
+  if (typeof optInLipsPeriod !== 'number' || (optInLipsPeriod | 0) !== optInLipsPeriod) {
+    optInLipsPeriod = requireInt32('ALLIGATOR', 'lipsPeriod', optInLipsPeriod);
+  }
+  if (optInLipsPeriod === 0) {
+    optInLipsPeriod = 0;
+  }
+  if (typeof optInLipsShift !== 'number' || (optInLipsShift | 0) !== optInLipsShift) {
+    optInLipsShift = requireInt32('ALLIGATOR', 'lipsShift', optInLipsShift);
+  }
+  if (optInLipsShift === 0) {
+    optInLipsShift = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('ALLIGATOR', startIdx, endIdx);
+  }
   const guardLookback = alligatorLookbackPositional(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, core);
   if (guardLookback < 0) {
     throw rejectedParams('ALLIGATOR', PARAM_RANGES, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
   }
-  const guardStart = clampedStart('ALLIGATOR', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('ALLIGATOR', 'prices.high', inHigh, guardInLen);
-  requireLength('ALLIGATOR', 'prices.low', inLow, guardInLen);
-  if (outJawArg !== undefined) {
+  if (inHigh == null || typeof inHigh !== 'object' || !(inHigh.length >= guardInLen) || !Number.isInteger(inHigh.length)) {
+    requireLength('ALLIGATOR', 'prices.high', inHigh, guardInLen);
+  }
+  if (inLow == null || typeof inLow !== 'object' || !(inLow.length >= guardInLen) || !Number.isInteger(inLow.length)) {
+    requireLength('ALLIGATOR', 'prices.low', inLow, guardInLen);
+  }
+  if (outJawArg !== undefined && !(outJawArg instanceof Float64Array && outJawArg.length >= guardOutLen && outJawArg.length > 0 && Number.isInteger(outJawArg.length))) {
     requireOutput('ALLIGATOR', 'outJaw', outJawArg, guardOutLen, Float64Array);
   }
-  if (outTeethArg !== undefined) {
+  if (outTeethArg !== undefined && !(outTeethArg instanceof Float64Array && outTeethArg.length >= guardOutLen && outTeethArg.length > 0 && Number.isInteger(outTeethArg.length))) {
     requireOutput('ALLIGATOR', 'outTeeth', outTeethArg, guardOutLen, Float64Array);
   }
-  if (outLipsArg !== undefined) {
+  if (outLipsArg !== undefined && !(outLipsArg instanceof Float64Array && outLipsArg.length >= guardOutLen && outLipsArg.length > 0 && Number.isInteger(outLipsArg.length))) {
     requireOutput('ALLIGATOR', 'outLips', outLipsArg, guardOutLen, Float64Array);
   }
   const outJaw = outJawArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outJawArg;
   const outTeeth = outTeethArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outTeethArg;
   const outLips = outLipsArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outLipsArg;
-  const inHighF64 = float64(inHigh);
-  const inLowF64 = float64(inLow);
-  if (outJawArg !== undefined && overlapsPartly(outJaw, inHighF64)) {
-    throw sharedMemory('ALLIGATOR', 'outJaw', 'prices.high');
+  const inHighSlot = Array.isArray(inHigh) ? inputSlot(0, inHigh, endIdx + 1) : null;
+  const inHighF64 = inHighSlot === null ? float64(inHigh) : inHighSlot;
+  if (inHighSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inHighSlot[i] = inHigh[i];
+    }
   }
-  if (outJawArg !== undefined && overlapsPartly(outJaw, inLowF64)) {
-    throw sharedMemory('ALLIGATOR', 'outJaw', 'prices.low');
+  const inLowSlot = Array.isArray(inLow) ? inputSlot(1, inLow, endIdx + 1) : null;
+  const inLowF64 = inLowSlot === null ? float64(inLow) : inLowSlot;
+  if (inLowSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inLowSlot[i] = inLow[i];
+    }
   }
-  if (outTeethArg !== undefined && overlapsPartly(outTeeth, inHighF64)) {
-    throw sharedMemory('ALLIGATOR', 'outTeeth', 'prices.high');
+  let inHighBody = inHighF64;
+  let inLowBody = inLowF64;
+  if (outJawArg !== undefined && inHighF64 === inHigh && outJaw !== inHighF64 && overlaps(outJaw, inHighF64)) {
+    if (overlapsPartly(outJaw, inHighF64)) {
+      throw sharedMemory('ALLIGATOR', 'outJaw', 'prices.high');
+    }
+    inHighBody = outJaw;
   }
-  if (outTeethArg !== undefined && overlapsPartly(outTeeth, inLowF64)) {
-    throw sharedMemory('ALLIGATOR', 'outTeeth', 'prices.low');
+  if (outJawArg !== undefined && inLowF64 === inLow && outJaw !== inLowF64 && overlaps(outJaw, inLowF64)) {
+    if (overlapsPartly(outJaw, inLowF64)) {
+      throw sharedMemory('ALLIGATOR', 'outJaw', 'prices.low');
+    }
+    inLowBody = outJaw;
   }
-  if (outLipsArg !== undefined && overlapsPartly(outLips, inHighF64)) {
-    throw sharedMemory('ALLIGATOR', 'outLips', 'prices.high');
+  if (outTeethArg !== undefined && inHighF64 === inHigh && outTeeth !== inHighF64 && overlaps(outTeeth, inHighF64)) {
+    if (overlapsPartly(outTeeth, inHighF64)) {
+      throw sharedMemory('ALLIGATOR', 'outTeeth', 'prices.high');
+    }
+    inHighBody = outTeeth;
   }
-  if (outLipsArg !== undefined && overlapsPartly(outLips, inLowF64)) {
-    throw sharedMemory('ALLIGATOR', 'outLips', 'prices.low');
+  if (outTeethArg !== undefined && inLowF64 === inLow && outTeeth !== inLowF64 && overlaps(outTeeth, inLowF64)) {
+    if (overlapsPartly(outTeeth, inLowF64)) {
+      throw sharedMemory('ALLIGATOR', 'outTeeth', 'prices.low');
+    }
+    inLowBody = outTeeth;
+  }
+  if (outLipsArg !== undefined && inHighF64 === inHigh && outLips !== inHighF64 && overlaps(outLips, inHighF64)) {
+    if (overlapsPartly(outLips, inHighF64)) {
+      throw sharedMemory('ALLIGATOR', 'outLips', 'prices.high');
+    }
+    inHighBody = outLips;
+  }
+  if (outLipsArg !== undefined && inLowF64 === inLow && outLips !== inLowF64 && overlaps(outLips, inLowF64)) {
+    if (overlapsPartly(outLips, inLowF64)) {
+      throw sharedMemory('ALLIGATOR', 'outLips', 'prices.low');
+    }
+    inLowBody = outLips;
   }
   if (outJawArg !== undefined && outTeethArg !== undefined && overlaps(outJaw, outTeeth)) {
     throw sharedMemory('ALLIGATOR', 'outJaw', 'outTeeth');
@@ -386,7 +542,9 @@ export function alligator(prices: { open?: ArrayLike<number> | undefined; high: 
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = alligatorImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outJaw, outTeeth, outLips);
+  const retCode = alligatorImpl(core, startIdx, endIdx, inHighBody, inLowBody, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outJaw, outTeeth, outLips);
+  returnInput(0, inHighSlot);
+  returnInput(1, inLowSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('ALLIGATOR', retCode);
   }

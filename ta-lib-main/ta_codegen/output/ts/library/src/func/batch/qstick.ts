@@ -6,19 +6,26 @@
  *  Initial  Name/description
  *  -------------------------------------------------------------------
  *  KL       Kevin Lin (@kevinlincg)
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
  *
  * Change history:
  *
  *  MMDDYY BY   Description
  *  -------------------------------------------------------------------
  *  081226 KL   Initial version.
+ *  121426 MF,CC Fix #690. TA_SMA's new running-sum order.
+ *  121526 MF,CC Stream alternate reads the leaving value at its step (#690).
+ *  121726 MF,CC TA_SMA's periodic re-sum (#690).
+ *  121926 MF,CC Stream divides by the period converted once (#690).
  */
 
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, qstickLookbackPositional, qstickOptionsOf } from '../shared/qstick.ts';
 import type { QstickOptions, QstickResult, qstickLookback } from '../shared/qstick.ts';
 
@@ -35,11 +42,19 @@ export function qstickImpl(
   outReal: Float64Array,
 ): RetCode {
   let periodTotal = 0;
-  let tempReal = 0;
+  let trailingValue = 0;
   let i = 0;
   let outIdx = 0;
   let trailingIdx = 0;
   let lookbackTotal = 0;
+  let j = 0;
+  let runEndIdx = 0;
+  let resumInterval = 0;
+  let tempReal = 0;
+  let t0 = 0;
+  let t1 = 0;
+  let t2 = 0;
+  let t3 = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -56,13 +71,15 @@ export function qstickImpl(
    * were predominantly bullish over the window; the zero crossings are the
    * signal.
    *
-   * This is ta_codegen/input/sma/sma.c with inReal[x] replaced by
-   * (inClose[x] - inOpen[x]), and deliberately nothing else: the same
-   * running-sum order, the same read-before-write of the trailing term, and
-   * the same divide by the period. Keeping the arithmetic identical is what
-   * makes the composed reference in test_composite.c -- TA_SUB followed by
-   * TA_SMA -- bit-exact rather than merely close, so any future drift in
-   * either path is a hard failure instead of a tolerance argument.
+   * This is the arithmetic of ta_codegen/input/sma/sma.c with inReal[x]
+   * replaced by (inClose[x] - inOpen[x]): the same running-sum order, the
+   * same read-before-write of the trailing term, the same copy at period 1,
+   * and the same divide by the period. The leaving value starts at 0.0, so
+   * the first step is the exact add that ends sma.c's seed. Keeping the
+   * arithmetic identical is what makes the composed reference in
+   * test_composite.c -- TA_SUB followed by TA_SMA -- bit-exact rather than
+   * merely close, so any future drift in either path is a hard failure
+   * instead of a tolerance argument.
    *
    * In particular the last statement divides; it does NOT multiply by a
    * precomputed 1/period. Tulip's qstick.c multiplies, which costs it up to
@@ -85,30 +102,93 @@ export function qstickImpl(
     outNBElement.value = 0;
     return RetCode.SUCCESS;
   }
-  /* Do the MA calculation using tight loops. */
-  /* Add-up the initial period, except for the last value. */
-  periodTotal = 0.0;
-  trailingIdx = startIdx - lookbackTotal;
-  i = trailingIdx;
-  if (optInTimePeriod > 1) {
+  /* The running total below is not a bit copy of the body at period 1. */
+  if (optInTimePeriod === 1) {
+    i = startIdx;
+    outIdx = 0;
+    if (i <= endIdx) {
+      const _wn = endIdx - i + 1;
+      const _w2_0 = outIdx;
+      const _w0_0 = i;
+      const _w1_0 = i;
+      for (let _wk = 0; _wk < (_wn & ~3); _wk = (_wk + 4) | 0) {
+        outReal[(_w2_0 + _wk) | 0] = inClose[(_w0_0 + _wk) | 0] - inOpen[(_w1_0 + _wk) | 0];
+        outReal[(_w2_0 + _wk + 1) | 0] = inClose[(_w0_0 + _wk + 1) | 0] - inOpen[(_w1_0 + _wk + 1) | 0];
+        outReal[(_w2_0 + _wk + 2) | 0] = inClose[(_w0_0 + _wk + 2) | 0] - inOpen[(_w1_0 + _wk + 2) | 0];
+        outReal[(_w2_0 + _wk + 3) | 0] = inClose[(_w0_0 + _wk + 3) | 0] - inOpen[(_w1_0 + _wk + 3) | 0];
+      }
+      for (let _wk = _wn & ~3; _wk < _wn; _wk = (_wk + 1) | 0) {
+        outReal[(_w2_0 + _wk) | 0] = inClose[(_w0_0 + _wk) | 0] - inOpen[(_w1_0 + _wk) | 0];
+      }
+      i += _wn;
+      outIdx += _wn;
+    }
+  } else {
+    /* Add-up the initial period, except for the last value. */
+    periodTotal = 0.0;
+    trailingIdx = startIdx - lookbackTotal;
+    i = trailingIdx;
     while (i < startIdx) {
       periodTotal += (inClose[i] - inOpen[i]);
       i = i + 1;
     }
-  }
-  /* Proceed with the calculation for the requested range.
-   * Note that this algorithm allows outReal to be the same
-   * buffer as either input.
-   */
-  outIdx = 0;
-  while (i <= endIdx) {
-    periodTotal += (inClose[i] - inOpen[i]);
-    i = i + 1;
-    tempReal = periodTotal;
-    periodTotal -= (inClose[trailingIdx] - inOpen[trailingIdx]);
-    trailingIdx = trailingIdx + 1;
-    outReal[outIdx] = tempReal / optInTimePeriod;
-    outIdx = outIdx + 1;
+    /* Proceed with the calculation for the requested range.
+     * Note that this algorithm allows outReal to be the same
+     * buffer as either input.
+     */
+    trailingValue = 0.0;
+    outIdx = 0;
+    resumInterval = 4096;
+    while (resumInterval < ((32 * optInTimePeriod) | 0)) {
+      resumInterval <<= 1;
+    }
+    runEndIdx = startIdx + resumInterval - 1;
+    while (i <= endIdx) {
+      if (runEndIdx > endIdx) {
+        runEndIdx = endIdx;
+      }
+      while (i <= runEndIdx) {
+        periodTotal += (inClose[i] - inOpen[i]) - trailingValue;
+        i = i + 1;
+        trailingValue = (inClose[trailingIdx] - inOpen[trailingIdx]);
+        trailingIdx = trailingIdx + 1;
+        outReal[outIdx] = periodTotal / optInTimePeriod;
+        outIdx = outIdx + 1;
+      }
+      /* sma.c's re-sum of the previous window, in its order. */
+      if (i <= endIdx) {
+        t0 = trailingValue;
+        t1 = 0.0;
+        t2 = 0.0;
+        t3 = 0.0;
+        j = i - lookbackTotal;
+        while (j + 3 < i) {
+          t1 += (inClose[j] - inOpen[j]);
+          t2 += (inClose[j + 1] - inOpen[j + 1]);
+          t3 += (inClose[j + 2] - inOpen[j + 2]);
+          t0 += (inClose[j + 3] - inOpen[j + 3]);
+          j += 4;
+        }
+        if (j < i) {
+          t1 += (inClose[j] - inOpen[j]);
+        }
+        if (j + 1 < i) {
+          t2 += (inClose[j + 1] - inOpen[j + 1]);
+        }
+        if (j + 2 < i) {
+          t3 += (inClose[j + 2] - inOpen[j + 2]);
+        }
+        for (j = optInTimePeriod & 3; j > 0; j -= 1) {
+          tempReal = t0;
+          t0 = t1;
+          t1 = t2;
+          t2 = t3;
+          t3 = tempReal;
+        }
+        periodTotal = t0 + t1 + (t2 + t3);
+        runEndIdx = i + resumInterval - 1;
+      }
+    }
   }
   /* All done. Indicate the output limits and return. */
   outNBElement.value = outIdx;
@@ -126,31 +206,62 @@ export function qstickPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('QSTICK', 'startIdx', startIdx);
-  endIdx = requireInt32('QSTICK', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('QSTICK', 'timePeriod', optInTimePeriod);
-  requireIndexRange('QSTICK', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('QSTICK', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('QSTICK', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('QSTICK', 'timePeriod', optInTimePeriod);
+  }
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('QSTICK', startIdx, endIdx);
+  }
   const guardLookback = qstickLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('QSTICK', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('QSTICK', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('QSTICK', 'prices.open', inOpen, guardInLen);
-  requireLength('QSTICK', 'prices.close', inClose, guardInLen);
-  requireOutput('QSTICK', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('QSTICK', 'prices.open', inOpen, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('QSTICK', 'prices.close', inClose, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0 && Number.isInteger(outReal.length))) {
+    requireOutput('QSTICK', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inOpenF64 = float64(inOpen);
   const inCloseF64 = float64(inClose);
-  if (overlapsPartly(outReal, inOpenF64)) {
-    throw sharedMemory('QSTICK', 'outReal', 'prices.open');
+  let inOpenBody = inOpenF64;
+  let inCloseBody = inCloseF64;
+  if (outReal !== inOpenF64 && overlaps(outReal, inOpenF64)) {
+    if (overlapsPartly(outReal, inOpenF64)) {
+      throw sharedMemory('QSTICK', 'outReal', 'prices.open');
+    }
+    inOpenBody = outReal;
   }
-  if (overlapsPartly(outReal, inCloseF64)) {
-    throw sharedMemory('QSTICK', 'outReal', 'prices.close');
+  if (outReal !== inCloseF64 && overlaps(outReal, inCloseF64)) {
+    if (overlapsPartly(outReal, inCloseF64)) {
+      throw sharedMemory('QSTICK', 'outReal', 'prices.close');
+    }
+    inCloseBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = qstickImpl(core, startIdx, endIdx, inOpenF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  const retCode = qstickImpl(core, startIdx, endIdx, inOpenBody, inCloseBody, optInTimePeriod, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('QSTICK', retCode);
   }
@@ -203,11 +314,17 @@ export function qstickPositional(
  * @see [`sma`](https://ta-lib.org/functions/sma)
  */
 export function qstick(prices: { open: ArrayLike<number>; high?: ArrayLike<number> | undefined; low?: ArrayLike<number> | undefined; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: QstickOptions): QstickResult {
-  requireArgument('QSTICK', 'prices', prices);
+  if (prices == null || typeof prices !== 'object') {
+    requireArgument('QSTICK', 'prices', prices);
+  }
   const o = qstickOptionsOf('QSTICK', options);
   if (o.endIdx === undefined) {
-    requireSeries('QSTICK', 'prices.open', prices.open);
-    requireSeries('QSTICK', 'prices.close', prices.close);
+    if (prices.open == null || typeof prices.open !== 'object' || !(prices.open.length >= 1) || !Number.isInteger(prices.open.length)) {
+      requireSeries('QSTICK', 'prices.open', prices.open);
+    }
+    if (prices.close == null || typeof prices.close !== 'object' || !(prices.close.length >= 1) || !Number.isInteger(prices.close.length)) {
+      requireSeries('QSTICK', 'prices.close', prices.close);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('QSTICK', o.core);
@@ -216,34 +333,77 @@ export function qstick(prices: { open: ArrayLike<number>; high?: ArrayLike<numbe
   const inOpen = prices.open;
   const inClose = prices.close;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('QSTICK', 'startIdx', startIdx);
-  endIdx = requireInt32('QSTICK', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('QSTICK', 'timePeriod', optInTimePeriod);
-  requireIndexRange('QSTICK', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('QSTICK', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('QSTICK', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('QSTICK', 'timePeriod', optInTimePeriod);
+  }
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('QSTICK', startIdx, endIdx);
+  }
   const guardLookback = qstickLookbackPositional(optInTimePeriod, core);
   if (guardLookback < 0) {
     throw rejectedParams('QSTICK', PARAM_RANGES, optInTimePeriod);
   }
-  const guardStart = clampedStart('QSTICK', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('QSTICK', 'prices.open', inOpen, guardInLen);
-  requireLength('QSTICK', 'prices.close', inClose, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inOpen == null || typeof inOpen !== 'object' || !(inOpen.length >= guardInLen) || !Number.isInteger(inOpen.length)) {
+    requireLength('QSTICK', 'prices.open', inOpen, guardInLen);
+  }
+  if (inClose == null || typeof inClose !== 'object' || !(inClose.length >= guardInLen) || !Number.isInteger(inClose.length)) {
+    requireLength('QSTICK', 'prices.close', inClose, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0 && Number.isInteger(outRealArg.length))) {
     requireOutput('QSTICK', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inOpenF64 = float64(inOpen);
-  const inCloseF64 = float64(inClose);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inOpenF64)) {
-    throw sharedMemory('QSTICK', 'outReal', 'prices.open');
+  const inOpenSlot = Array.isArray(inOpen) ? inputSlot(0, inOpen, endIdx + 1) : null;
+  const inOpenF64 = inOpenSlot === null ? float64(inOpen) : inOpenSlot;
+  if (inOpenSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inOpenSlot[i] = inOpen[i];
+    }
   }
-  if (outRealArg !== undefined && overlapsPartly(outReal, inCloseF64)) {
-    throw sharedMemory('QSTICK', 'outReal', 'prices.close');
+  const inCloseSlot = Array.isArray(inClose) ? inputSlot(1, inClose, endIdx + 1) : null;
+  const inCloseF64 = inCloseSlot === null ? float64(inClose) : inCloseSlot;
+  if (inCloseSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inCloseSlot[i] = inClose[i];
+    }
+  }
+  let inOpenBody = inOpenF64;
+  let inCloseBody = inCloseF64;
+  if (outRealArg !== undefined && inOpenF64 === inOpen && outReal !== inOpenF64 && overlaps(outReal, inOpenF64)) {
+    if (overlapsPartly(outReal, inOpenF64)) {
+      throw sharedMemory('QSTICK', 'outReal', 'prices.open');
+    }
+    inOpenBody = outReal;
+  }
+  if (outRealArg !== undefined && inCloseF64 === inClose && outReal !== inCloseF64 && overlaps(outReal, inCloseF64)) {
+    if (overlapsPartly(outReal, inCloseF64)) {
+      throw sharedMemory('QSTICK', 'outReal', 'prices.close');
+    }
+    inCloseBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = qstickImpl(core, startIdx, endIdx, inOpenF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  const retCode = qstickImpl(core, startIdx, endIdx, inOpenBody, inCloseBody, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  returnInput(0, inOpenSlot);
+  returnInput(1, inCloseSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('QSTICK', retCode);
   }

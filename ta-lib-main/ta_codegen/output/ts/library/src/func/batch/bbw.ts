@@ -13,16 +13,18 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092526 MF,CC  First version (issue #447).
+ *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
+ *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  */
 
 import { MAType, MATypes } from '../../enums.ts';
-import { clampedStart, coreOf, failure, float64, orDefault, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
+import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { keepScratch, scratchF64 } from '../../runtime/scratch.ts';
+import { INPUT_LOOP_BARS, inputSlot, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
 import { maPositional } from '../batch/ma.ts';
 import { varPositional } from '../batch/var.ts';
 import { PARAM_RANGES, bbwLookbackPositional, bbwOptionsOf } from '../shared/bbw.ts';
@@ -88,6 +90,7 @@ export function bbwImpl(
      */
     const _mid = new Float64Array(256);
     let maTotal = 0;
+    let maTrailing = 0;
     let shift = 0;
     let varTotal1 = 0;
     let varTotal2 = 0;
@@ -106,6 +109,12 @@ export function bbwImpl(
     let _windowStart = 0;
     let _lookbackTotal = 0;
     let _barsSinceReseed = 0;
+    let _resumInterval = 0;
+    let _resumNext = 0;
+    let t0 = 0;
+    let t1 = 0;
+    let t2 = 0;
+    let t3 = 0;
     _lookbackTotal = optInTimePeriod - 1;
     if (startIdx < _lookbackTotal) {
       startIdx = _lookbackTotal;
@@ -119,6 +128,7 @@ export function bbwImpl(
     _trailingIdx = startIdx - _lookbackTotal;
     shift = inReal[_trailingIdx];
     maTotal = 0.0;
+    maTrailing = 0.0;
     varTotal1 = 0.0;
     varTotal2 = 0.0;
     for (_j = _trailingIdx; _j < startIdx; _j += 1) {
@@ -132,15 +142,23 @@ export function bbwImpl(
     _outIdx = 0;
     _barsSinceReseed = ((32 * optInTimePeriod) | 0);
     _peakTotal2 = varTotal2;
+    _resumInterval = 4096;
+    while (_resumInterval < ((32 * optInTimePeriod) | 0)) {
+      _resumInterval <<= 1;
+    }
+    _resumNext = startIdx + _resumInterval;
     do {
       if (endIdx - _i > 255) {
         _tileEnd = _i + 255;
       } else {
         _tileEnd = endIdx;
       }
+      if (_tileEnd >= _resumNext) {
+        _tileEnd = _resumNext - 1;
+      }
       _tileBase = _outIdx;
       do {
-        maTotal += inReal[_i];
+        maTotal += inReal[_i] - maTrailing;
         _tempReal = inReal[_i] - shift;
         varTotal1 += _tempReal;
         _tempReal *= _tempReal;
@@ -149,7 +167,7 @@ export function bbwImpl(
         meanValue1 = varTotal1 * _invPeriod;
         variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
         _mid[_outIdx - _tileBase] = maTotal / optInTimePeriod;
-        maTotal -= inReal[_trailingIdx];
+        maTrailing = inReal[_trailingIdx];
         _tempReal = inReal[_trailingIdx] - shift;
         varTotal1 -= _tempReal;
         _tempReal *= _tempReal;
@@ -234,6 +252,39 @@ export function bbwImpl(
           }
         }
       }
+      /* sma.c's re-sum of the previous window, in its order. */
+      if (_i <= endIdx && _i === _resumNext) {
+        t0 = maTrailing;
+        t1 = 0.0;
+        t2 = 0.0;
+        t3 = 0.0;
+        _j = _i - _lookbackTotal;
+        while (_j + 3 < _i) {
+          t1 += inReal[_j];
+          t2 += inReal[_j + 1];
+          t3 += inReal[_j + 2];
+          t0 += inReal[_j + 3];
+          _j += 4;
+        }
+        if (_j < _i) {
+          t1 += inReal[_j];
+        }
+        if (_j + 1 < _i) {
+          t2 += inReal[_j + 1];
+        }
+        if (_j + 2 < _i) {
+          t3 += inReal[_j + 2];
+        }
+        for (_j = optInTimePeriod & 3; _j > 0; _j -= 1) {
+          _tempReal = t0;
+          t0 = t1;
+          t1 = t2;
+          t2 = t3;
+          t3 = _tempReal;
+        }
+        maTotal = t0 + t1 + (t2 + t3);
+        _resumNext += _resumInterval;
+      }
     } while (_i <= endIdx);
     outNBElement.value = _outIdx;
     outBegIdx.value = startIdx;
@@ -296,29 +347,63 @@ export function bbwPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  startIdx = requireInt32('BBW', 'startIdx', startIdx);
-  endIdx = requireInt32('BBW', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('BBW', 'timePeriod', optInTimePeriod);
-  optInNbDevUp = requireReal('BBW', 'nbDevUp', optInNbDevUp);
-  optInNbDevDn = requireReal('BBW', 'nbDevDn', optInNbDevDn);
-  optInMAType = requireInt32('BBW', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  requireIndexRange('BBW', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('BBW', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('BBW', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('BBW', 'timePeriod', optInTimePeriod);
+  }
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
+  if (typeof optInNbDevUp !== 'number') {
+    optInNbDevUp = requireReal('BBW', 'nbDevUp', optInNbDevUp);
+  }
+  if (typeof optInNbDevDn !== 'number') {
+    optInNbDevDn = requireReal('BBW', 'nbDevDn', optInNbDevDn);
+  }
+  if (typeof optInMAType !== 'number' || (optInMAType | 0) !== optInMAType) {
+    optInMAType = requireInt32('BBW', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  if (optInMAType === 0) {
+    optInMAType = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('BBW', startIdx, endIdx);
+  }
   const guardLookback = bbwLookbackPositional(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, core);
   if (guardLookback < 0) {
     throw rejectedParams('BBW', PARAM_RANGES, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
   }
-  const guardStart = clampedStart('BBW', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('BBW', 'real', inReal, guardInLen);
-  requireOutput('BBW', 'outReal', outReal, guardOutLen, Float64Array);
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('BBW', 'real', inReal, guardInLen);
+  }
+  if (!(outReal instanceof Float64Array && outReal.length >= guardOutLen && outReal.length > 0 && Number.isInteger(outReal.length))) {
+    requireOutput('BBW', 'outReal', outReal, guardOutLen, Float64Array);
+  }
   const inRealF64 = float64(inReal);
-  if (overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('BBW', 'outReal', 'real');
+  let inRealBody = inRealF64;
+  if (outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('BBW', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = bbwImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outReal);
+  const retCode = bbwImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outReal);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('BBW', retCode);
   }
@@ -389,7 +474,9 @@ export function bbwPositional(
 export function bbw(real: ArrayLike<number>, options?: BbwOptions): BbwResult {
   const o = bbwOptionsOf('BBW', options);
   if (o.endIdx === undefined) {
-    requireSeries('BBW', 'real', real);
+    if (real == null || typeof real !== 'object' || !(real.length >= 1) || !Number.isInteger(real.length)) {
+      requireSeries('BBW', 'real', real);
+    }
   }
   let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   let optInNbDevUp = orDefault(o.nbDevUp, Core.REAL_DEFAULT);
@@ -400,32 +487,71 @@ export function bbw(real: ArrayLike<number>, options?: BbwOptions): BbwResult {
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
   const outRealArg = o.outReal;
-  startIdx = requireInt32('BBW', 'startIdx', startIdx);
-  endIdx = requireInt32('BBW', 'endIdx', endIdx);
-  optInTimePeriod = requireInt32('BBW', 'timePeriod', optInTimePeriod);
-  optInNbDevUp = requireReal('BBW', 'nbDevUp', optInNbDevUp);
-  optInNbDevDn = requireReal('BBW', 'nbDevDn', optInNbDevDn);
-  optInMAType = requireInt32('BBW', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
-  requireIndexRange('BBW', startIdx, endIdx);
+  if (typeof startIdx !== 'number' || (startIdx | 0) !== startIdx) {
+    startIdx = requireInt32('BBW', 'startIdx', startIdx);
+  }
+  if (startIdx === 0) {
+    startIdx = 0;
+  }
+  if (typeof endIdx !== 'number' || (endIdx | 0) !== endIdx) {
+    endIdx = requireInt32('BBW', 'endIdx', endIdx);
+  }
+  if (endIdx === 0) {
+    endIdx = 0;
+  }
+  if (typeof optInTimePeriod !== 'number' || (optInTimePeriod | 0) !== optInTimePeriod) {
+    optInTimePeriod = requireInt32('BBW', 'timePeriod', optInTimePeriod);
+  }
+  if (optInTimePeriod === 0) {
+    optInTimePeriod = 0;
+  }
+  if (typeof optInNbDevUp !== 'number') {
+    optInNbDevUp = requireReal('BBW', 'nbDevUp', optInNbDevUp);
+  }
+  if (typeof optInNbDevDn !== 'number') {
+    optInNbDevDn = requireReal('BBW', 'nbDevDn', optInNbDevDn);
+  }
+  if (typeof optInMAType !== 'number' || (optInMAType | 0) !== optInMAType) {
+    optInMAType = requireInt32('BBW', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  }
+  if (optInMAType === 0) {
+    optInMAType = 0;
+  }
+  if (startIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {
+    requireIndexRange('BBW', startIdx, endIdx);
+  }
   const guardLookback = bbwLookbackPositional(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, core);
   if (guardLookback < 0) {
     throw rejectedParams('BBW', PARAM_RANGES, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
   }
-  const guardStart = clampedStart('BBW', startIdx, guardLookback);
+  const guardStart = startIdx > guardLookback ? startIdx : guardLookback;
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
-  requireLength('BBW', 'real', inReal, guardInLen);
-  if (outRealArg !== undefined) {
+  if (inReal == null || typeof inReal !== 'object' || !(inReal.length >= guardInLen) || !Number.isInteger(inReal.length)) {
+    requireLength('BBW', 'real', inReal, guardInLen);
+  }
+  if (outRealArg !== undefined && !(outRealArg instanceof Float64Array && outRealArg.length >= guardOutLen && outRealArg.length > 0 && Number.isInteger(outRealArg.length))) {
     requireOutput('BBW', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
   const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
-  const inRealF64 = float64(inReal);
-  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
-    throw sharedMemory('BBW', 'outReal', 'real');
+  const inRealSlot = Array.isArray(inReal) ? inputSlot(0, inReal, endIdx + 1) : null;
+  const inRealF64 = inRealSlot === null ? float64(inReal) : inRealSlot;
+  if (inRealSlot !== null && endIdx < INPUT_LOOP_BARS) {
+    for (let i = 0; i <= endIdx; i++) {
+      inRealSlot[i] = inReal[i];
+    }
+  }
+  let inRealBody = inRealF64;
+  if (outRealArg !== undefined && inRealF64 === inReal && outReal !== inRealF64 && overlaps(outReal, inRealF64)) {
+    if (overlapsPartly(outReal, inRealF64)) {
+      throw sharedMemory('BBW', 'outReal', 'real');
+    }
+    inRealBody = outReal;
   }
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = bbwImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outReal);
+  const retCode = bbwImpl(core, startIdx, endIdx, inRealBody, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outReal);
+  returnInput(0, inRealSlot);
   if (retCode !== RetCode.SUCCESS) {
     throw failure('BBW', retCode);
   }
