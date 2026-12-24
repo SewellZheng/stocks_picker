@@ -2384,6 +2384,18 @@ public class ExamplesTest {
         check("LOG10", noNaN(out, r.count()));
     }
 
+    static void lrsi() {
+        double[] series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        double[] out = new double[252];
+
+        Core core = Core.DEFAULT;
+        OutRange r = core.lrsi(0, series.length - 1, series, 0.5, out);
+        if (!check("LRSI", r.count() > 2)) return;
+        System.out.printf(Locale.ROOT, "%d values from bar %d: [%.4f, ..., %.4f]%n", r.count(), r.begIdx(), out[0], out[r.count() - 1]);
+        check("LRSI", allFinite(out, r.count()));
+    }
+
     static void ma() {
         double[] series = new double[252]; // your data, oldest first
         for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
@@ -3054,6 +3066,18 @@ public class ExamplesTest {
         check("ROGERSSATCHELL", allFinite(out, r.count()));
     }
 
+    static void roofing() {
+        double[] series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        double[] out = new double[252];
+
+        Core core = Core.DEFAULT;
+        OutRange r = core.roofing(0, series.length - 1, series, 10, 48, out);
+        if (!check("ROOFING", r.count() > 2)) return;
+        System.out.printf(Locale.ROOT, "%d values from bar %d: [%.4f, ..., %.4f]%n", r.count(), r.begIdx(), out[0], out[r.count() - 1]);
+        check("ROOFING", allFinite(out, r.count()));
+    }
+
     static void rsi() {
         double[] series = new double[252]; // your data, oldest first
         for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
@@ -3649,6 +3673,30 @@ public class ExamplesTest {
         check("ULTOSC", allFinite(out, r.count()));
     }
 
+    static void uniosc() {
+        double[] series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        double[] out = new double[252];
+
+        Core core = Core.DEFAULT;
+        OutRange r = core.uniosc(0, series.length - 1, series, 20, out);
+        if (!check("UNIOSC", r.count() > 2)) return;
+        System.out.printf(Locale.ROOT, "%d values from bar %d: [%.4f, ..., %.4f]%n", r.count(), r.begIdx(), out[0], out[r.count() - 1]);
+        check("UNIOSC", allFinite(out, r.count()));
+    }
+
+    static void usf() {
+        double[] series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        double[] out = new double[252];
+
+        Core core = Core.DEFAULT;
+        OutRange r = core.usf(0, series.length - 1, series, 20, out);
+        if (!check("USF", r.count() > 2)) return;
+        System.out.printf(Locale.ROOT, "%d values from bar %d: [%.4f, ..., %.4f]%n", r.count(), r.begIdx(), out[0], out[r.count() - 1]);
+        check("USF", allFinite(out, r.count()));
+    }
+
     static void var() {
         double[] series = new double[252]; // your data, oldest first
         for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
@@ -4008,6 +4056,7 @@ public class ExamplesTest {
         linearregSlope();
         ln();
         log10();
+        lrsi();
         ma();
         macd();
         macdext();
@@ -4056,6 +4105,7 @@ public class ExamplesTest {
         rocr();
         rocr100();
         rogerssatchell();
+        roofing();
         rsi();
         rvi();
         rvir();
@@ -4100,6 +4150,8 @@ public class ExamplesTest {
         ulcer();
         ulcerRoll();
         ultosc();
+        uniosc();
+        usf();
         var();
         vhf();
         vidya();

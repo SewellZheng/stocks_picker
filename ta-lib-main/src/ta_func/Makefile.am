@@ -152,6 +152,7 @@ libta_func_la_SOURCES = ta_utility.c \
 	ta_LINEARREG_SLOPE.c \
 	ta_LN.c \
 	ta_LOG10.c \
+	ta_LRSI.c \
 	ta_MA.c \
 	ta_MACD.c \
 	ta_MACDEXT.c \
@@ -200,6 +201,7 @@ libta_func_la_SOURCES = ta_utility.c \
 	ta_ROCR.c \
 	ta_ROCR100.c \
 	ta_ROGERSSATCHELL.c \
+	ta_ROOFING.c \
 	ta_RSI.c \
 	ta_RVI.c \
 	ta_RVIR.c \
@@ -244,6 +246,8 @@ libta_func_la_SOURCES = ta_utility.c \
 	ta_ULCER.c \
 	ta_ULCER_ROLL.c \
 	ta_ULTOSC.c \
+	ta_UNIOSC.c \
+	ta_USF.c \
 	ta_VAR.c \
 	ta_VHF.c \
 	ta_VIDYA.c \

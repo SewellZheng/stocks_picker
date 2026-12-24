@@ -147,6 +147,7 @@ LINEARREG_INTERCEPT Linear Regression Intercept
 LINEARREG_SLOPE     Linear Regression Slope
 LN                  Vector Log Natural
 LOG10               Vector Log10
+LRSI                Ehlers Laguerre RSI
 MA                  Moving average
 MACD                Moving Average Convergence/Divergence
 MACDEXT             MACD with controllable MA type
@@ -195,6 +196,7 @@ ROCP                Rate of change Percentage: (price-prevPrice)/prevPrice
 ROCR                Rate of change ratio: (price/prevPrice)
 ROCR100             Rate of change ratio 100 scale: (price/prevPrice)*100
 ROGERSSATCHELL      Rogers-Satchell Volatility
+ROOFING             Ehlers Roofing Filter
 RSI                 Relative Strength Index
 RVI                 Relative Volatility Index
 RVIR                Relative Volatility Index, refined high/low form
@@ -239,6 +241,8 @@ TYPPRICE            Typical Price
 ULCER               Ulcer Index
 ULCER_ROLL          Ulcer Index, rolling high
 ULTOSC              Ultimate Oscillator
+UNIOSC              Ehlers Universal Oscillator
+USF                 Ehlers Ultimate Smoother
 VAR                 Variance
 VHF                 Vertical Horizontal Filter
 VIDYA               Variable Index Dynamic Average

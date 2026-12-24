@@ -184,6 +184,14 @@ pub enum FuncUnstId {
     FISHER,
     /// Unstable period of [`Core::ssf`].
     SSF,
+    /// Unstable period of [`Core::lrsi`].
+    LRSI,
+    /// Unstable period of [`Core::roofing`].
+    ROOFING,
+    /// Unstable period of [`Core::uniosc`].
+    UNIOSC,
+    /// Unstable period of [`Core::usf`].
+    USF,
     /// Wildcard: set the unstable period for all functions at once.
     ///
     /// Pinned rather than sitting one past the last function id, so that adding
@@ -195,7 +203,7 @@ impl FuncUnstId {
     /// Size of the unstable-period table: one past the highest function id.
     /// [`FuncUnstId::ALL`] selects every slot and is not one. Mirrors C's
     /// `TA_FUNC_UNST_COUNT`.
-    pub(crate) const COUNT: usize = 38;
+    pub(crate) const COUNT: usize = 42;
 }
 
 /// What a candlestick setting measures a candle against. Mirrors the C

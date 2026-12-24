@@ -148,13 +148,14 @@
 //! entry carries that row's own one-line hint. Follow a link for the function's
 //! formula, arguments, ranges and a runnable example.
 //!
-//! ## Cycle Indicators (8)
+//! ## Cycle Indicators (9)
 //!
 //! * [`HT_DCPERIOD`](Core::ht_dcperiod) — Hilbert Transform - Dominant Cycle Period
 //! * [`HT_DCPHASE`](Core::ht_dcphase) — Hilbert Transform - Dominant Cycle Phase
 //! * [`HT_PHASOR`](Core::ht_phasor) — Hilbert Transform - Phasor Components
 //! * [`HT_SINE`](Core::ht_sine) — Hilbert Transform - SineWave
 //! * [`HT_TRENDMODE`](Core::ht_trendmode) — Hilbert Transform - Trend vs Cycle Mode
+//! * [`ROOFING`](Core::roofing) — Ehlers Roofing Filter
 //! * [`SWAK_2PHP`](Core::swak_2php) — Swiss Army Knife - Two-Pole High-Pass Filter
 //! * [`SWAK_BP`](Core::swak_bp) — Swiss Army Knife - Band-Pass Filter
 //! * [`SWAK_HP`](Core::swak_hp) — Swiss Army Knife - High-Pass Filter
@@ -192,7 +193,7 @@
 //! * [`TAN`](Core::tan) — Vector Trigonometric Tan
 //! * [`TANH`](Core::tanh) — Vector Trigonometric Tanh
 //!
-//! ## Momentum Indicators (67)
+//! ## Momentum Indicators (69)
 //!
 //! * [`AC`](Core::ac) — Accelerator/Decelerator Oscillator
 //! * [`ADX`](Core::adx) — Average Directional Movement Index
@@ -227,6 +228,7 @@
 //! * [`KDJ`](Core::kdj) — KDJ Stochastic
 //! * [`KST`](Core::kst) — Know Sure Thing (Pring)
 //! * [`KSTEXT`](Core::kstext) — Know Sure Thing with controllable MA type
+//! * [`LRSI`](Core::lrsi) — Ehlers Laguerre RSI
 //! * [`MACD`](Core::macd) — Moving Average Convergence/Divergence
 //! * [`MACDEXT`](Core::macdext) — MACD with controllable MA type
 //! * [`MACDFIX`](Core::macdfix) — Moving Average Convergence/Divergence Fix 12/26
@@ -256,13 +258,14 @@
 //! * [`TRIX`](Core::trix) — 1-day Rate-Of-Change (ROC) of a Triple Smooth EMA
 //! * [`TSI`](Core::tsi) — True Strength Index
 //! * [`ULTOSC`](Core::ultosc) — Ultimate Oscillator
+//! * [`UNIOSC`](Core::uniosc) — Ehlers Universal Oscillator
 //! * [`VHF`](Core::vhf) — Vertical Horizontal Filter
 //! * [`VORTEX`](Core::vortex) — Vortex Indicator
 //! * [`WAD`](Core::wad) — Williams' Accumulation/Distribution
 //! * [`WAVETREND`](Core::wavetrend) — WaveTrend Oscillator
 //! * [`WILLR`](Core::willr) — Williams' %R
 //!
-//! ## Overlap Studies (40)
+//! ## Overlap Studies (41)
 //!
 //! * [`ACCBANDS`](Core::accbands) — Acceleration Bands
 //! * [`ALLIGATOR`](Core::alligator) — Williams Alligator
@@ -299,6 +302,7 @@
 //! * [`T3`](Core::t3) — Triple Exponential Moving Average (T3)
 //! * [`TEMA`](Core::tema) — Triple Exponential Moving Average
 //! * [`TRIMA`](Core::trima) — Triangular Moving Average
+//! * [`USF`](Core::usf) — Ehlers Ultimate Smoother
 //! * [`VIDYA`](Core::vidya) — Variable Index Dynamic Average
 //! * [`VWMA`](Core::vwma) — Volume Weighted Moving Average
 //! * [`WMA`](Core::wma) — Weighted Moving Average

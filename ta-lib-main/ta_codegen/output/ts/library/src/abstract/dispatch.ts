@@ -155,6 +155,7 @@ import * as LINEARREG_INTERCEPT from '../func/linearregIntercept.ts';
 import * as LINEARREG_SLOPE from '../func/linearregSlope.ts';
 import * as LN from '../func/ln.ts';
 import * as LOG10 from '../func/log10.ts';
+import * as LRSI from '../func/lrsi.ts';
 import * as MA from '../func/ma.ts';
 import * as MACD from '../func/macd.ts';
 import * as MACDEXT from '../func/macdext.ts';
@@ -203,6 +204,7 @@ import * as ROCP from '../func/rocp.ts';
 import * as ROCR from '../func/rocr.ts';
 import * as ROCR100 from '../func/rocr100.ts';
 import * as ROGERSSATCHELL from '../func/rogerssatchell.ts';
+import * as ROOFING from '../func/roofing.ts';
 import * as RSI from '../func/rsi.ts';
 import * as RVI from '../func/rvi.ts';
 import * as RVIR from '../func/rvir.ts';
@@ -247,6 +249,8 @@ import * as TYPPRICE from '../func/typprice.ts';
 import * as ULCER from '../func/ulcer.ts';
 import * as ULCER_ROLL from '../func/ulcerRoll.ts';
 import * as ULTOSC from '../func/ultosc.ts';
+import * as UNIOSC from '../func/uniosc.ts';
+import * as USF from '../func/usf.ts';
 import * as VAR from '../func/var.ts';
 import * as VHF from '../func/vhf.ts';
 import * as VIDYA from '../func/vidya.ts';
@@ -1016,6 +1020,11 @@ export const DISPATCH: ReadonlyMap<string, Thunks> = new Map<string, Thunks>([
     displayShift: (h, o) => LOG10.log10DisplayShiftPositional(o, h.core),
     call: (h, s, e) => LOG10.log10Positional(s, e, h.inputs[0]!, h.outputs[0] as Float64Array, h.core),
   }],
+  ['LRSI', {
+    lookback: (h) => LRSI.lrsiLookbackPositional(h.opts[0], h.core),
+    displayShift: (h, o) => LRSI.lrsiDisplayShiftPositional(h.opts[0], o, h.core),
+    call: (h, s, e) => LRSI.lrsiPositional(s, e, h.inputs[0]!, h.opts[0], h.outputs[0] as Float64Array, h.core),
+  }],
   ['MA', {
     lookback: (h) => MA.maLookbackPositional(h.opts[0], h.opts[1] as MAType, h.core),
     displayShift: (h, o) => MA.maDisplayShiftPositional(h.opts[0], h.opts[1] as MAType, o, h.core),
@@ -1256,6 +1265,11 @@ export const DISPATCH: ReadonlyMap<string, Thunks> = new Map<string, Thunks>([
     displayShift: (h, o) => ROGERSSATCHELL.rogerssatchellDisplayShiftPositional(h.opts[0], h.opts[1], o, h.core),
     call: (h, s, e) => ROGERSSATCHELL.rogerssatchellPositional(s, e, h.prices[0]![0]!, h.prices[0]![1]!, h.prices[0]![2]!, h.prices[0]![3]!, h.opts[0], h.opts[1], h.outputs[0] as Float64Array, h.core),
   }],
+  ['ROOFING', {
+    lookback: (h) => ROOFING.roofingLookbackPositional(h.opts[0], h.opts[1], h.core),
+    displayShift: (h, o) => ROOFING.roofingDisplayShiftPositional(h.opts[0], h.opts[1], o, h.core),
+    call: (h, s, e) => ROOFING.roofingPositional(s, e, h.inputs[0]!, h.opts[0], h.opts[1], h.outputs[0] as Float64Array, h.core),
+  }],
   ['RSI', {
     lookback: (h) => RSI.rsiLookbackPositional(h.opts[0], h.core),
     displayShift: (h, o) => RSI.rsiDisplayShiftPositional(h.opts[0], o, h.core),
@@ -1475,6 +1489,16 @@ export const DISPATCH: ReadonlyMap<string, Thunks> = new Map<string, Thunks>([
     lookback: (h) => ULTOSC.ultoscLookbackPositional(h.opts[0], h.opts[1], h.opts[2], h.core),
     displayShift: (h, o) => ULTOSC.ultoscDisplayShiftPositional(h.opts[0], h.opts[1], h.opts[2], o, h.core),
     call: (h, s, e) => ULTOSC.ultoscPositional(s, e, h.prices[0]![1]!, h.prices[0]![2]!, h.prices[0]![3]!, h.opts[0], h.opts[1], h.opts[2], h.outputs[0] as Float64Array, h.core),
+  }],
+  ['UNIOSC', {
+    lookback: (h) => UNIOSC.unioscLookbackPositional(h.opts[0], h.core),
+    displayShift: (h, o) => UNIOSC.unioscDisplayShiftPositional(h.opts[0], o, h.core),
+    call: (h, s, e) => UNIOSC.unioscPositional(s, e, h.inputs[0]!, h.opts[0], h.outputs[0] as Float64Array, h.core),
+  }],
+  ['USF', {
+    lookback: (h) => USF.usfLookbackPositional(h.opts[0], h.core),
+    displayShift: (h, o) => USF.usfDisplayShiftPositional(h.opts[0], o, h.core),
+    call: (h, s, e) => USF.usfPositional(s, e, h.inputs[0]!, h.opts[0], h.outputs[0] as Float64Array, h.core),
   }],
   ['VAR', {
     lookback: (h) => VAR.varLookbackPositional(h.opts[0], h.opts[1], h.core),

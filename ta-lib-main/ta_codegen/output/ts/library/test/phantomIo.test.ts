@@ -160,6 +160,7 @@ import * as m_linearregIntercept from '../src/func/linearregIntercept.ts';
 import * as m_linearregSlope from '../src/func/linearregSlope.ts';
 import * as m_ln from '../src/func/ln.ts';
 import * as m_log10 from '../src/func/log10.ts';
+import * as m_lrsi from '../src/func/lrsi.ts';
 import * as m_ma from '../src/func/ma.ts';
 import * as m_macd from '../src/func/macd.ts';
 import * as m_macdext from '../src/func/macdext.ts';
@@ -208,6 +209,7 @@ import * as m_rocp from '../src/func/rocp.ts';
 import * as m_rocr from '../src/func/rocr.ts';
 import * as m_rocr100 from '../src/func/rocr100.ts';
 import * as m_rogerssatchell from '../src/func/rogerssatchell.ts';
+import * as m_roofing from '../src/func/roofing.ts';
 import * as m_rsi from '../src/func/rsi.ts';
 import * as m_rvi from '../src/func/rvi.ts';
 import * as m_rvir from '../src/func/rvir.ts';
@@ -252,6 +254,8 @@ import * as m_typprice from '../src/func/typprice.ts';
 import * as m_ulcer from '../src/func/ulcer.ts';
 import * as m_ulcerRoll from '../src/func/ulcerRoll.ts';
 import * as m_ultosc from '../src/func/ultosc.ts';
+import * as m_uniosc from '../src/func/uniosc.ts';
+import * as m_usf from '../src/func/usf.ts';
 import * as m_var from '../src/func/var.ts';
 import * as m_vhf from '../src/func/vhf.ts';
 import * as m_vidya from '../src/func/vidya.ts';
@@ -678,6 +682,8 @@ const PROBES: Probe[] = [
       ['optInMAType=ALMA, periods doubled', 24, 52, MAType.ALMA],
       ['optInMAType=SSF', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.SSF],
       ['optInMAType=SSF, periods doubled', 24, 52, MAType.SSF],
+      ['optInMAType=USF', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.USF],
+      ['optInMAType=USF, periods doubled', 24, 52, MAType.USF],
     ],
   },
   {
@@ -835,6 +841,8 @@ const PROBES: Probe[] = [
       ['optInMAType=ALMA, periods doubled', 40, Core.REAL_DEFAULT, Core.REAL_DEFAULT, MAType.ALMA],
       ['optInMAType=SSF', Core.INTEGER_DEFAULT, Core.REAL_DEFAULT, Core.REAL_DEFAULT, MAType.SSF],
       ['optInMAType=SSF, periods doubled', 40, Core.REAL_DEFAULT, Core.REAL_DEFAULT, MAType.SSF],
+      ['optInMAType=USF', Core.INTEGER_DEFAULT, Core.REAL_DEFAULT, Core.REAL_DEFAULT, MAType.USF],
+      ['optInMAType=USF, periods doubled', 40, Core.REAL_DEFAULT, Core.REAL_DEFAULT, MAType.USF],
     ],
   },
   {
@@ -883,6 +891,8 @@ const PROBES: Probe[] = [
       ['optInMAType=ALMA, periods doubled', 40, Core.REAL_DEFAULT, Core.REAL_DEFAULT, MAType.ALMA],
       ['optInMAType=SSF', Core.INTEGER_DEFAULT, Core.REAL_DEFAULT, Core.REAL_DEFAULT, MAType.SSF],
       ['optInMAType=SSF, periods doubled', 40, Core.REAL_DEFAULT, Core.REAL_DEFAULT, MAType.SSF],
+      ['optInMAType=USF', Core.INTEGER_DEFAULT, Core.REAL_DEFAULT, Core.REAL_DEFAULT, MAType.USF],
+      ['optInMAType=USF, periods doubled', 40, Core.REAL_DEFAULT, Core.REAL_DEFAULT, MAType.USF],
     ],
   },
   {
@@ -2033,6 +2043,8 @@ const PROBES: Probe[] = [
       ['optInMAType=ALMA, periods doubled', 40, MAType.ALMA],
       ['optInMAType=SSF', Core.INTEGER_DEFAULT, MAType.SSF],
       ['optInMAType=SSF, periods doubled', 40, MAType.SSF],
+      ['optInMAType=USF', Core.INTEGER_DEFAULT, MAType.USF],
+      ['optInMAType=USF, periods doubled', 40, MAType.USF],
     ],
   },
   {
@@ -2504,6 +2516,8 @@ const PROBES: Probe[] = [
       ['optInSlowK_MAType=ALMA, periods doubled', 18, 6, MAType.ALMA, 6, MAType.DEFAULT],
       ['optInSlowK_MAType=SSF', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.SSF, Core.INTEGER_DEFAULT, MAType.DEFAULT],
       ['optInSlowK_MAType=SSF, periods doubled', 18, 6, MAType.SSF, 6, MAType.DEFAULT],
+      ['optInSlowK_MAType=USF', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.USF, Core.INTEGER_DEFAULT, MAType.DEFAULT],
+      ['optInSlowK_MAType=USF, periods doubled', 18, 6, MAType.USF, 6, MAType.DEFAULT],
       ['optInSlowD_MAType=SMA', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.DEFAULT, Core.INTEGER_DEFAULT, MAType.SMA],
       ['optInSlowD_MAType=SMA, periods doubled', 18, 6, MAType.DEFAULT, 6, MAType.SMA],
       ['optInSlowD_MAType=EMA', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.DEFAULT, Core.INTEGER_DEFAULT, MAType.EMA],
@@ -2538,6 +2552,8 @@ const PROBES: Probe[] = [
       ['optInSlowD_MAType=ALMA, periods doubled', 18, 6, MAType.DEFAULT, 6, MAType.ALMA],
       ['optInSlowD_MAType=SSF', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.DEFAULT, Core.INTEGER_DEFAULT, MAType.SSF],
       ['optInSlowD_MAType=SSF, periods doubled', 18, 6, MAType.DEFAULT, 6, MAType.SSF],
+      ['optInSlowD_MAType=USF', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.DEFAULT, Core.INTEGER_DEFAULT, MAType.USF],
+      ['optInSlowD_MAType=USF, periods doubled', 18, 6, MAType.DEFAULT, 6, MAType.USF],
     ],
   },
   {
@@ -2600,6 +2616,8 @@ const PROBES: Probe[] = [
       ['optInROCMAType=ALMA, periods doubled', 20, 30, 40, 60, 20, 20, 20, 30, 18, MAType.ALMA, MAType.DEFAULT],
       ['optInROCMAType=SSF', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.SSF, MAType.DEFAULT],
       ['optInROCMAType=SSF, periods doubled', 20, 30, 40, 60, 20, 20, 20, 30, 18, MAType.SSF, MAType.DEFAULT],
+      ['optInROCMAType=USF', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.USF, MAType.DEFAULT],
+      ['optInROCMAType=USF, periods doubled', 20, 30, 40, 60, 20, 20, 20, 30, 18, MAType.USF, MAType.DEFAULT],
       ['optInSignalMAType=SMA', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.DEFAULT, MAType.SMA],
       ['optInSignalMAType=SMA, periods doubled', 20, 30, 40, 60, 20, 20, 20, 30, 18, MAType.DEFAULT, MAType.SMA],
       ['optInSignalMAType=EMA', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.DEFAULT, MAType.EMA],
@@ -2634,6 +2652,8 @@ const PROBES: Probe[] = [
       ['optInSignalMAType=ALMA, periods doubled', 20, 30, 40, 60, 20, 20, 20, 30, 18, MAType.DEFAULT, MAType.ALMA],
       ['optInSignalMAType=SSF', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.DEFAULT, MAType.SSF],
       ['optInSignalMAType=SSF, periods doubled', 20, 30, 40, 60, 20, 20, 20, 30, 18, MAType.DEFAULT, MAType.SSF],
+      ['optInSignalMAType=USF', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.DEFAULT, MAType.USF],
+      ['optInSignalMAType=USF, periods doubled', 20, 30, 40, 60, 20, 20, 20, 30, 18, MAType.DEFAULT, MAType.USF],
     ],
   },
   {
@@ -2747,6 +2767,20 @@ const PROBES: Probe[] = [
     ],
   },
   {
+    name: 'LRSI',
+    batch: m_lrsi.lrsiPositional,
+    body: m_lrsi.lrsiImpl,
+    lookback: m_lrsi.lrsiLookbackPositional,
+    open: m_lrsi.lrsiOpenPositional,
+    fill: m_lrsi.lrsiOpenAndFillPositional,
+    ins: ['real'],
+    outs: ['f'],
+    vectors: [
+      ['defaults', Core.REAL_DEFAULT],
+      ['minimums', 0.0],
+    ],
+  },
+  {
     name: 'MA',
     batch: m_ma.maPositional,
     body: m_ma.maImpl,
@@ -2792,6 +2826,8 @@ const PROBES: Probe[] = [
       ['optInMAType=ALMA, periods doubled', 60, MAType.ALMA],
       ['optInMAType=SSF', Core.INTEGER_DEFAULT, MAType.SSF],
       ['optInMAType=SSF, periods doubled', 60, MAType.SSF],
+      ['optInMAType=USF', Core.INTEGER_DEFAULT, MAType.USF],
+      ['optInMAType=USF, periods doubled', 60, MAType.USF],
     ],
   },
   {
@@ -2854,6 +2890,8 @@ const PROBES: Probe[] = [
       ['optInFastMAType=ALMA, periods doubled', 24, MAType.ALMA, 52, MAType.DEFAULT, 18, MAType.DEFAULT],
       ['optInFastMAType=SSF', Core.INTEGER_DEFAULT, MAType.SSF, Core.INTEGER_DEFAULT, MAType.DEFAULT, Core.INTEGER_DEFAULT, MAType.DEFAULT],
       ['optInFastMAType=SSF, periods doubled', 24, MAType.SSF, 52, MAType.DEFAULT, 18, MAType.DEFAULT],
+      ['optInFastMAType=USF', Core.INTEGER_DEFAULT, MAType.USF, Core.INTEGER_DEFAULT, MAType.DEFAULT, Core.INTEGER_DEFAULT, MAType.DEFAULT],
+      ['optInFastMAType=USF, periods doubled', 24, MAType.USF, 52, MAType.DEFAULT, 18, MAType.DEFAULT],
       ['optInSlowMAType=SMA', Core.INTEGER_DEFAULT, MAType.DEFAULT, Core.INTEGER_DEFAULT, MAType.SMA, Core.INTEGER_DEFAULT, MAType.DEFAULT],
       ['optInSlowMAType=SMA, periods doubled', 24, MAType.DEFAULT, 52, MAType.SMA, 18, MAType.DEFAULT],
       ['optInSlowMAType=EMA', Core.INTEGER_DEFAULT, MAType.DEFAULT, Core.INTEGER_DEFAULT, MAType.EMA, Core.INTEGER_DEFAULT, MAType.DEFAULT],
@@ -2888,6 +2926,8 @@ const PROBES: Probe[] = [
       ['optInSlowMAType=ALMA, periods doubled', 24, MAType.DEFAULT, 52, MAType.ALMA, 18, MAType.DEFAULT],
       ['optInSlowMAType=SSF', Core.INTEGER_DEFAULT, MAType.DEFAULT, Core.INTEGER_DEFAULT, MAType.SSF, Core.INTEGER_DEFAULT, MAType.DEFAULT],
       ['optInSlowMAType=SSF, periods doubled', 24, MAType.DEFAULT, 52, MAType.SSF, 18, MAType.DEFAULT],
+      ['optInSlowMAType=USF', Core.INTEGER_DEFAULT, MAType.DEFAULT, Core.INTEGER_DEFAULT, MAType.USF, Core.INTEGER_DEFAULT, MAType.DEFAULT],
+      ['optInSlowMAType=USF, periods doubled', 24, MAType.DEFAULT, 52, MAType.USF, 18, MAType.DEFAULT],
       ['optInSignalMAType=SMA', Core.INTEGER_DEFAULT, MAType.DEFAULT, Core.INTEGER_DEFAULT, MAType.DEFAULT, Core.INTEGER_DEFAULT, MAType.SMA],
       ['optInSignalMAType=SMA, periods doubled', 24, MAType.DEFAULT, 52, MAType.DEFAULT, 18, MAType.SMA],
       ['optInSignalMAType=EMA', Core.INTEGER_DEFAULT, MAType.DEFAULT, Core.INTEGER_DEFAULT, MAType.DEFAULT, Core.INTEGER_DEFAULT, MAType.EMA],
@@ -2922,6 +2962,8 @@ const PROBES: Probe[] = [
       ['optInSignalMAType=ALMA, periods doubled', 24, MAType.DEFAULT, 52, MAType.DEFAULT, 18, MAType.ALMA],
       ['optInSignalMAType=SSF', Core.INTEGER_DEFAULT, MAType.DEFAULT, Core.INTEGER_DEFAULT, MAType.DEFAULT, Core.INTEGER_DEFAULT, MAType.SSF],
       ['optInSignalMAType=SSF, periods doubled', 24, MAType.DEFAULT, 52, MAType.DEFAULT, 18, MAType.SSF],
+      ['optInSignalMAType=USF', Core.INTEGER_DEFAULT, MAType.DEFAULT, Core.INTEGER_DEFAULT, MAType.DEFAULT, Core.INTEGER_DEFAULT, MAType.USF],
+      ['optInSignalMAType=USF, periods doubled', 24, MAType.DEFAULT, 52, MAType.DEFAULT, 18, MAType.USF],
     ],
   },
   {
@@ -2998,6 +3040,8 @@ const PROBES: Probe[] = [
       ['optInMAType=ALMA, periods doubled', 40, Core.REAL_DEFAULT, Core.REAL_DEFAULT, MAType.ALMA],
       ['optInMAType=SSF', Core.INTEGER_DEFAULT, Core.REAL_DEFAULT, Core.REAL_DEFAULT, MAType.SSF],
       ['optInMAType=SSF, periods doubled', 40, Core.REAL_DEFAULT, Core.REAL_DEFAULT, MAType.SSF],
+      ['optInMAType=USF', Core.INTEGER_DEFAULT, Core.REAL_DEFAULT, Core.REAL_DEFAULT, MAType.USF],
+      ['optInMAType=USF, periods doubled', 40, Core.REAL_DEFAULT, Core.REAL_DEFAULT, MAType.USF],
     ],
   },
   {
@@ -3087,6 +3131,8 @@ const PROBES: Probe[] = [
       ['optInMAType=ALMA, periods doubled', 4, 60, MAType.ALMA],
       ['optInMAType=SSF', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.SSF],
       ['optInMAType=SSF, periods doubled', 4, 60, MAType.SSF],
+      ['optInMAType=USF', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.USF],
+      ['optInMAType=USF, periods doubled', 4, 60, MAType.USF],
     ],
   },
   {
@@ -3411,6 +3457,8 @@ const PROBES: Probe[] = [
       ['optInMAType=ALMA, periods doubled', 40, Core.REAL_DEFAULT, Core.REAL_DEFAULT, MAType.ALMA],
       ['optInMAType=SSF', Core.INTEGER_DEFAULT, Core.REAL_DEFAULT, Core.REAL_DEFAULT, MAType.SSF],
       ['optInMAType=SSF, periods doubled', 40, Core.REAL_DEFAULT, Core.REAL_DEFAULT, MAType.SSF],
+      ['optInMAType=USF', Core.INTEGER_DEFAULT, Core.REAL_DEFAULT, Core.REAL_DEFAULT, MAType.USF],
+      ['optInMAType=USF, periods doubled', 40, Core.REAL_DEFAULT, Core.REAL_DEFAULT, MAType.USF],
     ],
   },
   {
@@ -3515,6 +3563,8 @@ const PROBES: Probe[] = [
       ['optInMAType=ALMA, periods doubled', 24, 52, MAType.ALMA],
       ['optInMAType=SSF', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.SSF],
       ['optInMAType=SSF, periods doubled', 24, 52, MAType.SSF],
+      ['optInMAType=USF', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.USF],
+      ['optInMAType=USF, periods doubled', 24, 52, MAType.USF],
     ],
   },
   {
@@ -3604,6 +3654,8 @@ const PROBES: Probe[] = [
       ['optInMAType=ALMA, periods doubled', 24, 52, MAType.ALMA],
       ['optInMAType=SSF', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.SSF],
       ['optInMAType=SSF, periods doubled', 24, 52, MAType.SSF],
+      ['optInMAType=USF', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.USF],
+      ['optInMAType=USF, periods doubled', 24, 52, MAType.USF],
     ],
   },
   {
@@ -3715,6 +3767,20 @@ const PROBES: Probe[] = [
     vectors: [
       ['defaults', Core.INTEGER_DEFAULT, Core.REAL_DEFAULT],
       ['minimums', 1, 0.0],
+    ],
+  },
+  {
+    name: 'ROOFING',
+    batch: m_roofing.roofingPositional,
+    body: m_roofing.roofingImpl,
+    lookback: m_roofing.roofingLookbackPositional,
+    open: m_roofing.roofingOpenPositional,
+    fill: m_roofing.roofingOpenAndFillPositional,
+    ins: ['real'],
+    outs: ['f'],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT],
+      ['minimums', 2, 3],
     ],
   },
   {
@@ -4026,6 +4092,8 @@ const PROBES: Probe[] = [
       ['optInSlowK_MAType=ALMA, periods doubled', 10, 6, MAType.ALMA, 6, MAType.DEFAULT],
       ['optInSlowK_MAType=SSF', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.SSF, Core.INTEGER_DEFAULT, MAType.DEFAULT],
       ['optInSlowK_MAType=SSF, periods doubled', 10, 6, MAType.SSF, 6, MAType.DEFAULT],
+      ['optInSlowK_MAType=USF', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.USF, Core.INTEGER_DEFAULT, MAType.DEFAULT],
+      ['optInSlowK_MAType=USF, periods doubled', 10, 6, MAType.USF, 6, MAType.DEFAULT],
       ['optInSlowD_MAType=SMA', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.DEFAULT, Core.INTEGER_DEFAULT, MAType.SMA],
       ['optInSlowD_MAType=SMA, periods doubled', 10, 6, MAType.DEFAULT, 6, MAType.SMA],
       ['optInSlowD_MAType=EMA', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.DEFAULT, Core.INTEGER_DEFAULT, MAType.EMA],
@@ -4060,6 +4128,8 @@ const PROBES: Probe[] = [
       ['optInSlowD_MAType=ALMA, periods doubled', 10, 6, MAType.DEFAULT, 6, MAType.ALMA],
       ['optInSlowD_MAType=SSF', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.DEFAULT, Core.INTEGER_DEFAULT, MAType.SSF],
       ['optInSlowD_MAType=SSF, periods doubled', 10, 6, MAType.DEFAULT, 6, MAType.SSF],
+      ['optInSlowD_MAType=USF', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.DEFAULT, Core.INTEGER_DEFAULT, MAType.USF],
+      ['optInSlowD_MAType=USF, periods doubled', 10, 6, MAType.DEFAULT, 6, MAType.USF],
     ],
   },
   {
@@ -4108,6 +4178,8 @@ const PROBES: Probe[] = [
       ['optInFastD_MAType=ALMA, periods doubled', 10, 6, MAType.ALMA],
       ['optInFastD_MAType=SSF', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.SSF],
       ['optInFastD_MAType=SSF, periods doubled', 10, 6, MAType.SSF],
+      ['optInFastD_MAType=USF', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.USF],
+      ['optInFastD_MAType=USF, periods doubled', 10, 6, MAType.USF],
     ],
   },
   {
@@ -4156,6 +4228,8 @@ const PROBES: Probe[] = [
       ['optInFastD_MAType=ALMA, periods doubled', 28, 10, 6, MAType.ALMA],
       ['optInFastD_MAType=SSF', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.SSF],
       ['optInFastD_MAType=SSF, periods doubled', 28, 10, 6, MAType.SSF],
+      ['optInFastD_MAType=USF', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.USF],
+      ['optInFastD_MAType=USF, periods doubled', 28, 10, 6, MAType.USF],
     ],
   },
   {
@@ -4461,6 +4535,34 @@ const PROBES: Probe[] = [
     ],
   },
   {
+    name: 'UNIOSC',
+    batch: m_uniosc.unioscPositional,
+    body: m_uniosc.unioscImpl,
+    lookback: m_uniosc.unioscLookbackPositional,
+    open: m_uniosc.unioscOpenPositional,
+    fill: m_uniosc.unioscOpenAndFillPositional,
+    ins: ['real'],
+    outs: ['f'],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT],
+      ['minimums', 2],
+    ],
+  },
+  {
+    name: 'USF',
+    batch: m_usf.usfPositional,
+    body: m_usf.usfImpl,
+    lookback: m_usf.usfLookbackPositional,
+    open: m_usf.usfOpenPositional,
+    fill: m_usf.usfOpenAndFillPositional,
+    ins: ['real'],
+    outs: ['f'],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT],
+      ['minimums', 1],
+    ],
+  },
+  {
     name: 'VAR',
     batch: m_var.varPositional,
     body: m_var.varImpl,
@@ -4655,7 +4757,7 @@ const PROBES: Probe[] = [
   },
 ];
 
-const CORPUS = 255;
+const CORPUS = 259;
 
 test('the sweep covers every function module', () => {
   const modules = readdirSync(new URL('../src/func/', import.meta.url)).filter((f) => f.endsWith('.ts')).length;

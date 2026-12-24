@@ -60,6 +60,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         new(14, "VIDYA"),
         new(15, "ALMA"),
         new(16, "SSF"),
+        new(17, "USF"),
     ];
 
     /// <summary>The process-wide catalogue.</summary>
@@ -236,6 +237,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             MakeLinearregSlope(),
             MakeLn(),
             MakeLog10(),
+            MakeLrsi(),
             MakeMa(),
             MakeMacd(),
             MakeMacdext(),
@@ -284,6 +286,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             MakeRocr(),
             MakeRocr100(),
             MakeRogerssatchell(),
+            MakeRoofing(),
             MakeRsi(),
             MakeRvi(),
             MakeRvir(),
@@ -328,6 +331,8 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             MakeUlcer(),
             MakeUlcerRoll(),
             MakeUltosc(),
+            MakeUniosc(),
+            MakeUsf(),
             MakeVar(),
             MakeVhf(),
             MakeVidya(),
@@ -3975,6 +3980,31 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             core.Log10(
                 startIdx, endIdx, c.Series(0), c.RealOut(0)));
 
+    private static FuncInfo MakeLrsi() => new(
+        name: "LRSI",
+        group: FunctionGroup.MomentumIndicators,
+        hint: "Ehlers Laguerre RSI",
+        flags: FuncFlags.Stream | FuncFlags.UnstablePeriod,
+        unstableId: FuncUnstId.LRSI,
+        inputs:
+        [
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero),
+        ],
+        optInputs:
+        [
+            new OptInputInfo("optInGamma", "Gamma", "Damping factor", OptInputFlags.None, new OptInputDomain.RealRange(0.0, 0.99, 2, 0.5, 0.2, 0.8, 0.05)),
+        ],
+        outputs:
+        [
+            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
+        ],
+        attributes: "{\"outputs\":{\"outReal\":{\"levels\":[0.2,0.8]}}}",
+        lookback: static (core, c) => core.LrsiLookback(c.RealOpt(0)),
+        displayShift: static (core, c, outputIdx) => core.LrsiDisplayShift(c.RealOpt(0), outputIdx),
+        invoke: static (core, c, startIdx, endIdx) =>
+            core.Lrsi(
+                startIdx, endIdx, c.Series(0), c.RealOpt(0), c.RealOut(0)));
+
     private static FuncInfo MakeMa() => new(
         name: "MA",
         group: FunctionGroup.OverlapStudies,
@@ -5197,6 +5227,32 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             core.Rogerssatchell(
                 startIdx, endIdx, c.Price(0, PriceComponents.Open), c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close), c.IntOpt(0), c.RealOpt(1), c.RealOut(0)));
 
+    private static FuncInfo MakeRoofing() => new(
+        name: "ROOFING",
+        group: FunctionGroup.CycleIndicators,
+        hint: "Ehlers Roofing Filter",
+        flags: FuncFlags.Stream | FuncFlags.UnstablePeriod | FuncFlags.UsesTranscendental,
+        unstableId: FuncUnstId.ROOFING,
+        inputs:
+        [
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero),
+        ],
+        optInputs:
+        [
+            new OptInputInfo("optInLPPeriod", "Low-Pass Period", "SuperSmoother critical period", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 10000, 10, 5, 50, 1)),
+            new OptInputInfo("optInHPPeriod", "High-Pass Period", "High-pass critical period", OptInputFlags.None, new OptInputDomain.IntegerRange(3, 10000, 48, 20, 250, 1)),
+        ],
+        outputs:
+        [
+            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
+        ],
+        attributes: "{}",
+        lookback: static (core, c) => core.RoofingLookback(c.IntOpt(0), c.IntOpt(1)),
+        displayShift: static (core, c, outputIdx) => core.RoofingDisplayShift(c.IntOpt(0), c.IntOpt(1), outputIdx),
+        invoke: static (core, c, startIdx, endIdx) =>
+            core.Roofing(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), c.IntOpt(1), c.RealOut(0)));
+
     private static FuncInfo MakeRsi() => new(
         name: "RSI",
         group: FunctionGroup.MomentumIndicators,
@@ -6316,6 +6372,56 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         invoke: static (core, c, startIdx, endIdx) =>
             core.Ultosc(
                 startIdx, endIdx, c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close), c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), c.RealOut(0)));
+
+    private static FuncInfo MakeUniosc() => new(
+        name: "UNIOSC",
+        group: FunctionGroup.MomentumIndicators,
+        hint: "Ehlers Universal Oscillator",
+        flags: FuncFlags.Stream | FuncFlags.UnstablePeriod | FuncFlags.UsesTranscendental,
+        unstableId: FuncUnstId.UNIOSC,
+        inputs:
+        [
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero),
+        ],
+        optInputs:
+        [
+            new OptInputInfo("optInTimePeriod", "Time Period", "Band edge", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 2000, 20, 5, 200, 1)),
+        ],
+        outputs:
+        [
+            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
+        ],
+        attributes: "{}",
+        lookback: static (core, c) => core.UnioscLookback(c.IntOpt(0)),
+        displayShift: static (core, c, outputIdx) => core.UnioscDisplayShift(c.IntOpt(0), outputIdx),
+        invoke: static (core, c, startIdx, endIdx) =>
+            core.Uniosc(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), c.RealOut(0)));
+
+    private static FuncInfo MakeUsf() => new(
+        name: "USF",
+        group: FunctionGroup.OverlapStudies,
+        hint: "Ehlers Ultimate Smoother",
+        flags: FuncFlags.Overlap | FuncFlags.Stream | FuncFlags.UnstablePeriod | FuncFlags.Period1Identity | FuncFlags.UsesTranscendental,
+        unstableId: FuncUnstId.USF,
+        inputs:
+        [
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero),
+        ],
+        optInputs:
+        [
+            new OptInputInfo("optInTimePeriod", "Time Period", "Critical period", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 10000, 20, 5, 200, 1)),
+        ],
+        outputs:
+        [
+            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
+        ],
+        attributes: "{}",
+        lookback: static (core, c) => core.UsfLookback(c.IntOpt(0)),
+        displayShift: static (core, c, outputIdx) => core.UsfDisplayShift(c.IntOpt(0), outputIdx),
+        invoke: static (core, c, startIdx, endIdx) =>
+            core.Usf(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), c.RealOut(0)));
 
     private static FuncInfo MakeVar() => new(
         name: "VAR",

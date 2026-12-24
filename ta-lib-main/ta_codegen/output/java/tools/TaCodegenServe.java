@@ -26,14 +26,14 @@ enum FuncUnstId {
     NATR, PLUS_DI, PLUS_DM, RSI, UNUSED_22, T3,
     RMA, HA, RVI, FRAMA, MCGD, VIDYA,
     STC, SWAK_GAUSS, SWAK_BUTTER, SWAK_HP, SWAK_2PHP, SWAK_BP,
-    FISHER, SSF,
+    FISHER, SSF, LRSI, ROOFING, UNIOSC, USF,
     ALL;
-    static final int COUNT = 38;
+    static final int COUNT = 42;
     int value() { return this == ALL ? 65535 : ordinal(); }
 }
 
 enum MAType {
-    SMA, EMA, WMA, DEMA, TEMA, TRIMA, KAMA, MAMA, T3, HMA, DISABLED, DEFAULT, ZLEMA, RMA, VIDYA, ALMA, SSF;
+    SMA, EMA, WMA, DEMA, TEMA, TRIMA, KAMA, MAMA, T3, HMA, DISABLED, DEFAULT, ZLEMA, RMA, VIDYA, ALMA, SSF, USF;
 }
 
 enum EMAVariation {
@@ -12106,7 +12106,7 @@ class Core {
         * @param optInMAType Moving-average type used for both MAs (default 1 = EMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @return The lookback, or {@code -1} if a parameter is out of range.
         */
        public int apoLookback( int optInFastPeriod, int optInSlowPeriod, MAType optInMAType )
@@ -12144,7 +12144,7 @@ class Core {
         * @param optInMAType Moving-average type used for both MAs (default 1 = EMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outputIdx Position of the output in the batch signature, from 0.
         * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
         *        out of range or the index names no output.
@@ -12854,7 +12854,7 @@ class Core {
         * @param optInMAType Moving-average type used for both MAs (default 1 = EMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outReal Fast MA minus slow MA. Must hold at least
         *        {@code endIdx - max(startIdx, apoLookback(...)) + 1} values, and never be
         *        empty: an empty array is an absent output.
@@ -12931,7 +12931,7 @@ class Core {
         * @param optInMAType Moving-average type used for both MAs (default 1 = EMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outReal Fast MA minus slow MA. Must hold at least
         *        {@code endIdx - max(startIdx, apoLookback(...)) + 1} values, and never be
         *        empty: an empty array is an absent output.
@@ -18843,7 +18843,7 @@ class Core {
         * @param optInMAType Moving-average type for the middle band (default 0 =
         *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @return The lookback, or {@code -1} if a parameter is out of range.
         */
        public int bbandsLookback( int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType )
@@ -18903,7 +18903,7 @@ class Core {
         * @param optInMAType Moving-average type for the middle band (default 0 =
         *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outputIdx Position of the output in the batch signature, from 0.
         * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
         *        out of range or the index names no output.
@@ -19744,7 +19744,7 @@ class Core {
         * @param optInMAType Moving-average type for the middle band (default 0 =
         *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outRealUpperBand Middle band plus nbDevUp standard deviations. Must
         *        hold at least {@code endIdx - max(startIdx, bbandsLookback(...)) + 1}
         *        values, and never be empty: an empty array is an absent output.
@@ -19826,7 +19826,7 @@ class Core {
         * @param optInMAType Moving-average type for the middle band (default 0 =
         *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outRealUpperBand Middle band plus nbDevUp standard deviations. Must
         *        hold at least {@code endIdx - max(startIdx, bbandsLookback(...)) + 1}
         *        values, and never be empty: an empty array is an absent output.
@@ -20375,7 +20375,7 @@ class Core {
         * @param optInMAType Moving-average type for the middle band (default 0 =
         *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @return The lookback, or {@code -1} if a parameter is out of range.
         */
        public int bbwLookback( int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType )
@@ -20419,7 +20419,7 @@ class Core {
         * @param optInMAType Moving-average type for the middle band (default 0 =
         *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outputIdx Position of the output in the batch signature, from 0.
         * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
         *        out of range or the index names no output.
@@ -21046,7 +21046,7 @@ class Core {
         * @param optInMAType Moving-average type for the middle band (default 0 =
         *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outReal Width of the bands as a percentage of the middle band. Must
         *        hold at least {@code endIdx - max(startIdx, bbwLookback(...)) + 1} values,
         *        and never be empty: an empty array is an absent output.
@@ -21129,7 +21129,7 @@ class Core {
         * @param optInMAType Moving-average type for the middle band (default 0 =
         *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outReal Width of the bands as a percentage of the middle band. Must
         *        hold at least {@code endIdx - max(startIdx, bbwLookback(...)) + 1} values,
         *        and never be empty: an empty array is an absent output.
@@ -106751,8 +106751,8 @@ class Core {
         *        2..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMAType Moving-average type (default 0 = SMA; values: 0=SMA,
         *        1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
-        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
-        *        {@code MAType.DEFAULT} selects the default).
+        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF,
+        *        17=USF; {@code MAType.DEFAULT} selects the default).
         * @return The lookback, or {@code -1} if a parameter is out of range.
         */
        public int disparityLookback( int optInTimePeriod, MAType optInMAType )
@@ -106781,8 +106781,8 @@ class Core {
         *        2..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMAType Moving-average type (default 0 = SMA; values: 0=SMA,
         *        1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
-        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
-        *        {@code MAType.DEFAULT} selects the default).
+        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF,
+        *        17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outputIdx Position of the output in the batch signature, from 0.
         * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
         *        out of range or the index names no output.
@@ -106976,8 +106976,8 @@ class Core {
         *        2..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMAType Moving-average type (default 0 = SMA; values: 0=SMA,
         *        1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
-        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
-        *        {@code MAType.DEFAULT} selects the default).
+        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF,
+        *        17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outReal Distance of the input from its moving average, in percent
         *        of the average. Must hold at least
         *        {@code endIdx - max(startIdx, disparityLookback(...)) + 1} values, and
@@ -107051,8 +107051,8 @@ class Core {
         *        2..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMAType Moving-average type (default 0 = SMA; values: 0=SMA,
         *        1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
-        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
-        *        {@code MAType.DEFAULT} selects the default).
+        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF,
+        *        17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outReal Distance of the input from its moving average, in percent
         *        of the average. Must hold at least
         *        {@code endIdx - max(startIdx, disparityLookback(...)) + 1} values, and
@@ -145433,13 +145433,13 @@ class Core {
         * @param optInSlowK_MAType MA type used to smooth into K (default 13 = RMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param optInSlowD_Period Smoothing period for the D signal line (default
         *        3; range 1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInSlowD_MAType MA type used for the D line (default 13 = RMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @return The lookback, or {@code -1} if a parameter is out of range.
         */
        public int kdjLookback( int optInFastK_Period, int optInSlowK_Period, MAType optInSlowK_MAType, int optInSlowD_Period, MAType optInSlowD_MAType )
@@ -145489,13 +145489,13 @@ class Core {
         * @param optInSlowK_MAType MA type used to smooth into K (default 13 = RMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param optInSlowD_Period Smoothing period for the D signal line (default
         *        3; range 1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInSlowD_MAType MA type used for the D line (default 13 = RMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outputIdx Position of the output in the batch signature, from 0.
         * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
         *        out of range or the index names no output.
@@ -145694,13 +145694,13 @@ class Core {
         * @param optInSlowK_MAType MA type used to smooth into K (default 13 = RMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param optInSlowD_Period Smoothing period for the D signal line (default
         *        3; range 1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInSlowD_MAType MA type used for the D line (default 13 = RMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outK Raw stochastic smoothed by SlowK_Period MA. Must hold at least
         *        {@code endIdx - max(startIdx, kdjLookback(...)) + 1} values, and never be
         *        empty: an empty array is an absent output.
@@ -145804,13 +145804,13 @@ class Core {
         * @param optInSlowK_MAType MA type used to smooth into K (default 13 = RMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param optInSlowD_Period Smoothing period for the D signal line (default
         *        3; range 1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInSlowD_MAType MA type used for the D line (default 13 = RMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outK Raw stochastic smoothed by SlowK_Period MA. Must hold at least
         *        {@code endIdx - max(startIdx, kdjLookback(...)) + 1} values, and never be
         *        empty: an empty array is an absent output.
@@ -150931,11 +150931,11 @@ class Core {
         * @param optInROCMAType MA type smoothing the four legs (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param optInSignalMAType MA type for the signal line (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @return The lookback, or {@code -1} if a parameter is out of range.
         */
        public int kstextLookback( int optInROC1Period, int optInROC2Period, int optInROC3Period, int optInROC4Period, int optInMA1Period, int optInMA2Period, int optInMA3Period, int optInMA4Period, int optInSignalPeriod, MAType optInROCMAType, MAType optInSignalMAType )
@@ -151042,11 +151042,11 @@ class Core {
         * @param optInROCMAType MA type smoothing the four legs (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param optInSignalMAType MA type for the signal line (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outputIdx Position of the output in the batch signature, from 0.
         * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
         *        out of range or the index names no output.
@@ -151532,11 +151532,11 @@ class Core {
         * @param optInROCMAType MA type smoothing the four legs (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param optInSignalMAType MA type for the signal line (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outKST Know Sure Thing line. Must hold at least
         *        {@code endIdx - max(startIdx, kstextLookback(...)) + 1} values, and never
         *        be empty: an empty array is an absent output.
@@ -151650,11 +151650,11 @@ class Core {
         * @param optInROCMAType MA type smoothing the four legs (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param optInSignalMAType MA type for the signal line (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outKST Know Sure Thing line. Must hold at least
         *        {@code endIdx - max(startIdx, kstextLookback(...)) + 1} values, and never
         *        be empty: an empty array is an absent output.
@@ -160503,6 +160503,864 @@ class Core {
      *  Initial  Name/description
      *  -------------------------------------------------------------------
      *  MF       Mario Fortier
+     *  CC       Claude Code (AI assistant)
+     *
+     * Change history:
+     *
+     *  MMDDYY BY     Description
+     *  -------------------------------------------------------------------
+     *  122226 MF,CC  First version (issue #749).
+     */
+
+       /**
+        * Number of leading input bars {@link Core#lrsi} consumes before it can
+        * produce its first value.
+        * <p>Equivalently, the index of the first bar with a value when the whole
+        * series is requested. Feed at least {@code lookback + 1} bars to get any
+        * output.
+        * <p>This function is recursive, so the result also includes this
+        * {@code Core}'s unstable-period setting — which is why it is an instance
+        * method.
+        *
+        * @param optInGamma Damping factor: a larger value is smoother and slower.
+        *        For a platform that takes {@code alpha}, pass {@code 1 - alpha} (default
+        *        0.5; range 0..0.99; {@link Core#REAL_DEFAULT} selects the default).
+        * @return The lookback, or {@code -1} if a parameter is out of range.
+        */
+       public int lrsiLookback( double optInGamma )
+       {
+          if( optInGamma == REAL_DEFAULT ) {
+             optInGamma = 5e-1;
+          } else if( !(optInGamma >= 0e0 && optInGamma <= 9.9e-1) ) {
+             return -1;
+          }
+          int count4;
+          int count8;
+          /* No memory beyond the three bars of the structural lookback. */
+          if( optInGamma == 0.0 ) {
+             return 3 + this.unstableCount(FuncUnstId.LRSI.ordinal(), 0, 0) ;
+          }
+          /* The four taps share the pole gamma, 1/-ln(gamma) bars per e-fold, taken as
+           * (1+gamma)/(2*(1-gamma)), which is never less. Stepped together they leave
+           * gamma^age times a cubic of the age; 13 e-folds cover the worst cubic up to
+           * K = 37 (rules_check.py). It bounds the taps, not their ratio.
+           */
+          count4 = (int)Math.ceil(23.0 * (1.0 + optInGamma) / (2.0 * (1.0 - optInGamma)));
+          count8 = (int)Math.ceil(32.0 * (1.0 + optInGamma) / (2.0 * (1.0 - optInGamma)));
+          /* 3: at gamma 0 the taps are the last four inputs. */
+          return 3 + this.unstableCount(FuncUnstId.LRSI.ordinal(), count4, count8) ;
+
+       }
+       /**
+        * How many bars ahead (positive) or behind (negative) of the bar that
+        * computed it a chart draws one output of {@link Core#lrsi}.
+        * <p>Every output of this function is drawn at its own bar, so the answer is
+        * 0.
+        *
+        * @param optInGamma Damping factor: a larger value is smoother and slower.
+        *        For a platform that takes {@code alpha}, pass {@code 1 - alpha} (default
+        *        0.5; range 0..0.99; {@link Core#REAL_DEFAULT} selects the default).
+        * @param outputIdx Position of the output in the batch signature, from 0.
+        * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
+        *        out of range or the index names no output.
+        */
+       public int lrsiDisplayShift( double optInGamma, int outputIdx )
+       {
+          if( lrsiLookback( optInGamma ) < 0 ) {
+             return Integer.MIN_VALUE;
+          }
+          if( outputIdx < 0 || outputIdx >= 1 ) {
+             return Integer.MIN_VALUE;
+          }
+          return 0;
+       }
+       RetCode lrsiImpl( int startIdx,
+                         int endIdx,
+                         double inReal[],
+                         double optInGamma,
+                         MInteger outBegIdx,
+                         MInteger outNBElement,
+                         double outReal[] )
+       {
+          int i;
+          int outIdx;
+          int today;
+          int lookbackTotal;
+          double x0;
+          double l0;
+          double l1;
+          double l2;
+          double l3;
+          double prevL0;
+          double pole;
+          double prevL1;
+          double oneMinusPole;
+          double prevL2;
+          double prevL3;
+          double d0;
+          double d1;
+          double d2;
+          double net;
+          double total;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInGamma == REAL_DEFAULT ) {
+             optInGamma = 5e-1;
+          } else if( !(optInGamma >= 0e0 && optInGamma <= 9.9e-1) ) {
+             return RetCode.BAD_PARAM;
+          }
+          /* prevL0, prevL1 and prevL2 are declared between constants for the C stream
+           * handle: side by side, gcc stores them as one vector, and the next bar's
+           * loads wait for it.
+           */
+          outBegIdx.value = 0;
+          outNBElement.value = 0;
+          lookbackTotal = lrsiLookback(optInGamma);
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             return RetCode.SUCCESS ;
+          }
+          /* A local, not optInGamma, in the loops: its products are what fuses. */
+          pole = optInGamma;
+          oneMinusPole = 1.0 - pole;
+          /* Seed: the steady state of a constant input equal to the first bar. */
+          today = startIdx - lookbackTotal;
+          prevL0 = inReal[today];
+          prevL1 = prevL0;
+          prevL2 = prevL0;
+          prevL3 = prevL0;
+          today += 1;
+          i = lookbackTotal - 1;
+          while( i != 0 ) {
+             x0 = inReal[today];
+             l0 = Math.fma(pole, prevL0 - x0, x0);
+             l1 = Math.fma(pole, prevL1 - l0, prevL0);
+             l2 = Math.fma(pole, prevL2 - l1, prevL1);
+             l3 = Math.fma(pole, prevL3 - l2, prevL2);
+             prevL0 = l0;
+             prevL1 = l1;
+             prevL2 = l2;
+             prevL3 = l3;
+             today += 1;
+             i -= 1;
+          }
+          outIdx = 0;
+          while( today <= endIdx ) {
+             /* Each tap in two operations: g*(own previous - l) + previous of the tap
+              * before is the formula's three terms, and exact on a constant input.
+              */
+             x0 = inReal[today];
+             l0 = Math.fma(pole, prevL0 - x0, x0);
+             l1 = Math.fma(pole, prevL1 - l0, prevL0);
+             l2 = Math.fma(pole, prevL2 - l1, prevL1);
+             l3 = Math.fma(pole, prevL3 - l2, prevL2);
+             prevL0 = l0;
+             prevL1 = l1;
+             prevL2 = l2;
+             prevL3 = l3;
+             /* CU/(CU + CD) without a branch: total = CU + CD and net = CU - CD.
+              * Keep both sums in the same order: |net| <= total then holds after
+              * rounding too, so the output stays in [0, 1] and is exactly 0 or 1 when
+              * the three differences share a sign.
+              */
+             d0 = l0 - l1;
+             d1 = l1 - l2;
+             d2 = l2 - l3;
+             net = d0 + d1 + d2;
+             total = Math.abs(d0) + Math.abs(d1) + Math.abs(d2);
+             /* On a flat input the taps come to rest up to about 1/(1 - gamma) rounding
+              * errors apart, so the band has to widen by that factor.
+              */
+             if( !(Math.abs(total * oneMinusPole) <= 0.00000000000001 * (Math.abs(l0) + Math.abs(l3))) ) {
+                outReal[outIdx] = 0.5 * (net / total + 1.0);
+             } else {
+                outReal[outIdx] = 0.5;
+             }
+             outIdx = outIdx + 1;
+             today += 1;
+          }
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          return RetCode.SUCCESS ;
+       }
+       RetCode lrsiImpl( int startIdx,
+                         int endIdx,
+                         float inReal[],
+                         double optInGamma,
+                         MInteger outBegIdx,
+                         MInteger outNBElement,
+                         double outReal[] )
+       {
+          int i;
+          int outIdx;
+          int today;
+          int lookbackTotal;
+          double x0;
+          double l0;
+          double l1;
+          double l2;
+          double l3;
+          double prevL0;
+          double pole;
+          double prevL1;
+          double oneMinusPole;
+          double prevL2;
+          double prevL3;
+          double d0;
+          double d1;
+          double d2;
+          double net;
+          double total;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInGamma == REAL_DEFAULT ) {
+             optInGamma = 5e-1;
+          } else if( !(optInGamma >= 0e0 && optInGamma <= 9.9e-1) ) {
+             return RetCode.BAD_PARAM;
+          }
+          outBegIdx.value = 0;
+          outNBElement.value = 0;
+          lookbackTotal = lrsiLookback(optInGamma);
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             return RetCode.SUCCESS ;
+          }
+          pole = optInGamma;
+          oneMinusPole = 1.0 - pole;
+          today = startIdx - lookbackTotal;
+          prevL0 = (double)inReal[today];
+          prevL1 = prevL0;
+          prevL2 = prevL0;
+          prevL3 = prevL0;
+          today += 1;
+          i = lookbackTotal - 1;
+          while( i != 0 ) {
+             x0 = (double)inReal[today];
+             l0 = Math.fma(pole, prevL0 - x0, x0);
+             l1 = Math.fma(pole, prevL1 - l0, prevL0);
+             l2 = Math.fma(pole, prevL2 - l1, prevL1);
+             l3 = Math.fma(pole, prevL3 - l2, prevL2);
+             prevL0 = l0;
+             prevL1 = l1;
+             prevL2 = l2;
+             prevL3 = l3;
+             today += 1;
+             i -= 1;
+          }
+          outIdx = 0;
+          while( today <= endIdx ) {
+             x0 = (double)inReal[today];
+             l0 = Math.fma(pole, prevL0 - x0, x0);
+             l1 = Math.fma(pole, prevL1 - l0, prevL0);
+             l2 = Math.fma(pole, prevL2 - l1, prevL1);
+             l3 = Math.fma(pole, prevL3 - l2, prevL2);
+             prevL0 = l0;
+             prevL1 = l1;
+             prevL2 = l2;
+             prevL3 = l3;
+             d0 = l0 - l1;
+             d1 = l1 - l2;
+             d2 = l2 - l3;
+             net = d0 + d1 + d2;
+             total = Math.abs(d0) + Math.abs(d1) + Math.abs(d2);
+             if( !(Math.abs(total * oneMinusPole) <= 0.00000000000001 * (Math.abs(l0) + Math.abs(l3))) ) {
+                outReal[outIdx] = 0.5 * (net / total + 1.0);
+             } else {
+                outReal[outIdx] = 0.5;
+             }
+             outIdx = outIdx + 1;
+             today += 1;
+          }
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          return RetCode.SUCCESS ;
+       }
+       /**
+        * John Ehlers' Laguerre RSI: an RSI taken across the four taps of a Laguerre
+        * filter instead of across a window of closes. It moves quickly between its
+        * two extremes. Read it from 0 to 1. Ehlers' signal lines are 0.2 and 0.8:
+        * he buys on a cross back over 0.2 and sells on a cross back under 0.8. It
+        * stays at exactly 1 or 0 while the four taps are in order, which a steady
+        * move causes, sooner the smaller the damping factor.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/lrsi">ta-lib.org/functions/lrsi</a>.
+        * <p><b>Notes</b>
+        * <ul>
+        * <li>Ehlers starts the taps at 0, which makes the first values depend on the price level. Here they start at the first price.</li>
+        * <li>Ehlers' listing keeps the previous value when {@code CU + CD} is 0.</li>
+        * <li>Multiply by 100 to compare with a chart scaled from 0 to 100.</li>
+        * <li>At a damping factor of 0 there is no smoothing: the output is the sum of the rises over the sum of all moves, across the last three price changes.</li>
+        * </ul>
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#lrsiLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal The series to measure; Ehlers uses the close.
+        * @param optInGamma Damping factor: a larger value is smoother and slower.
+        *        For a platform that takes {@code alpha}, pass {@code 1 - alpha} (default
+        *        0.5; range 0..0.99; {@link Core#REAL_DEFAULT} selects the default).
+        * @param outReal The Laguerre RSI, from 0 to 1. Must hold at least
+        *        {@code endIdx - max(startIdx, lrsiLookback(...)) + 1} values, and never be
+        *        empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#rsi
+        * @see Core#stochrsi
+        * @see Core#crsi
+        * @see Core#fisher
+        */
+       public OutRange lrsi( int startIdx,
+                             int endIdx,
+                             double inReal[],
+                             double optInGamma,
+                             double outReal[] )
+       {
+          requireIndexRange("LRSI", startIdx, endIdx);
+          int guardStart = clampedStart("LRSI", startIdx, lrsiLookback(optInGamma));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("LRSI", "inReal", inReal, guardInLen);
+          requireLength("LRSI", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = lrsiImpl(startIdx, endIdx, inReal, optInGamma, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("LRSI", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+       /**
+        * John Ehlers' Laguerre RSI: an RSI taken across the four taps of a Laguerre
+        * filter instead of across a window of closes. It moves quickly between its
+        * two extremes. Read it from 0 to 1. Ehlers' signal lines are 0.2 and 0.8:
+        * he buys on a cross back over 0.2 and sells on a cross back under 0.8. It
+        * stays at exactly 1 or 0 while the four taps are in order, which a steady
+        * move causes, sooner the smaller the damping factor.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/lrsi">ta-lib.org/functions/lrsi</a>.
+        * <p><b>Notes</b>
+        * <ul>
+        * <li>Ehlers starts the taps at 0, which makes the first values depend on the price level. Here they start at the first price.</li>
+        * <li>Ehlers' listing keeps the previous value when {@code CU + CD} is 0.</li>
+        * <li>Multiply by 100 to compare with a chart scaled from 0 to 100.</li>
+        * <li>At a damping factor of 0 there is no smoothing: the output is the sum of the rises over the sum of all moves, across the last three price changes.</li>
+        * </ul>
+        * <p>This is the {@code float[]} overload. The arithmetic is performed in
+        * {@code double} before being written to the {@code double[]} output, so a
+        * result beyond {@code float} range is still representable.
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#lrsiLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal The series to measure; Ehlers uses the close.
+        * @param optInGamma Damping factor: a larger value is smoother and slower.
+        *        For a platform that takes {@code alpha}, pass {@code 1 - alpha} (default
+        *        0.5; range 0..0.99; {@link Core#REAL_DEFAULT} selects the default).
+        * @param outReal The Laguerre RSI, from 0 to 1. Must hold at least
+        *        {@code endIdx - max(startIdx, lrsiLookback(...)) + 1} values, and never be
+        *        empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#rsi
+        * @see Core#stochrsi
+        * @see Core#crsi
+        * @see Core#fisher
+        */
+       public OutRange lrsi( int startIdx,
+                             int endIdx,
+                             float inReal[],
+                             double optInGamma,
+                             double outReal[] )
+       {
+          requireIndexRange("LRSI", startIdx, endIdx);
+          int guardStart = clampedStart("LRSI", startIdx, lrsiLookback(optInGamma));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("LRSI", "inReal", inReal, guardInLen);
+          requireLength("LRSI", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = lrsiImpl(startIdx, endIdx, inReal, optInGamma, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("LRSI", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+    /**** Streaming API *****/
+
+       /**
+        * A live LRSI stream (unrelated to {@code java.util.stream}): one value per
+        * closed bar, bit-identical to {@link Core#lrsi} over the same series.
+        * Open with {@link Core#lrsiOpen}; there is no close — the handle is
+        * ordinary heap state, unreferenced handles are simply garbage-collected.
+        * <p>Concurrency: a handle is single-writer — {@code update}, {@code peek},
+        * {@code value} and {@code clone} must not race with an {@code update} on
+        * the same handle. With no concurrent {@code update}, {@code peek}/
+        * {@code value}/{@code clone} never write the stream and may be called
+        * concurrently after safe publication. Independent streams (a
+        * {@code clone()} result included) are fully independent.
+        * <p>Not serializable by design: to checkpoint, retain the history and
+        * re-open — the result is bit-identical by contract.
+        */
+       public static final class LrsiStream {
+          private Core core;
+          private double optInGamma;
+          private double prevL0;
+          private double pole;
+          private double prevL1;
+          private double oneMinusPole;
+          private double prevL2;
+          private double prevL3;
+          private double cur_outReal;
+          private int outRangeBegIdx;
+          private int outRangeCount;
+
+          private LrsiStream( Core core ) { this.core = core; }
+
+          /**
+           * The bars this stream has an output for, in the input series'
+           * coordinates: {@code [begIdx, begIdx + count)}.
+           * <p>It is what {@link Core#lrsi} reports over the same bars: the
+           * opener sets it to {@code (lookback, historyLen - lookback)}, every
+           * accepted {@code update} adds one to the count — a rejected one
+           * changes nothing, and neither does {@code peek} — and
+           * {@code clone()} carries it verbatim. A plain
+           * {@code open} hands back only the last value, a subset of this range,
+           * because the caller chose not to take the fill.
+           * <p>The last bar it can reach is {@link Core#INDEX_MAX}; past that
+           * {@code update} and {@code advance} throw
+           * {@link IndexOutOfBoundsException}.
+           */
+          public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+
+          /**
+           * Count one bar this stream was not fed: {@link #outRange()} advances
+           * by one and nothing else moves — {@link #value()} keeps answering the previous
+           * output, which is this bar's output too.
+           * <p>For a bar the caller leaves out: one an {@code update} rejected
+           * and that will not be re-fed, or a session with no print. Without it
+           * two handles on one feed drift a bar apart when only one of them skips.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, the last one the batch tier
+           * can address and the last this handle will count. {@code update}
+           * throws the same there.
+           */
+          public void advance() {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("LRSI advance", RetCode.OUT_OF_RANGE_END_INDEX);
+             this.outRangeCount++;
+          }
+
+          private LrsiStream( LrsiStream other ) {
+             this.core = other.core;
+             this.optInGamma = other.optInGamma;
+             this.prevL0 = other.prevL0;
+             this.pole = other.pole;
+             this.prevL1 = other.prevL1;
+             this.oneMinusPole = other.oneMinusPole;
+             this.prevL2 = other.prevL2;
+             this.prevL3 = other.prevL3;
+             this.cur_outReal = other.cur_outReal;
+             this.outRangeBegIdx = other.outRangeBegIdx;
+             this.outRangeCount = other.outRangeCount;
+          }
+
+          /**
+           * Commit one closed bar, returning the new current value.
+           * <p>Throws {@link IllegalArgumentException} if any bar value is not
+           * finite (NaN or an infinity). That check runs before anything is
+           * written, so nothing moves — {@link #outRange()} included — and
+           * {@link #value()} still answers the previous value. Re-feed the bar when a
+           * corrected value arrives, or call {@link #advance()} to count it and
+           * carry on; two handles on one feed drift a bar apart if neither
+           * happens.
+           * This is the one place the streaming tier is stricter than
+           * the batch API, which computes on whatever it is given: a handle
+           * retains its state, so a single non-finite bar would poison every
+           * later value it produces.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, which no re-feed clears: the
+           * handle has run out of index domain and only a shorter history can
+           * start a new one.
+           */
+          public double update( double inReal ) {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("LRSI update", RetCode.OUT_OF_RANGE_END_INDEX);
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("LRSI update", "inReal");
+             core.lrsiStepImpl(this, inReal);
+             this.outRangeCount++;
+             return this.cur_outReal;
+          }
+
+          /**
+           * Evaluate a forming bar without committing — bit-identical to what the
+           * next {@code update} with the same bar would return — the same
+           * transition, with every store it would make carried in a local instead.
+           * Never writes this handle, so peeks may run concurrently with each other.
+           * <p>It counts no bar, so it keeps answering past the
+           * {@link Core#INDEX_MAX} ceiling {@code update} stops at.
+           */
+          public double peek( double inReal ) {
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("LRSI peek", "inReal");
+             LrsiStream sp = this;
+             double x0;
+             double l0;
+             double l1;
+             double l2;
+             double l3;
+             double d0;
+             double d1;
+             double d2;
+             double net;
+             double total;
+             double cur_outReal;
+             double prevL0 = sp.prevL0;
+             double prevL1 = sp.prevL1;
+             double prevL2 = sp.prevL2;
+             double prevL3 = sp.prevL3;
+             /* Each tap in two operations: g*(own previous - l) + previous of the tap
+              * before is the formula's three terms, and exact on a constant input.
+              */
+             x0 = inReal;
+             l0 = Math.fma(sp.pole, prevL0 - x0, x0);
+             l1 = Math.fma(sp.pole, prevL1 - l0, prevL0);
+             l2 = Math.fma(sp.pole, prevL2 - l1, prevL1);
+             l3 = Math.fma(sp.pole, prevL3 - l2, prevL2);
+             /* CU/(CU + CD) without a branch: total = CU + CD and net = CU - CD.
+              * Keep both sums in the same order: |net| <= total then holds after
+              * rounding too, so the output stays in [0, 1] and is exactly 0 or 1 when
+              * the three differences share a sign.
+              */
+             d0 = l0 - l1;
+             d1 = l1 - l2;
+             d2 = l2 - l3;
+             net = d0 + d1 + d2;
+             total = Math.abs(d0) + Math.abs(d1) + Math.abs(d2);
+             /* On a flat input the taps come to rest up to about 1/(1 - gamma) rounding
+              * errors apart, so the band has to widen by that factor.
+              */
+             if( !(Math.abs(total * sp.oneMinusPole) <= 0.00000000000001 * (Math.abs(l0) + Math.abs(l3))) ) {
+                cur_outReal = 0.5 * (net / total + 1.0);
+             } else {
+                cur_outReal = 0.5;
+             }
+             return cur_outReal;
+          }
+
+          /**
+           * The value at the last bar this stream counted — the bar
+           * {@link #outRange()} ends on. The last history bar right after open,
+           * then whatever the latest accepted {@code update} returned.
+           * A pure field read; {@code peek} does not change it.
+           */
+          public double value() {
+             return this.cur_outReal;
+          }
+
+          /**
+           * An independent fork of this stream: both evolve separately from here
+           * on. Buffers are copied and sub-streams cloned recursively; the
+           * {@link Core} reference is shared, since a {@code Core} is immutable
+           * for a stream's lifetime.
+           *
+           * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
+           * never {@code super.clone()}, so it throws nothing.
+           *
+           * @return an independent stream at the same bar
+           */
+          @Override
+          public LrsiStream clone() {
+             return new LrsiStream(this);
+          }
+       }
+       private void lrsiStepImpl( LrsiStream sp, double inReal )
+       {
+          double x0;
+          double l0;
+          double l1;
+          double l2;
+          double l3;
+          double d0;
+          double d1;
+          double d2;
+          double net;
+          double total;
+          /* Each tap in two operations: g*(own previous - l) + previous of the tap
+           * before is the formula's three terms, and exact on a constant input.
+           */
+          x0 = inReal;
+          l0 = Math.fma(sp.pole, sp.prevL0 - x0, x0);
+          l1 = Math.fma(sp.pole, sp.prevL1 - l0, sp.prevL0);
+          l2 = Math.fma(sp.pole, sp.prevL2 - l1, sp.prevL1);
+          l3 = Math.fma(sp.pole, sp.prevL3 - l2, sp.prevL2);
+          sp.prevL0 = l0;
+          sp.prevL1 = l1;
+          sp.prevL2 = l2;
+          sp.prevL3 = l3;
+          /* CU/(CU + CD) without a branch: total = CU + CD and net = CU - CD.
+           * Keep both sums in the same order: |net| <= total then holds after
+           * rounding too, so the output stays in [0, 1] and is exactly 0 or 1 when
+           * the three differences share a sign.
+           */
+          d0 = l0 - l1;
+          d1 = l1 - l2;
+          d2 = l2 - l3;
+          net = d0 + d1 + d2;
+          total = Math.abs(d0) + Math.abs(d1) + Math.abs(d2);
+          /* On a flat input the taps come to rest up to about 1/(1 - gamma) rounding
+           * errors apart, so the band has to widen by that factor.
+           */
+          if( !(Math.abs(total * sp.oneMinusPole) <= 0.00000000000001 * (Math.abs(l0) + Math.abs(l3))) ) {
+             sp.cur_outReal = 0.5 * (net / total + 1.0);
+          } else {
+             sp.cur_outReal = 0.5;
+          }
+       }
+       private RetCode lrsiOpenImpl( LrsiStream sp, double inReal[], int startIdx, double optInGamma, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
+       {
+          int i;
+          int outIdx;
+          int today;
+          int lookbackTotal;
+          double x0 = 0;
+          double l0 = 0;
+          double l1 = 0;
+          double l2 = 0;
+          double l3 = 0;
+          double prevL0;
+          double pole;
+          double prevL1;
+          double oneMinusPole;
+          double prevL2;
+          double prevL3;
+          double d0 = 0;
+          double d1 = 0;
+          double d2 = 0;
+          double net = 0;
+          double total = 0;
+          int historyLen = inReal.length;
+          int endIdx = historyLen - 1;
+          if( historyLen > INDEX_MAX + 1 ) {
+             return RetCode.OUT_OF_RANGE_END_INDEX;
+          }
+          if( optInGamma == REAL_DEFAULT ) {
+             optInGamma = 5e-1;
+          } else if( !(optInGamma >= 0e0 && optInGamma <= 9.9e-1) ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( startIdx >= historyLen ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          /* prevL0, prevL1 and prevL2 are declared between constants for the C stream
+           * handle: side by side, gcc stores them as one vector, and the next bar's
+           * loads wait for it.
+           */
+          outBegIdx.value = 0;
+          outNBElement.value = 0;
+          lookbackTotal = lrsiLookback(optInGamma);
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             return RetCode.INSUFFICIENT_HISTORY ;
+          }
+          /* A local, not optInGamma, in the loops: its products are what fuses. */
+          pole = optInGamma;
+          oneMinusPole = 1.0 - pole;
+          /* Seed: the steady state of a constant input equal to the first bar. */
+          today = startIdx - lookbackTotal;
+          prevL0 = inReal[today];
+          prevL1 = prevL0;
+          prevL2 = prevL0;
+          prevL3 = prevL0;
+          today += 1;
+          i = lookbackTotal - 1;
+          while( i != 0 ) {
+             x0 = inReal[today];
+             l0 = Math.fma(pole, prevL0 - x0, x0);
+             l1 = Math.fma(pole, prevL1 - l0, prevL0);
+             l2 = Math.fma(pole, prevL2 - l1, prevL1);
+             l3 = Math.fma(pole, prevL3 - l2, prevL2);
+             prevL0 = l0;
+             prevL1 = l1;
+             prevL2 = l2;
+             prevL3 = l3;
+             today += 1;
+             i -= 1;
+          }
+          outIdx = 0;
+          while( today <= endIdx ) {
+             /* Each tap in two operations: g*(own previous - l) + previous of the tap
+              * before is the formula's three terms, and exact on a constant input.
+              */
+             x0 = inReal[today];
+             l0 = Math.fma(pole, prevL0 - x0, x0);
+             l1 = Math.fma(pole, prevL1 - l0, prevL0);
+             l2 = Math.fma(pole, prevL2 - l1, prevL1);
+             l3 = Math.fma(pole, prevL3 - l2, prevL2);
+             prevL0 = l0;
+             prevL1 = l1;
+             prevL2 = l2;
+             prevL3 = l3;
+             /* CU/(CU + CD) without a branch: total = CU + CD and net = CU - CD.
+              * Keep both sums in the same order: |net| <= total then holds after
+              * rounding too, so the output stays in [0, 1] and is exactly 0 or 1 when
+              * the three differences share a sign.
+              */
+             d0 = l0 - l1;
+             d1 = l1 - l2;
+             d2 = l2 - l3;
+             net = d0 + d1 + d2;
+             total = Math.abs(d0) + Math.abs(d1) + Math.abs(d2);
+             /* On a flat input the taps come to rest up to about 1/(1 - gamma) rounding
+              * errors apart, so the band has to widen by that factor.
+              */
+             if( !(Math.abs(total * oneMinusPole) <= 0.00000000000001 * (Math.abs(l0) + Math.abs(l3))) ) {
+                outReal[outIdx * outStride] = 0.5 * (net / total + 1.0);
+             } else {
+                outReal[outIdx * outStride] = 0.5;
+             }
+             outIdx = outIdx + 1;
+             today += 1;
+          }
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          /* Capture the live batch state into the handle. */
+          sp.optInGamma = optInGamma;
+          sp.prevL0 = prevL0;
+          sp.pole = pole;
+          sp.prevL1 = prevL1;
+          sp.oneMinusPole = oneMinusPole;
+          sp.prevL2 = prevL2;
+          sp.prevL3 = prevL3;
+          sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
+          return RetCode.SUCCESS;
+       }
+       /* lrsiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
+       LrsiStream lrsiOpenAndFillInternal( double inReal[], int startIdx, double optInGamma, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+       {
+          LrsiStream sp = new LrsiStream(this);
+          RetCode retCode = lrsiOpenImpl(sp, inReal, startIdx, optInGamma, outBegIdx, outNBElement, outReal, 1);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("LRSI openAndFill", inReal.length, startIdx, lrsiLookback(optInGamma));
+          }
+          throw streamFailure("LRSI openAndFill", retCode);
+       }
+       /* Internal startIdx-anchored open behind lrsiOpen (composition seam). */
+       LrsiStream lrsiOpenInternal( double inReal[], int startIdx, double optInGamma )
+       {
+          LrsiStream sp = new LrsiStream(this);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          double[] sink_outReal = new double[1];
+          RetCode retCode = lrsiOpenImpl(sp, inReal, startIdx, optInGamma, outBegIdx, outNBElement, sink_outReal, 0);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("LRSI open", inReal.length, startIdx, lrsiLookback(optInGamma));
+          }
+          throw streamFailure("LRSI open", retCode);
+       }
+       /**
+        * Open a live LRSI stream over the warm-up history; the handle's
+        * {@code value()} starts at the last history bar's value — bit-identical
+        * to {@link Core#lrsi} at that bar.
+        * <p>The history must hold at least {@code lrsiLookback(...) + 1} bars
+        * (unstable-period aware), or {@link InsufficientHistoryException} is
+        * thrown, an empty history included. Out-of-range parameters throw {@link IllegalArgumentException}
+        * ({@link Core#REAL_DEFAULT} selects a parameter's documented default,
+        * as in the batch API). A null argument throws
+        * {@link IllegalArgumentException}, ahead of everything above.
+        */
+       public LrsiStream lrsiOpen( double inReal[], double optInGamma )
+       {
+          requireArgument("LRSI open", "inReal", inReal);
+          requireHistory("LRSI open", inReal.length);
+          return lrsiOpenInternal(inReal, 0, optInGamma);
+       }
+       /**
+        * {@link Core#lrsiOpen} that also fills the output array(s) bit-identically
+        * to {@link Core#lrsi} over the whole history in the same single pass
+        * (no separate batch call needed for the warm-up plot). Output arrays must
+        * not alias the inputs or each other, and must hold
+        * {@code historyLen - lookback} values — both checked before anything is
+        * written, so an undersized array is an {@link IllegalArgumentException}
+        * naming it rather than a fault from inside the fill.
+        * <p>The range written is on the returned handle:
+        * {@link LrsiStream#outRange()}.
+        */
+       public LrsiStream lrsiOpenAndFill( double inReal[], double optInGamma, double outReal[] )
+       {
+          requireArgument("LRSI openAndFill", "inReal", inReal);
+          requireHistory("LRSI openAndFill", inReal.length);
+          int guardOutLen = openFillCount("LRSI openAndFill", inReal.length, lrsiLookback(optInGamma));
+          requireLength("LRSI openAndFill", "outReal", outReal, guardOutLen);
+          if( outReal == inReal ) {
+             throw streamFailure("LRSI openAndFill", RetCode.BAD_PARAM);
+          }
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          return lrsiOpenAndFillInternal(inReal, 0, optInGamma, outBegIdx, outNBElement, outReal);
+       }
+    /* List of contributors:
+     *
+     *  Initial  Name/description
+     *  -------------------------------------------------------------------
+     *  MF       Mario Fortier
      *
      *
      * Change history:
@@ -160523,6 +161381,7 @@ class Core {
      *  092926 MF,CC Add ALMA (issue #475).
      *  101926 MF,CC MAMA: FAMA goes to a scratch buffer (issue #552).
      *  112326 MF,CC Add SSF (issue #609).
+     *  122226 MF,CC Add USF (issue #752).
      */
 
        /**
@@ -160537,7 +161396,7 @@ class Core {
         * @param optInMAType Which moving-average algorithm to dispatch to (default
         *        0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA,
         *        7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA,
-        *        15=ALMA, 16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        15=ALMA, 16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @return The lookback, or {@code -1} if a parameter is out of range.
         */
        public int maLookback( int optInTimePeriod, MAType optInMAType )
@@ -160604,6 +161463,9 @@ class Core {
           case SSF:
              retValue = ssfLookback(optInTimePeriod);
              break;
+          case USF:
+             retValue = usfLookback(optInTimePeriod);
+             break;
           default:
              retValue = 0;
              break;
@@ -160622,7 +161484,7 @@ class Core {
         * @param optInMAType Which moving-average algorithm to dispatch to (default
         *        0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA,
         *        7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA,
-        *        15=ALMA, 16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        15=ALMA, 16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outputIdx Position of the output in the batch signature, from 0.
         * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
         *        out of range or the index names no output.
@@ -160805,6 +161667,12 @@ class Core {
              outNBElement.value = _xr14.count();
              retCode = RetCode.SUCCESS;
              break;
+          case USF:
+             OutRange _xr15 = usf(startIdx, endIdx, inReal, optInTimePeriod, outReal);
+             outBegIdx.value = _xr15.begIdx();
+             outNBElement.value = _xr15.count();
+             retCode = RetCode.SUCCESS;
+             break;
           default:
              retCode = RetCode.BAD_PARAM;
              break;
@@ -160946,6 +161814,12 @@ class Core {
              outNBElement.value = _xr14.count();
              retCode = RetCode.SUCCESS;
              break;
+          case USF:
+             OutRange _xr15 = usf(startIdx, endIdx, inReal, optInTimePeriod, outReal);
+             outBegIdx.value = _xr15.begIdx();
+             outNBElement.value = _xr15.count();
+             retCode = RetCode.SUCCESS;
+             break;
           default:
              retCode = RetCode.BAD_PARAM;
              break;
@@ -160978,7 +161852,7 @@ class Core {
         * @param optInMAType Which moving-average algorithm to dispatch to (default
         *        0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA,
         *        7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA,
-        *        15=ALMA, 16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        15=ALMA, 16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outReal Selected moving average of the input. Must hold at least
         *        {@code endIdx - max(startIdx, maLookback(...)) + 1} values, and never be
         *        empty: an empty array is an absent output.
@@ -161010,6 +161884,7 @@ class Core {
         * @see Core#vidya
         * @see Core#alma
         * @see Core#ssf
+        * @see Core#usf
         */
        public OutRange ma( int startIdx,
                            int endIdx,
@@ -161062,7 +161937,7 @@ class Core {
         * @param optInMAType Which moving-average algorithm to dispatch to (default
         *        0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA,
         *        7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA,
-        *        15=ALMA, 16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        15=ALMA, 16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outReal Selected moving average of the input. Must hold at least
         *        {@code endIdx - max(startIdx, maLookback(...)) + 1} values, and never be
         *        empty: an empty array is an absent output.
@@ -161094,6 +161969,7 @@ class Core {
         * @see Core#vidya
         * @see Core#alma
         * @see Core#ssf
+        * @see Core#usf
         */
        public OutRange ma( int startIdx,
                            int endIdx,
@@ -161237,6 +162113,9 @@ class Core {
                 case SSF:
                    this.sub = new SsfStream((SsfStream) other.sub);
                    break;
+                case USF:
+                   this.sub = new UsfStream((UsfStream) other.sub);
+                   break;
                 default:
                    throw new IllegalStateException("unreachable: open rejects arms without a sub-stream");
                 }
@@ -161336,6 +162215,9 @@ class Core {
              }
              case 14: {
                 return ((SsfStream) sub).peek(inReal);
+             }
+             case 15: {
+                return ((UsfStream) sub).peek(inReal);
              }
              default:
                 throw new IllegalStateException("unreachable: open rejects arms without a sub-stream");
@@ -161446,6 +162328,10 @@ class Core {
           }
           case 14: {
              sp.cur_outReal = ((SsfStream) sub).update(inReal);
+             return;
+          }
+          case 15: {
+             sp.cur_outReal = ((UsfStream) sub).update(inReal);
              return;
           }
           default:
@@ -161621,6 +162507,15 @@ class Core {
              sp.outRangeCount = sub.outRangeCount;
              sp.sub = sub;
              sp.arm = 14;
+             sp.cur_outReal = sub.cur_outReal;
+             break;
+          }
+          case USF: {
+             UsfStream sub = usfOpenInternal(inReal, startIdx, optInTimePeriod);
+             sp.outRangeBegIdx = sub.outRangeBegIdx;
+             sp.outRangeCount = sub.outRangeCount;
+             sp.sub = sub;
+             sp.arm = 15;
              sp.cur_outReal = sub.cur_outReal;
              break;
           }
@@ -161805,6 +162700,15 @@ class Core {
              sp.cur_outReal = sub.cur_outReal;
              break;
           }
+          case USF: {
+             UsfStream sub = usfOpenAndFill(inReal, optInTimePeriod, outReal);
+             outBegIdx.value = sub.outRangeBegIdx;
+             outNBElement.value = sub.outRangeCount;
+             sp.sub = sub;
+             sp.arm = 15;
+             sp.cur_outReal = sub.cur_outReal;
+             break;
+          }
           default:
              return RetCode.BAD_PARAM;
           }
@@ -161957,6 +162861,13 @@ class Core {
              sp.cur_outReal = sub.cur_outReal;
              break;
           }
+          case USF: {
+             UsfStream sub = usfOpenAndFillInternal(inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal);
+             sp.sub = sub;
+             sp.arm = 15;
+             sp.cur_outReal = sub.cur_outReal;
+             break;
+          }
           default:
              return RetCode.BAD_PARAM;
           }
@@ -162100,6 +163011,8 @@ class Core {
              return almaStepTape((AlmaStream) sp.sub, tape, tapeBase, tapeMask, inReal);
           case 14:
              return ssfStepTape((SsfStream) sp.sub, tape, tapeBase, tapeMask, inReal);
+          case 15:
+             return usfStepTape((UsfStream) sp.sub, tape, tapeBase, tapeMask, inReal);
           default:
              throw new IllegalStateException("unreachable: open rejects arms without a sub-stream");
           }
@@ -162151,6 +163064,8 @@ class Core {
              return almaPeekTape((AlmaStream) sp.sub, tape, tapeBase, tapeMask, inReal);
           case 14:
              return ssfPeekTape((SsfStream) sp.sub, tape, tapeBase, tapeMask, inReal);
+          case 15:
+             return usfPeekTape((UsfStream) sp.sub, tape, tapeBase, tapeMask, inReal);
           default:
              throw new IllegalStateException("unreachable: open rejects arms without a sub-stream");
           }
@@ -162196,6 +163111,8 @@ class Core {
              return almaTapeDetach((AlmaStream) sp.sub);
           case 14:
              return ssfTapeDetach((SsfStream) sp.sub);
+          case 15:
+             return usfTapeDetach((UsfStream) sp.sub);
           default:
              return 0;
           }
@@ -163467,20 +164384,20 @@ class Core {
         *        {@code Integer.MIN_VALUE} selects the default).
         * @param optInFastMAType MA type for the fast MA (default 0 = SMA; values:
         *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
-        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
-        *        {@code MAType.DEFAULT} selects the default).
+        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF,
+        *        17=USF; {@code MAType.DEFAULT} selects the default).
         * @param optInSlowPeriod Period of the slow MA (default 26; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
         * @param optInSlowMAType MA type for the slow MA (default 0 = SMA; values:
         *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
-        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
-        *        {@code MAType.DEFAULT} selects the default).
+        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF,
+        *        17=USF; {@code MAType.DEFAULT} selects the default).
         * @param optInSignalPeriod Period of the signal-line MA (default 9; range
         *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInSignalMAType MA type for the signal line (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @return The lookback, or {@code -1} if a parameter is out of range.
         */
        public int macdextLookback( int optInFastPeriod, MAType optInFastMAType, int optInSlowPeriod, MAType optInSlowMAType, int optInSignalPeriod, MAType optInSignalMAType )
@@ -163540,20 +164457,20 @@ class Core {
         *        {@code Integer.MIN_VALUE} selects the default).
         * @param optInFastMAType MA type for the fast MA (default 0 = SMA; values:
         *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
-        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
-        *        {@code MAType.DEFAULT} selects the default).
+        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF,
+        *        17=USF; {@code MAType.DEFAULT} selects the default).
         * @param optInSlowPeriod Period of the slow MA (default 26; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
         * @param optInSlowMAType MA type for the slow MA (default 0 = SMA; values:
         *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
-        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
-        *        {@code MAType.DEFAULT} selects the default).
+        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF,
+        *        17=USF; {@code MAType.DEFAULT} selects the default).
         * @param optInSignalPeriod Period of the signal-line MA (default 9; range
         *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInSignalMAType MA type for the signal line (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outputIdx Position of the output in the batch signature, from 0.
         * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
         *        out of range or the index names no output.
@@ -163875,20 +164792,20 @@ class Core {
         *        {@code Integer.MIN_VALUE} selects the default).
         * @param optInFastMAType MA type for the fast MA (default 0 = SMA; values:
         *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
-        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
-        *        {@code MAType.DEFAULT} selects the default).
+        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF,
+        *        17=USF; {@code MAType.DEFAULT} selects the default).
         * @param optInSlowPeriod Period of the slow MA (default 26; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
         * @param optInSlowMAType MA type for the slow MA (default 0 = SMA; values:
         *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
-        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
-        *        {@code MAType.DEFAULT} selects the default).
+        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF,
+        *        17=USF; {@code MAType.DEFAULT} selects the default).
         * @param optInSignalPeriod Period of the signal-line MA (default 9; range
         *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInSignalMAType MA type for the signal line (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outMACD MACD line: fast MA minus slow MA. Must hold at least
         *        {@code endIdx - max(startIdx, macdextLookback(...)) + 1} values, and never
         *        be empty: an empty array is an absent output.
@@ -163979,20 +164896,20 @@ class Core {
         *        {@code Integer.MIN_VALUE} selects the default).
         * @param optInFastMAType MA type for the fast MA (default 0 = SMA; values:
         *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
-        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
-        *        {@code MAType.DEFAULT} selects the default).
+        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF,
+        *        17=USF; {@code MAType.DEFAULT} selects the default).
         * @param optInSlowPeriod Period of the slow MA (default 26; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
         * @param optInSlowMAType MA type for the slow MA (default 0 = SMA; values:
         *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
-        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
-        *        {@code MAType.DEFAULT} selects the default).
+        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF,
+        *        17=USF; {@code MAType.DEFAULT} selects the default).
         * @param optInSignalPeriod Period of the signal-line MA (default 9; range
         *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInSignalMAType MA type for the signal line (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outMACD MACD line: fast MA minus slow MA. Must hold at least
         *        {@code endIdx - max(startIdx, macdextLookback(...)) + 1} values, and never
         *        be empty: an empty array is an absent output.
@@ -167417,7 +168334,7 @@ class Core {
         * @param optInMAType Moving-average type for the middle band (default 0 =
         *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @return The lookback, or {@code -1} if a parameter is out of range.
         */
        public int maenvLookback( int optInTimePeriod, double optInPercentUp, double optInPercentDn, MAType optInMAType )
@@ -167461,7 +168378,7 @@ class Core {
         * @param optInMAType Moving-average type for the middle band (default 0 =
         *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outputIdx Position of the output in the batch signature, from 0.
         * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
         *        out of range or the index names no output.
@@ -167635,7 +168552,7 @@ class Core {
         * @param optInMAType Moving-average type for the middle band (default 0 =
         *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outRealUpperBand The moving average plus the upper percentage of
         *        it. Must hold at least
         *        {@code endIdx - max(startIdx, maenvLookback(...)) + 1} values, and never
@@ -167729,7 +168646,7 @@ class Core {
         * @param optInMAType Moving-average type for the middle band (default 0 =
         *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outRealUpperBand The moving average plus the upper percentage of
         *        it. Must hold at least
         *        {@code endIdx - max(startIdx, maenvLookback(...)) + 1} values, and never
@@ -172255,8 +173172,8 @@ class Core {
         *        range 1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMAType Moving-average type applied (default 0 = SMA; values:
         *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
-        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
-        *        {@code MAType.DEFAULT} selects the default).
+        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF,
+        *        17=USF; {@code MAType.DEFAULT} selects the default).
         * @return The lookback, or {@code -1} if a parameter is out of range.
         */
        public int mavpLookback( int optInMinPeriod, int optInMaxPeriod, MAType optInMAType )
@@ -172299,8 +173216,8 @@ class Core {
         *        range 1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMAType Moving-average type applied (default 0 = SMA; values:
         *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
-        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
-        *        {@code MAType.DEFAULT} selects the default).
+        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF,
+        *        17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outputIdx Position of the output in the batch signature, from 0.
         * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
         *        out of range or the index names no output.
@@ -172767,8 +173684,8 @@ class Core {
         *        range 1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMAType Moving-average type applied (default 0 = SMA; values:
         *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
-        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
-        *        {@code MAType.DEFAULT} selects the default).
+        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF,
+        *        17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outReal variable-period moving average. Must hold at least
         *        {@code endIdx - max(startIdx, mavpLookback(...)) + 1} values, and never be
         *        empty: an empty array is an absent output.
@@ -172846,8 +173763,8 @@ class Core {
         *        range 1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMAType Moving-average type applied (default 0 = SMA; values:
         *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
-        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
-        *        {@code MAType.DEFAULT} selects the default).
+        *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF,
+        *        17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outReal variable-period moving average. Must hold at least
         *        {@code endIdx - max(startIdx, mavpLookback(...)) + 1} values, and never be
         *        empty: an empty array is an absent output.
@@ -192226,7 +193143,7 @@ class Core {
         * @param optInMAType Moving-average type for the middle band (default 0 =
         *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @return The lookback, or {@code -1} if a parameter is out of range.
         */
        public int percentbLookback( int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType )
@@ -192270,7 +193187,7 @@ class Core {
         * @param optInMAType Moving-average type for the middle band (default 0 =
         *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outputIdx Position of the output in the batch signature, from 0.
         * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
         *        out of range or the index names no output.
@@ -192929,7 +193846,7 @@ class Core {
         * @param optInMAType Moving-average type for the middle band (default 0 =
         *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outReal Position of the input between the lower band (0) and the
         *        upper band (1) Must hold at least
         *        {@code endIdx - max(startIdx, percentbLookback(...)) + 1} values, and
@@ -193010,7 +193927,7 @@ class Core {
         * @param optInMAType Moving-average type for the middle band (default 0 =
         *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outReal Position of the input between the lower band (0) and the
         *        upper band (1) Must hold at least
         *        {@code endIdx - max(startIdx, percentbLookback(...)) + 1} values, and
@@ -198374,7 +199291,7 @@ class Core {
         * @param optInMAType Moving average type used for both MAs (default 1 = EMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @return The lookback, or {@code -1} if a parameter is out of range.
         */
        public int ppoLookback( int optInFastPeriod, int optInSlowPeriod, MAType optInMAType )
@@ -198412,7 +199329,7 @@ class Core {
         * @param optInMAType Moving average type used for both MAs (default 1 = EMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outputIdx Position of the output in the batch signature, from 0.
         * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
         *        out of range or the index names no output.
@@ -199323,7 +200240,7 @@ class Core {
         * @param optInMAType Moving average type used for both MAs (default 1 = EMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outReal PPO value in percent. Must hold at least
         *        {@code endIdx - max(startIdx, ppoLookback(...)) + 1} values, and never be
         *        empty: an empty array is an absent output.
@@ -199400,7 +200317,7 @@ class Core {
         * @param optInMAType Moving average type used for both MAs (default 1 = EMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outReal PPO value in percent. Must hold at least
         *        {@code endIdx - max(startIdx, ppoLookback(...)) + 1} values, and never be
         *        empty: an empty array is an absent output.
@@ -203152,7 +204069,7 @@ class Core {
         * @param optInMAType Moving average type used for both MAs (default 1 = EMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @return The lookback, or {@code -1} if a parameter is out of range.
         */
        public int pvoLookback( int optInFastPeriod, int optInSlowPeriod, MAType optInMAType )
@@ -203190,7 +204107,7 @@ class Core {
         * @param optInMAType Moving average type used for both MAs (default 1 = EMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outputIdx Position of the output in the batch signature, from 0.
         * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
         *        out of range or the index names no output.
@@ -204102,7 +205019,7 @@ class Core {
         * @param optInMAType Moving average type used for both MAs (default 1 = EMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outReal PVO value in percent. Must hold at least
         *        {@code endIdx - max(startIdx, pvoLookback(...)) + 1} values, and never be
         *        empty: an empty array is an absent output.
@@ -204180,7 +205097,7 @@ class Core {
         * @param optInMAType Moving average type used for both MAs (default 1 = EMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outReal PVO value in percent. Must hold at least
         *        {@code endIdx - max(startIdx, pvoLookback(...)) + 1} values, and never be
         *        empty: an empty array is an absent output.
@@ -210806,6 +211723,916 @@ class Core {
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return rogerssatchellOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, outReal);
+       }
+    /* List of contributors:
+     *
+     *  Initial  Name/description
+     *  -------------------------------------------------------------------
+     *  MF       Mario Fortier
+     *  CC       Claude Code (AI assistant)
+     *
+     * Change history:
+     *
+     *  MMDDYY BY     Description
+     *  -------------------------------------------------------------------
+     *  122226 MF,CC  First version (issue #750).
+     */
+
+       /**
+        * Number of leading input bars {@link Core#roofing} consumes before it can
+        * produce its first value.
+        * <p>Equivalently, the index of the first bar with a value when the whole
+        * series is requested. Feed at least {@code lookback + 1} bars to get any
+        * output.
+        * <p>This function is recursive, so the result also includes this
+        * {@code Core}'s unstable-period setting — which is why it is an instance
+        * method.
+        *
+        * @param optInLPPeriod SuperSmoother critical period; shorter cycles are
+        *        removed (default 10; range 2..10000; {@code Integer.MIN_VALUE} selects the
+        *        default).
+        * @param optInHPPeriod High-pass critical period; longer cycles are removed
+        *        (default 48; range 3..10000; {@code Integer.MIN_VALUE} selects the
+        *        default).
+        * @return The lookback, or {@code -1} if a parameter is out of range.
+        */
+       public int roofingLookback( int optInLPPeriod, int optInHPPeriod )
+       {
+          if( optInLPPeriod == Integer.MIN_VALUE ) {
+             optInLPPeriod = 10;
+          } else if( optInLPPeriod < 2 || optInLPPeriod > 10000 ) {
+             return -1;
+          }
+          if( optInHPPeriod == Integer.MIN_VALUE ) {
+             optInHPPeriod = 48;
+          } else if( optInHPPeriod < 3 || optInHPPeriod > 10000 ) {
+             return -1;
+          }
+          int structural;
+          /* SSF's lookback for the last stage. The seed bar's 0 is never an output.
+           *
+           * Auto: the high-pass has a double pole at 1 - alpha1 and the SuperSmoother a
+           * complex pair at radius exp(-1.414*3.14159/LP); either one's e-fold costs at
+           * most its own period over 4.4422 bars, taken as 5/22 of it. The slower stage
+           * sets the per-level part. The four slots start apart, so the difference of
+           * two starts is any mix of the four modes: against the largest it ever shows,
+           * the worst mix costs 5 more e-folds of the longer period and 2 of the
+           * shorter, sized at K = 37 (rules_check.py).
+           */
+          structural = optInLPPeriod - 1;
+          if( structural < 3 ) {
+             structural = 3;
+          }
+          if( optInLPPeriod > optInHPPeriod ) {
+             return structural + this.unstableCount(FuncUnstId.ROOFING.ordinal(), (5 * ((10 + 5) * optInLPPeriod + 2 * optInHPPeriod) + 21) / 22, (5 * ((19 + 5) * optInLPPeriod + 2 * optInHPPeriod) + 21) / 22) ;
+          }
+          return structural + this.unstableCount(FuncUnstId.ROOFING.ordinal(), (5 * ((10 + 5) * optInHPPeriod + 2 * optInLPPeriod) + 21) / 22, (5 * ((19 + 5) * optInHPPeriod + 2 * optInLPPeriod) + 21) / 22) ;
+
+       }
+       /**
+        * How many bars ahead (positive) or behind (negative) of the bar that
+        * computed it a chart draws one output of {@link Core#roofing}.
+        * <p>Every output of this function is drawn at its own bar, so the answer is
+        * 0.
+        *
+        * @param optInLPPeriod SuperSmoother critical period; shorter cycles are
+        *        removed (default 10; range 2..10000; {@code Integer.MIN_VALUE} selects the
+        *        default).
+        * @param optInHPPeriod High-pass critical period; longer cycles are removed
+        *        (default 48; range 3..10000; {@code Integer.MIN_VALUE} selects the
+        *        default).
+        * @param outputIdx Position of the output in the batch signature, from 0.
+        * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
+        *        out of range or the index names no output.
+        */
+       public int roofingDisplayShift( int optInLPPeriod, int optInHPPeriod, int outputIdx )
+       {
+          if( roofingLookback( optInLPPeriod, optInHPPeriod ) < 0 ) {
+             return Integer.MIN_VALUE;
+          }
+          if( outputIdx < 0 || outputIdx >= 1 ) {
+             return Integer.MIN_VALUE;
+          }
+          return 0;
+       }
+       RetCode roofingImpl( int startIdx,
+                            int endIdx,
+                            double inReal[],
+                            int optInLPPeriod,
+                            int optInHPPeriod,
+                            MInteger outBegIdx,
+                            MInteger outNBElement,
+                            double outReal[] )
+       {
+          int i;
+          int outIdx;
+          int today;
+          int lookbackTotal;
+          double h;
+          double sh;
+          double ch;
+          double alpha1;
+          double om;
+          double radius;
+          double s;
+          double c0;
+          double x0;
+          double x1;
+          double x2;
+          double hp;
+          double y;
+          double hp1;
+          double a1;
+          double y1;
+          double c2;
+          double hp2;
+          double a2;
+          double y2;
+          double c3;
+          double c1h;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInLPPeriod == Integer.MIN_VALUE ) {
+             optInLPPeriod = 10;
+          } else if( optInLPPeriod < 2 || optInLPPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInHPPeriod == Integer.MIN_VALUE ) {
+             optInHPPeriod = 48;
+          } else if( optInHPPeriod < 3 || optInHPPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          /* hp1, hp2, y1 and y2 are declared between constants for the C stream
+           * handle: side by side, gcc stores them as one vector, and the next bar's
+           * loads wait for it.
+           */
+          outBegIdx.value = 0;
+          outNBElement.value = 0;
+          lookbackTotal = roofingLookback(optInLPPeriod, optInHPPeriod);
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             return RetCode.SUCCESS ;
+          }
+          /* Ehlers' high-pass alpha, (cos t + sin t - 1) / cos t at t = .707*360/HP
+           * degrees, so a full-precision pi in the angle.
+           *
+           * Keep it in the half angle h = t/2: cos t + sin t - 1 cancels more digits
+           * the longer the period, and the cutoff drifts with them.
+           */
+          h = 0.707 * 3.141592653589793 / (double)optInHPPeriod;
+          sh = Math.sin(h);
+          ch = Math.cos(h);
+          alpha1 = 2.0 * sh * (ch - sh) / (1.0 - 2.0 * sh * sh);
+          om = 1.0 - alpha1;
+          c0 = (1.0 - alpha1 / 2.0) * (1.0 - alpha1 / 2.0);
+          a1 = 2.0 * om;
+          a2 = -(om * om);
+          /* The SuperSmoother of SSF, with Ehlers' constants as he prints them: 1.414
+           * and 3.14159 in the radius, a full-precision pi in the angle. Keep the
+           * cosine as 1 - 2*sin(w/2)^2: cos(w) is close to 1 at a long period, where
+           * a last-bit libm difference in it moves the filter.
+           */
+          radius = Math.exp(-1.414 * 3.14159 / (double)optInLPPeriod);
+          s = Math.sin(1.414 * 3.141592653589793 / (2.0 * (double)optInLPPeriod));
+          c2 = 2.0 * radius * (1.0 - 2.0 * s * s);
+          c3 = -(radius * radius);
+          c1h = 0.5 * (1.0 - c2 - c3);
+          /* Start in the steady state of a constant input equal to the first bar: the
+           * high-pass answers 0 for a constant, so both stages start at 0.
+           */
+          today = startIdx - lookbackTotal;
+          x1 = inReal[today];
+          x2 = x1;
+          hp1 = 0.0;
+          hp2 = 0.0;
+          y1 = 0.0;
+          y2 = 0.0;
+          /* Skip the lookback: run the recurrence, publish nothing. */
+          i = lookbackTotal;
+          while( i != 0 ) {
+             x0 = inReal[today];
+             hp = Math.fma(a1, hp1, Math.fma(a2, hp2, c0 * (x0 - 2.0 * x1 + x2)));
+             y = Math.fma(c2, y1, Math.fma(c3, y2, c1h * (hp + hp1)));
+             x2 = x1;
+             x1 = x0;
+             hp2 = hp1;
+             hp1 = hp;
+             y2 = y1;
+             y1 = y;
+             today += 1;
+             i -= 1;
+          }
+          outIdx = 0;
+          while( today <= endIdx ) {
+             /* a1*hp1 and c2*y1 stay the outermost terms: each is the newest value of
+              * its stage, so that keeps the bar rate at one fused step.
+              */
+             x0 = inReal[today];
+             hp = Math.fma(a1, hp1, Math.fma(a2, hp2, c0 * (x0 - 2.0 * x1 + x2)));
+             y = Math.fma(c2, y1, Math.fma(c3, y2, c1h * (hp + hp1)));
+             x2 = x1;
+             x1 = x0;
+             hp2 = hp1;
+             hp1 = hp;
+             y2 = y1;
+             y1 = y;
+             outReal[outIdx] = y;
+             outIdx = outIdx + 1;
+             today += 1;
+          }
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          return RetCode.SUCCESS ;
+       }
+       RetCode roofingImpl( int startIdx,
+                            int endIdx,
+                            float inReal[],
+                            int optInLPPeriod,
+                            int optInHPPeriod,
+                            MInteger outBegIdx,
+                            MInteger outNBElement,
+                            double outReal[] )
+       {
+          int i;
+          int outIdx;
+          int today;
+          int lookbackTotal;
+          double h;
+          double sh;
+          double ch;
+          double alpha1;
+          double om;
+          double radius;
+          double s;
+          double c0;
+          double x0;
+          double x1;
+          double x2;
+          double hp;
+          double y;
+          double hp1;
+          double a1;
+          double y1;
+          double c2;
+          double hp2;
+          double a2;
+          double y2;
+          double c3;
+          double c1h;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInLPPeriod == Integer.MIN_VALUE ) {
+             optInLPPeriod = 10;
+          } else if( optInLPPeriod < 2 || optInLPPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInHPPeriod == Integer.MIN_VALUE ) {
+             optInHPPeriod = 48;
+          } else if( optInHPPeriod < 3 || optInHPPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          outBegIdx.value = 0;
+          outNBElement.value = 0;
+          lookbackTotal = roofingLookback(optInLPPeriod, optInHPPeriod);
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             return RetCode.SUCCESS ;
+          }
+          h = 0.707 * 3.141592653589793 / (double)optInHPPeriod;
+          sh = Math.sin(h);
+          ch = Math.cos(h);
+          alpha1 = 2.0 * sh * (ch - sh) / (1.0 - 2.0 * sh * sh);
+          om = 1.0 - alpha1;
+          c0 = (1.0 - alpha1 / 2.0) * (1.0 - alpha1 / 2.0);
+          a1 = 2.0 * om;
+          a2 = -(om * om);
+          radius = Math.exp(-1.414 * 3.14159 / (double)optInLPPeriod);
+          s = Math.sin(1.414 * 3.141592653589793 / (2.0 * (double)optInLPPeriod));
+          c2 = 2.0 * radius * (1.0 - 2.0 * s * s);
+          c3 = -(radius * radius);
+          c1h = 0.5 * (1.0 - c2 - c3);
+          today = startIdx - lookbackTotal;
+          x1 = (double)inReal[today];
+          x2 = x1;
+          hp1 = 0.0;
+          hp2 = 0.0;
+          y1 = 0.0;
+          y2 = 0.0;
+          i = lookbackTotal;
+          while( i != 0 ) {
+             x0 = (double)inReal[today];
+             hp = Math.fma(a1, hp1, Math.fma(a2, hp2, c0 * (x0 - 2.0 * x1 + x2)));
+             y = Math.fma(c2, y1, Math.fma(c3, y2, c1h * (hp + hp1)));
+             x2 = x1;
+             x1 = x0;
+             hp2 = hp1;
+             hp1 = hp;
+             y2 = y1;
+             y1 = y;
+             today += 1;
+             i -= 1;
+          }
+          outIdx = 0;
+          while( today <= endIdx ) {
+             x0 = (double)inReal[today];
+             hp = Math.fma(a1, hp1, Math.fma(a2, hp2, c0 * (x0 - 2.0 * x1 + x2)));
+             y = Math.fma(c2, y1, Math.fma(c3, y2, c1h * (hp + hp1)));
+             x2 = x1;
+             x1 = x0;
+             hp2 = hp1;
+             hp1 = hp;
+             y2 = y1;
+             y1 = y;
+             outReal[outIdx] = y;
+             outIdx = outIdx + 1;
+             today += 1;
+          }
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          return RetCode.SUCCESS ;
+       }
+       /**
+        * John Ehlers' Roofing Filter: a two-pole high-pass followed by a
+        * SuperSmoother, which keeps the cycles between two periods. The trend and
+        * the bar-to-bar noise are both removed. Read it as an oscillator around
+        * zero, not as price. A flat market answers 0 and a steady trend settles at
+        * 0, so what is left is the swing. Ehlers uses it as the first stage of his
+        * later oscillators. Keep the high-pass period above the low-pass one: at
+        * equal periods at most half of a cycle's amplitude comes through, and less
+        * as the high-pass period falls further.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/roofing">ta-lib.org/functions/roofing</a>.
+        * <p><b>Notes</b>
+        * <ul>
+        * <li>This is the filter of 2013. Ehlers' later listings replace the high-pass with a two-pole Butterworth one of the same period, a different curve.</li>
+        * <li>The one-pole roofing filter is {@code TA_SSF} over {@code TA_SWAK_HP}, apart from the first bars.</li>
+        * <li>Implementations with an exact {@code sqrt(2)} and {@code pi} in place of Ehlers' constants differ from this function in about the fourth significant digit.</li>
+        * </ul>
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#roofingLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal The series to filter; Ehlers uses the close.
+        * @param optInLPPeriod SuperSmoother critical period; shorter cycles are
+        *        removed (default 10; range 2..10000; {@code Integer.MIN_VALUE} selects the
+        *        default).
+        * @param optInHPPeriod High-pass critical period; longer cycles are removed
+        *        (default 48; range 3..10000; {@code Integer.MIN_VALUE} selects the
+        *        default).
+        * @param outReal The band between the two periods, centred on zero. Must
+        *        hold at least {@code endIdx - max(startIdx, roofingLookback(...)) + 1}
+        *        values, and never be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#ssf
+        * @see Core#swak2php
+        * @see Core#swakHp
+        * @see Core#swakBp
+        */
+       public OutRange roofing( int startIdx,
+                                int endIdx,
+                                double inReal[],
+                                int optInLPPeriod,
+                                int optInHPPeriod,
+                                double outReal[] )
+       {
+          requireIndexRange("ROOFING", startIdx, endIdx);
+          int guardStart = clampedStart("ROOFING", startIdx, roofingLookback(optInLPPeriod, optInHPPeriod));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("ROOFING", "inReal", inReal, guardInLen);
+          requireLength("ROOFING", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = roofingImpl(startIdx, endIdx, inReal, optInLPPeriod, optInHPPeriod, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("ROOFING", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+       /**
+        * John Ehlers' Roofing Filter: a two-pole high-pass followed by a
+        * SuperSmoother, which keeps the cycles between two periods. The trend and
+        * the bar-to-bar noise are both removed. Read it as an oscillator around
+        * zero, not as price. A flat market answers 0 and a steady trend settles at
+        * 0, so what is left is the swing. Ehlers uses it as the first stage of his
+        * later oscillators. Keep the high-pass period above the low-pass one: at
+        * equal periods at most half of a cycle's amplitude comes through, and less
+        * as the high-pass period falls further.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/roofing">ta-lib.org/functions/roofing</a>.
+        * <p><b>Notes</b>
+        * <ul>
+        * <li>This is the filter of 2013. Ehlers' later listings replace the high-pass with a two-pole Butterworth one of the same period, a different curve.</li>
+        * <li>The one-pole roofing filter is {@code TA_SSF} over {@code TA_SWAK_HP}, apart from the first bars.</li>
+        * <li>Implementations with an exact {@code sqrt(2)} and {@code pi} in place of Ehlers' constants differ from this function in about the fourth significant digit.</li>
+        * </ul>
+        * <p>This is the {@code float[]} overload. The arithmetic is performed in
+        * {@code double} before being written to the {@code double[]} output, so a
+        * result beyond {@code float} range is still representable.
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#roofingLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal The series to filter; Ehlers uses the close.
+        * @param optInLPPeriod SuperSmoother critical period; shorter cycles are
+        *        removed (default 10; range 2..10000; {@code Integer.MIN_VALUE} selects the
+        *        default).
+        * @param optInHPPeriod High-pass critical period; longer cycles are removed
+        *        (default 48; range 3..10000; {@code Integer.MIN_VALUE} selects the
+        *        default).
+        * @param outReal The band between the two periods, centred on zero. Must
+        *        hold at least {@code endIdx - max(startIdx, roofingLookback(...)) + 1}
+        *        values, and never be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#ssf
+        * @see Core#swak2php
+        * @see Core#swakHp
+        * @see Core#swakBp
+        */
+       public OutRange roofing( int startIdx,
+                                int endIdx,
+                                float inReal[],
+                                int optInLPPeriod,
+                                int optInHPPeriod,
+                                double outReal[] )
+       {
+          requireIndexRange("ROOFING", startIdx, endIdx);
+          int guardStart = clampedStart("ROOFING", startIdx, roofingLookback(optInLPPeriod, optInHPPeriod));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("ROOFING", "inReal", inReal, guardInLen);
+          requireLength("ROOFING", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = roofingImpl(startIdx, endIdx, inReal, optInLPPeriod, optInHPPeriod, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("ROOFING", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+    /**** Streaming API *****/
+
+       /**
+        * A live ROOFING stream (unrelated to {@code java.util.stream}): one value per
+        * closed bar, bit-identical to {@link Core#roofing} over the same series.
+        * Open with {@link Core#roofingOpen}; there is no close — the handle is
+        * ordinary heap state, unreferenced handles are simply garbage-collected.
+        * <p>Concurrency: a handle is single-writer — {@code update}, {@code peek},
+        * {@code value} and {@code clone} must not race with an {@code update} on
+        * the same handle. With no concurrent {@code update}, {@code peek}/
+        * {@code value}/{@code clone} never write the stream and may be called
+        * concurrently after safe publication. Independent streams (a
+        * {@code clone()} result included) are fully independent.
+        * <p>Not serializable by design: to checkpoint, retain the history and
+        * re-open — the result is bit-identical by contract.
+        */
+       public static final class RoofingStream {
+          private Core core;
+          private int optInLPPeriod;
+          private int optInHPPeriod;
+          private double c0;
+          private double x1;
+          private double x2;
+          private double hp1;
+          private double a1;
+          private double y1;
+          private double c2;
+          private double hp2;
+          private double a2;
+          private double y2;
+          private double c3;
+          private double c1h;
+          private double cur_outReal;
+          private int outRangeBegIdx;
+          private int outRangeCount;
+
+          private RoofingStream( Core core ) { this.core = core; }
+
+          /**
+           * The bars this stream has an output for, in the input series'
+           * coordinates: {@code [begIdx, begIdx + count)}.
+           * <p>It is what {@link Core#roofing} reports over the same bars: the
+           * opener sets it to {@code (lookback, historyLen - lookback)}, every
+           * accepted {@code update} adds one to the count — a rejected one
+           * changes nothing, and neither does {@code peek} — and
+           * {@code clone()} carries it verbatim. A plain
+           * {@code open} hands back only the last value, a subset of this range,
+           * because the caller chose not to take the fill.
+           * <p>The last bar it can reach is {@link Core#INDEX_MAX}; past that
+           * {@code update} and {@code advance} throw
+           * {@link IndexOutOfBoundsException}.
+           */
+          public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+
+          /**
+           * Count one bar this stream was not fed: {@link #outRange()} advances
+           * by one and nothing else moves — {@link #value()} keeps answering the previous
+           * output, which is this bar's output too.
+           * <p>For a bar the caller leaves out: one an {@code update} rejected
+           * and that will not be re-fed, or a session with no print. Without it
+           * two handles on one feed drift a bar apart when only one of them skips.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, the last one the batch tier
+           * can address and the last this handle will count. {@code update}
+           * throws the same there.
+           */
+          public void advance() {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("ROOFING advance", RetCode.OUT_OF_RANGE_END_INDEX);
+             this.outRangeCount++;
+          }
+
+          private RoofingStream( RoofingStream other ) {
+             this.core = other.core;
+             this.optInLPPeriod = other.optInLPPeriod;
+             this.optInHPPeriod = other.optInHPPeriod;
+             this.c0 = other.c0;
+             this.x1 = other.x1;
+             this.x2 = other.x2;
+             this.hp1 = other.hp1;
+             this.a1 = other.a1;
+             this.y1 = other.y1;
+             this.c2 = other.c2;
+             this.hp2 = other.hp2;
+             this.a2 = other.a2;
+             this.y2 = other.y2;
+             this.c3 = other.c3;
+             this.c1h = other.c1h;
+             this.cur_outReal = other.cur_outReal;
+             this.outRangeBegIdx = other.outRangeBegIdx;
+             this.outRangeCount = other.outRangeCount;
+          }
+
+          /**
+           * Commit one closed bar, returning the new current value.
+           * <p>Throws {@link IllegalArgumentException} if any bar value is not
+           * finite (NaN or an infinity). That check runs before anything is
+           * written, so nothing moves — {@link #outRange()} included — and
+           * {@link #value()} still answers the previous value. Re-feed the bar when a
+           * corrected value arrives, or call {@link #advance()} to count it and
+           * carry on; two handles on one feed drift a bar apart if neither
+           * happens.
+           * This is the one place the streaming tier is stricter than
+           * the batch API, which computes on whatever it is given: a handle
+           * retains its state, so a single non-finite bar would poison every
+           * later value it produces.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, which no re-feed clears: the
+           * handle has run out of index domain and only a shorter history can
+           * start a new one.
+           */
+          public double update( double inReal ) {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("ROOFING update", RetCode.OUT_OF_RANGE_END_INDEX);
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("ROOFING update", "inReal");
+             core.roofingStepImpl(this, inReal);
+             this.outRangeCount++;
+             return this.cur_outReal;
+          }
+
+          /**
+           * Evaluate a forming bar without committing — bit-identical to what the
+           * next {@code update} with the same bar would return — the same
+           * transition, with every store it would make carried in a local instead.
+           * Never writes this handle, so peeks may run concurrently with each other.
+           * <p>It counts no bar, so it keeps answering past the
+           * {@link Core#INDEX_MAX} ceiling {@code update} stops at.
+           */
+          public double peek( double inReal ) {
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("ROOFING peek", "inReal");
+             RoofingStream sp = this;
+             double x0;
+             double hp;
+             double y;
+             double cur_outReal;
+             double hp1 = sp.hp1;
+             double hp2 = sp.hp2;
+             double x1 = sp.x1;
+             double x2 = sp.x2;
+             double y1 = sp.y1;
+             double y2 = sp.y2;
+             /* a1*hp1 and c2*y1 stay the outermost terms: each is the newest value of
+              * its stage, so that keeps the bar rate at one fused step.
+              */
+             x0 = inReal;
+             hp = Math.fma(sp.a1, hp1, Math.fma(sp.a2, hp2, sp.c0 * (x0 - 2.0 * x1 + x2)));
+             y = Math.fma(sp.c2, y1, Math.fma(sp.c3, y2, sp.c1h * (hp + hp1)));
+             cur_outReal = y;
+             return cur_outReal;
+          }
+
+          /**
+           * The value at the last bar this stream counted — the bar
+           * {@link #outRange()} ends on. The last history bar right after open,
+           * then whatever the latest accepted {@code update} returned.
+           * A pure field read; {@code peek} does not change it.
+           */
+          public double value() {
+             return this.cur_outReal;
+          }
+
+          /**
+           * An independent fork of this stream: both evolve separately from here
+           * on. Buffers are copied and sub-streams cloned recursively; the
+           * {@link Core} reference is shared, since a {@code Core} is immutable
+           * for a stream's lifetime.
+           *
+           * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
+           * never {@code super.clone()}, so it throws nothing.
+           *
+           * @return an independent stream at the same bar
+           */
+          @Override
+          public RoofingStream clone() {
+             return new RoofingStream(this);
+          }
+       }
+       private void roofingStepImpl( RoofingStream sp, double inReal )
+       {
+          double x0;
+          double hp;
+          double y;
+          /* a1*hp1 and c2*y1 stay the outermost terms: each is the newest value of
+           * its stage, so that keeps the bar rate at one fused step.
+           */
+          x0 = inReal;
+          hp = Math.fma(sp.a1, sp.hp1, Math.fma(sp.a2, sp.hp2, sp.c0 * (x0 - 2.0 * sp.x1 + sp.x2)));
+          y = Math.fma(sp.c2, sp.y1, Math.fma(sp.c3, sp.y2, sp.c1h * (hp + sp.hp1)));
+          sp.x2 = sp.x1;
+          sp.x1 = x0;
+          sp.hp2 = sp.hp1;
+          sp.hp1 = hp;
+          sp.y2 = sp.y1;
+          sp.y1 = y;
+          sp.cur_outReal = y;
+       }
+       private RetCode roofingOpenImpl( RoofingStream sp, double inReal[], int startIdx, int optInLPPeriod, int optInHPPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
+       {
+          int i;
+          int outIdx;
+          int today;
+          int lookbackTotal;
+          double h;
+          double sh;
+          double ch;
+          double alpha1;
+          double om;
+          double radius;
+          double s;
+          double c0;
+          double x0 = 0;
+          double x1;
+          double x2;
+          double hp = 0;
+          double y = 0;
+          double hp1;
+          double a1;
+          double y1;
+          double c2;
+          double hp2;
+          double a2;
+          double y2;
+          double c3;
+          double c1h;
+          int historyLen = inReal.length;
+          int endIdx = historyLen - 1;
+          if( historyLen > INDEX_MAX + 1 ) {
+             return RetCode.OUT_OF_RANGE_END_INDEX;
+          }
+          if( optInLPPeriod == Integer.MIN_VALUE ) {
+             optInLPPeriod = 10;
+          } else if( optInLPPeriod < 2 || optInLPPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInHPPeriod == Integer.MIN_VALUE ) {
+             optInHPPeriod = 48;
+          } else if( optInHPPeriod < 3 || optInHPPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( startIdx >= historyLen ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          /* hp1, hp2, y1 and y2 are declared between constants for the C stream
+           * handle: side by side, gcc stores them as one vector, and the next bar's
+           * loads wait for it.
+           */
+          outBegIdx.value = 0;
+          outNBElement.value = 0;
+          lookbackTotal = roofingLookback(optInLPPeriod, optInHPPeriod);
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             return RetCode.INSUFFICIENT_HISTORY ;
+          }
+          /* Ehlers' high-pass alpha, (cos t + sin t - 1) / cos t at t = .707*360/HP
+           * degrees, so a full-precision pi in the angle.
+           *
+           * Keep it in the half angle h = t/2: cos t + sin t - 1 cancels more digits
+           * the longer the period, and the cutoff drifts with them.
+           */
+          h = 0.707 * 3.141592653589793 / (double)optInHPPeriod;
+          sh = Math.sin(h);
+          ch = Math.cos(h);
+          alpha1 = 2.0 * sh * (ch - sh) / (1.0 - 2.0 * sh * sh);
+          om = 1.0 - alpha1;
+          c0 = (1.0 - alpha1 / 2.0) * (1.0 - alpha1 / 2.0);
+          a1 = 2.0 * om;
+          a2 = -(om * om);
+          /* The SuperSmoother of SSF, with Ehlers' constants as he prints them: 1.414
+           * and 3.14159 in the radius, a full-precision pi in the angle. Keep the
+           * cosine as 1 - 2*sin(w/2)^2: cos(w) is close to 1 at a long period, where
+           * a last-bit libm difference in it moves the filter.
+           */
+          radius = Math.exp(-1.414 * 3.14159 / (double)optInLPPeriod);
+          s = Math.sin(1.414 * 3.141592653589793 / (2.0 * (double)optInLPPeriod));
+          c2 = 2.0 * radius * (1.0 - 2.0 * s * s);
+          c3 = -(radius * radius);
+          c1h = 0.5 * (1.0 - c2 - c3);
+          /* Start in the steady state of a constant input equal to the first bar: the
+           * high-pass answers 0 for a constant, so both stages start at 0.
+           */
+          today = startIdx - lookbackTotal;
+          x1 = inReal[today];
+          x2 = x1;
+          hp1 = 0.0;
+          hp2 = 0.0;
+          y1 = 0.0;
+          y2 = 0.0;
+          /* Skip the lookback: run the recurrence, publish nothing. */
+          i = lookbackTotal;
+          while( i != 0 ) {
+             x0 = inReal[today];
+             hp = Math.fma(a1, hp1, Math.fma(a2, hp2, c0 * (x0 - 2.0 * x1 + x2)));
+             y = Math.fma(c2, y1, Math.fma(c3, y2, c1h * (hp + hp1)));
+             x2 = x1;
+             x1 = x0;
+             hp2 = hp1;
+             hp1 = hp;
+             y2 = y1;
+             y1 = y;
+             today += 1;
+             i -= 1;
+          }
+          outIdx = 0;
+          while( today <= endIdx ) {
+             /* a1*hp1 and c2*y1 stay the outermost terms: each is the newest value of
+              * its stage, so that keeps the bar rate at one fused step.
+              */
+             x0 = inReal[today];
+             hp = Math.fma(a1, hp1, Math.fma(a2, hp2, c0 * (x0 - 2.0 * x1 + x2)));
+             y = Math.fma(c2, y1, Math.fma(c3, y2, c1h * (hp + hp1)));
+             x2 = x1;
+             x1 = x0;
+             hp2 = hp1;
+             hp1 = hp;
+             y2 = y1;
+             y1 = y;
+             outReal[outIdx * outStride] = y;
+             outIdx = outIdx + 1;
+             today += 1;
+          }
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          /* Capture the live batch state into the handle. */
+          sp.optInLPPeriod = optInLPPeriod;
+          sp.optInHPPeriod = optInHPPeriod;
+          sp.c0 = c0;
+          sp.x1 = x1;
+          sp.x2 = x2;
+          sp.hp1 = hp1;
+          sp.a1 = a1;
+          sp.y1 = y1;
+          sp.c2 = c2;
+          sp.hp2 = hp2;
+          sp.a2 = a2;
+          sp.y2 = y2;
+          sp.c3 = c3;
+          sp.c1h = c1h;
+          sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
+          return RetCode.SUCCESS;
+       }
+       /* roofingOpenAndFill anchored at startIdx — the composed-open fusion seam. */
+       RoofingStream roofingOpenAndFillInternal( double inReal[], int startIdx, int optInLPPeriod, int optInHPPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+       {
+          RoofingStream sp = new RoofingStream(this);
+          RetCode retCode = roofingOpenImpl(sp, inReal, startIdx, optInLPPeriod, optInHPPeriod, outBegIdx, outNBElement, outReal, 1);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("ROOFING openAndFill", inReal.length, startIdx, roofingLookback(optInLPPeriod, optInHPPeriod));
+          }
+          throw streamFailure("ROOFING openAndFill", retCode);
+       }
+       /* Internal startIdx-anchored open behind roofingOpen (composition seam). */
+       RoofingStream roofingOpenInternal( double inReal[], int startIdx, int optInLPPeriod, int optInHPPeriod )
+       {
+          RoofingStream sp = new RoofingStream(this);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          double[] sink_outReal = new double[1];
+          RetCode retCode = roofingOpenImpl(sp, inReal, startIdx, optInLPPeriod, optInHPPeriod, outBegIdx, outNBElement, sink_outReal, 0);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("ROOFING open", inReal.length, startIdx, roofingLookback(optInLPPeriod, optInHPPeriod));
+          }
+          throw streamFailure("ROOFING open", retCode);
+       }
+       /**
+        * Open a live ROOFING stream over the warm-up history; the handle's
+        * {@code value()} starts at the last history bar's value — bit-identical
+        * to {@link Core#roofing} at that bar.
+        * <p>The history must hold at least {@code roofingLookback(...) + 1} bars
+        * (unstable-period aware), or {@link InsufficientHistoryException} is
+        * thrown, an empty history included. Out-of-range parameters throw {@link IllegalArgumentException}
+        * ({@link Integer#MIN_VALUE} selects a parameter's documented default,
+        * as in the batch API). A null argument throws
+        * {@link IllegalArgumentException}, ahead of everything above.
+        */
+       public RoofingStream roofingOpen( double inReal[], int optInLPPeriod, int optInHPPeriod )
+       {
+          requireArgument("ROOFING open", "inReal", inReal);
+          requireHistory("ROOFING open", inReal.length);
+          return roofingOpenInternal(inReal, 0, optInLPPeriod, optInHPPeriod);
+       }
+       /**
+        * {@link Core#roofingOpen} that also fills the output array(s) bit-identically
+        * to {@link Core#roofing} over the whole history in the same single pass
+        * (no separate batch call needed for the warm-up plot). Output arrays must
+        * not alias the inputs or each other, and must hold
+        * {@code historyLen - lookback} values — both checked before anything is
+        * written, so an undersized array is an {@link IllegalArgumentException}
+        * naming it rather than a fault from inside the fill.
+        * <p>The range written is on the returned handle:
+        * {@link RoofingStream#outRange()}.
+        */
+       public RoofingStream roofingOpenAndFill( double inReal[], int optInLPPeriod, int optInHPPeriod, double outReal[] )
+       {
+          requireArgument("ROOFING openAndFill", "inReal", inReal);
+          requireHistory("ROOFING openAndFill", inReal.length);
+          int guardOutLen = openFillCount("ROOFING openAndFill", inReal.length, roofingLookback(optInLPPeriod, optInHPPeriod));
+          requireLength("ROOFING openAndFill", "outReal", outReal, guardOutLen);
+          if( outReal == inReal ) {
+             throw streamFailure("ROOFING openAndFill", RetCode.BAD_PARAM);
+          }
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          return roofingOpenAndFillInternal(inReal, 0, optInLPPeriod, optInHPPeriod, outBegIdx, outNBElement, outReal);
        }
     /* List of contributors:
      *
@@ -229267,19 +231094,12 @@ class Core {
           }
           /* The seed occupies three bars, so the first output is a recursion step
            * even at periods 2 and 3; from 4 up the lookback is EMA's P-1.
-           *
-           * Auto: the poles are a complex pair at radius exp(-1.414*3.14159/P), so an
-           * e-fold costs P/4.44221 bars, taken as 7P/31. Two output slots carry the
-           * seed, so the difference of two starts is R*r^k*cos(k*w + phi) with R and
-           * phi free; against the largest difference it ever shows, the worst phase
-           * leaves ln(R/S) at most 2.51 (P = 2), 1.39 at a long period. The fixed
-           * part 2 covers it at every period with the 7/31 rounding (rules_check.py).
            */
           structural = optInTimePeriod - 1;
           if( structural < 3 ) {
              structural = 3;
           }
-          return structural + this.unstableCount(FuncUnstId.SSF.ordinal(), (7 * (10 + 2) * optInTimePeriod + 30) / 31, (7 * (19 + 2) * optInTimePeriod + 30) / 31) ;
+          return structural + this.unstableCount(FuncUnstId.SSF.ordinal(), ((optInTimePeriod > 1) ? (7 * (10 + 2) * optInTimePeriod + 30) / 31 : 0), ((optInTimePeriod > 1) ? (7 * (19 + 2) * optInTimePeriod + 30) / 31 : 0)) ;
 
        }
        /**
@@ -229548,6 +231368,7 @@ class Core {
         *        buffer untouched.
         *
         * @see Core#ema
+        * @see Core#usf
         * @see Core#swakButter
         * @see Core#swakGauss
         * @see Core#ma
@@ -229623,6 +231444,7 @@ class Core {
         *        buffer untouched.
         *
         * @see Core#ema
+        * @see Core#usf
         * @see Core#swakButter
         * @see Core#swakGauss
         * @see Core#ma
@@ -232830,14 +234652,14 @@ class Core {
         * @param optInSlowK_MAType MA type used to smooth into SlowK (default 0 =
         *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param optInSlowD_Period Smoothing period for the SlowD signal line
         *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInSlowD_MAType MA type used for the SlowD line (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @return The lookback, or {@code -1} if a parameter is out of range.
         */
        public int stochLookback( int optInFastK_Period, int optInSlowK_Period, MAType optInSlowK_MAType, int optInSlowD_Period, MAType optInSlowD_MAType )
@@ -232894,14 +234716,14 @@ class Core {
         * @param optInSlowK_MAType MA type used to smooth into SlowK (default 0 =
         *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param optInSlowD_Period Smoothing period for the SlowD signal line
         *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInSlowD_MAType MA type used for the SlowD line (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outputIdx Position of the output in the batch signature, from 0.
         * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
         *        out of range or the index names no output.
@@ -233824,14 +235646,14 @@ class Core {
         * @param optInSlowK_MAType MA type used to smooth into SlowK (default 0 =
         *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param optInSlowD_Period Smoothing period for the SlowD signal line
         *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInSlowD_MAType MA type used for the SlowD line (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outSlowK Raw FastK smoothed by SlowK_Period MA. Must hold at least
         *        {@code endIdx - max(startIdx, stochLookback(...)) + 1} values, and never
         *        be empty: an empty array is an absent output.
@@ -233921,14 +235743,14 @@ class Core {
         * @param optInSlowK_MAType MA type used to smooth into SlowK (default 0 =
         *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param optInSlowD_Period Smoothing period for the SlowD signal line
         *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInSlowD_MAType MA type used for the SlowD line (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outSlowK Raw FastK smoothed by SlowK_Period MA. Must hold at least
         *        {@code endIdx - max(startIdx, stochLookback(...)) + 1} values, and never
         *        be empty: an empty array is an absent output.
@@ -234717,7 +236539,8 @@ class Core {
         * @param optInFastD_MAType Moving-average type used to smooth Fast-D
         *        (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA,
         *        6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA,
-        *        14=VIDYA, 15=ALMA, 16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        14=VIDYA, 15=ALMA, 16=SSF, 17=USF; {@code MAType.DEFAULT} selects the
+        *        default).
         * @return The lookback, or {@code -1} if a parameter is out of range.
         */
        public int stochfLookback( int optInFastK_Period, int optInFastD_Period, MAType optInFastD_MAType )
@@ -234760,7 +236583,8 @@ class Core {
         * @param optInFastD_MAType Moving-average type used to smooth Fast-D
         *        (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA,
         *        6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA,
-        *        14=VIDYA, 15=ALMA, 16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        14=VIDYA, 15=ALMA, 16=SSF, 17=USF; {@code MAType.DEFAULT} selects the
+        *        default).
         * @param outputIdx Position of the output in the batch signature, from 0.
         * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
         *        out of range or the index names no output.
@@ -235173,7 +236997,8 @@ class Core {
         * @param optInFastD_MAType Moving-average type used to smooth Fast-D
         *        (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA,
         *        6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA,
-        *        14=VIDYA, 15=ALMA, 16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        14=VIDYA, 15=ALMA, 16=SSF, 17=USF; {@code MAType.DEFAULT} selects the
+        *        default).
         * @param outFastK Raw %K stochastic line. Must hold at least
         *        {@code endIdx - max(startIdx, stochfLookback(...)) + 1} values, and never
         *        be empty: an empty array is an absent output.
@@ -235259,7 +237084,8 @@ class Core {
         * @param optInFastD_MAType Moving-average type used to smooth Fast-D
         *        (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA,
         *        6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA,
-        *        14=VIDYA, 15=ALMA, 16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        14=VIDYA, 15=ALMA, 16=SSF, 17=USF; {@code MAType.DEFAULT} selects the
+        *        default).
         * @param outFastK Raw %K stochastic line. Must hold at least
         *        {@code endIdx - max(startIdx, stochfLookback(...)) + 1} values, and never
         *        be empty: an empty array is an absent output.
@@ -236025,7 +237851,7 @@ class Core {
         * @param optInFastD_MAType MA type used to smooth %D (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @return The lookback, or {@code -1} if a parameter is out of range.
         */
        public int stochrsiLookback( int optInTimePeriod, int optInFastK_Period, int optInFastD_Period, MAType optInFastD_MAType )
@@ -236072,7 +237898,7 @@ class Core {
         * @param optInFastD_MAType MA type used to smooth %D (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outputIdx Position of the output in the batch signature, from 0.
         * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
         *        out of range or the index names no output.
@@ -236308,7 +238134,7 @@ class Core {
         * @param optInFastD_MAType MA type used to smooth %D (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outFastK Unsmoothed stochastic of the RSI (raw %K) Must hold at
         *        least {@code endIdx - max(startIdx, stochrsiLookback(...)) + 1} values,
         *        and never be empty: an empty array is an absent output.
@@ -236393,7 +238219,7 @@ class Core {
         * @param optInFastD_MAType MA type used to smooth %D (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
-        *        16=SSF; {@code MAType.DEFAULT} selects the default).
+        *        16=SSF, 17=USF; {@code MAType.DEFAULT} selects the default).
         * @param outFastK Unsmoothed stochastic of the RSI (raw %K) Must hold at
         *        least {@code endIdx - max(startIdx, stochrsiLookback(...)) + 1} values,
         *        and never be empty: an empty array is an absent output.
@@ -255464,6 +257290,1697 @@ class Core {
      *  Initial  Name/description
      *  -------------------------------------------------------------------
      *  MF       Mario Fortier
+     *  CC       Claude Code (AI assistant)
+     *
+     * Change history:
+     *
+     *  MMDDYY BY     Description
+     *  -------------------------------------------------------------------
+     *  122226 MF,CC  First version (issue #751).
+     */
+
+       /**
+        * Number of leading input bars {@link Core#uniosc} consumes before it can
+        * produce its first value.
+        * <p>Equivalently, the index of the first bar with a value when the whole
+        * series is requested. Feed at least {@code lookback + 1} bars to get any
+        * output.
+        * <p>This function is recursive, so the result also includes this
+        * {@code Core}'s unstable-period setting — which is why it is an instance
+        * method.
+        *
+        * @param optInTimePeriod Band edge: the SuperSmoother's critical period. A
+        *        larger value follows slower cycles (default 20; range 2..2000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @return The lookback, or {@code -1} if a parameter is out of range.
+        */
+       public int unioscLookback( int optInTimePeriod )
+       {
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 20;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 2000 ) {
+             return -1;
+          }
+          int structural;
+          /* SSF's count for the smoother, plus the two bars of the difference. The
+           * first step from the zero state is its own peak, a reading of 1 or -1
+           * whatever its size, and is withheld.
+           *
+           * Auto: a measurement, not a bound. The smoother forgets its start at SSF's
+           * 7P/31 bars an e-fold. The peaks of two starts then differ until a bar sets
+           * a new one above both, and until that they decay together: 150 bars is what
+           * 0.991 takes to bring a peak 3.9 times too high back down. A quiet stretch
+           * after a larger move outlasts any count.
+           */
+          structural = optInTimePeriod - 1;
+          if( structural < 3 ) {
+             structural = 3;
+          }
+          return structural + 2 + this.unstableCount(FuncUnstId.UNIOSC.ordinal(), (7 * (10 + 5) * optInTimePeriod + 30) / 31 + 150, (7 * (19 + 5) * optInTimePeriod + 30) / 31 + 150) ;
+
+       }
+       /**
+        * How many bars ahead (positive) or behind (negative) of the bar that
+        * computed it a chart draws one output of {@link Core#uniosc}.
+        * <p>Every output of this function is drawn at its own bar, so the answer is
+        * 0.
+        *
+        * @param optInTimePeriod Band edge: the SuperSmoother's critical period. A
+        *        larger value follows slower cycles (default 20; range 2..2000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param outputIdx Position of the output in the batch signature, from 0.
+        * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
+        *        out of range or the index names no output.
+        */
+       public int unioscDisplayShift( int optInTimePeriod, int outputIdx )
+       {
+          if( unioscLookback( optInTimePeriod ) < 0 ) {
+             return Integer.MIN_VALUE;
+          }
+          if( outputIdx < 0 || outputIdx >= 1 ) {
+             return Integer.MIN_VALUE;
+          }
+          return 0;
+       }
+       RetCode unioscImpl( int startIdx,
+                           int endIdx,
+                           double inReal[],
+                           int optInTimePeriod,
+                           MInteger outBegIdx,
+                           MInteger outNBElement,
+                           double outReal[] )
+       {
+          int i;
+          int outIdx;
+          int today;
+          int lookbackTotal;
+          double a1;
+          double s;
+          double x0;
+          double diff;
+          double y;
+          double absY;
+          double y1;
+          double c2;
+          double y2;
+          double c3;
+          double diff1;
+          double c1q;
+          double peak;
+          double x1;
+          double x2;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 20;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 2000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          /* y1, y2, diff1 and peak are declared between constants for the C stream
+           * handle: side by side, gcc stores them as one vector, and the next bar's
+           * loads wait for it.
+           */
+          outBegIdx.value = 0;
+          outNBElement.value = 0;
+          lookbackTotal = unioscLookback(optInTimePeriod);
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             return RetCode.SUCCESS ;
+          }
+          /* The SuperSmoother of SSF, with Ehlers' constants as he prints them: 1.414
+           * and 3.14159 in the radius, a full-precision pi in the angle. Keep the
+           * cosine as 1 - 2*sin(w/2)^2: cos(w) is close to 1 at a long period, where
+           * a last-bit libm difference in it moves the filter.
+           */
+          a1 = Math.exp(-1.414 * 3.14159 / (double)optInTimePeriod);
+          s = Math.sin(1.414 * 3.141592653589793 / (2.0 * (double)optInTimePeriod));
+          c2 = 2.0 * a1 * (1.0 - 2.0 * s * s);
+          c3 = -(a1 * a1);
+          /* A quarter of c1: half for the average of two bars, half for Ehlers'
+           * (x[0] - x[2])/2, so diff below is the plain difference. Both are exact.
+           */
+          c1q = 0.25 * (1.0 - c2 - c3);
+          /* Zero state, the steady state of a flat price. */
+          today = startIdx - lookbackTotal;
+          x2 = inReal[today + 1];
+          x1 = inReal[today + 2];
+          diff1 = x1 - inReal[today];
+          y1 = 0.0;
+          y2 = 0.0;
+          peak = 0.0;
+          today += 3;
+          /* Skip the rest of the lookback: run the recurrence, publish nothing. */
+          i = lookbackTotal - 3;
+          while( i != 0 ) {
+             x0 = inReal[today];
+             diff = x0 - x2;
+             y = Math.fma(c2, y1, Math.fma(c3, y2, c1q * (diff + diff1)));
+             x2 = x1;
+             x1 = x0;
+             diff1 = diff;
+             y2 = y1;
+             y1 = y;
+             peak = 0.991 * peak;
+             absY = Math.abs(y);
+             if( absY > peak ) {
+                peak = absY;
+             }
+             today += 1;
+             i -= 1;
+          }
+          outIdx = 0;
+          while( today <= endIdx ) {
+             /* c2*y1 stays the outermost term: y1 is the newest value, so that keeps
+              * the bar rate at one fused step.
+              */
+             x0 = inReal[today];
+             diff = x0 - x2;
+             y = Math.fma(c2, y1, Math.fma(c3, y2, c1q * (diff + diff1)));
+             x2 = x1;
+             x1 = x0;
+             diff1 = diff;
+             y2 = y1;
+             y1 = y;
+             peak = 0.991 * peak;
+             absY = Math.abs(y);
+             if( absY > peak ) {
+                peak = absY;
+             }
+             /* The smallest normal double: on a long flat run the peak decays to a
+              * subnormal that never reaches 0, and the ratio would freeze there.
+              */
+             if( peak >= 2.2250738585072014e-308 ) {
+                outReal[outIdx] = y / peak;
+             } else {
+                outReal[outIdx] = 0.0;
+             }
+             outIdx = outIdx + 1;
+             today += 1;
+          }
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          return RetCode.SUCCESS ;
+       }
+       RetCode unioscImpl( int startIdx,
+                           int endIdx,
+                           float inReal[],
+                           int optInTimePeriod,
+                           MInteger outBegIdx,
+                           MInteger outNBElement,
+                           double outReal[] )
+       {
+          int i;
+          int outIdx;
+          int today;
+          int lookbackTotal;
+          double a1;
+          double s;
+          double x0;
+          double diff;
+          double y;
+          double absY;
+          double y1;
+          double c2;
+          double y2;
+          double c3;
+          double diff1;
+          double c1q;
+          double peak;
+          double x1;
+          double x2;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 20;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 2000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          outBegIdx.value = 0;
+          outNBElement.value = 0;
+          lookbackTotal = unioscLookback(optInTimePeriod);
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             return RetCode.SUCCESS ;
+          }
+          a1 = Math.exp(-1.414 * 3.14159 / (double)optInTimePeriod);
+          s = Math.sin(1.414 * 3.141592653589793 / (2.0 * (double)optInTimePeriod));
+          c2 = 2.0 * a1 * (1.0 - 2.0 * s * s);
+          c3 = -(a1 * a1);
+          c1q = 0.25 * (1.0 - c2 - c3);
+          today = startIdx - lookbackTotal;
+          x2 = (double)inReal[today + 1];
+          x1 = (double)inReal[today + 2];
+          diff1 = x1 - (double)inReal[today];
+          y1 = 0.0;
+          y2 = 0.0;
+          peak = 0.0;
+          today += 3;
+          i = lookbackTotal - 3;
+          while( i != 0 ) {
+             x0 = (double)inReal[today];
+             diff = x0 - x2;
+             y = Math.fma(c2, y1, Math.fma(c3, y2, c1q * (diff + diff1)));
+             x2 = x1;
+             x1 = x0;
+             diff1 = diff;
+             y2 = y1;
+             y1 = y;
+             peak = 0.991 * peak;
+             absY = Math.abs(y);
+             if( absY > peak ) {
+                peak = absY;
+             }
+             today += 1;
+             i -= 1;
+          }
+          outIdx = 0;
+          while( today <= endIdx ) {
+             x0 = (double)inReal[today];
+             diff = x0 - x2;
+             y = Math.fma(c2, y1, Math.fma(c3, y2, c1q * (diff + diff1)));
+             x2 = x1;
+             x1 = x0;
+             diff1 = diff;
+             y2 = y1;
+             y1 = y;
+             peak = 0.991 * peak;
+             absY = Math.abs(y);
+             if( absY > peak ) {
+                peak = absY;
+             }
+             if( peak >= 2.2250738585072014e-308 ) {
+                outReal[outIdx] = y / peak;
+             } else {
+                outReal[outIdx] = 0.0;
+             }
+             outIdx = outIdx + 1;
+             today += 1;
+          }
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          return RetCode.SUCCESS ;
+       }
+       /**
+        * John Ehlers' Universal Oscillator: the two-bar price change, smoothed by
+        * his SuperSmoother and divided by its own recent peak. One setting works
+        * across symbols and price levels. Read it from -1 to 1, at the zero
+        * crossings: a cross up through 0 marks a turn up, a cross down a turn down.
+        * The output is exactly 1 or -1 on each bar that sets a new peak. After a
+        * large move the reading stays small until the peak has decayed. The peak
+        * halves about every 77 bars.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/uniosc">ta-lib.org/functions/uniosc</a>.
+        * <p><b>Notes</b>
+        * <ul>
+        * <li>Some published ports take the cosine's angle in radians, or a one-bar price change, and give different values.</li>
+        * <li>Ehlers' listing starts the peak at a small constant, which is a price level. Here it starts at 0, so the output does not depend on the price scale.</li>
+        * </ul>
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#unioscLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal The series to measure; Ehlers uses the close.
+        * @param optInTimePeriod Band edge: the SuperSmoother's critical period. A
+        *        larger value follows slower cycles (default 20; range 2..2000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param outReal The oscillator, from -1 to 1. Must hold at least
+        *        {@code endIdx - max(startIdx, unioscLookback(...)) + 1} values, and never
+        *        be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#ssf
+        * @see Core#fisher
+        * @see Core#cg
+        * @see Core#lrsi
+        */
+       public OutRange uniosc( int startIdx,
+                               int endIdx,
+                               double inReal[],
+                               int optInTimePeriod,
+                               double outReal[] )
+       {
+          requireIndexRange("UNIOSC", startIdx, endIdx);
+          int guardStart = clampedStart("UNIOSC", startIdx, unioscLookback(optInTimePeriod));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("UNIOSC", "inReal", inReal, guardInLen);
+          requireLength("UNIOSC", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = unioscImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("UNIOSC", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+       /**
+        * John Ehlers' Universal Oscillator: the two-bar price change, smoothed by
+        * his SuperSmoother and divided by its own recent peak. One setting works
+        * across symbols and price levels. Read it from -1 to 1, at the zero
+        * crossings: a cross up through 0 marks a turn up, a cross down a turn down.
+        * The output is exactly 1 or -1 on each bar that sets a new peak. After a
+        * large move the reading stays small until the peak has decayed. The peak
+        * halves about every 77 bars.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/uniosc">ta-lib.org/functions/uniosc</a>.
+        * <p><b>Notes</b>
+        * <ul>
+        * <li>Some published ports take the cosine's angle in radians, or a one-bar price change, and give different values.</li>
+        * <li>Ehlers' listing starts the peak at a small constant, which is a price level. Here it starts at 0, so the output does not depend on the price scale.</li>
+        * </ul>
+        * <p>This is the {@code float[]} overload. The arithmetic is performed in
+        * {@code double} before being written to the {@code double[]} output, so a
+        * result beyond {@code float} range is still representable.
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#unioscLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal The series to measure; Ehlers uses the close.
+        * @param optInTimePeriod Band edge: the SuperSmoother's critical period. A
+        *        larger value follows slower cycles (default 20; range 2..2000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param outReal The oscillator, from -1 to 1. Must hold at least
+        *        {@code endIdx - max(startIdx, unioscLookback(...)) + 1} values, and never
+        *        be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#ssf
+        * @see Core#fisher
+        * @see Core#cg
+        * @see Core#lrsi
+        */
+       public OutRange uniosc( int startIdx,
+                               int endIdx,
+                               float inReal[],
+                               int optInTimePeriod,
+                               double outReal[] )
+       {
+          requireIndexRange("UNIOSC", startIdx, endIdx);
+          int guardStart = clampedStart("UNIOSC", startIdx, unioscLookback(optInTimePeriod));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("UNIOSC", "inReal", inReal, guardInLen);
+          requireLength("UNIOSC", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = unioscImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("UNIOSC", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+    /**** Streaming API *****/
+
+       /**
+        * A live UNIOSC stream (unrelated to {@code java.util.stream}): one value per
+        * closed bar, bit-identical to {@link Core#uniosc} over the same series.
+        * Open with {@link Core#unioscOpen}; there is no close — the handle is
+        * ordinary heap state, unreferenced handles are simply garbage-collected.
+        * <p>Concurrency: a handle is single-writer — {@code update}, {@code peek},
+        * {@code value} and {@code clone} must not race with an {@code update} on
+        * the same handle. With no concurrent {@code update}, {@code peek}/
+        * {@code value}/{@code clone} never write the stream and may be called
+        * concurrently after safe publication. Independent streams (a
+        * {@code clone()} result included) are fully independent.
+        * <p>Not serializable by design: to checkpoint, retain the history and
+        * re-open — the result is bit-identical by contract.
+        */
+       public static final class UnioscStream {
+          private Core core;
+          private int optInTimePeriod;
+          private double y1;
+          private double c2;
+          private double y2;
+          private double c3;
+          private double diff1;
+          private double c1q;
+          private double peak;
+          private double x1;
+          private double x2;
+          private double cur_outReal;
+          private int outRangeBegIdx;
+          private int outRangeCount;
+
+          private UnioscStream( Core core ) { this.core = core; }
+
+          /**
+           * The bars this stream has an output for, in the input series'
+           * coordinates: {@code [begIdx, begIdx + count)}.
+           * <p>It is what {@link Core#uniosc} reports over the same bars: the
+           * opener sets it to {@code (lookback, historyLen - lookback)}, every
+           * accepted {@code update} adds one to the count — a rejected one
+           * changes nothing, and neither does {@code peek} — and
+           * {@code clone()} carries it verbatim. A plain
+           * {@code open} hands back only the last value, a subset of this range,
+           * because the caller chose not to take the fill.
+           * <p>The last bar it can reach is {@link Core#INDEX_MAX}; past that
+           * {@code update} and {@code advance} throw
+           * {@link IndexOutOfBoundsException}.
+           */
+          public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+
+          /**
+           * Count one bar this stream was not fed: {@link #outRange()} advances
+           * by one and nothing else moves — {@link #value()} keeps answering the previous
+           * output, which is this bar's output too.
+           * <p>For a bar the caller leaves out: one an {@code update} rejected
+           * and that will not be re-fed, or a session with no print. Without it
+           * two handles on one feed drift a bar apart when only one of them skips.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, the last one the batch tier
+           * can address and the last this handle will count. {@code update}
+           * throws the same there.
+           */
+          public void advance() {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("UNIOSC advance", RetCode.OUT_OF_RANGE_END_INDEX);
+             this.outRangeCount++;
+          }
+
+          private UnioscStream( UnioscStream other ) {
+             this.core = other.core;
+             this.optInTimePeriod = other.optInTimePeriod;
+             this.y1 = other.y1;
+             this.c2 = other.c2;
+             this.y2 = other.y2;
+             this.c3 = other.c3;
+             this.diff1 = other.diff1;
+             this.c1q = other.c1q;
+             this.peak = other.peak;
+             this.x1 = other.x1;
+             this.x2 = other.x2;
+             this.cur_outReal = other.cur_outReal;
+             this.outRangeBegIdx = other.outRangeBegIdx;
+             this.outRangeCount = other.outRangeCount;
+          }
+
+          /**
+           * Commit one closed bar, returning the new current value.
+           * <p>Throws {@link IllegalArgumentException} if any bar value is not
+           * finite (NaN or an infinity). That check runs before anything is
+           * written, so nothing moves — {@link #outRange()} included — and
+           * {@link #value()} still answers the previous value. Re-feed the bar when a
+           * corrected value arrives, or call {@link #advance()} to count it and
+           * carry on; two handles on one feed drift a bar apart if neither
+           * happens.
+           * This is the one place the streaming tier is stricter than
+           * the batch API, which computes on whatever it is given: a handle
+           * retains its state, so a single non-finite bar would poison every
+           * later value it produces.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, which no re-feed clears: the
+           * handle has run out of index domain and only a shorter history can
+           * start a new one.
+           */
+          public double update( double inReal ) {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("UNIOSC update", RetCode.OUT_OF_RANGE_END_INDEX);
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("UNIOSC update", "inReal");
+             core.unioscStepImpl(this, inReal);
+             this.outRangeCount++;
+             return this.cur_outReal;
+          }
+
+          /**
+           * Evaluate a forming bar without committing — bit-identical to what the
+           * next {@code update} with the same bar would return — the same
+           * transition, with every store it would make carried in a local instead.
+           * Never writes this handle, so peeks may run concurrently with each other.
+           * <p>It counts no bar, so it keeps answering past the
+           * {@link Core#INDEX_MAX} ceiling {@code update} stops at.
+           */
+          public double peek( double inReal ) {
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("UNIOSC peek", "inReal");
+             UnioscStream sp = this;
+             double x0;
+             double diff;
+             double y;
+             double absY;
+             double cur_outReal;
+             double diff1 = sp.diff1;
+             double peak = sp.peak;
+             double x2 = sp.x2;
+             double y1 = sp.y1;
+             double y2 = sp.y2;
+             /* c2*y1 stays the outermost term: y1 is the newest value, so that keeps
+              * the bar rate at one fused step.
+              */
+             x0 = inReal;
+             diff = x0 - x2;
+             y = Math.fma(sp.c2, y1, Math.fma(sp.c3, y2, sp.c1q * (diff + diff1)));
+             peak = 0.991 * peak;
+             absY = Math.abs(y);
+             if( absY > peak ) {
+                peak = absY;
+             }
+             /* The smallest normal double: on a long flat run the peak decays to a
+              * subnormal that never reaches 0, and the ratio would freeze there.
+              */
+             if( peak >= 2.2250738585072014e-308 ) {
+                cur_outReal = y / peak;
+             } else {
+                cur_outReal = 0.0;
+             }
+             return cur_outReal;
+          }
+
+          /**
+           * The value at the last bar this stream counted — the bar
+           * {@link #outRange()} ends on. The last history bar right after open,
+           * then whatever the latest accepted {@code update} returned.
+           * A pure field read; {@code peek} does not change it.
+           */
+          public double value() {
+             return this.cur_outReal;
+          }
+
+          /**
+           * An independent fork of this stream: both evolve separately from here
+           * on. Buffers are copied and sub-streams cloned recursively; the
+           * {@link Core} reference is shared, since a {@code Core} is immutable
+           * for a stream's lifetime.
+           *
+           * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
+           * never {@code super.clone()}, so it throws nothing.
+           *
+           * @return an independent stream at the same bar
+           */
+          @Override
+          public UnioscStream clone() {
+             return new UnioscStream(this);
+          }
+       }
+       private void unioscStepImpl( UnioscStream sp, double inReal )
+       {
+          double x0;
+          double diff;
+          double y;
+          double absY;
+          /* c2*y1 stays the outermost term: y1 is the newest value, so that keeps
+           * the bar rate at one fused step.
+           */
+          x0 = inReal;
+          diff = x0 - sp.x2;
+          y = Math.fma(sp.c2, sp.y1, Math.fma(sp.c3, sp.y2, sp.c1q * (diff + sp.diff1)));
+          sp.x2 = sp.x1;
+          sp.x1 = x0;
+          sp.diff1 = diff;
+          sp.y2 = sp.y1;
+          sp.y1 = y;
+          sp.peak = 0.991 * sp.peak;
+          absY = Math.abs(y);
+          if( absY > sp.peak ) {
+             sp.peak = absY;
+          }
+          /* The smallest normal double: on a long flat run the peak decays to a
+           * subnormal that never reaches 0, and the ratio would freeze there.
+           */
+          if( sp.peak >= 2.2250738585072014e-308 ) {
+             sp.cur_outReal = y / sp.peak;
+          } else {
+             sp.cur_outReal = 0.0;
+          }
+       }
+       private RetCode unioscOpenImpl( UnioscStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
+       {
+          int i;
+          int outIdx;
+          int today;
+          int lookbackTotal;
+          double a1;
+          double s;
+          double x0 = 0;
+          double diff = 0;
+          double y = 0;
+          double absY = 0;
+          double y1;
+          double c2;
+          double y2;
+          double c3;
+          double diff1;
+          double c1q;
+          double peak;
+          double x1;
+          double x2;
+          int historyLen = inReal.length;
+          int endIdx = historyLen - 1;
+          if( historyLen > INDEX_MAX + 1 ) {
+             return RetCode.OUT_OF_RANGE_END_INDEX;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 20;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 2000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( startIdx >= historyLen ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          /* y1, y2, diff1 and peak are declared between constants for the C stream
+           * handle: side by side, gcc stores them as one vector, and the next bar's
+           * loads wait for it.
+           */
+          outBegIdx.value = 0;
+          outNBElement.value = 0;
+          lookbackTotal = unioscLookback(optInTimePeriod);
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             return RetCode.INSUFFICIENT_HISTORY ;
+          }
+          /* The SuperSmoother of SSF, with Ehlers' constants as he prints them: 1.414
+           * and 3.14159 in the radius, a full-precision pi in the angle. Keep the
+           * cosine as 1 - 2*sin(w/2)^2: cos(w) is close to 1 at a long period, where
+           * a last-bit libm difference in it moves the filter.
+           */
+          a1 = Math.exp(-1.414 * 3.14159 / (double)optInTimePeriod);
+          s = Math.sin(1.414 * 3.141592653589793 / (2.0 * (double)optInTimePeriod));
+          c2 = 2.0 * a1 * (1.0 - 2.0 * s * s);
+          c3 = -(a1 * a1);
+          /* A quarter of c1: half for the average of two bars, half for Ehlers'
+           * (x[0] - x[2])/2, so diff below is the plain difference. Both are exact.
+           */
+          c1q = 0.25 * (1.0 - c2 - c3);
+          /* Zero state, the steady state of a flat price. */
+          today = startIdx - lookbackTotal;
+          x2 = inReal[today + 1];
+          x1 = inReal[today + 2];
+          diff1 = x1 - inReal[today];
+          y1 = 0.0;
+          y2 = 0.0;
+          peak = 0.0;
+          today += 3;
+          /* Skip the rest of the lookback: run the recurrence, publish nothing. */
+          i = lookbackTotal - 3;
+          while( i != 0 ) {
+             x0 = inReal[today];
+             diff = x0 - x2;
+             y = Math.fma(c2, y1, Math.fma(c3, y2, c1q * (diff + diff1)));
+             x2 = x1;
+             x1 = x0;
+             diff1 = diff;
+             y2 = y1;
+             y1 = y;
+             peak = 0.991 * peak;
+             absY = Math.abs(y);
+             if( absY > peak ) {
+                peak = absY;
+             }
+             today += 1;
+             i -= 1;
+          }
+          outIdx = 0;
+          while( today <= endIdx ) {
+             /* c2*y1 stays the outermost term: y1 is the newest value, so that keeps
+              * the bar rate at one fused step.
+              */
+             x0 = inReal[today];
+             diff = x0 - x2;
+             y = Math.fma(c2, y1, Math.fma(c3, y2, c1q * (diff + diff1)));
+             x2 = x1;
+             x1 = x0;
+             diff1 = diff;
+             y2 = y1;
+             y1 = y;
+             peak = 0.991 * peak;
+             absY = Math.abs(y);
+             if( absY > peak ) {
+                peak = absY;
+             }
+             /* The smallest normal double: on a long flat run the peak decays to a
+              * subnormal that never reaches 0, and the ratio would freeze there.
+              */
+             if( peak >= 2.2250738585072014e-308 ) {
+                outReal[outIdx * outStride] = y / peak;
+             } else {
+                outReal[outIdx * outStride] = 0.0;
+             }
+             outIdx = outIdx + 1;
+             today += 1;
+          }
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          /* Capture the live batch state into the handle. */
+          sp.optInTimePeriod = optInTimePeriod;
+          sp.y1 = y1;
+          sp.c2 = c2;
+          sp.y2 = y2;
+          sp.c3 = c3;
+          sp.diff1 = diff1;
+          sp.c1q = c1q;
+          sp.peak = peak;
+          sp.x1 = x1;
+          sp.x2 = x2;
+          sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
+          return RetCode.SUCCESS;
+       }
+       /* unioscOpenAndFill anchored at startIdx — the composed-open fusion seam. */
+       UnioscStream unioscOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+       {
+          UnioscStream sp = new UnioscStream(this);
+          RetCode retCode = unioscOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("UNIOSC openAndFill", inReal.length, startIdx, unioscLookback(optInTimePeriod));
+          }
+          throw streamFailure("UNIOSC openAndFill", retCode);
+       }
+       /* Internal startIdx-anchored open behind unioscOpen (composition seam). */
+       UnioscStream unioscOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
+       {
+          UnioscStream sp = new UnioscStream(this);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          double[] sink_outReal = new double[1];
+          RetCode retCode = unioscOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("UNIOSC open", inReal.length, startIdx, unioscLookback(optInTimePeriod));
+          }
+          throw streamFailure("UNIOSC open", retCode);
+       }
+       /**
+        * Open a live UNIOSC stream over the warm-up history; the handle's
+        * {@code value()} starts at the last history bar's value — bit-identical
+        * to {@link Core#uniosc} at that bar.
+        * <p>The history must hold at least {@code unioscLookback(...) + 1} bars
+        * (unstable-period aware), or {@link InsufficientHistoryException} is
+        * thrown, an empty history included. Out-of-range parameters throw {@link IllegalArgumentException}
+        * ({@link Integer#MIN_VALUE} selects a parameter's documented default,
+        * as in the batch API). A null argument throws
+        * {@link IllegalArgumentException}, ahead of everything above.
+        */
+       public UnioscStream unioscOpen( double inReal[], int optInTimePeriod )
+       {
+          requireArgument("UNIOSC open", "inReal", inReal);
+          requireHistory("UNIOSC open", inReal.length);
+          return unioscOpenInternal(inReal, 0, optInTimePeriod);
+       }
+       /**
+        * {@link Core#unioscOpen} that also fills the output array(s) bit-identically
+        * to {@link Core#uniosc} over the whole history in the same single pass
+        * (no separate batch call needed for the warm-up plot). Output arrays must
+        * not alias the inputs or each other, and must hold
+        * {@code historyLen - lookback} values — both checked before anything is
+        * written, so an undersized array is an {@link IllegalArgumentException}
+        * naming it rather than a fault from inside the fill.
+        * <p>The range written is on the returned handle:
+        * {@link UnioscStream#outRange()}.
+        */
+       public UnioscStream unioscOpenAndFill( double inReal[], int optInTimePeriod, double outReal[] )
+       {
+          requireArgument("UNIOSC openAndFill", "inReal", inReal);
+          requireHistory("UNIOSC openAndFill", inReal.length);
+          int guardOutLen = openFillCount("UNIOSC openAndFill", inReal.length, unioscLookback(optInTimePeriod));
+          requireLength("UNIOSC openAndFill", "outReal", outReal, guardOutLen);
+          if( outReal == inReal ) {
+             throw streamFailure("UNIOSC openAndFill", RetCode.BAD_PARAM);
+          }
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          return unioscOpenAndFillInternal(inReal, 0, optInTimePeriod, outBegIdx, outNBElement, outReal);
+       }
+    /* List of contributors:
+     *
+     *  Initial  Name/description
+     *  -------------------------------------------------------------------
+     *  MF       Mario Fortier
+     *  CC       Claude Code (AI assistant)
+     *
+     * Change history:
+     *
+     *  MMDDYY BY     Description
+     *  -------------------------------------------------------------------
+     *  122226 MF,CC  First version (issue #752).
+     */
+
+       /**
+        * Number of leading input bars {@link Core#usf} consumes before it can
+        * produce its first value.
+        * <p>Equivalently, the index of the first bar with a value when the whole
+        * series is requested. Feed at least {@code lookback + 1} bars to get any
+        * output.
+        * <p>This function is recursive, so the result also includes this
+        * {@code Core}'s unstable-period setting — which is why it is an instance
+        * method.
+        *
+        * @param optInTimePeriod Critical period. A larger value smooths more; from
+        *        20 up, only cycles shorter than about 0.7 of it are reduced (default 20;
+        *        range 1..10000; {@code Integer.MIN_VALUE} selects the default).
+        * @return The lookback, or {@code -1} if a parameter is out of range.
+        */
+       public int usfLookback( int optInTimePeriod )
+       {
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 20;
+          } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
+             return -1;
+          }
+          int structural;
+          if( optInTimePeriod == 1 ) {
+             return this.unstableCount(FuncUnstId.USF.ordinal(), 0, 0) ;
+          }
+          /* Ehlers' three-bar seed is state, never an output. */
+          structural = optInTimePeriod - 1;
+          if( structural < 3 ) {
+             structural = 3;
+          }
+          return structural + this.unstableCount(FuncUnstId.USF.ordinal(), ((optInTimePeriod > 1) ? (7 * (10 + 2) * optInTimePeriod + 30) / 31 : 0), ((optInTimePeriod > 1) ? (7 * (19 + 2) * optInTimePeriod + 30) / 31 : 0)) ;
+
+       }
+       /**
+        * How many bars ahead (positive) or behind (negative) of the bar that
+        * computed it a chart draws one output of {@link Core#usf}.
+        * <p>Every output of this function is drawn at its own bar, so the answer is
+        * 0.
+        *
+        * @param optInTimePeriod Critical period. A larger value smooths more; from
+        *        20 up, only cycles shorter than about 0.7 of it are reduced (default 20;
+        *        range 1..10000; {@code Integer.MIN_VALUE} selects the default).
+        * @param outputIdx Position of the output in the batch signature, from 0.
+        * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
+        *        out of range or the index names no output.
+        */
+       public int usfDisplayShift( int optInTimePeriod, int outputIdx )
+       {
+          if( usfLookback( optInTimePeriod ) < 0 ) {
+             return Integer.MIN_VALUE;
+          }
+          if( outputIdx < 0 || outputIdx >= 1 ) {
+             return Integer.MIN_VALUE;
+          }
+          return 0;
+       }
+       RetCode usfImpl( int startIdx,
+                        int endIdx,
+                        double inReal[],
+                        int optInTimePeriod,
+                        MInteger outBegIdx,
+                        MInteger outNBElement,
+                        double outReal[] )
+       {
+          int i;
+          int outIdx;
+          int today;
+          int lookbackTotal;
+          double a1;
+          double s;
+          double x0;
+          double hp;
+          double hp1;
+          double c2;
+          double hp2;
+          double c3;
+          double c1;
+          double x1;
+          double x2;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 20;
+          } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          /* hp1 and hp2 are declared between constants for the C stream
+           * handle: side by side, gcc stores them as one vector, and the next bar's
+           * loads wait for it.
+           */
+          outBegIdx.value = 0;
+          outNBElement.value = 0;
+          lookbackTotal = usfLookback(optInTimePeriod);
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             return RetCode.SUCCESS ;
+          }
+          /* No smoothing at period 1, as MA gives for every MAType. The formula itself
+           * is not the identity there.
+           */
+          if( optInTimePeriod == 1 ) {
+             outBegIdx.value = startIdx;
+             outIdx = 0;
+             today = startIdx;
+             while( today <= endIdx ) {
+                outReal[outIdx++] = inReal[today++];
+             }
+             outNBElement.value = outIdx;
+             return RetCode.SUCCESS ;
+          }
+          /* The poles of SSF, with Ehlers' constants as he prints them: 1.414 and
+           * 3.14159 in the radius, a full-precision pi in the angle. Keep the cosine
+           * as 1 - 2*sin(w/2)^2: cos(w) is close to 1 at a long period, where a
+           * last-bit libm difference in it moves the filter.
+           */
+          a1 = Math.exp(-1.414 * 3.14159 / (double)optInTimePeriod);
+          s = Math.sin(1.414 * 3.141592653589793 / (2.0 * (double)optInTimePeriod));
+          c2 = 2.0 * a1 * (1.0 - 2.0 * s * s);
+          c3 = -(a1 * a1);
+          c1 = (1.0 + c2 - c3) / 4.0;
+          /* The output is the price over the first three bars of the history, so the
+           * high-pass starts at 0.
+           */
+          today = startIdx - lookbackTotal;
+          x2 = inReal[today + 1];
+          x1 = inReal[today + 2];
+          hp1 = 0.0;
+          hp2 = 0.0;
+          today += 3;
+          /* Skip the rest of the lookback: run the recurrence, publish nothing. */
+          i = lookbackTotal - 3;
+          while( i != 0 ) {
+             x0 = inReal[today];
+             hp = Math.fma(c2, hp1, Math.fma(c3, hp2, c1 * (x0 - 2.0 * x1 + x2)));
+             x2 = x1;
+             x1 = x0;
+             hp2 = hp1;
+             hp1 = hp;
+             today += 1;
+             i -= 1;
+          }
+          outIdx = 0;
+          while( today <= endIdx ) {
+             /* The input minus its high-pass, not the closed form on the output: a
+              * flat input comes back exactly. c2*hp1 stays the outermost term: hp1 is
+              * the newest value, so that keeps the bar rate at one fused step.
+              */
+             x0 = inReal[today];
+             hp = Math.fma(c2, hp1, Math.fma(c3, hp2, c1 * (x0 - 2.0 * x1 + x2)));
+             x2 = x1;
+             x1 = x0;
+             hp2 = hp1;
+             hp1 = hp;
+             outReal[outIdx] = x0 - hp;
+             outIdx = outIdx + 1;
+             today += 1;
+          }
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          return RetCode.SUCCESS ;
+       }
+       RetCode usfImpl( int startIdx,
+                        int endIdx,
+                        float inReal[],
+                        int optInTimePeriod,
+                        MInteger outBegIdx,
+                        MInteger outNBElement,
+                        double outReal[] )
+       {
+          int i;
+          int outIdx;
+          int today;
+          int lookbackTotal;
+          double a1;
+          double s;
+          double x0;
+          double hp;
+          double hp1;
+          double c2;
+          double hp2;
+          double c3;
+          double c1;
+          double x1;
+          double x2;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 20;
+          } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          outBegIdx.value = 0;
+          outNBElement.value = 0;
+          lookbackTotal = usfLookback(optInTimePeriod);
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             return RetCode.SUCCESS ;
+          }
+          if( optInTimePeriod == 1 ) {
+             outBegIdx.value = startIdx;
+             outIdx = 0;
+             today = startIdx;
+             while( today <= endIdx ) {
+                outReal[outIdx++] = (double)inReal[today++];
+             }
+             outNBElement.value = outIdx;
+             return RetCode.SUCCESS ;
+          }
+          a1 = Math.exp(-1.414 * 3.14159 / (double)optInTimePeriod);
+          s = Math.sin(1.414 * 3.141592653589793 / (2.0 * (double)optInTimePeriod));
+          c2 = 2.0 * a1 * (1.0 - 2.0 * s * s);
+          c3 = -(a1 * a1);
+          c1 = (1.0 + c2 - c3) / 4.0;
+          today = startIdx - lookbackTotal;
+          x2 = (double)inReal[today + 1];
+          x1 = (double)inReal[today + 2];
+          hp1 = 0.0;
+          hp2 = 0.0;
+          today += 3;
+          i = lookbackTotal - 3;
+          while( i != 0 ) {
+             x0 = (double)inReal[today];
+             hp = Math.fma(c2, hp1, Math.fma(c3, hp2, c1 * (x0 - 2.0 * x1 + x2)));
+             x2 = x1;
+             x1 = x0;
+             hp2 = hp1;
+             hp1 = hp;
+             today += 1;
+             i -= 1;
+          }
+          outIdx = 0;
+          while( today <= endIdx ) {
+             x0 = (double)inReal[today];
+             hp = Math.fma(c2, hp1, Math.fma(c3, hp2, c1 * (x0 - 2.0 * x1 + x2)));
+             x2 = x1;
+             x1 = x0;
+             hp2 = hp1;
+             hp1 = hp;
+             outReal[outIdx] = x0 - hp;
+             outIdx = outIdx + 1;
+             today += 1;
+          }
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          return RetCode.SUCCESS ;
+       }
+       /**
+        * John Ehlers' Ultimate Smoother: the price minus its fast part, which a
+        * two-pole high-pass filter extracts. Read it as a smoothed price line that
+        * lags less than {@code SSF} at the same period and is less smooth. A flat
+        * market returns the price itself. Cycles much longer than the critical
+        * period pass with almost no delay, those near it come out up to 27% larger,
+        * and a two-bar alternation is removed entirely. The line overshoots: after
+        * a jump it passes the new price by about a fifth of the move, so it can
+        * leave the range of its input.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/usf">ta-lib.org/functions/usf</a>.
+        * <p><b>Notes</b>
+        * <ul>
+        * <li>A period of 1 performs no smoothing: the output is a copy of the input, consistent with {@code MA(period=1)} for every MAType.</li>
+        * <li>Many ports use a full-precision {@code pi} throughout, or start one bar later, and differ slightly from this function, the start only on the first bars.</li>
+        * </ul>
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#usfLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal The series to smooth; Ehlers uses the close.
+        * @param optInTimePeriod Critical period. A larger value smooths more; from
+        *        20 up, only cycles shorter than about 0.7 of it are reduced (default 20;
+        *        range 1..10000; {@code Integer.MIN_VALUE} selects the default).
+        * @param outReal The smoothed line, on the same scale as the input. Must
+        *        hold at least {@code endIdx - max(startIdx, usfLookback(...)) + 1} values,
+        *        and never be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#ssf
+        * @see Core#roofing
+        * @see Core#swak2php
+        * @see Core#ma
+        */
+       public OutRange usf( int startIdx,
+                            int endIdx,
+                            double inReal[],
+                            int optInTimePeriod,
+                            double outReal[] )
+       {
+          requireIndexRange("USF", startIdx, endIdx);
+          int guardStart = clampedStart("USF", startIdx, usfLookback(optInTimePeriod));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("USF", "inReal", inReal, guardInLen);
+          requireLength("USF", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = usfImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("USF", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+       /**
+        * John Ehlers' Ultimate Smoother: the price minus its fast part, which a
+        * two-pole high-pass filter extracts. Read it as a smoothed price line that
+        * lags less than {@code SSF} at the same period and is less smooth. A flat
+        * market returns the price itself. Cycles much longer than the critical
+        * period pass with almost no delay, those near it come out up to 27% larger,
+        * and a two-bar alternation is removed entirely. The line overshoots: after
+        * a jump it passes the new price by about a fifth of the move, so it can
+        * leave the range of its input.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/usf">ta-lib.org/functions/usf</a>.
+        * <p><b>Notes</b>
+        * <ul>
+        * <li>A period of 1 performs no smoothing: the output is a copy of the input, consistent with {@code MA(period=1)} for every MAType.</li>
+        * <li>Many ports use a full-precision {@code pi} throughout, or start one bar later, and differ slightly from this function, the start only on the first bars.</li>
+        * </ul>
+        * <p>This is the {@code float[]} overload. The arithmetic is performed in
+        * {@code double} before being written to the {@code double[]} output, so a
+        * result beyond {@code float} range is still representable.
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#usfLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal The series to smooth; Ehlers uses the close.
+        * @param optInTimePeriod Critical period. A larger value smooths more; from
+        *        20 up, only cycles shorter than about 0.7 of it are reduced (default 20;
+        *        range 1..10000; {@code Integer.MIN_VALUE} selects the default).
+        * @param outReal The smoothed line, on the same scale as the input. Must
+        *        hold at least {@code endIdx - max(startIdx, usfLookback(...)) + 1} values,
+        *        and never be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#ssf
+        * @see Core#roofing
+        * @see Core#swak2php
+        * @see Core#ma
+        */
+       public OutRange usf( int startIdx,
+                            int endIdx,
+                            float inReal[],
+                            int optInTimePeriod,
+                            double outReal[] )
+       {
+          requireIndexRange("USF", startIdx, endIdx);
+          int guardStart = clampedStart("USF", startIdx, usfLookback(optInTimePeriod));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("USF", "inReal", inReal, guardInLen);
+          requireLength("USF", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = usfImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("USF", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+    /**** Streaming API *****/
+
+       /**
+        * A live USF stream (unrelated to {@code java.util.stream}): one value per
+        * closed bar, bit-identical to {@link Core#usf} over the same series.
+        * Open with {@link Core#usfOpen}; there is no close — the handle is
+        * ordinary heap state, unreferenced handles are simply garbage-collected.
+        * <p>Concurrency: a handle is single-writer — {@code update}, {@code peek},
+        * {@code value} and {@code clone} must not race with an {@code update} on
+        * the same handle. With no concurrent {@code update}, {@code peek}/
+        * {@code value}/{@code clone} never write the stream and may be called
+        * concurrently after safe publication. Independent streams (a
+        * {@code clone()} result included) are fully independent.
+        * <p>Not serializable by design: to checkpoint, retain the history and
+        * re-open — the result is bit-identical by contract.
+        */
+       public static final class UsfStream {
+          private Core core;
+          private int optInTimePeriod;
+          private double hp1;
+          private double c2;
+          private double hp2;
+          private double c3;
+          private double c1;
+          private double x1;
+          private double x2;
+          private double cur_outReal;
+          private int outRangeBegIdx;
+          private int outRangeCount;
+
+          private UsfStream( Core core ) { this.core = core; }
+
+          /**
+           * The bars this stream has an output for, in the input series'
+           * coordinates: {@code [begIdx, begIdx + count)}.
+           * <p>It is what {@link Core#usf} reports over the same bars: the
+           * opener sets it to {@code (lookback, historyLen - lookback)}, every
+           * accepted {@code update} adds one to the count — a rejected one
+           * changes nothing, and neither does {@code peek} — and
+           * {@code clone()} carries it verbatim. A plain
+           * {@code open} hands back only the last value, a subset of this range,
+           * because the caller chose not to take the fill.
+           * <p>The last bar it can reach is {@link Core#INDEX_MAX}; past that
+           * {@code update} and {@code advance} throw
+           * {@link IndexOutOfBoundsException}.
+           */
+          public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+
+          /**
+           * Count one bar this stream was not fed: {@link #outRange()} advances
+           * by one and nothing else moves — {@link #value()} keeps answering the previous
+           * output, which is this bar's output too.
+           * <p>For a bar the caller leaves out: one an {@code update} rejected
+           * and that will not be re-fed, or a session with no print. Without it
+           * two handles on one feed drift a bar apart when only one of them skips.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, the last one the batch tier
+           * can address and the last this handle will count. {@code update}
+           * throws the same there.
+           */
+          public void advance() {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("USF advance", RetCode.OUT_OF_RANGE_END_INDEX);
+             this.outRangeCount++;
+          }
+
+          private UsfStream( UsfStream other ) {
+             this.core = other.core;
+             this.optInTimePeriod = other.optInTimePeriod;
+             this.hp1 = other.hp1;
+             this.c2 = other.c2;
+             this.hp2 = other.hp2;
+             this.c3 = other.c3;
+             this.c1 = other.c1;
+             this.x1 = other.x1;
+             this.x2 = other.x2;
+             this.cur_outReal = other.cur_outReal;
+             this.outRangeBegIdx = other.outRangeBegIdx;
+             this.outRangeCount = other.outRangeCount;
+          }
+
+          /**
+           * Commit one closed bar, returning the new current value.
+           * <p>Throws {@link IllegalArgumentException} if any bar value is not
+           * finite (NaN or an infinity). That check runs before anything is
+           * written, so nothing moves — {@link #outRange()} included — and
+           * {@link #value()} still answers the previous value. Re-feed the bar when a
+           * corrected value arrives, or call {@link #advance()} to count it and
+           * carry on; two handles on one feed drift a bar apart if neither
+           * happens.
+           * This is the one place the streaming tier is stricter than
+           * the batch API, which computes on whatever it is given: a handle
+           * retains its state, so a single non-finite bar would poison every
+           * later value it produces.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, which no re-feed clears: the
+           * handle has run out of index domain and only a shorter history can
+           * start a new one.
+           */
+          public double update( double inReal ) {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("USF update", RetCode.OUT_OF_RANGE_END_INDEX);
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("USF update", "inReal");
+             core.usfStepImpl(this, inReal);
+             this.outRangeCount++;
+             return this.cur_outReal;
+          }
+
+          /**
+           * Evaluate a forming bar without committing — bit-identical to what the
+           * next {@code update} with the same bar would return — the same
+           * transition, with every store it would make carried in a local instead.
+           * Never writes this handle, so peeks may run concurrently with each other.
+           * <p>It counts no bar, so it keeps answering past the
+           * {@link Core#INDEX_MAX} ceiling {@code update} stops at.
+           */
+          public double peek( double inReal ) {
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("USF peek", "inReal");
+             UsfStream sp = this;
+             double x0;
+             double hp;
+             double cur_outReal;
+             double hp1 = sp.hp1;
+             double hp2 = sp.hp2;
+             double x1 = sp.x1;
+             double x2 = sp.x2;
+             if( sp.optInTimePeriod == 1 ) {
+                cur_outReal = inReal;
+                return cur_outReal ;
+             }
+             /* The input minus its high-pass, not the closed form on the output: a
+              * flat input comes back exactly. c2*hp1 stays the outermost term: hp1 is
+              * the newest value, so that keeps the bar rate at one fused step.
+              */
+             x0 = inReal;
+             hp = Math.fma(sp.c2, hp1, Math.fma(sp.c3, hp2, sp.c1 * (x0 - 2.0 * x1 + x2)));
+             cur_outReal = x0 - hp;
+             return cur_outReal;
+          }
+
+          /**
+           * The value at the last bar this stream counted — the bar
+           * {@link #outRange()} ends on. The last history bar right after open,
+           * then whatever the latest accepted {@code update} returned.
+           * A pure field read; {@code peek} does not change it.
+           */
+          public double value() {
+             return this.cur_outReal;
+          }
+
+          /**
+           * An independent fork of this stream: both evolve separately from here
+           * on. Buffers are copied and sub-streams cloned recursively; the
+           * {@link Core} reference is shared, since a {@code Core} is immutable
+           * for a stream's lifetime.
+           *
+           * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
+           * never {@code super.clone()}, so it throws nothing.
+           *
+           * @return an independent stream at the same bar
+           */
+          @Override
+          public UsfStream clone() {
+             return new UsfStream(this);
+          }
+       }
+       private void usfStepImpl( UsfStream sp, double inReal )
+       {
+          double x0;
+          double hp;
+          if( sp.optInTimePeriod == 1 ) {
+             sp.cur_outReal = inReal;
+             return ;
+          }
+          /* The input minus its high-pass, not the closed form on the output: a
+           * flat input comes back exactly. c2*hp1 stays the outermost term: hp1 is
+           * the newest value, so that keeps the bar rate at one fused step.
+           */
+          x0 = inReal;
+          hp = Math.fma(sp.c2, sp.hp1, Math.fma(sp.c3, sp.hp2, sp.c1 * (x0 - 2.0 * sp.x1 + sp.x2)));
+          sp.x2 = sp.x1;
+          sp.x1 = x0;
+          sp.hp2 = sp.hp1;
+          sp.hp1 = hp;
+          sp.cur_outReal = x0 - hp;
+       }
+       private RetCode usfOpenImpl( UsfStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
+       {
+          int i;
+          int outIdx;
+          int today;
+          int lookbackTotal;
+          double a1;
+          double s;
+          double x0 = 0;
+          double hp = 0;
+          double hp1;
+          double c2;
+          double hp2;
+          double c3;
+          double c1;
+          double x1;
+          double x2;
+          int historyLen = inReal.length;
+          int endIdx = historyLen - 1;
+          if( historyLen > INDEX_MAX + 1 ) {
+             return RetCode.OUT_OF_RANGE_END_INDEX;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 20;
+          } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( startIdx >= historyLen ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          if( optInTimePeriod == 1 ) {
+             int fillLb = usfLookback(optInTimePeriod);
+             if( startIdx > fillLb ) fillLb = startIdx;
+             if( historyLen < fillLb + 1 ) {
+                return RetCode.INSUFFICIENT_HISTORY;
+             }
+             sp.optInTimePeriod = optInTimePeriod;
+             sp.hp1 = 0.0;
+             sp.c2 = 0.0;
+             sp.hp2 = 0.0;
+             sp.c3 = 0.0;
+             sp.c1 = 0.0;
+             sp.x1 = 0.0;
+             sp.x2 = 0.0;
+             outBegIdx.value = fillLb;
+             outNBElement.value = historyLen - fillLb;
+             if( outStride == 0 ) {
+                outReal[0] = inReal[historyLen - 1];
+             } else {
+                for( int fillIdx = 0; fillIdx < historyLen - fillLb; fillIdx++ ) {
+                   outReal[fillIdx] = inReal[fillLb + fillIdx];
+                }
+             }
+             sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
+             return RetCode.SUCCESS;
+          }
+          /* hp1 and hp2 are declared between constants for the C stream
+           * handle: side by side, gcc stores them as one vector, and the next bar's
+           * loads wait for it.
+           */
+          outBegIdx.value = 0;
+          outNBElement.value = 0;
+          lookbackTotal = usfLookback(optInTimePeriod);
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             return RetCode.INSUFFICIENT_HISTORY ;
+          }
+          /* The poles of SSF, with Ehlers' constants as he prints them: 1.414 and
+           * 3.14159 in the radius, a full-precision pi in the angle. Keep the cosine
+           * as 1 - 2*sin(w/2)^2: cos(w) is close to 1 at a long period, where a
+           * last-bit libm difference in it moves the filter.
+           */
+          a1 = Math.exp(-1.414 * 3.14159 / (double)optInTimePeriod);
+          s = Math.sin(1.414 * 3.141592653589793 / (2.0 * (double)optInTimePeriod));
+          c2 = 2.0 * a1 * (1.0 - 2.0 * s * s);
+          c3 = -(a1 * a1);
+          c1 = (1.0 + c2 - c3) / 4.0;
+          /* The output is the price over the first three bars of the history, so the
+           * high-pass starts at 0.
+           */
+          today = startIdx - lookbackTotal;
+          x2 = inReal[today + 1];
+          x1 = inReal[today + 2];
+          hp1 = 0.0;
+          hp2 = 0.0;
+          today += 3;
+          /* Skip the rest of the lookback: run the recurrence, publish nothing. */
+          i = lookbackTotal - 3;
+          while( i != 0 ) {
+             x0 = inReal[today];
+             hp = Math.fma(c2, hp1, Math.fma(c3, hp2, c1 * (x0 - 2.0 * x1 + x2)));
+             x2 = x1;
+             x1 = x0;
+             hp2 = hp1;
+             hp1 = hp;
+             today += 1;
+             i -= 1;
+          }
+          outIdx = 0;
+          while( today <= endIdx ) {
+             /* The input minus its high-pass, not the closed form on the output: a
+              * flat input comes back exactly. c2*hp1 stays the outermost term: hp1 is
+              * the newest value, so that keeps the bar rate at one fused step.
+              */
+             x0 = inReal[today];
+             hp = Math.fma(c2, hp1, Math.fma(c3, hp2, c1 * (x0 - 2.0 * x1 + x2)));
+             x2 = x1;
+             x1 = x0;
+             hp2 = hp1;
+             hp1 = hp;
+             outReal[outIdx * outStride] = x0 - hp;
+             outIdx = outIdx + 1;
+             today += 1;
+          }
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          /* Capture the live batch state into the handle. */
+          sp.optInTimePeriod = optInTimePeriod;
+          sp.hp1 = hp1;
+          sp.c2 = c2;
+          sp.hp2 = hp2;
+          sp.c3 = c3;
+          sp.c1 = c1;
+          sp.x1 = x1;
+          sp.x2 = x2;
+          sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
+          return RetCode.SUCCESS;
+       }
+       /* usfOpenAndFill anchored at startIdx — the composed-open fusion seam. */
+       UsfStream usfOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+       {
+          UsfStream sp = new UsfStream(this);
+          RetCode retCode = usfOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("USF openAndFill", inReal.length, startIdx, usfLookback(optInTimePeriod));
+          }
+          throw streamFailure("USF openAndFill", retCode);
+       }
+       /* Internal startIdx-anchored open behind usfOpen (composition seam). */
+       UsfStream usfOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
+       {
+          UsfStream sp = new UsfStream(this);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          double[] sink_outReal = new double[1];
+          RetCode retCode = usfOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("USF open", inReal.length, startIdx, usfLookback(optInTimePeriod));
+          }
+          throw streamFailure("USF open", retCode);
+       }
+       /**
+        * Open a live USF stream over the warm-up history; the handle's
+        * {@code value()} starts at the last history bar's value — bit-identical
+        * to {@link Core#usf} at that bar.
+        * <p>The history must hold at least {@code usfLookback(...) + 1} bars
+        * (unstable-period aware), or {@link InsufficientHistoryException} is
+        * thrown, an empty history included. Out-of-range parameters throw {@link IllegalArgumentException}
+        * ({@link Integer#MIN_VALUE} selects a parameter's documented default,
+        * as in the batch API). A null argument throws
+        * {@link IllegalArgumentException}, ahead of everything above.
+        */
+       public UsfStream usfOpen( double inReal[], int optInTimePeriod )
+       {
+          requireArgument("USF open", "inReal", inReal);
+          requireHistory("USF open", inReal.length);
+          return usfOpenInternal(inReal, 0, optInTimePeriod);
+       }
+       /**
+        * {@link Core#usfOpen} that also fills the output array(s) bit-identically
+        * to {@link Core#usf} over the whole history in the same single pass
+        * (no separate batch call needed for the warm-up plot). Output arrays must
+        * not alias the inputs or each other, and must hold
+        * {@code historyLen - lookback} values — both checked before anything is
+        * written, so an undersized array is an {@link IllegalArgumentException}
+        * naming it rather than a fault from inside the fill.
+        * <p>The range written is on the returned handle:
+        * {@link UsfStream#outRange()}.
+        */
+       public UsfStream usfOpenAndFill( double inReal[], int optInTimePeriod, double outReal[] )
+       {
+          requireArgument("USF openAndFill", "inReal", inReal);
+          requireHistory("USF openAndFill", inReal.length);
+          int guardOutLen = openFillCount("USF openAndFill", inReal.length, usfLookback(optInTimePeriod));
+          requireLength("USF openAndFill", "outReal", outReal, guardOutLen);
+          if( outReal == inReal ) {
+             throw streamFailure("USF openAndFill", RetCode.BAD_PARAM);
+          }
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          return usfOpenAndFillInternal(inReal, 0, optInTimePeriod, outBegIdx, outNBElement, outReal);
+       }
+       private double usfStepTape( UsfStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )
+       {
+          usfStepImpl(sp, inReal);
+          sp.outRangeCount++;
+          return sp.cur_outReal;
+       }
+       private double usfPeekTape( UsfStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )
+       {
+          return sp.peek(inReal);
+       }
+       private int usfTapeDetach( UsfStream sp )
+       {
+          return 0;
+       }
+    /* List of contributors:
+     *
+     *  Initial  Name/description
+     *  -------------------------------------------------------------------
+     *  MF       Mario Fortier
      *  JV       Jesus Viver <324122@cienz.unizar.es>
      *  CC       Claude Code (AI assistant)
      *
@@ -270991,7 +274508,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "10188a27686eb2f5";
+    static final String SPLICED_GENCODE_DIGEST = "44311f154592bb04";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");
@@ -271419,6 +274936,7 @@ public class TaCodegenServe {
         "TA_LINEARREG_SLOPE",
         "TA_LN",
         "TA_LOG10",
+        "TA_LRSI",
         "TA_MA",
         "TA_MACD",
         "TA_MACDEXT",
@@ -271467,6 +274985,7 @@ public class TaCodegenServe {
         "TA_ROCR",
         "TA_ROCR100",
         "TA_ROGERSSATCHELL",
+        "TA_ROOFING",
         "TA_RSI",
         "TA_RVI",
         "TA_RVIR",
@@ -271511,6 +275030,8 @@ public class TaCodegenServe {
         "TA_ULCER",
         "TA_ULCER_ROLL",
         "TA_ULTOSC",
+        "TA_UNIOSC",
+        "TA_USF",
         "TA_VAR",
         "TA_VHF",
         "TA_VIDYA",
@@ -271680,112 +275201,116 @@ public class TaCodegenServe {
             case 146: return handle_LINEARREG_SLOPE(json);
             case 147: return handle_LN(json);
             case 148: return handle_LOG10(json);
-            case 149: return handle_MA(json);
-            case 150: return handle_MACD(json);
-            case 151: return handle_MACDEXT(json);
-            case 152: return handle_MACDFIX(json);
-            case 153: return handle_MACDV(json);
-            case 154: return handle_MAENV(json);
-            case 155: return handle_MAMA(json);
-            case 156: return handle_MARKETFI(json);
-            case 157: return handle_MASSI(json);
-            case 158: return handle_MAVP(json);
-            case 159: return handle_MAX(json);
-            case 160: return handle_MAXDD(json);
-            case 161: return handle_MAXINDEX(json);
-            case 162: return handle_MCGD(json);
-            case 163: return handle_MEDIAN(json);
-            case 164: return handle_MEDPRICE(json);
-            case 165: return handle_MFI(json);
-            case 166: return handle_MIDPOINT(json);
-            case 167: return handle_MIDPRICE(json);
-            case 168: return handle_MIN(json);
-            case 169: return handle_MININDEX(json);
-            case 170: return handle_MINMAX(json);
-            case 171: return handle_MINMAXINDEX(json);
-            case 172: return handle_MINUS_DI(json);
-            case 173: return handle_MINUS_DM(json);
-            case 174: return handle_MOM(json);
-            case 175: return handle_MULT(json);
-            case 176: return handle_NATR(json);
-            case 177: return handle_NVI(json);
-            case 178: return handle_OBV(json);
-            case 179: return handle_PERCENTB(json);
-            case 180: return handle_PERCENTILE(json);
-            case 181: return handle_PERCENTRANK(json);
-            case 182: return handle_PLUS_DI(json);
-            case 183: return handle_PLUS_DM(json);
-            case 184: return handle_PPO(json);
-            case 185: return handle_PSO(json);
-            case 186: return handle_PSY(json);
-            case 187: return handle_PVI(json);
-            case 188: return handle_PVO(json);
-            case 189: return handle_PVT(json);
-            case 190: return handle_QSTICK(json);
-            case 191: return handle_RMA(json);
-            case 192: return handle_ROC(json);
-            case 193: return handle_ROCP(json);
-            case 194: return handle_ROCR(json);
-            case 195: return handle_ROCR100(json);
-            case 196: return handle_ROGERSSATCHELL(json);
-            case 197: return handle_RSI(json);
-            case 198: return handle_RVI(json);
-            case 199: return handle_RVIR(json);
-            case 200: return handle_RVOL(json);
-            case 201: return handle_SAR(json);
-            case 202: return handle_SAREXT(json);
-            case 203: return handle_SHARPE(json);
-            case 204: return handle_SI(json);
-            case 205: return handle_SIN(json);
-            case 206: return handle_SINH(json);
-            case 207: return handle_SKEW(json);
-            case 208: return handle_SMA(json);
-            case 209: return handle_SMI(json);
-            case 210: return handle_SORTINO(json);
-            case 211: return handle_SQRT(json);
-            case 212: return handle_SQZMOM(json);
-            case 213: return handle_SSF(json);
-            case 214: return handle_STC(json);
-            case 215: return handle_STDDEV(json);
-            case 216: return handle_STOCH(json);
-            case 217: return handle_STOCHF(json);
-            case 218: return handle_STOCHRSI(json);
-            case 219: return handle_SUB(json);
-            case 220: return handle_SUM(json);
-            case 221: return handle_SUPERTREND(json);
-            case 222: return handle_SWAK_2PHP(json);
-            case 223: return handle_SWAK_BP(json);
-            case 224: return handle_SWAK_BUTTER(json);
-            case 225: return handle_SWAK_GAUSS(json);
-            case 226: return handle_SWAK_HP(json);
-            case 227: return handle_SWMA(json);
-            case 228: return handle_T3(json);
-            case 229: return handle_TAN(json);
-            case 230: return handle_TANH(json);
-            case 231: return handle_TEMA(json);
-            case 232: return handle_TRANGE(json);
-            case 233: return handle_TRIMA(json);
-            case 234: return handle_TRIX(json);
-            case 235: return handle_TSF(json);
-            case 236: return handle_TSI(json);
-            case 237: return handle_TYPPRICE(json);
-            case 238: return handle_ULCER(json);
-            case 239: return handle_ULCER_ROLL(json);
-            case 240: return handle_ULTOSC(json);
-            case 241: return handle_VAR(json);
-            case 242: return handle_VHF(json);
-            case 243: return handle_VIDYA(json);
-            case 244: return handle_VORTEX(json);
-            case 245: return handle_VWAP(json);
-            case 246: return handle_VWMA(json);
-            case 247: return handle_WAD(json);
-            case 248: return handle_WAVETREND(json);
-            case 249: return handle_WCLPRICE(json);
-            case 250: return handle_WILLR(json);
-            case 251: return handle_WMA(json);
-            case 252: return handle_ZIGZAG(json);
-            case 253: return handle_ZLEMA(json);
-            case 254: return handle_ZSCORE(json);
+            case 149: return handle_LRSI(json);
+            case 150: return handle_MA(json);
+            case 151: return handle_MACD(json);
+            case 152: return handle_MACDEXT(json);
+            case 153: return handle_MACDFIX(json);
+            case 154: return handle_MACDV(json);
+            case 155: return handle_MAENV(json);
+            case 156: return handle_MAMA(json);
+            case 157: return handle_MARKETFI(json);
+            case 158: return handle_MASSI(json);
+            case 159: return handle_MAVP(json);
+            case 160: return handle_MAX(json);
+            case 161: return handle_MAXDD(json);
+            case 162: return handle_MAXINDEX(json);
+            case 163: return handle_MCGD(json);
+            case 164: return handle_MEDIAN(json);
+            case 165: return handle_MEDPRICE(json);
+            case 166: return handle_MFI(json);
+            case 167: return handle_MIDPOINT(json);
+            case 168: return handle_MIDPRICE(json);
+            case 169: return handle_MIN(json);
+            case 170: return handle_MININDEX(json);
+            case 171: return handle_MINMAX(json);
+            case 172: return handle_MINMAXINDEX(json);
+            case 173: return handle_MINUS_DI(json);
+            case 174: return handle_MINUS_DM(json);
+            case 175: return handle_MOM(json);
+            case 176: return handle_MULT(json);
+            case 177: return handle_NATR(json);
+            case 178: return handle_NVI(json);
+            case 179: return handle_OBV(json);
+            case 180: return handle_PERCENTB(json);
+            case 181: return handle_PERCENTILE(json);
+            case 182: return handle_PERCENTRANK(json);
+            case 183: return handle_PLUS_DI(json);
+            case 184: return handle_PLUS_DM(json);
+            case 185: return handle_PPO(json);
+            case 186: return handle_PSO(json);
+            case 187: return handle_PSY(json);
+            case 188: return handle_PVI(json);
+            case 189: return handle_PVO(json);
+            case 190: return handle_PVT(json);
+            case 191: return handle_QSTICK(json);
+            case 192: return handle_RMA(json);
+            case 193: return handle_ROC(json);
+            case 194: return handle_ROCP(json);
+            case 195: return handle_ROCR(json);
+            case 196: return handle_ROCR100(json);
+            case 197: return handle_ROGERSSATCHELL(json);
+            case 198: return handle_ROOFING(json);
+            case 199: return handle_RSI(json);
+            case 200: return handle_RVI(json);
+            case 201: return handle_RVIR(json);
+            case 202: return handle_RVOL(json);
+            case 203: return handle_SAR(json);
+            case 204: return handle_SAREXT(json);
+            case 205: return handle_SHARPE(json);
+            case 206: return handle_SI(json);
+            case 207: return handle_SIN(json);
+            case 208: return handle_SINH(json);
+            case 209: return handle_SKEW(json);
+            case 210: return handle_SMA(json);
+            case 211: return handle_SMI(json);
+            case 212: return handle_SORTINO(json);
+            case 213: return handle_SQRT(json);
+            case 214: return handle_SQZMOM(json);
+            case 215: return handle_SSF(json);
+            case 216: return handle_STC(json);
+            case 217: return handle_STDDEV(json);
+            case 218: return handle_STOCH(json);
+            case 219: return handle_STOCHF(json);
+            case 220: return handle_STOCHRSI(json);
+            case 221: return handle_SUB(json);
+            case 222: return handle_SUM(json);
+            case 223: return handle_SUPERTREND(json);
+            case 224: return handle_SWAK_2PHP(json);
+            case 225: return handle_SWAK_BP(json);
+            case 226: return handle_SWAK_BUTTER(json);
+            case 227: return handle_SWAK_GAUSS(json);
+            case 228: return handle_SWAK_HP(json);
+            case 229: return handle_SWMA(json);
+            case 230: return handle_T3(json);
+            case 231: return handle_TAN(json);
+            case 232: return handle_TANH(json);
+            case 233: return handle_TEMA(json);
+            case 234: return handle_TRANGE(json);
+            case 235: return handle_TRIMA(json);
+            case 236: return handle_TRIX(json);
+            case 237: return handle_TSF(json);
+            case 238: return handle_TSI(json);
+            case 239: return handle_TYPPRICE(json);
+            case 240: return handle_ULCER(json);
+            case 241: return handle_ULCER_ROLL(json);
+            case 242: return handle_ULTOSC(json);
+            case 243: return handle_UNIOSC(json);
+            case 244: return handle_USF(json);
+            case 245: return handle_VAR(json);
+            case 246: return handle_VHF(json);
+            case 247: return handle_VIDYA(json);
+            case 248: return handle_VORTEX(json);
+            case 249: return handle_VWAP(json);
+            case 250: return handle_VWMA(json);
+            case 251: return handle_WAD(json);
+            case 252: return handle_WAVETREND(json);
+            case 253: return handle_WCLPRICE(json);
+            case 254: return handle_WILLR(json);
+            case 255: return handle_WMA(json);
+            case 256: return handle_ZIGZAG(json);
+            case 257: return handle_ZLEMA(json);
+            case 258: return handle_ZSCORE(json);
             default: return null;
         }
     }
@@ -293097,6 +296622,136 @@ public class TaCodegenServe {
         return sb.toString();
     }
 
+    static String handle_LRSI(String json) {
+        int startIdx = jsonInt(json, "startIdx");
+        int endIdx = jsonInt(json, "endIdx");
+        int use_preloaded = jsonInt(json, "use_preloaded");
+        int bench_iters = jsonInt(json, "iters");
+        if (bench_iters < 1) bench_iters = 1;
+        double[] inReal;
+        if (use_preloaded != 0 && refN > 0) {
+            inReal = new double[MAX_ARRAY_SIZE];
+            System.arraycopy(refClose, 0, inReal, 0, refN);
+        } else {
+            inReal = jsonDoubleArray(json, "inReal");
+        }
+        boolean _optRejected = false;
+        double optInGamma = jsonDouble(json, "optInGamma");
+        core.unstablePeriod[38] = jsonInt(json, "unstablePeriod");
+        // The output buffers are sized to the count the call actually PRODUCES --
+        // endIdx - max(startIdx, lookback) + 1 -- plus `out_pad` from the request, and
+        // never below one. Not to the width of the requested range: that is the bound the
+        // managed backends check and the Rust asserts state, and at the range width it was
+        // slack by exactly the lookback, so no call could ever approach it.
+        // The pad is there because a bound is a MINIMUM, never an equality. A caller
+        // re-using a pre-allocated buffer passes a larger one, and that is not an error --
+        // the reported OutRange is what says which part was written. So the harness sends
+        // both: the startIdx axis sends no pad (the bound is reachable) while the
+        // full-range value comparison sends one (slack is legal). Sizing every call one way
+        // would silently drop the other property.
+        // FLOORED AT ONE, deliberately. Zero is what the formula gives for a rejected call
+        // (the lookback is -1, or usize::MAX in Rust, for an out-of-range parameter) and
+        // for a range shorter than the lookback, where the output bound switches off.
+        // An empty output is an absent one, so sizing to zero here would turn the second
+        // into a rejection of the buffer.
+        // The C server keeps its MAX_ARRAY_SIZE statics: C is handed bare pointers, has no
+        // sizes and cannot make the check, so an exact buffer would test nothing there.
+        int _lb = core.lrsiLookback(optInGamma);
+        int _cs = startIdx > _lb ? startIdx : _lb;
+        int _outLen = ((_lb < 0 || _cs > endIdx) ? 1 : endIdx - _cs + 1) + jsonInt(json, "out_pad");
+        double[] outArr0 = new double[_outLen];
+        java.util.Arrays.fill(outArr0, Double.longBitsToDouble(TAIL_F64_BITS));
+        MInteger outBegIdx = new MInteger();
+        MInteger outNBElement = new MInteger();
+        RetCode rc = RetCode.SUCCESS;
+        int bench_mode = jsonInt(json, "bench_mode");
+        double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
+        long startNs = 0;
+        for (int _bi = 0; _bi <= bench_iters; _bi++) {
+        if (_bi == 1) startNs = System.nanoTime();
+        if (bench_mode == 0) {
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _pr = core.lrsi(startIdx, endIdx, inReal, optInGamma, outArr0);
+                outBegIdx.value = _pr.begIdx();
+                outNBElement.value = _pr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+        }
+        else if (_optRejected) { rc = RetCode.BAD_PARAM; }
+        else { try {
+            if (bench_mode == 1) {
+                core.lrsiOpen(_warm_inReal, optInGamma);
+            } else {
+                Core.LrsiStream _wh = core.lrsiOpenAndFill(_warm_inReal, optInGamma, outArr0);
+                outBegIdx.value = _wh.outRange().begIdx();
+                outNBElement.value = _wh.outRange().count();
+            }
+            rc = RetCode.SUCCESS;
+        } catch (RuntimeException _e) { rc = _e instanceof TALibFailure ? ((TALibFailure)_e).retCode() : RetCode.BAD_PARAM; } }
+        }
+        long elapsedNs = (System.nanoTime() - startNs) / bench_iters;
+        int usedFloat = 0;
+        if (jsonInt(json, "use_float") != 0) {
+            float[] f_inReal = new float[inReal.length];
+            for (int _fi = 0; _fi < inReal.length; _fi++) f_inReal[_fi] = (float)inReal[_fi];
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _fr = core.lrsi(startIdx, endIdx, f_inReal, optInGamma, outArr0);
+                outBegIdx.value = _fr.begIdx();
+                outNBElement.value = _fr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+            usedFloat = 1;
+        }
+        String tailField = rc == RetCode.SUCCESS ? ",\"out_tail_dirty\":" + (tailDirty(outArr0, outNBElement.value)) : "";
+        if (jsonInt(json, "want_hash") != 0 && jsonInt(json, "full_output") == 0) {
+            long _h = svHashInit();
+            if (rc == RetCode.SUCCESS && outNBElement.value > 0) {
+                _h = svHashF64(_h, outArr0, outNBElement.value);
+            }
+            _h = svHashFin(_h);
+            StringBuilder hb = new StringBuilder();
+            hb.append("{\"retCode\":").append(rc.toInt()).append(",\"outBegIdx\":").append(outBegIdx.value).append(",\"outNBElement\":").append(outNBElement.value).append(",\"out_hash\":\"").append(String.format("%016x", _h)).append("\"");
+            hb.append(tailField);
+            rideLrsi(core, json, endIdx, inReal, optInGamma, hb);
+            hb.append("}");
+            return hb.toString();
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"retCode\":").append(rc.toInt());
+        sb.append(",\"outBegIdx\":").append(outBegIdx.value);
+        sb.append(",\"outNBElement\":").append(outNBElement.value);
+        sb.append(",\"out_len\":").append(_outLen);
+        sb.append(tailField);
+        sb.append(",\"outReal\":").append(doubleArrayToJson(outArr0, outNBElement.value));
+        sb.append(",\"used_float\":").append(usedFloat);
+        sb.append(",\"timing_ns\":").append(elapsedNs);
+        rideLrsi(core, json, endIdx, inReal, optInGamma, sb);
+        sb.append("}");
+        return sb.toString();
+    }
+
     static String handle_MA(String json) {
         int startIdx = jsonInt(json, "startIdx");
         int endIdx = jsonInt(json, "endIdx");
@@ -299597,6 +303252,137 @@ public class TaCodegenServe {
         return sb.toString();
     }
 
+    static String handle_ROOFING(String json) {
+        int startIdx = jsonInt(json, "startIdx");
+        int endIdx = jsonInt(json, "endIdx");
+        int use_preloaded = jsonInt(json, "use_preloaded");
+        int bench_iters = jsonInt(json, "iters");
+        if (bench_iters < 1) bench_iters = 1;
+        double[] inReal;
+        if (use_preloaded != 0 && refN > 0) {
+            inReal = new double[MAX_ARRAY_SIZE];
+            System.arraycopy(refClose, 0, inReal, 0, refN);
+        } else {
+            inReal = jsonDoubleArray(json, "inReal");
+        }
+        boolean _optRejected = false;
+        int optInLPPeriod = jsonInt(json, "optInLPPeriod");
+        int optInHPPeriod = jsonInt(json, "optInHPPeriod");
+        core.unstablePeriod[39] = jsonInt(json, "unstablePeriod");
+        // The output buffers are sized to the count the call actually PRODUCES --
+        // endIdx - max(startIdx, lookback) + 1 -- plus `out_pad` from the request, and
+        // never below one. Not to the width of the requested range: that is the bound the
+        // managed backends check and the Rust asserts state, and at the range width it was
+        // slack by exactly the lookback, so no call could ever approach it.
+        // The pad is there because a bound is a MINIMUM, never an equality. A caller
+        // re-using a pre-allocated buffer passes a larger one, and that is not an error --
+        // the reported OutRange is what says which part was written. So the harness sends
+        // both: the startIdx axis sends no pad (the bound is reachable) while the
+        // full-range value comparison sends one (slack is legal). Sizing every call one way
+        // would silently drop the other property.
+        // FLOORED AT ONE, deliberately. Zero is what the formula gives for a rejected call
+        // (the lookback is -1, or usize::MAX in Rust, for an out-of-range parameter) and
+        // for a range shorter than the lookback, where the output bound switches off.
+        // An empty output is an absent one, so sizing to zero here would turn the second
+        // into a rejection of the buffer.
+        // The C server keeps its MAX_ARRAY_SIZE statics: C is handed bare pointers, has no
+        // sizes and cannot make the check, so an exact buffer would test nothing there.
+        int _lb = core.roofingLookback(optInLPPeriod, optInHPPeriod);
+        int _cs = startIdx > _lb ? startIdx : _lb;
+        int _outLen = ((_lb < 0 || _cs > endIdx) ? 1 : endIdx - _cs + 1) + jsonInt(json, "out_pad");
+        double[] outArr0 = new double[_outLen];
+        java.util.Arrays.fill(outArr0, Double.longBitsToDouble(TAIL_F64_BITS));
+        MInteger outBegIdx = new MInteger();
+        MInteger outNBElement = new MInteger();
+        RetCode rc = RetCode.SUCCESS;
+        int bench_mode = jsonInt(json, "bench_mode");
+        double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
+        long startNs = 0;
+        for (int _bi = 0; _bi <= bench_iters; _bi++) {
+        if (_bi == 1) startNs = System.nanoTime();
+        if (bench_mode == 0) {
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _pr = core.roofing(startIdx, endIdx, inReal, optInLPPeriod, optInHPPeriod, outArr0);
+                outBegIdx.value = _pr.begIdx();
+                outNBElement.value = _pr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+        }
+        else if (_optRejected) { rc = RetCode.BAD_PARAM; }
+        else { try {
+            if (bench_mode == 1) {
+                core.roofingOpen(_warm_inReal, optInLPPeriod, optInHPPeriod);
+            } else {
+                Core.RoofingStream _wh = core.roofingOpenAndFill(_warm_inReal, optInLPPeriod, optInHPPeriod, outArr0);
+                outBegIdx.value = _wh.outRange().begIdx();
+                outNBElement.value = _wh.outRange().count();
+            }
+            rc = RetCode.SUCCESS;
+        } catch (RuntimeException _e) { rc = _e instanceof TALibFailure ? ((TALibFailure)_e).retCode() : RetCode.BAD_PARAM; } }
+        }
+        long elapsedNs = (System.nanoTime() - startNs) / bench_iters;
+        int usedFloat = 0;
+        if (jsonInt(json, "use_float") != 0) {
+            float[] f_inReal = new float[inReal.length];
+            for (int _fi = 0; _fi < inReal.length; _fi++) f_inReal[_fi] = (float)inReal[_fi];
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _fr = core.roofing(startIdx, endIdx, f_inReal, optInLPPeriod, optInHPPeriod, outArr0);
+                outBegIdx.value = _fr.begIdx();
+                outNBElement.value = _fr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+            usedFloat = 1;
+        }
+        String tailField = rc == RetCode.SUCCESS ? ",\"out_tail_dirty\":" + (tailDirty(outArr0, outNBElement.value)) : "";
+        if (jsonInt(json, "want_hash") != 0 && jsonInt(json, "full_output") == 0) {
+            long _h = svHashInit();
+            if (rc == RetCode.SUCCESS && outNBElement.value > 0) {
+                _h = svHashF64(_h, outArr0, outNBElement.value);
+            }
+            _h = svHashFin(_h);
+            StringBuilder hb = new StringBuilder();
+            hb.append("{\"retCode\":").append(rc.toInt()).append(",\"outBegIdx\":").append(outBegIdx.value).append(",\"outNBElement\":").append(outNBElement.value).append(",\"out_hash\":\"").append(String.format("%016x", _h)).append("\"");
+            hb.append(tailField);
+            rideRoofing(core, json, endIdx, inReal, optInLPPeriod, optInHPPeriod, hb);
+            hb.append("}");
+            return hb.toString();
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"retCode\":").append(rc.toInt());
+        sb.append(",\"outBegIdx\":").append(outBegIdx.value);
+        sb.append(",\"outNBElement\":").append(outNBElement.value);
+        sb.append(",\"out_len\":").append(_outLen);
+        sb.append(tailField);
+        sb.append(",\"outReal\":").append(doubleArrayToJson(outArr0, outNBElement.value));
+        sb.append(",\"used_float\":").append(usedFloat);
+        sb.append(",\"timing_ns\":").append(elapsedNs);
+        rideRoofing(core, json, endIdx, inReal, optInLPPeriod, optInHPPeriod, sb);
+        sb.append("}");
+        return sb.toString();
+    }
+
     static String handle_RSI(String json) {
         int startIdx = jsonInt(json, "startIdx");
         int endIdx = jsonInt(json, "endIdx");
@@ -305507,6 +309293,266 @@ public class TaCodegenServe {
         return sb.toString();
     }
 
+    static String handle_UNIOSC(String json) {
+        int startIdx = jsonInt(json, "startIdx");
+        int endIdx = jsonInt(json, "endIdx");
+        int use_preloaded = jsonInt(json, "use_preloaded");
+        int bench_iters = jsonInt(json, "iters");
+        if (bench_iters < 1) bench_iters = 1;
+        double[] inReal;
+        if (use_preloaded != 0 && refN > 0) {
+            inReal = new double[MAX_ARRAY_SIZE];
+            System.arraycopy(refClose, 0, inReal, 0, refN);
+        } else {
+            inReal = jsonDoubleArray(json, "inReal");
+        }
+        boolean _optRejected = false;
+        int optInTimePeriod = jsonInt(json, "optInTimePeriod");
+        core.unstablePeriod[40] = jsonInt(json, "unstablePeriod");
+        // The output buffers are sized to the count the call actually PRODUCES --
+        // endIdx - max(startIdx, lookback) + 1 -- plus `out_pad` from the request, and
+        // never below one. Not to the width of the requested range: that is the bound the
+        // managed backends check and the Rust asserts state, and at the range width it was
+        // slack by exactly the lookback, so no call could ever approach it.
+        // The pad is there because a bound is a MINIMUM, never an equality. A caller
+        // re-using a pre-allocated buffer passes a larger one, and that is not an error --
+        // the reported OutRange is what says which part was written. So the harness sends
+        // both: the startIdx axis sends no pad (the bound is reachable) while the
+        // full-range value comparison sends one (slack is legal). Sizing every call one way
+        // would silently drop the other property.
+        // FLOORED AT ONE, deliberately. Zero is what the formula gives for a rejected call
+        // (the lookback is -1, or usize::MAX in Rust, for an out-of-range parameter) and
+        // for a range shorter than the lookback, where the output bound switches off.
+        // An empty output is an absent one, so sizing to zero here would turn the second
+        // into a rejection of the buffer.
+        // The C server keeps its MAX_ARRAY_SIZE statics: C is handed bare pointers, has no
+        // sizes and cannot make the check, so an exact buffer would test nothing there.
+        int _lb = core.unioscLookback(optInTimePeriod);
+        int _cs = startIdx > _lb ? startIdx : _lb;
+        int _outLen = ((_lb < 0 || _cs > endIdx) ? 1 : endIdx - _cs + 1) + jsonInt(json, "out_pad");
+        double[] outArr0 = new double[_outLen];
+        java.util.Arrays.fill(outArr0, Double.longBitsToDouble(TAIL_F64_BITS));
+        MInteger outBegIdx = new MInteger();
+        MInteger outNBElement = new MInteger();
+        RetCode rc = RetCode.SUCCESS;
+        int bench_mode = jsonInt(json, "bench_mode");
+        double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
+        long startNs = 0;
+        for (int _bi = 0; _bi <= bench_iters; _bi++) {
+        if (_bi == 1) startNs = System.nanoTime();
+        if (bench_mode == 0) {
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _pr = core.uniosc(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx.value = _pr.begIdx();
+                outNBElement.value = _pr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+        }
+        else if (_optRejected) { rc = RetCode.BAD_PARAM; }
+        else { try {
+            if (bench_mode == 1) {
+                core.unioscOpen(_warm_inReal, optInTimePeriod);
+            } else {
+                Core.UnioscStream _wh = core.unioscOpenAndFill(_warm_inReal, optInTimePeriod, outArr0);
+                outBegIdx.value = _wh.outRange().begIdx();
+                outNBElement.value = _wh.outRange().count();
+            }
+            rc = RetCode.SUCCESS;
+        } catch (RuntimeException _e) { rc = _e instanceof TALibFailure ? ((TALibFailure)_e).retCode() : RetCode.BAD_PARAM; } }
+        }
+        long elapsedNs = (System.nanoTime() - startNs) / bench_iters;
+        int usedFloat = 0;
+        if (jsonInt(json, "use_float") != 0) {
+            float[] f_inReal = new float[inReal.length];
+            for (int _fi = 0; _fi < inReal.length; _fi++) f_inReal[_fi] = (float)inReal[_fi];
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _fr = core.uniosc(startIdx, endIdx, f_inReal, optInTimePeriod, outArr0);
+                outBegIdx.value = _fr.begIdx();
+                outNBElement.value = _fr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+            usedFloat = 1;
+        }
+        String tailField = rc == RetCode.SUCCESS ? ",\"out_tail_dirty\":" + (tailDirty(outArr0, outNBElement.value)) : "";
+        if (jsonInt(json, "want_hash") != 0 && jsonInt(json, "full_output") == 0) {
+            long _h = svHashInit();
+            if (rc == RetCode.SUCCESS && outNBElement.value > 0) {
+                _h = svHashF64(_h, outArr0, outNBElement.value);
+            }
+            _h = svHashFin(_h);
+            StringBuilder hb = new StringBuilder();
+            hb.append("{\"retCode\":").append(rc.toInt()).append(",\"outBegIdx\":").append(outBegIdx.value).append(",\"outNBElement\":").append(outNBElement.value).append(",\"out_hash\":\"").append(String.format("%016x", _h)).append("\"");
+            hb.append(tailField);
+            rideUniosc(core, json, endIdx, inReal, optInTimePeriod, hb);
+            hb.append("}");
+            return hb.toString();
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"retCode\":").append(rc.toInt());
+        sb.append(",\"outBegIdx\":").append(outBegIdx.value);
+        sb.append(",\"outNBElement\":").append(outNBElement.value);
+        sb.append(",\"out_len\":").append(_outLen);
+        sb.append(tailField);
+        sb.append(",\"outReal\":").append(doubleArrayToJson(outArr0, outNBElement.value));
+        sb.append(",\"used_float\":").append(usedFloat);
+        sb.append(",\"timing_ns\":").append(elapsedNs);
+        rideUniosc(core, json, endIdx, inReal, optInTimePeriod, sb);
+        sb.append("}");
+        return sb.toString();
+    }
+
+    static String handle_USF(String json) {
+        int startIdx = jsonInt(json, "startIdx");
+        int endIdx = jsonInt(json, "endIdx");
+        int use_preloaded = jsonInt(json, "use_preloaded");
+        int bench_iters = jsonInt(json, "iters");
+        if (bench_iters < 1) bench_iters = 1;
+        double[] inReal;
+        if (use_preloaded != 0 && refN > 0) {
+            inReal = new double[MAX_ARRAY_SIZE];
+            System.arraycopy(refClose, 0, inReal, 0, refN);
+        } else {
+            inReal = jsonDoubleArray(json, "inReal");
+        }
+        boolean _optRejected = false;
+        int optInTimePeriod = jsonInt(json, "optInTimePeriod");
+        core.unstablePeriod[41] = jsonInt(json, "unstablePeriod");
+        // The output buffers are sized to the count the call actually PRODUCES --
+        // endIdx - max(startIdx, lookback) + 1 -- plus `out_pad` from the request, and
+        // never below one. Not to the width of the requested range: that is the bound the
+        // managed backends check and the Rust asserts state, and at the range width it was
+        // slack by exactly the lookback, so no call could ever approach it.
+        // The pad is there because a bound is a MINIMUM, never an equality. A caller
+        // re-using a pre-allocated buffer passes a larger one, and that is not an error --
+        // the reported OutRange is what says which part was written. So the harness sends
+        // both: the startIdx axis sends no pad (the bound is reachable) while the
+        // full-range value comparison sends one (slack is legal). Sizing every call one way
+        // would silently drop the other property.
+        // FLOORED AT ONE, deliberately. Zero is what the formula gives for a rejected call
+        // (the lookback is -1, or usize::MAX in Rust, for an out-of-range parameter) and
+        // for a range shorter than the lookback, where the output bound switches off.
+        // An empty output is an absent one, so sizing to zero here would turn the second
+        // into a rejection of the buffer.
+        // The C server keeps its MAX_ARRAY_SIZE statics: C is handed bare pointers, has no
+        // sizes and cannot make the check, so an exact buffer would test nothing there.
+        int _lb = core.usfLookback(optInTimePeriod);
+        int _cs = startIdx > _lb ? startIdx : _lb;
+        int _outLen = ((_lb < 0 || _cs > endIdx) ? 1 : endIdx - _cs + 1) + jsonInt(json, "out_pad");
+        double[] outArr0 = new double[_outLen];
+        java.util.Arrays.fill(outArr0, Double.longBitsToDouble(TAIL_F64_BITS));
+        MInteger outBegIdx = new MInteger();
+        MInteger outNBElement = new MInteger();
+        RetCode rc = RetCode.SUCCESS;
+        int bench_mode = jsonInt(json, "bench_mode");
+        double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
+        long startNs = 0;
+        for (int _bi = 0; _bi <= bench_iters; _bi++) {
+        if (_bi == 1) startNs = System.nanoTime();
+        if (bench_mode == 0) {
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _pr = core.usf(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx.value = _pr.begIdx();
+                outNBElement.value = _pr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+        }
+        else if (_optRejected) { rc = RetCode.BAD_PARAM; }
+        else { try {
+            if (bench_mode == 1) {
+                core.usfOpen(_warm_inReal, optInTimePeriod);
+            } else {
+                Core.UsfStream _wh = core.usfOpenAndFill(_warm_inReal, optInTimePeriod, outArr0);
+                outBegIdx.value = _wh.outRange().begIdx();
+                outNBElement.value = _wh.outRange().count();
+            }
+            rc = RetCode.SUCCESS;
+        } catch (RuntimeException _e) { rc = _e instanceof TALibFailure ? ((TALibFailure)_e).retCode() : RetCode.BAD_PARAM; } }
+        }
+        long elapsedNs = (System.nanoTime() - startNs) / bench_iters;
+        int usedFloat = 0;
+        if (jsonInt(json, "use_float") != 0) {
+            float[] f_inReal = new float[inReal.length];
+            for (int _fi = 0; _fi < inReal.length; _fi++) f_inReal[_fi] = (float)inReal[_fi];
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _fr = core.usf(startIdx, endIdx, f_inReal, optInTimePeriod, outArr0);
+                outBegIdx.value = _fr.begIdx();
+                outNBElement.value = _fr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+            usedFloat = 1;
+        }
+        String tailField = rc == RetCode.SUCCESS ? ",\"out_tail_dirty\":" + (tailDirty(outArr0, outNBElement.value)) : "";
+        if (jsonInt(json, "want_hash") != 0 && jsonInt(json, "full_output") == 0) {
+            long _h = svHashInit();
+            if (rc == RetCode.SUCCESS && outNBElement.value > 0) {
+                _h = svHashF64(_h, outArr0, outNBElement.value);
+            }
+            _h = svHashFin(_h);
+            StringBuilder hb = new StringBuilder();
+            hb.append("{\"retCode\":").append(rc.toInt()).append(",\"outBegIdx\":").append(outBegIdx.value).append(",\"outNBElement\":").append(outNBElement.value).append(",\"out_hash\":\"").append(String.format("%016x", _h)).append("\"");
+            hb.append(tailField);
+            rideUsf(core, json, endIdx, inReal, optInTimePeriod, hb);
+            hb.append("}");
+            return hb.toString();
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"retCode\":").append(rc.toInt());
+        sb.append(",\"outBegIdx\":").append(outBegIdx.value);
+        sb.append(",\"outNBElement\":").append(outNBElement.value);
+        sb.append(",\"out_len\":").append(_outLen);
+        sb.append(tailField);
+        sb.append(",\"outReal\":").append(doubleArrayToJson(outArr0, outNBElement.value));
+        sb.append(",\"used_float\":").append(usedFloat);
+        sb.append(",\"timing_ns\":").append(elapsedNs);
+        rideUsf(core, json, endIdx, inReal, optInTimePeriod, sb);
+        sb.append("}");
+        return sb.toString();
+    }
+
     static String handle_VAR(String json) {
         int startIdx = jsonInt(json, "startIdx");
         int endIdx = jsonInt(json, "endIdx");
@@ -309918,6 +313964,7 @@ public class TaCodegenServe {
         for (int rd = 0; rd < rounds; rd++) {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
+            c2.unstablePeriod[41] = svK;
             c2.unstablePeriod[37] = svK;
             c2.unstablePeriod[29] = svK;
             c2.unstablePeriod[24] = svK;
@@ -311546,6 +315593,7 @@ public class TaCodegenServe {
         for (int rd = 0; rd < rounds; rd++) {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
+            c2.unstablePeriod[41] = svK;
             c2.unstablePeriod[37] = svK;
             c2.unstablePeriod[29] = svK;
             c2.unstablePeriod[24] = svK;
@@ -311789,6 +315837,7 @@ public class TaCodegenServe {
         for (int rd = 0; rd < rounds; rd++) {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
+            c2.unstablePeriod[41] = svK;
             c2.unstablePeriod[37] = svK;
             c2.unstablePeriod[29] = svK;
             c2.unstablePeriod[24] = svK;
@@ -326298,6 +330347,7 @@ public class TaCodegenServe {
         for (int rd = 0; rd < rounds; rd++) {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
+            c2.unstablePeriod[41] = svK;
             c2.unstablePeriod[37] = svK;
             c2.unstablePeriod[29] = svK;
             c2.unstablePeriod[24] = svK;
@@ -332399,6 +336449,7 @@ public class TaCodegenServe {
         for (int rd = 0; rd < rounds; rd++) {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
+            c2.unstablePeriod[41] = svK;
             c2.unstablePeriod[37] = svK;
             c2.unstablePeriod[29] = svK;
             c2.unstablePeriod[24] = svK;
@@ -332872,6 +336923,7 @@ public class TaCodegenServe {
         for (int rd = 0; rd < rounds; rd++) {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
+            c2.unstablePeriod[41] = svK;
             c2.unstablePeriod[37] = svK;
             c2.unstablePeriod[29] = svK;
             c2.unstablePeriod[24] = svK;
@@ -334492,6 +338544,180 @@ public class TaCodegenServe {
         return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
     }
 
+    static String sv_LRSI(String json) {
+        int svShape = jsonInt(json, "gen_shape");
+        int svSeed = jsonInt(json, "gen_seed");
+        int svN = jsonInt(json, "gen_n");
+        if (svN < 2) svN = 2;
+        if (svN > 256) svN = 256;
+        int svK = jsonInt(json, "unstablePeriod");
+        double optInGamma = json.contains("\"optInGamma\"") ? jsonDouble(json, "optInGamma") : 5e-1;
+        double[] fz_o = new double[svN];
+        double[] fz_h = new double[svN];
+        double[] fz_l = new double[svN];
+        double[] fz_c = new double[svN];
+        double[] fz_v = new double[svN];
+        double[] fz_oi = new double[svN];
+        FuzzData.fuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+        double[] b0 = new double[svN];
+        long legs = 0;
+        int roundMask = 0;
+        boolean allOk = true;
+        boolean peekAll = true;
+        long peekReps = 0;
+        long peekRejects = 0;
+        boolean peekRepAll = true;
+        int fillChecked = 0;
+        boolean fillOk = true;
+        MInteger beg = new MInteger();
+        MInteger nb = new MInteger();
+        String diag = "";
+        int rangeChecked = 0;
+        boolean rangeOk = true;
+        long rangeLegs = 0;
+        int rangeSites = 0;
+        long[] zsign = { 0 };
+        int rounds = 1;
+        int svEv = -1;
+        long svHash = 0L;
+        for (int rd = 0; rd < rounds; rd++) {
+            Core c2 = new Core();
+            c2.emaVariation = core.emaVariation;
+            c2.unstablePeriod[38] = svK;
+            RetCode rc;
+            try { OutRange _svr = c2.lrsi(0, svN - 1, fz_c, optInGamma, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
+            catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
+            int lb = c2.lrsiLookback(optInGamma);
+            if (rc != RetCode.SUCCESS || nb.value == 0) {
+                boolean openRejects;
+                try { c2.lrsiOpen(fz_c, optInGamma); openRejects = false; } catch (IllegalArgumentException _e) { openRejects = true; }
+                return "{\"retCode\":" + rc.toInt() + ",\"legs\":0,\"nb\":" + nb.value + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
+            }
+            svEv = c2.emaVariation.ordinal();
+            svHash = svHashInit();
+            svHash = svHashF64(svHash, b0, nb.value);
+            svHash = svHashFin(svHash);
+            fillChecked = 1;
+            try {
+                double[] f0 = new double[svN];
+                java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                Core.LrsiStream _fh = c2.lrsiOpenAndFill(fz_c, optInGamma, f0);
+                OutRange _fr = _fh.outRange();
+                rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) rangeOk = false;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) fillOk = false;
+                else {
+                    for (int i = 0; i < nb.value; i++) if (svXtierNe(f0[i], b0[i], zsign)) fillOk = false;
+                    for (int i = nb.value; i < svN; i++) if (f0[i] != (double)-1.2345678901234e300) fillOk = false;
+                }
+                try { c2.lrsiOpenAndFill(fz_c, optInGamma, fz_c); fillOk = false; } catch (IllegalArgumentException _e) { /* expected: output aliases input */ }
+            } catch (IllegalArgumentException _e) { fillOk = false; }
+            int[] pcs = { lb + 1, lb + 13, svN / 2, svN - 1 };
+            java.util.Arrays.sort(pcs);
+            int prevP = -1;
+            for (int pi = 0; pi < pcs.length; pi++) {
+                int p = pcs[pi];
+                if (p < lb + 1 || p > svN - 1 || p == prevP) continue;
+                prevP = p;
+                Core.LrsiStream st;
+                try { st = c2.lrsiOpen(java.util.Arrays.copyOf(fz_c, p), optInGamma); }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"openRejectP\":" + p; continue; }
+                legs++; roundMask |= 1 << rd;
+                if (svXtierNe(st.value(), b0[p - 1 - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":0,\"where\":\"open\""; }
+                for (int t = p; t < svN; t++) {
+                    boolean pkTook = true;
+                    double pk = 0;
+                    try { pk = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { pkTook = false; peekRejects++; }
+                    if (t % 7 == 0) {
+                        boolean rpTook = pkTook;
+                        try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                        double rp = 0;
+                        try { rp = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { rpTook = false; }
+                        if (rpTook) {
+                            peekReps++;
+                            if (svBne(rp, pk)) peekRepAll = false;
+                        } else { peekRejects++; }
+                    }
+                    double up = st.update(fz_c[t]);
+                    if (pkTook && svBne(pk, up)) peekAll = false;
+                    try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                    if (svBne(st.value(), up)) allOk = false;
+                    if (svXtierNe(up, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + t + ",\"badOut\":0,\"batchv\":\"" + String.format("%016x", Double.doubleToRawLongBits(b0[t - beg.value])) + "\",\"streamv\":\"" + String.format("%016x", Double.doubleToRawLongBits(up)) + "\""; }
+                }
+                if (allOk) {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value) rangeOk = false;
+                    rangeLegs++; rangeSites |= 16;
+                    st.advance();
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value + 1) rangeOk = false;
+                }
+            }
+            {
+                int p0 = lb + 1;
+                if (p0 <= svN - 1) {
+                    try {
+                        double[] f0 = new double[svN];
+                        java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                        Core.LrsiStream sA = c2.lrsiOpenAndFill(java.util.Arrays.copyOf(fz_c, p0), optInGamma, f0);
+                        int mid = (p0 + svN) / 2;
+                        for (int t = p0; t < mid; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        Core.LrsiStream sB = sA.clone();
+                        sB.advance();
+                        sB.advance();
+                        double[] fk0 = new double[svN];
+                        for (int t = mid; t < svN; t++) {
+                            double uB = sB.update(fz_c[t]);
+                            fk0[t] = uB;
+                            if (svXtierNe(uB, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        for (int t = mid; t < svN; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svBne(uA, fk0[t]) || svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        if (allOk) {
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                            if (sA.outRange().begIdx() != beg.value || sA.outRange().count() != nb.value) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRangeSrc\":1"; }
+                            if (sB.outRange().begIdx() != beg.value || sB.outRange().count() != nb.value + 2) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRange\":1"; }
+                        }
+                    } catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"copyOpenReject\":1"; }
+                }
+            }
+            if (lb >= 1 && lb < svN) {
+                try { c2.lrsiOpen(java.util.Arrays.copyOf(fz_c, lb), optInGamma); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryAccepted\":1"; }
+                catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryWrongType\":1"; }
+                {
+                    double[] f0 = new double[svN];
+                    java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                    try { c2.lrsiOpenAndFill(java.util.Arrays.copyOf(fz_c, lb), optInGamma, f0); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillAccepted\":1"; }
+                    catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                    catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillWrongType\":1"; }
+                }
+            }
+            {
+                int Sidx = lb + (svN - lb) / 3;
+                if (Sidx > lb && Sidx < svN - 1) {
+                    MInteger begS = new MInteger();
+                    MInteger nbS = new MInteger();
+                    RetCode rcS;
+                    try { OutRange _svr = c2.lrsi(Sidx, svN - 1, fz_c, optInGamma, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
+                    catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
+                    if (rcS == RetCode.SUCCESS && nbS.value > 0) {
+                        try {
+                            Core.LrsiStream stA = c2.lrsiOpenInternal(java.util.Arrays.copyOf(fz_c, svN), Sidx, optInGamma);
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                            if (stA.outRange().begIdx() != begS.value || stA.outRange().count() != nbS.value) rangeOk = false;
+                        } catch (IllegalArgumentException _e) { rangeOk = false; if (diag.isEmpty()) diag = ",\"anchoredOpenRejected\":1"; }
+                    }
+                }
+            }
+        }
+        return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
+    }
+
     static String sv_MA(String json) {
         int svShape = jsonInt(json, "gen_shape");
         int svSeed = jsonInt(json, "gen_seed");
@@ -334538,6 +338764,7 @@ public class TaCodegenServe {
         for (int rd = 0; rd < rounds; rd++) {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
+            c2.unstablePeriod[41] = svK;
             c2.unstablePeriod[37] = svK;
             c2.unstablePeriod[29] = svK;
             c2.unstablePeriod[24] = svK;
@@ -334980,6 +339207,7 @@ public class TaCodegenServe {
         for (int rd = 0; rd < rounds; rd++) {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
+            c2.unstablePeriod[41] = svK;
             c2.unstablePeriod[37] = svK;
             c2.unstablePeriod[29] = svK;
             c2.unstablePeriod[24] = svK;
@@ -335688,6 +339916,7 @@ public class TaCodegenServe {
         for (int rd = 0; rd < rounds; rd++) {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
+            c2.unstablePeriod[41] = svK;
             c2.unstablePeriod[37] = svK;
             c2.unstablePeriod[29] = svK;
             c2.unstablePeriod[24] = svK;
@@ -336485,6 +340714,7 @@ public class TaCodegenServe {
         for (int rd = 0; rd < rounds; rd++) {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
+            c2.unstablePeriod[41] = svK;
             c2.unstablePeriod[37] = svK;
             c2.unstablePeriod[29] = svK;
             c2.unstablePeriod[24] = svK;
@@ -340275,6 +344505,7 @@ public class TaCodegenServe {
         for (int rd = 0; rd < rounds; rd++) {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
+            c2.unstablePeriod[41] = svK;
             c2.unstablePeriod[37] = svK;
             c2.unstablePeriod[29] = svK;
             c2.unstablePeriod[24] = svK;
@@ -341183,6 +345414,7 @@ public class TaCodegenServe {
         for (int rd = 0; rd < rounds; rd++) {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
+            c2.unstablePeriod[41] = svK;
             c2.unstablePeriod[37] = svK;
             c2.unstablePeriod[29] = svK;
             c2.unstablePeriod[24] = svK;
@@ -341906,6 +346138,7 @@ public class TaCodegenServe {
         for (int rd = 0; rd < rounds; rd++) {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
+            c2.unstablePeriod[41] = svK;
             c2.unstablePeriod[37] = svK;
             c2.unstablePeriod[29] = svK;
             c2.unstablePeriod[24] = svK;
@@ -343462,6 +347695,186 @@ public class TaCodegenServe {
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
                             Core.RogerssatchellStream stA = c2.rogerssatchellOpenInternal(java.util.Arrays.copyOf(fz_o, svN), java.util.Arrays.copyOf(fz_h, svN), java.util.Arrays.copyOf(fz_l, svN), java.util.Arrays.copyOf(fz_c, svN), Sidx, optInTimePeriod, optInAnnualization);
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                            if (stA.outRange().begIdx() != begS.value || stA.outRange().count() != nbS.value) rangeOk = false;
+                        } catch (IllegalArgumentException _e) { rangeOk = false; if (diag.isEmpty()) diag = ",\"anchoredOpenRejected\":1"; }
+                    }
+                }
+            }
+        }
+        return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
+    }
+
+    static String sv_ROOFING(String json) {
+        int svShape = jsonInt(json, "gen_shape");
+        int svSeed = jsonInt(json, "gen_seed");
+        int svN = jsonInt(json, "gen_n");
+        if (svN < 2) svN = 2;
+        if (svN > 256) svN = 256;
+        int svK = jsonInt(json, "unstablePeriod");
+        int optInLPPeriod = json.contains("\"optInLPPeriod\"") ? jsonInt(json, "optInLPPeriod") : 10;
+        int optInHPPeriod = json.contains("\"optInHPPeriod\"") ? jsonInt(json, "optInHPPeriod") : 48;
+        double[] fz_o = new double[svN];
+        double[] fz_h = new double[svN];
+        double[] fz_l = new double[svN];
+        double[] fz_c = new double[svN];
+        double[] fz_v = new double[svN];
+        double[] fz_oi = new double[svN];
+        FuzzData.fuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+        double[] b0 = new double[svN];
+        long legs = 0;
+        int roundMask = 0;
+        boolean allOk = true;
+        boolean peekAll = true;
+        long peekReps = 0;
+        long peekRejects = 0;
+        boolean peekRepAll = true;
+        int fillChecked = 0;
+        boolean fillOk = true;
+        MInteger beg = new MInteger();
+        MInteger nb = new MInteger();
+        String diag = "";
+        int rangeChecked = 0;
+        boolean rangeOk = true;
+        long rangeLegs = 0;
+        int rangeSites = 0;
+        long[] zsign = { 0 };
+        int rounds = 1;
+        int svEv = -1;
+        long svHash = 0L;
+        for (int rd = 0; rd < rounds; rd++) {
+            Core c2 = new Core();
+            c2.emaVariation = core.emaVariation;
+            c2.unstablePeriod[39] = svK;
+            RetCode rc;
+            try { OutRange _svr = c2.roofing(0, svN - 1, fz_c, optInLPPeriod, optInHPPeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
+            catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
+            int lb = c2.roofingLookback(optInLPPeriod, optInHPPeriod);
+            if (rc != RetCode.SUCCESS || nb.value == 0) {
+                boolean openRejects;
+                try { c2.roofingOpen(fz_c, optInLPPeriod, optInHPPeriod); openRejects = false; } catch (IllegalArgumentException _e) { openRejects = true; }
+                return "{\"retCode\":" + rc.toInt() + ",\"legs\":0,\"nb\":" + nb.value + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
+            }
+            svEv = c2.emaVariation.ordinal();
+            svHash = svHashInit();
+            svHash = svHashF64(svHash, b0, nb.value);
+            svHash = svHashFin(svHash);
+            fillChecked = 1;
+            try {
+                double[] f0 = new double[svN];
+                java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                Core.RoofingStream _fh = c2.roofingOpenAndFill(fz_c, optInLPPeriod, optInHPPeriod, f0);
+                OutRange _fr = _fh.outRange();
+                rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) rangeOk = false;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) fillOk = false;
+                else {
+                    for (int i = 0; i < nb.value; i++) if (svXtierNe(f0[i], b0[i], zsign)) fillOk = false;
+                    for (int i = nb.value; i < svN; i++) if (f0[i] != (double)-1.2345678901234e300) fillOk = false;
+                }
+                try { c2.roofingOpenAndFill(fz_c, optInLPPeriod, optInHPPeriod, fz_c); fillOk = false; } catch (IllegalArgumentException _e) { /* expected: output aliases input */ }
+            } catch (IllegalArgumentException _e) { fillOk = false; }
+            int[] pcs = { lb + 1, lb + 13, svN / 2, svN - 1 };
+            java.util.Arrays.sort(pcs);
+            int prevP = -1;
+            for (int pi = 0; pi < pcs.length; pi++) {
+                int p = pcs[pi];
+                if (p < lb + 1 || p > svN - 1 || p == prevP) continue;
+                prevP = p;
+                Core.RoofingStream st;
+                try { st = c2.roofingOpen(java.util.Arrays.copyOf(fz_c, p), optInLPPeriod, optInHPPeriod); }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"openRejectP\":" + p; continue; }
+                legs++; roundMask |= 1 << rd;
+                if (svXtierNe(st.value(), b0[p - 1 - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":0,\"where\":\"open\""; }
+                for (int t = p; t < svN; t++) {
+                    boolean pkTook = true;
+                    double pk = 0;
+                    try { pk = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { pkTook = false; peekRejects++; }
+                    if (t % 7 == 0) {
+                        boolean rpTook = pkTook;
+                        try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                        double rp = 0;
+                        try { rp = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { rpTook = false; }
+                        if (rpTook) {
+                            peekReps++;
+                            if (svBne(rp, pk)) peekRepAll = false;
+                        } else { peekRejects++; }
+                    }
+                    double up = st.update(fz_c[t]);
+                    if (pkTook && svBne(pk, up)) peekAll = false;
+                    try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                    if (svBne(st.value(), up)) allOk = false;
+                    if (svXtierNe(up, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + t + ",\"badOut\":0,\"batchv\":\"" + String.format("%016x", Double.doubleToRawLongBits(b0[t - beg.value])) + "\",\"streamv\":\"" + String.format("%016x", Double.doubleToRawLongBits(up)) + "\""; }
+                }
+                if (allOk) {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value) rangeOk = false;
+                    rangeLegs++; rangeSites |= 16;
+                    st.advance();
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value + 1) rangeOk = false;
+                }
+            }
+            {
+                int p0 = lb + 1;
+                if (p0 <= svN - 1) {
+                    try {
+                        double[] f0 = new double[svN];
+                        java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                        Core.RoofingStream sA = c2.roofingOpenAndFill(java.util.Arrays.copyOf(fz_c, p0), optInLPPeriod, optInHPPeriod, f0);
+                        int mid = (p0 + svN) / 2;
+                        for (int t = p0; t < mid; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        Core.RoofingStream sB = sA.clone();
+                        sB.advance();
+                        sB.advance();
+                        double[] fk0 = new double[svN];
+                        for (int t = mid; t < svN; t++) {
+                            double uB = sB.update(fz_c[t]);
+                            fk0[t] = uB;
+                            if (svXtierNe(uB, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        for (int t = mid; t < svN; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svBne(uA, fk0[t]) || svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        if (allOk) {
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                            if (sA.outRange().begIdx() != beg.value || sA.outRange().count() != nb.value) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRangeSrc\":1"; }
+                            if (sB.outRange().begIdx() != beg.value || sB.outRange().count() != nb.value + 2) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRange\":1"; }
+                        }
+                    } catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"copyOpenReject\":1"; }
+                }
+            }
+            if (lb >= 1 && lb < svN) {
+                try { c2.roofingOpen(java.util.Arrays.copyOf(fz_c, lb), optInLPPeriod, optInHPPeriod); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryAccepted\":1"; }
+                catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryWrongType\":1"; }
+                {
+                    double[] f0 = new double[svN];
+                    java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                    try { c2.roofingOpenAndFill(java.util.Arrays.copyOf(fz_c, lb), optInLPPeriod, optInHPPeriod, f0); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillAccepted\":1"; }
+                    catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                    catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillWrongType\":1"; }
+                }
+            }
+            try {
+                Core.RoofingStream sD = c2.roofingOpen(fz_c, Integer.MIN_VALUE, Integer.MIN_VALUE);
+                Core.RoofingStream sE = c2.roofingOpen(fz_c, 10, 48);
+                if (svBne(sD.value(), sE.value())) { allOk = false; if (diag.isEmpty()) diag = ",\"minValueDefault\":1"; }
+            } catch (IllegalArgumentException _e) { /* defaults need more history than svN — skip */ }
+            {
+                int Sidx = lb + (svN - lb) / 3;
+                if (Sidx > lb && Sidx < svN - 1) {
+                    MInteger begS = new MInteger();
+                    MInteger nbS = new MInteger();
+                    RetCode rcS;
+                    try { OutRange _svr = c2.roofing(Sidx, svN - 1, fz_c, optInLPPeriod, optInHPPeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
+                    catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
+                    if (rcS == RetCode.SUCCESS && nbS.value > 0) {
+                        try {
+                            Core.RoofingStream stA = c2.roofingOpenInternal(java.util.Arrays.copyOf(fz_c, svN), Sidx, optInLPPeriod, optInHPPeriod);
                             rangeChecked = 1; rangeLegs++; rangeSites |= 4;
                             if (stA.outRange().begIdx() != begS.value || stA.outRange().count() != nbS.value) rangeOk = false;
                         } catch (IllegalArgumentException _e) { rangeOk = false; if (diag.isEmpty()) diag = ",\"anchoredOpenRejected\":1"; }
@@ -346968,6 +351381,7 @@ public class TaCodegenServe {
         for (int rd = 0; rd < rounds; rd++) {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
+            c2.unstablePeriod[41] = svK;
             c2.unstablePeriod[37] = svK;
             c2.unstablePeriod[29] = svK;
             c2.unstablePeriod[24] = svK;
@@ -347191,6 +351605,7 @@ public class TaCodegenServe {
         for (int rd = 0; rd < rounds; rd++) {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
+            c2.unstablePeriod[41] = svK;
             c2.unstablePeriod[37] = svK;
             c2.unstablePeriod[29] = svK;
             c2.unstablePeriod[24] = svK;
@@ -347415,6 +351830,7 @@ public class TaCodegenServe {
         for (int rd = 0; rd < rounds; rd++) {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
+            c2.unstablePeriod[41] = svK;
             c2.unstablePeriod[37] = svK;
             c2.unstablePeriod[29] = svK;
             c2.unstablePeriod[24] = svK;
@@ -351516,6 +355932,364 @@ public class TaCodegenServe {
         return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
     }
 
+    static String sv_UNIOSC(String json) {
+        int svShape = jsonInt(json, "gen_shape");
+        int svSeed = jsonInt(json, "gen_seed");
+        int svN = jsonInt(json, "gen_n");
+        if (svN < 2) svN = 2;
+        if (svN > 256) svN = 256;
+        int svK = jsonInt(json, "unstablePeriod");
+        int optInTimePeriod = json.contains("\"optInTimePeriod\"") ? jsonInt(json, "optInTimePeriod") : 20;
+        double[] fz_o = new double[svN];
+        double[] fz_h = new double[svN];
+        double[] fz_l = new double[svN];
+        double[] fz_c = new double[svN];
+        double[] fz_v = new double[svN];
+        double[] fz_oi = new double[svN];
+        FuzzData.fuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+        double[] b0 = new double[svN];
+        long legs = 0;
+        int roundMask = 0;
+        boolean allOk = true;
+        boolean peekAll = true;
+        long peekReps = 0;
+        long peekRejects = 0;
+        boolean peekRepAll = true;
+        int fillChecked = 0;
+        boolean fillOk = true;
+        MInteger beg = new MInteger();
+        MInteger nb = new MInteger();
+        String diag = "";
+        int rangeChecked = 0;
+        boolean rangeOk = true;
+        long rangeLegs = 0;
+        int rangeSites = 0;
+        long[] zsign = { 0 };
+        int rounds = 1;
+        int svEv = -1;
+        long svHash = 0L;
+        for (int rd = 0; rd < rounds; rd++) {
+            Core c2 = new Core();
+            c2.emaVariation = core.emaVariation;
+            c2.unstablePeriod[40] = svK;
+            RetCode rc;
+            try { OutRange _svr = c2.uniosc(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
+            catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
+            int lb = c2.unioscLookback(optInTimePeriod);
+            if (rc != RetCode.SUCCESS || nb.value == 0) {
+                boolean openRejects;
+                try { c2.unioscOpen(fz_c, optInTimePeriod); openRejects = false; } catch (IllegalArgumentException _e) { openRejects = true; }
+                return "{\"retCode\":" + rc.toInt() + ",\"legs\":0,\"nb\":" + nb.value + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
+            }
+            svEv = c2.emaVariation.ordinal();
+            svHash = svHashInit();
+            svHash = svHashF64(svHash, b0, nb.value);
+            svHash = svHashFin(svHash);
+            fillChecked = 1;
+            try {
+                double[] f0 = new double[svN];
+                java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                Core.UnioscStream _fh = c2.unioscOpenAndFill(fz_c, optInTimePeriod, f0);
+                OutRange _fr = _fh.outRange();
+                rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) rangeOk = false;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) fillOk = false;
+                else {
+                    for (int i = 0; i < nb.value; i++) if (svXtierNe(f0[i], b0[i], zsign)) fillOk = false;
+                    for (int i = nb.value; i < svN; i++) if (f0[i] != (double)-1.2345678901234e300) fillOk = false;
+                }
+                try { c2.unioscOpenAndFill(fz_c, optInTimePeriod, fz_c); fillOk = false; } catch (IllegalArgumentException _e) { /* expected: output aliases input */ }
+            } catch (IllegalArgumentException _e) { fillOk = false; }
+            int[] pcs = { lb + 1, lb + 13, svN / 2, svN - 1 };
+            java.util.Arrays.sort(pcs);
+            int prevP = -1;
+            for (int pi = 0; pi < pcs.length; pi++) {
+                int p = pcs[pi];
+                if (p < lb + 1 || p > svN - 1 || p == prevP) continue;
+                prevP = p;
+                Core.UnioscStream st;
+                try { st = c2.unioscOpen(java.util.Arrays.copyOf(fz_c, p), optInTimePeriod); }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"openRejectP\":" + p; continue; }
+                legs++; roundMask |= 1 << rd;
+                if (svXtierNe(st.value(), b0[p - 1 - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":0,\"where\":\"open\""; }
+                for (int t = p; t < svN; t++) {
+                    boolean pkTook = true;
+                    double pk = 0;
+                    try { pk = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { pkTook = false; peekRejects++; }
+                    if (t % 7 == 0) {
+                        boolean rpTook = pkTook;
+                        try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                        double rp = 0;
+                        try { rp = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { rpTook = false; }
+                        if (rpTook) {
+                            peekReps++;
+                            if (svBne(rp, pk)) peekRepAll = false;
+                        } else { peekRejects++; }
+                    }
+                    double up = st.update(fz_c[t]);
+                    if (pkTook && svBne(pk, up)) peekAll = false;
+                    try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                    if (svBne(st.value(), up)) allOk = false;
+                    if (svXtierNe(up, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + t + ",\"badOut\":0,\"batchv\":\"" + String.format("%016x", Double.doubleToRawLongBits(b0[t - beg.value])) + "\",\"streamv\":\"" + String.format("%016x", Double.doubleToRawLongBits(up)) + "\""; }
+                }
+                if (allOk) {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value) rangeOk = false;
+                    rangeLegs++; rangeSites |= 16;
+                    st.advance();
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value + 1) rangeOk = false;
+                }
+            }
+            {
+                int p0 = lb + 1;
+                if (p0 <= svN - 1) {
+                    try {
+                        double[] f0 = new double[svN];
+                        java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                        Core.UnioscStream sA = c2.unioscOpenAndFill(java.util.Arrays.copyOf(fz_c, p0), optInTimePeriod, f0);
+                        int mid = (p0 + svN) / 2;
+                        for (int t = p0; t < mid; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        Core.UnioscStream sB = sA.clone();
+                        sB.advance();
+                        sB.advance();
+                        double[] fk0 = new double[svN];
+                        for (int t = mid; t < svN; t++) {
+                            double uB = sB.update(fz_c[t]);
+                            fk0[t] = uB;
+                            if (svXtierNe(uB, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        for (int t = mid; t < svN; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svBne(uA, fk0[t]) || svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        if (allOk) {
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                            if (sA.outRange().begIdx() != beg.value || sA.outRange().count() != nb.value) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRangeSrc\":1"; }
+                            if (sB.outRange().begIdx() != beg.value || sB.outRange().count() != nb.value + 2) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRange\":1"; }
+                        }
+                    } catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"copyOpenReject\":1"; }
+                }
+            }
+            if (lb >= 1 && lb < svN) {
+                try { c2.unioscOpen(java.util.Arrays.copyOf(fz_c, lb), optInTimePeriod); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryAccepted\":1"; }
+                catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryWrongType\":1"; }
+                {
+                    double[] f0 = new double[svN];
+                    java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                    try { c2.unioscOpenAndFill(java.util.Arrays.copyOf(fz_c, lb), optInTimePeriod, f0); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillAccepted\":1"; }
+                    catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                    catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillWrongType\":1"; }
+                }
+            }
+            try {
+                Core.UnioscStream sD = c2.unioscOpen(fz_c, Integer.MIN_VALUE);
+                Core.UnioscStream sE = c2.unioscOpen(fz_c, 20);
+                if (svBne(sD.value(), sE.value())) { allOk = false; if (diag.isEmpty()) diag = ",\"minValueDefault\":1"; }
+            } catch (IllegalArgumentException _e) { /* defaults need more history than svN — skip */ }
+            {
+                int Sidx = lb + (svN - lb) / 3;
+                if (Sidx > lb && Sidx < svN - 1) {
+                    MInteger begS = new MInteger();
+                    MInteger nbS = new MInteger();
+                    RetCode rcS;
+                    try { OutRange _svr = c2.uniosc(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
+                    catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
+                    if (rcS == RetCode.SUCCESS && nbS.value > 0) {
+                        try {
+                            Core.UnioscStream stA = c2.unioscOpenInternal(java.util.Arrays.copyOf(fz_c, svN), Sidx, optInTimePeriod);
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                            if (stA.outRange().begIdx() != begS.value || stA.outRange().count() != nbS.value) rangeOk = false;
+                        } catch (IllegalArgumentException _e) { rangeOk = false; if (diag.isEmpty()) diag = ",\"anchoredOpenRejected\":1"; }
+                    }
+                }
+            }
+        }
+        return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
+    }
+
+    static String sv_USF(String json) {
+        int svShape = jsonInt(json, "gen_shape");
+        int svSeed = jsonInt(json, "gen_seed");
+        int svN = jsonInt(json, "gen_n");
+        if (svN < 2) svN = 2;
+        if (svN > 256) svN = 256;
+        int svK = jsonInt(json, "unstablePeriod");
+        int optInTimePeriod = json.contains("\"optInTimePeriod\"") ? jsonInt(json, "optInTimePeriod") : 20;
+        double[] fz_o = new double[svN];
+        double[] fz_h = new double[svN];
+        double[] fz_l = new double[svN];
+        double[] fz_c = new double[svN];
+        double[] fz_v = new double[svN];
+        double[] fz_oi = new double[svN];
+        FuzzData.fuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+        double[] b0 = new double[svN];
+        long legs = 0;
+        int roundMask = 0;
+        boolean allOk = true;
+        boolean peekAll = true;
+        long peekReps = 0;
+        long peekRejects = 0;
+        boolean peekRepAll = true;
+        int fillChecked = 0;
+        boolean fillOk = true;
+        MInteger beg = new MInteger();
+        MInteger nb = new MInteger();
+        String diag = "";
+        int rangeChecked = 0;
+        boolean rangeOk = true;
+        long rangeLegs = 0;
+        int rangeSites = 0;
+        long[] zsign = { 0 };
+        int rounds = 1;
+        int svEv = -1;
+        long svHash = 0L;
+        for (int rd = 0; rd < rounds; rd++) {
+            Core c2 = new Core();
+            c2.emaVariation = core.emaVariation;
+            c2.unstablePeriod[41] = svK;
+            RetCode rc;
+            try { OutRange _svr = c2.usf(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
+            catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
+            int lb = c2.usfLookback(optInTimePeriod);
+            if (rc != RetCode.SUCCESS || nb.value == 0) {
+                boolean openRejects;
+                try { c2.usfOpen(fz_c, optInTimePeriod); openRejects = false; } catch (IllegalArgumentException _e) { openRejects = true; }
+                return "{\"retCode\":" + rc.toInt() + ",\"legs\":0,\"nb\":" + nb.value + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
+            }
+            svEv = c2.emaVariation.ordinal();
+            svHash = svHashInit();
+            svHash = svHashF64(svHash, b0, nb.value);
+            svHash = svHashFin(svHash);
+            fillChecked = 1;
+            try {
+                double[] f0 = new double[svN];
+                java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                Core.UsfStream _fh = c2.usfOpenAndFill(fz_c, optInTimePeriod, f0);
+                OutRange _fr = _fh.outRange();
+                rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) rangeOk = false;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) fillOk = false;
+                else {
+                    for (int i = 0; i < nb.value; i++) if (svXtierNe(f0[i], b0[i], zsign)) fillOk = false;
+                    for (int i = nb.value; i < svN; i++) if (f0[i] != (double)-1.2345678901234e300) fillOk = false;
+                }
+                try { c2.usfOpenAndFill(fz_c, optInTimePeriod, fz_c); fillOk = false; } catch (IllegalArgumentException _e) { /* expected: output aliases input */ }
+            } catch (IllegalArgumentException _e) { fillOk = false; }
+            int[] pcs = { lb + 1, lb + 13, svN / 2, svN - 1 };
+            java.util.Arrays.sort(pcs);
+            int prevP = -1;
+            for (int pi = 0; pi < pcs.length; pi++) {
+                int p = pcs[pi];
+                if (p < lb + 1 || p > svN - 1 || p == prevP) continue;
+                prevP = p;
+                Core.UsfStream st;
+                try { st = c2.usfOpen(java.util.Arrays.copyOf(fz_c, p), optInTimePeriod); }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"openRejectP\":" + p; continue; }
+                legs++; roundMask |= 1 << rd;
+                if (svXtierNe(st.value(), b0[p - 1 - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":0,\"where\":\"open\""; }
+                for (int t = p; t < svN; t++) {
+                    boolean pkTook = true;
+                    double pk = 0;
+                    try { pk = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { pkTook = false; peekRejects++; }
+                    if (t % 7 == 0) {
+                        boolean rpTook = pkTook;
+                        try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                        double rp = 0;
+                        try { rp = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { rpTook = false; }
+                        if (rpTook) {
+                            peekReps++;
+                            if (svBne(rp, pk)) peekRepAll = false;
+                        } else { peekRejects++; }
+                    }
+                    double up = st.update(fz_c[t]);
+                    if (pkTook && svBne(pk, up)) peekAll = false;
+                    try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                    if (svBne(st.value(), up)) allOk = false;
+                    if (svXtierNe(up, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + t + ",\"badOut\":0,\"batchv\":\"" + String.format("%016x", Double.doubleToRawLongBits(b0[t - beg.value])) + "\",\"streamv\":\"" + String.format("%016x", Double.doubleToRawLongBits(up)) + "\""; }
+                }
+                if (allOk) {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value) rangeOk = false;
+                    rangeLegs++; rangeSites |= 16;
+                    st.advance();
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value + 1) rangeOk = false;
+                }
+            }
+            {
+                int p0 = lb + 1;
+                if (p0 <= svN - 1) {
+                    try {
+                        double[] f0 = new double[svN];
+                        java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                        Core.UsfStream sA = c2.usfOpenAndFill(java.util.Arrays.copyOf(fz_c, p0), optInTimePeriod, f0);
+                        int mid = (p0 + svN) / 2;
+                        for (int t = p0; t < mid; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        Core.UsfStream sB = sA.clone();
+                        sB.advance();
+                        sB.advance();
+                        double[] fk0 = new double[svN];
+                        for (int t = mid; t < svN; t++) {
+                            double uB = sB.update(fz_c[t]);
+                            fk0[t] = uB;
+                            if (svXtierNe(uB, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        for (int t = mid; t < svN; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svBne(uA, fk0[t]) || svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        if (allOk) {
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                            if (sA.outRange().begIdx() != beg.value || sA.outRange().count() != nb.value) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRangeSrc\":1"; }
+                            if (sB.outRange().begIdx() != beg.value || sB.outRange().count() != nb.value + 2) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRange\":1"; }
+                        }
+                    } catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"copyOpenReject\":1"; }
+                }
+            }
+            if (lb >= 1 && lb < svN) {
+                try { c2.usfOpen(java.util.Arrays.copyOf(fz_c, lb), optInTimePeriod); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryAccepted\":1"; }
+                catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryWrongType\":1"; }
+                {
+                    double[] f0 = new double[svN];
+                    java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                    try { c2.usfOpenAndFill(java.util.Arrays.copyOf(fz_c, lb), optInTimePeriod, f0); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillAccepted\":1"; }
+                    catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                    catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillWrongType\":1"; }
+                }
+            }
+            try {
+                Core.UsfStream sD = c2.usfOpen(fz_c, Integer.MIN_VALUE);
+                Core.UsfStream sE = c2.usfOpen(fz_c, 20);
+                if (svBne(sD.value(), sE.value())) { allOk = false; if (diag.isEmpty()) diag = ",\"minValueDefault\":1"; }
+            } catch (IllegalArgumentException _e) { /* defaults need more history than svN — skip */ }
+            {
+                int Sidx = lb + (svN - lb) / 3;
+                if (Sidx > lb && Sidx < svN - 1) {
+                    MInteger begS = new MInteger();
+                    MInteger nbS = new MInteger();
+                    RetCode rcS;
+                    try { OutRange _svr = c2.usf(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
+                    catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
+                    if (rcS == RetCode.SUCCESS && nbS.value > 0) {
+                        try {
+                            Core.UsfStream stA = c2.usfOpenInternal(java.util.Arrays.copyOf(fz_c, svN), Sidx, optInTimePeriod);
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                            if (stA.outRange().begIdx() != begS.value || stA.outRange().count() != nbS.value) rangeOk = false;
+                        } catch (IllegalArgumentException _e) { rangeOk = false; if (diag.isEmpty()) diag = ",\"anchoredOpenRejected\":1"; }
+                    }
+                }
+            }
+        }
+        return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
+    }
+
     static String sv_VAR(String json) {
         int svShape = jsonInt(json, "gen_shape");
         int svSeed = jsonInt(json, "gen_seed");
@@ -354280,6 +359054,7 @@ public class TaCodegenServe {
         case "TA_LINEARREG_SLOPE": return sv_LINEARREG_SLOPE(json);
         case "TA_LN": return sv_LN(json);
         case "TA_LOG10": return sv_LOG10(json);
+        case "TA_LRSI": return sv_LRSI(json);
         case "TA_MA": return sv_MA(json);
         case "TA_MACD": return sv_MACD(json);
         case "TA_MACDEXT": return sv_MACDEXT(json);
@@ -354328,6 +359103,7 @@ public class TaCodegenServe {
         case "TA_ROCR": return sv_ROCR(json);
         case "TA_ROCR100": return sv_ROCR100(json);
         case "TA_ROGERSSATCHELL": return sv_ROGERSSATCHELL(json);
+        case "TA_ROOFING": return sv_ROOFING(json);
         case "TA_RSI": return sv_RSI(json);
         case "TA_RVI": return sv_RVI(json);
         case "TA_RVIR": return sv_RVIR(json);
@@ -354372,6 +359148,8 @@ public class TaCodegenServe {
         case "TA_ULCER": return sv_ULCER(json);
         case "TA_ULCER_ROLL": return sv_ULCER_ROLL(json);
         case "TA_ULTOSC": return sv_ULTOSC(json);
+        case "TA_UNIOSC": return sv_UNIOSC(json);
+        case "TA_USF": return sv_USF(json);
         case "TA_VAR": return sv_VAR(json);
         case "TA_VHF": return sv_VHF(json);
         case "TA_VIDYA": return sv_VIDYA(json);
@@ -374938,6 +379716,138 @@ public class TaCodegenServe {
         }
     }
 
+    static void rideLrsi(Core core, String json, int endIdx, double[] inReal, double optInGamma, StringBuilder sb) {
+        if (!rideGate(json)) return;
+        RideResult r = new RideResult();
+        rideBodyLrsi(core, json, endIdx, inReal, optInGamma, r);
+        r.emit(sb);
+    }
+
+    @SuppressWarnings("unused")
+    static void rideBodyLrsi(Core core, String json, int endIdx, double[] inReal, double optInGamma, RideResult r) {
+        try { r.lb = core.lrsiLookback(optInGamma); } catch (RuntimeException _e) { r.lb = -1; }
+        int lb = r.lb;
+        int navail = endIdx + 1;
+        if (inReal.length < navail) navail = inReal.length;
+        int m = lb >= 0 && jsonInt(json, "ride_whole") == 0 ? 2 * lb + 10 : navail;
+        if (m > navail) m = navail;
+        r.m = m;
+        if (m > RIDE_MAX_BARS) { r.skip = 1; return; }
+        if (m < 1) { r.skip = 2; return; }
+        if (lb >= 0 && m < lb + 2) { r.skip = 3; return; }
+        if (!rideFinite(inReal, m) || false) { r.skip = 4; return; }
+        int at = jsonInt(json, "ride_open_at");
+        if (lb < 0 || at < lb + 1 || at > m) at = 0;
+        r.at = at > 0 ? at : lb + 1;
+        int adv = jsonInt(json, "ride_advance_at");
+        if (lb < 0 || adv < r.at || adv >= m) adv = 0;
+        boolean peek = jsonInt(json, "ride_peek") != 0;
+
+        long hash = 0xcbf29ce484222325L;
+        hash = rideMixStr(hash, "TA_LRSI");
+        hash = rideMix(hash, m);
+        hash = rideMix(hash, at);
+        hash = rideMix(hash, adv);
+        hash = rideMix(hash, rideGen);
+        hash = rideMix(hash, jsonInt(json, "unstablePeriod"));
+        hash = rideMix(hash, Double.doubleToRawLongBits(optInGamma));
+        hash = rideMixArr(hash, inReal, m);
+        int slot = (int) Math.floorMod(hash, (long) RIDE_SEEN_N);
+        if (!peek && rideSeenUsed[slot] && rideSeenHash[slot] == hash) {
+            r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; r.adv = adv; return;
+        }
+
+        double[] rb0 = new double[m];
+        int beg = 0;
+        int nb = 0;
+        String clsB = "";
+        boolean rejected = false;
+        try { OutRange _rr = core.lrsi(0, m - 1, java.util.Arrays.copyOf(inReal, m), optInGamma, rb0); beg = _rr.begIdx(); nb = _rr.count(); }
+        catch (RuntimeException _e) { r.rcBatch = rideCode(_e); clsB = _e.getClass().getName(); rejected = true; }
+        if (rejected) {
+            String clsO = "", clsF = "";
+            try { core.lrsiOpen(java.util.Arrays.copyOf(inReal, m), optInGamma); } catch (RuntimeException _e) { r.rcOpen = rideCode(_e); clsO = _e.getClass().getName(); }
+            double[] fb0 = new double[m];
+            try { core.lrsiOpenAndFill(java.util.Arrays.copyOf(inReal, m), optInGamma, fb0); } catch (RuntimeException _e) { r.rcFill = rideCode(_e); clsF = _e.getClass().getName(); }
+            boolean cmpO = r.rcOpen == r.rcBatch && clsO.equals(clsB);
+            if (cmpO) r.rej++;
+            if (!cmpO) { r.ok = false; r.leg = r.rcOpen == r.rcBatch ? 4 : 3; }
+            boolean cmpF = r.rcFill == r.rcBatch && clsF.equals(clsB);
+            if (cmpF) r.rej++;
+            if (!cmpF) { r.ok = false; r.leg = r.rcFill == r.rcBatch ? 4 : 3; }
+            return;
+        }
+        if (lb < 0) { r.skip = 7; return; }
+        if (nb == 0) { r.skip = 5; return; }
+        if (beg != lb) { r.skip = 6; return; }
+        int oh = at > 0 ? at : lb + 1;
+        int fh = at > 0 ? at : m;
+
+        try {
+            boolean cmp;
+            Core.LrsiStream st = core.lrsiOpen(java.util.Arrays.copyOf(inReal, oh), optInGamma);
+            double uv = st.value();
+            cmp = true;
+            if (cmp && svXtierNe(rb0[oh - 1 - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[oh - 1 - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+            if (cmp) r.openBars++;
+            if (!cmp) { r.ok = false; r.leg = 1; r.bar = oh - 1; }
+            double pv = 0.0;
+            for (int t = oh; r.ok && t < m; t++) {
+                if (t == adv) { st.advance(); st.advance(); r.adv = t; }
+                if (peek) { try { pv = st.peek(inReal[t]); } catch (RuntimeException _e) { r.ok = false; r.leg = 5; r.bar = t; break; } }
+                double uv2 = st.update(inReal[t]);
+                uv = uv2;
+                cmp = true;
+                if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[t - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+                if (cmp) r.openBars++;
+                if (!cmp) { r.ok = false; r.leg = 1; r.bar = t; }
+                if (r.ok && peek) {
+                    boolean pc = true;
+                    if (pc && Double.doubleToRawLongBits(pv) != Double.doubleToRawLongBits(uv)) { pc = false; r.out = 0; r.batch = Double.doubleToRawLongBits(uv); r.stream = Double.doubleToRawLongBits(pv); }
+                    if (pc) r.peekBars++;
+                    if (!pc) { r.ok = false; r.leg = 5; r.bar = t; }
+                }
+            }
+        } catch (RuntimeException _e) { r.ok = false; r.leg = 1; }
+
+        if (r.ok) {
+            double[] fb0 = new double[m];
+            try {
+                Core.LrsiStream st2 = core.lrsiOpenAndFill(java.util.Arrays.copyOf(inReal, fh), optInGamma, fb0);
+                if (st2.outRange().begIdx() != beg || st2.outRange().count() != fh - lb) { r.ok = false; r.leg = 2; }
+                if (r.ok) {
+                    for (int k = 0; k < fh - lb; k++) {
+                        boolean cmp = true;
+                        if (cmp && svXtierNe(rb0[k], fb0[k], r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[k]); r.stream = Double.doubleToRawLongBits(fb0[k]); }
+                        if (cmp) r.fillBars++;
+                        if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }
+                    }
+                }
+                double pv = 0.0;
+                for (int t = fh; r.ok && t < m; t++) {
+                    boolean cmp;
+                    if (peek) { try { pv = st2.peek(inReal[t]); } catch (RuntimeException _e) { r.ok = false; r.leg = 6; r.bar = t; break; } }
+                    double uv = st2.update(inReal[t]);
+                    cmp = true;
+                    if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[t - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+                    if (cmp) r.fillBars++;
+                    if (!cmp) { r.ok = false; r.leg = 2; r.bar = t; }
+                    if (r.ok && peek) {
+                        boolean pc = true;
+                        if (pc && Double.doubleToRawLongBits(pv) != Double.doubleToRawLongBits(uv)) { pc = false; r.out = 0; r.batch = Double.doubleToRawLongBits(uv); r.stream = Double.doubleToRawLongBits(pv); }
+                        if (pc) r.peekBars++;
+                        if (!pc) { r.ok = false; r.leg = 6; r.bar = t; }
+                    }
+                }
+            } catch (RuntimeException _e) { r.ok = false; r.leg = 2; }
+        }
+
+        if (r.ok && !peek) {
+            rideSeenUsed[slot] = true; rideSeenHash[slot] = hash;
+            rideSeenOpen[slot] = r.openBars; rideSeenFill[slot] = r.fillBars;
+        }
+    }
+
     static void rideMa(Core core, String json, int endIdx, double[] inReal, int optInTimePeriod, MAType optInMAType, StringBuilder sb) {
         if (!rideGate(json)) return;
         RideResult r = new RideResult();
@@ -381471,6 +386381,139 @@ public class TaCodegenServe {
         }
     }
 
+    static void rideRoofing(Core core, String json, int endIdx, double[] inReal, int optInLPPeriod, int optInHPPeriod, StringBuilder sb) {
+        if (!rideGate(json)) return;
+        RideResult r = new RideResult();
+        rideBodyRoofing(core, json, endIdx, inReal, optInLPPeriod, optInHPPeriod, r);
+        r.emit(sb);
+    }
+
+    @SuppressWarnings("unused")
+    static void rideBodyRoofing(Core core, String json, int endIdx, double[] inReal, int optInLPPeriod, int optInHPPeriod, RideResult r) {
+        try { r.lb = core.roofingLookback(optInLPPeriod, optInHPPeriod); } catch (RuntimeException _e) { r.lb = -1; }
+        int lb = r.lb;
+        int navail = endIdx + 1;
+        if (inReal.length < navail) navail = inReal.length;
+        int m = lb >= 0 && jsonInt(json, "ride_whole") == 0 ? 2 * lb + 10 : navail;
+        if (m > navail) m = navail;
+        r.m = m;
+        if (m > RIDE_MAX_BARS) { r.skip = 1; return; }
+        if (m < 1) { r.skip = 2; return; }
+        if (lb >= 0 && m < lb + 2) { r.skip = 3; return; }
+        if (!rideFinite(inReal, m) || false) { r.skip = 4; return; }
+        int at = jsonInt(json, "ride_open_at");
+        if (lb < 0 || at < lb + 1 || at > m) at = 0;
+        r.at = at > 0 ? at : lb + 1;
+        int adv = jsonInt(json, "ride_advance_at");
+        if (lb < 0 || adv < r.at || adv >= m) adv = 0;
+        boolean peek = jsonInt(json, "ride_peek") != 0;
+
+        long hash = 0xcbf29ce484222325L;
+        hash = rideMixStr(hash, "TA_ROOFING");
+        hash = rideMix(hash, m);
+        hash = rideMix(hash, at);
+        hash = rideMix(hash, adv);
+        hash = rideMix(hash, rideGen);
+        hash = rideMix(hash, jsonInt(json, "unstablePeriod"));
+        hash = rideMix(hash, optInLPPeriod);
+        hash = rideMix(hash, optInHPPeriod);
+        hash = rideMixArr(hash, inReal, m);
+        int slot = (int) Math.floorMod(hash, (long) RIDE_SEEN_N);
+        if (!peek && rideSeenUsed[slot] && rideSeenHash[slot] == hash) {
+            r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; r.adv = adv; return;
+        }
+
+        double[] rb0 = new double[m];
+        int beg = 0;
+        int nb = 0;
+        String clsB = "";
+        boolean rejected = false;
+        try { OutRange _rr = core.roofing(0, m - 1, java.util.Arrays.copyOf(inReal, m), optInLPPeriod, optInHPPeriod, rb0); beg = _rr.begIdx(); nb = _rr.count(); }
+        catch (RuntimeException _e) { r.rcBatch = rideCode(_e); clsB = _e.getClass().getName(); rejected = true; }
+        if (rejected) {
+            String clsO = "", clsF = "";
+            try { core.roofingOpen(java.util.Arrays.copyOf(inReal, m), optInLPPeriod, optInHPPeriod); } catch (RuntimeException _e) { r.rcOpen = rideCode(_e); clsO = _e.getClass().getName(); }
+            double[] fb0 = new double[m];
+            try { core.roofingOpenAndFill(java.util.Arrays.copyOf(inReal, m), optInLPPeriod, optInHPPeriod, fb0); } catch (RuntimeException _e) { r.rcFill = rideCode(_e); clsF = _e.getClass().getName(); }
+            boolean cmpO = r.rcOpen == r.rcBatch && clsO.equals(clsB);
+            if (cmpO) r.rej++;
+            if (!cmpO) { r.ok = false; r.leg = r.rcOpen == r.rcBatch ? 4 : 3; }
+            boolean cmpF = r.rcFill == r.rcBatch && clsF.equals(clsB);
+            if (cmpF) r.rej++;
+            if (!cmpF) { r.ok = false; r.leg = r.rcFill == r.rcBatch ? 4 : 3; }
+            return;
+        }
+        if (lb < 0) { r.skip = 7; return; }
+        if (nb == 0) { r.skip = 5; return; }
+        if (beg != lb) { r.skip = 6; return; }
+        int oh = at > 0 ? at : lb + 1;
+        int fh = at > 0 ? at : m;
+
+        try {
+            boolean cmp;
+            Core.RoofingStream st = core.roofingOpen(java.util.Arrays.copyOf(inReal, oh), optInLPPeriod, optInHPPeriod);
+            double uv = st.value();
+            cmp = true;
+            if (cmp && svXtierNe(rb0[oh - 1 - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[oh - 1 - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+            if (cmp) r.openBars++;
+            if (!cmp) { r.ok = false; r.leg = 1; r.bar = oh - 1; }
+            double pv = 0.0;
+            for (int t = oh; r.ok && t < m; t++) {
+                if (t == adv) { st.advance(); st.advance(); r.adv = t; }
+                if (peek) { try { pv = st.peek(inReal[t]); } catch (RuntimeException _e) { r.ok = false; r.leg = 5; r.bar = t; break; } }
+                double uv2 = st.update(inReal[t]);
+                uv = uv2;
+                cmp = true;
+                if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[t - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+                if (cmp) r.openBars++;
+                if (!cmp) { r.ok = false; r.leg = 1; r.bar = t; }
+                if (r.ok && peek) {
+                    boolean pc = true;
+                    if (pc && Double.doubleToRawLongBits(pv) != Double.doubleToRawLongBits(uv)) { pc = false; r.out = 0; r.batch = Double.doubleToRawLongBits(uv); r.stream = Double.doubleToRawLongBits(pv); }
+                    if (pc) r.peekBars++;
+                    if (!pc) { r.ok = false; r.leg = 5; r.bar = t; }
+                }
+            }
+        } catch (RuntimeException _e) { r.ok = false; r.leg = 1; }
+
+        if (r.ok) {
+            double[] fb0 = new double[m];
+            try {
+                Core.RoofingStream st2 = core.roofingOpenAndFill(java.util.Arrays.copyOf(inReal, fh), optInLPPeriod, optInHPPeriod, fb0);
+                if (st2.outRange().begIdx() != beg || st2.outRange().count() != fh - lb) { r.ok = false; r.leg = 2; }
+                if (r.ok) {
+                    for (int k = 0; k < fh - lb; k++) {
+                        boolean cmp = true;
+                        if (cmp && svXtierNe(rb0[k], fb0[k], r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[k]); r.stream = Double.doubleToRawLongBits(fb0[k]); }
+                        if (cmp) r.fillBars++;
+                        if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }
+                    }
+                }
+                double pv = 0.0;
+                for (int t = fh; r.ok && t < m; t++) {
+                    boolean cmp;
+                    if (peek) { try { pv = st2.peek(inReal[t]); } catch (RuntimeException _e) { r.ok = false; r.leg = 6; r.bar = t; break; } }
+                    double uv = st2.update(inReal[t]);
+                    cmp = true;
+                    if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[t - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+                    if (cmp) r.fillBars++;
+                    if (!cmp) { r.ok = false; r.leg = 2; r.bar = t; }
+                    if (r.ok && peek) {
+                        boolean pc = true;
+                        if (pc && Double.doubleToRawLongBits(pv) != Double.doubleToRawLongBits(uv)) { pc = false; r.out = 0; r.batch = Double.doubleToRawLongBits(uv); r.stream = Double.doubleToRawLongBits(pv); }
+                        if (pc) r.peekBars++;
+                        if (!pc) { r.ok = false; r.leg = 6; r.bar = t; }
+                    }
+                }
+            } catch (RuntimeException _e) { r.ok = false; r.leg = 2; }
+        }
+
+        if (r.ok && !peek) {
+            rideSeenUsed[slot] = true; rideSeenHash[slot] = hash;
+            rideSeenOpen[slot] = r.openBars; rideSeenFill[slot] = r.fillBars;
+        }
+    }
+
     static void rideRsi(Core core, String json, int endIdx, double[] inReal, int optInTimePeriod, StringBuilder sb) {
         if (!rideGate(json)) return;
         RideResult r = new RideResult();
@@ -387390,6 +392433,270 @@ public class TaCodegenServe {
                     boolean cmp;
                     if (peek) { try { pv = st2.peek(inHigh[t], inLow[t], inClose[t]); } catch (RuntimeException _e) { r.ok = false; r.leg = 6; r.bar = t; break; } }
                     double uv = st2.update(inHigh[t], inLow[t], inClose[t]);
+                    cmp = true;
+                    if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[t - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+                    if (cmp) r.fillBars++;
+                    if (!cmp) { r.ok = false; r.leg = 2; r.bar = t; }
+                    if (r.ok && peek) {
+                        boolean pc = true;
+                        if (pc && Double.doubleToRawLongBits(pv) != Double.doubleToRawLongBits(uv)) { pc = false; r.out = 0; r.batch = Double.doubleToRawLongBits(uv); r.stream = Double.doubleToRawLongBits(pv); }
+                        if (pc) r.peekBars++;
+                        if (!pc) { r.ok = false; r.leg = 6; r.bar = t; }
+                    }
+                }
+            } catch (RuntimeException _e) { r.ok = false; r.leg = 2; }
+        }
+
+        if (r.ok && !peek) {
+            rideSeenUsed[slot] = true; rideSeenHash[slot] = hash;
+            rideSeenOpen[slot] = r.openBars; rideSeenFill[slot] = r.fillBars;
+        }
+    }
+
+    static void rideUniosc(Core core, String json, int endIdx, double[] inReal, int optInTimePeriod, StringBuilder sb) {
+        if (!rideGate(json)) return;
+        RideResult r = new RideResult();
+        rideBodyUniosc(core, json, endIdx, inReal, optInTimePeriod, r);
+        r.emit(sb);
+    }
+
+    @SuppressWarnings("unused")
+    static void rideBodyUniosc(Core core, String json, int endIdx, double[] inReal, int optInTimePeriod, RideResult r) {
+        try { r.lb = core.unioscLookback(optInTimePeriod); } catch (RuntimeException _e) { r.lb = -1; }
+        int lb = r.lb;
+        int navail = endIdx + 1;
+        if (inReal.length < navail) navail = inReal.length;
+        int m = lb >= 0 && jsonInt(json, "ride_whole") == 0 ? 2 * lb + 10 : navail;
+        if (m > navail) m = navail;
+        r.m = m;
+        if (m > RIDE_MAX_BARS) { r.skip = 1; return; }
+        if (m < 1) { r.skip = 2; return; }
+        if (lb >= 0 && m < lb + 2) { r.skip = 3; return; }
+        if (!rideFinite(inReal, m) || false) { r.skip = 4; return; }
+        int at = jsonInt(json, "ride_open_at");
+        if (lb < 0 || at < lb + 1 || at > m) at = 0;
+        r.at = at > 0 ? at : lb + 1;
+        int adv = jsonInt(json, "ride_advance_at");
+        if (lb < 0 || adv < r.at || adv >= m) adv = 0;
+        boolean peek = jsonInt(json, "ride_peek") != 0;
+
+        long hash = 0xcbf29ce484222325L;
+        hash = rideMixStr(hash, "TA_UNIOSC");
+        hash = rideMix(hash, m);
+        hash = rideMix(hash, at);
+        hash = rideMix(hash, adv);
+        hash = rideMix(hash, rideGen);
+        hash = rideMix(hash, jsonInt(json, "unstablePeriod"));
+        hash = rideMix(hash, optInTimePeriod);
+        hash = rideMixArr(hash, inReal, m);
+        int slot = (int) Math.floorMod(hash, (long) RIDE_SEEN_N);
+        if (!peek && rideSeenUsed[slot] && rideSeenHash[slot] == hash) {
+            r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; r.adv = adv; return;
+        }
+
+        double[] rb0 = new double[m];
+        int beg = 0;
+        int nb = 0;
+        String clsB = "";
+        boolean rejected = false;
+        try { OutRange _rr = core.uniosc(0, m - 1, java.util.Arrays.copyOf(inReal, m), optInTimePeriod, rb0); beg = _rr.begIdx(); nb = _rr.count(); }
+        catch (RuntimeException _e) { r.rcBatch = rideCode(_e); clsB = _e.getClass().getName(); rejected = true; }
+        if (rejected) {
+            String clsO = "", clsF = "";
+            try { core.unioscOpen(java.util.Arrays.copyOf(inReal, m), optInTimePeriod); } catch (RuntimeException _e) { r.rcOpen = rideCode(_e); clsO = _e.getClass().getName(); }
+            double[] fb0 = new double[m];
+            try { core.unioscOpenAndFill(java.util.Arrays.copyOf(inReal, m), optInTimePeriod, fb0); } catch (RuntimeException _e) { r.rcFill = rideCode(_e); clsF = _e.getClass().getName(); }
+            boolean cmpO = r.rcOpen == r.rcBatch && clsO.equals(clsB);
+            if (cmpO) r.rej++;
+            if (!cmpO) { r.ok = false; r.leg = r.rcOpen == r.rcBatch ? 4 : 3; }
+            boolean cmpF = r.rcFill == r.rcBatch && clsF.equals(clsB);
+            if (cmpF) r.rej++;
+            if (!cmpF) { r.ok = false; r.leg = r.rcFill == r.rcBatch ? 4 : 3; }
+            return;
+        }
+        if (lb < 0) { r.skip = 7; return; }
+        if (nb == 0) { r.skip = 5; return; }
+        if (beg != lb) { r.skip = 6; return; }
+        int oh = at > 0 ? at : lb + 1;
+        int fh = at > 0 ? at : m;
+
+        try {
+            boolean cmp;
+            Core.UnioscStream st = core.unioscOpen(java.util.Arrays.copyOf(inReal, oh), optInTimePeriod);
+            double uv = st.value();
+            cmp = true;
+            if (cmp && svXtierNe(rb0[oh - 1 - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[oh - 1 - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+            if (cmp) r.openBars++;
+            if (!cmp) { r.ok = false; r.leg = 1; r.bar = oh - 1; }
+            double pv = 0.0;
+            for (int t = oh; r.ok && t < m; t++) {
+                if (t == adv) { st.advance(); st.advance(); r.adv = t; }
+                if (peek) { try { pv = st.peek(inReal[t]); } catch (RuntimeException _e) { r.ok = false; r.leg = 5; r.bar = t; break; } }
+                double uv2 = st.update(inReal[t]);
+                uv = uv2;
+                cmp = true;
+                if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[t - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+                if (cmp) r.openBars++;
+                if (!cmp) { r.ok = false; r.leg = 1; r.bar = t; }
+                if (r.ok && peek) {
+                    boolean pc = true;
+                    if (pc && Double.doubleToRawLongBits(pv) != Double.doubleToRawLongBits(uv)) { pc = false; r.out = 0; r.batch = Double.doubleToRawLongBits(uv); r.stream = Double.doubleToRawLongBits(pv); }
+                    if (pc) r.peekBars++;
+                    if (!pc) { r.ok = false; r.leg = 5; r.bar = t; }
+                }
+            }
+        } catch (RuntimeException _e) { r.ok = false; r.leg = 1; }
+
+        if (r.ok) {
+            double[] fb0 = new double[m];
+            try {
+                Core.UnioscStream st2 = core.unioscOpenAndFill(java.util.Arrays.copyOf(inReal, fh), optInTimePeriod, fb0);
+                if (st2.outRange().begIdx() != beg || st2.outRange().count() != fh - lb) { r.ok = false; r.leg = 2; }
+                if (r.ok) {
+                    for (int k = 0; k < fh - lb; k++) {
+                        boolean cmp = true;
+                        if (cmp && svXtierNe(rb0[k], fb0[k], r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[k]); r.stream = Double.doubleToRawLongBits(fb0[k]); }
+                        if (cmp) r.fillBars++;
+                        if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }
+                    }
+                }
+                double pv = 0.0;
+                for (int t = fh; r.ok && t < m; t++) {
+                    boolean cmp;
+                    if (peek) { try { pv = st2.peek(inReal[t]); } catch (RuntimeException _e) { r.ok = false; r.leg = 6; r.bar = t; break; } }
+                    double uv = st2.update(inReal[t]);
+                    cmp = true;
+                    if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[t - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+                    if (cmp) r.fillBars++;
+                    if (!cmp) { r.ok = false; r.leg = 2; r.bar = t; }
+                    if (r.ok && peek) {
+                        boolean pc = true;
+                        if (pc && Double.doubleToRawLongBits(pv) != Double.doubleToRawLongBits(uv)) { pc = false; r.out = 0; r.batch = Double.doubleToRawLongBits(uv); r.stream = Double.doubleToRawLongBits(pv); }
+                        if (pc) r.peekBars++;
+                        if (!pc) { r.ok = false; r.leg = 6; r.bar = t; }
+                    }
+                }
+            } catch (RuntimeException _e) { r.ok = false; r.leg = 2; }
+        }
+
+        if (r.ok && !peek) {
+            rideSeenUsed[slot] = true; rideSeenHash[slot] = hash;
+            rideSeenOpen[slot] = r.openBars; rideSeenFill[slot] = r.fillBars;
+        }
+    }
+
+    static void rideUsf(Core core, String json, int endIdx, double[] inReal, int optInTimePeriod, StringBuilder sb) {
+        if (!rideGate(json)) return;
+        RideResult r = new RideResult();
+        rideBodyUsf(core, json, endIdx, inReal, optInTimePeriod, r);
+        r.emit(sb);
+    }
+
+    @SuppressWarnings("unused")
+    static void rideBodyUsf(Core core, String json, int endIdx, double[] inReal, int optInTimePeriod, RideResult r) {
+        try { r.lb = core.usfLookback(optInTimePeriod); } catch (RuntimeException _e) { r.lb = -1; }
+        int lb = r.lb;
+        int navail = endIdx + 1;
+        if (inReal.length < navail) navail = inReal.length;
+        int m = lb >= 0 && jsonInt(json, "ride_whole") == 0 ? 2 * lb + 10 : navail;
+        if (m > navail) m = navail;
+        r.m = m;
+        if (m > RIDE_MAX_BARS) { r.skip = 1; return; }
+        if (m < 1) { r.skip = 2; return; }
+        if (lb >= 0 && m < lb + 2) { r.skip = 3; return; }
+        if (!rideFinite(inReal, m) || false) { r.skip = 4; return; }
+        int at = jsonInt(json, "ride_open_at");
+        if (lb < 0 || at < lb + 1 || at > m) at = 0;
+        r.at = at > 0 ? at : lb + 1;
+        int adv = jsonInt(json, "ride_advance_at");
+        if (lb < 0 || adv < r.at || adv >= m) adv = 0;
+        boolean peek = jsonInt(json, "ride_peek") != 0;
+
+        long hash = 0xcbf29ce484222325L;
+        hash = rideMixStr(hash, "TA_USF");
+        hash = rideMix(hash, m);
+        hash = rideMix(hash, at);
+        hash = rideMix(hash, adv);
+        hash = rideMix(hash, rideGen);
+        hash = rideMix(hash, jsonInt(json, "unstablePeriod"));
+        hash = rideMix(hash, optInTimePeriod);
+        hash = rideMixArr(hash, inReal, m);
+        int slot = (int) Math.floorMod(hash, (long) RIDE_SEEN_N);
+        if (!peek && rideSeenUsed[slot] && rideSeenHash[slot] == hash) {
+            r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; r.adv = adv; return;
+        }
+
+        double[] rb0 = new double[m];
+        int beg = 0;
+        int nb = 0;
+        String clsB = "";
+        boolean rejected = false;
+        try { OutRange _rr = core.usf(0, m - 1, java.util.Arrays.copyOf(inReal, m), optInTimePeriod, rb0); beg = _rr.begIdx(); nb = _rr.count(); }
+        catch (RuntimeException _e) { r.rcBatch = rideCode(_e); clsB = _e.getClass().getName(); rejected = true; }
+        if (rejected) {
+            String clsO = "", clsF = "";
+            try { core.usfOpen(java.util.Arrays.copyOf(inReal, m), optInTimePeriod); } catch (RuntimeException _e) { r.rcOpen = rideCode(_e); clsO = _e.getClass().getName(); }
+            double[] fb0 = new double[m];
+            try { core.usfOpenAndFill(java.util.Arrays.copyOf(inReal, m), optInTimePeriod, fb0); } catch (RuntimeException _e) { r.rcFill = rideCode(_e); clsF = _e.getClass().getName(); }
+            boolean cmpO = r.rcOpen == r.rcBatch && clsO.equals(clsB);
+            if (cmpO) r.rej++;
+            if (!cmpO) { r.ok = false; r.leg = r.rcOpen == r.rcBatch ? 4 : 3; }
+            boolean cmpF = r.rcFill == r.rcBatch && clsF.equals(clsB);
+            if (cmpF) r.rej++;
+            if (!cmpF) { r.ok = false; r.leg = r.rcFill == r.rcBatch ? 4 : 3; }
+            return;
+        }
+        if (lb < 0) { r.skip = 7; return; }
+        if (nb == 0) { r.skip = 5; return; }
+        if (beg != lb) { r.skip = 6; return; }
+        int oh = at > 0 ? at : lb + 1;
+        int fh = at > 0 ? at : m;
+
+        try {
+            boolean cmp;
+            Core.UsfStream st = core.usfOpen(java.util.Arrays.copyOf(inReal, oh), optInTimePeriod);
+            double uv = st.value();
+            cmp = true;
+            if (cmp && svXtierNe(rb0[oh - 1 - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[oh - 1 - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+            if (cmp) r.openBars++;
+            if (!cmp) { r.ok = false; r.leg = 1; r.bar = oh - 1; }
+            double pv = 0.0;
+            for (int t = oh; r.ok && t < m; t++) {
+                if (t == adv) { st.advance(); st.advance(); r.adv = t; }
+                if (peek) { try { pv = st.peek(inReal[t]); } catch (RuntimeException _e) { r.ok = false; r.leg = 5; r.bar = t; break; } }
+                double uv2 = st.update(inReal[t]);
+                uv = uv2;
+                cmp = true;
+                if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[t - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+                if (cmp) r.openBars++;
+                if (!cmp) { r.ok = false; r.leg = 1; r.bar = t; }
+                if (r.ok && peek) {
+                    boolean pc = true;
+                    if (pc && Double.doubleToRawLongBits(pv) != Double.doubleToRawLongBits(uv)) { pc = false; r.out = 0; r.batch = Double.doubleToRawLongBits(uv); r.stream = Double.doubleToRawLongBits(pv); }
+                    if (pc) r.peekBars++;
+                    if (!pc) { r.ok = false; r.leg = 5; r.bar = t; }
+                }
+            }
+        } catch (RuntimeException _e) { r.ok = false; r.leg = 1; }
+
+        if (r.ok) {
+            double[] fb0 = new double[m];
+            try {
+                Core.UsfStream st2 = core.usfOpenAndFill(java.util.Arrays.copyOf(inReal, fh), optInTimePeriod, fb0);
+                if (st2.outRange().begIdx() != beg || st2.outRange().count() != fh - lb) { r.ok = false; r.leg = 2; }
+                if (r.ok) {
+                    for (int k = 0; k < fh - lb; k++) {
+                        boolean cmp = true;
+                        if (cmp && svXtierNe(rb0[k], fb0[k], r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[k]); r.stream = Double.doubleToRawLongBits(fb0[k]); }
+                        if (cmp) r.fillBars++;
+                        if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }
+                    }
+                }
+                double pv = 0.0;
+                for (int t = fh; r.ok && t < m; t++) {
+                    boolean cmp;
+                    if (peek) { try { pv = st2.peek(inReal[t]); } catch (RuntimeException _e) { r.ok = false; r.leg = 6; r.bar = t; break; } }
+                    double uv = st2.update(inReal[t]);
                     cmp = true;
                     if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[t - beg]); r.stream = Double.doubleToRawLongBits(uv); }
                     if (cmp) r.fillBars++;

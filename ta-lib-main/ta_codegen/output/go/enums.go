@@ -28,12 +28,13 @@ const (
 	MATypeVIDYA    MAType = 14
 	MATypeALMA     MAType = 15
 	MATypeSSF      MAType = 16
+	MATypeUSF      MAType = 17
 )
 
 // The range an MAType parameter accepts.
 const (
 	MATypeMin = 0
-	MATypeMax = 16
+	MATypeMax = 17
 )
 
 // FuncUnstId names a function whose unstable period can be set.
@@ -75,10 +76,14 @@ const (
 	FuncUnstIdSWAK_BP      FuncUnstId = 35
 	FuncUnstIdFISHER       FuncUnstId = 36
 	FuncUnstIdSSF          FuncUnstId = 37
+	FuncUnstIdLRSI         FuncUnstId = 38
+	FuncUnstIdROOFING      FuncUnstId = 39
+	FuncUnstIdUNIOSC       FuncUnstId = 40
+	FuncUnstIdUSF          FuncUnstId = 41
 	FuncUnstIdALL          FuncUnstId = 65535
 )
 
-const funcUnstCount = 38
+const funcUnstCount = 42
 
 // EMAVariation selects how the EMA family is seeded; see
 // [Core.SetEMAVariation].

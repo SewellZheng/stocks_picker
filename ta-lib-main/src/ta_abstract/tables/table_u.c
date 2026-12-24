@@ -184,6 +184,105 @@ DEF_FUNCTION_ATTRIBUTES( ULTOSC,
                        );
 /* ULTOSC END */
 
+/* UNIOSC BEGIN */
+static const TA_IntegerRange TA_DEF_UNIOSC_TimePeriod =
+{
+   2,
+   2000,
+   5,
+   200,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_UNIOSC_TimePeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInTimePeriod",
+   0,
+
+   "Time Period",
+   (const void *)&TA_DEF_UNIOSC_TimePeriod,
+   20,
+   "Band edge",
+
+   NULL
+};
+
+const TA_OutputParameterInfo TA_DEF_UI_Output_Real_UNIOSC_Default =
+                               { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
+
+static const TA_InputParameterInfo    *TA_UNIOSC_Inputs[]    =
+{
+  &TA_DEF_UI_Input_Real,
+  NULL
+};
+
+static const TA_OutputParameterInfo   *TA_UNIOSC_Outputs[]   =
+{
+  &TA_DEF_UI_Output_Real_UNIOSC_Default,
+  NULL
+};
+
+static const TA_OptInputParameterInfo *TA_UNIOSC_OptInputs[] =
+{ &TA_DEF_UI_D_UNIOSC_TimePeriod,
+  NULL
+};
+
+DEF_FUNCTION( UNIOSC,
+              TA_GroupId_MomentumIndicators,
+              "Ehlers Universal Oscillator",
+              TA_FUNC_FLG_UNST_PER | TA_FUNC_FLG_STREAM | TA_FUNC_FLG_USES_TRANSCENDENTAL
+             );
+/* UNIOSC END */
+
+/* USF BEGIN */
+static const TA_IntegerRange TA_DEF_USF_TimePeriod =
+{
+   1,
+   10000,
+   5,
+   200,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_USF_TimePeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInTimePeriod",
+   0,
+
+   "Time Period",
+   (const void *)&TA_DEF_USF_TimePeriod,
+   20,
+   "Critical period",
+
+   NULL
+};
+
+static const TA_InputParameterInfo    *TA_USF_Inputs[]    =
+{
+  &TA_DEF_UI_Input_Real,
+  NULL
+};
+
+static const TA_OutputParameterInfo   *TA_USF_Outputs[]   =
+{
+  &TA_DEF_UI_Output_Real,
+  NULL
+};
+
+static const TA_OptInputParameterInfo *TA_USF_OptInputs[] =
+{ &TA_DEF_UI_D_USF_TimePeriod,
+  NULL
+};
+
+DEF_FUNCTION( USF,
+              TA_GroupId_OverlapStudies,
+              "Ehlers Ultimate Smoother",
+              TA_FUNC_FLG_OVERLAP | TA_FUNC_FLG_UNST_PER | TA_FUNC_FLG_STREAM | TA_FUNC_FLG_PERIOD1_IDENTITY | TA_FUNC_FLG_USES_TRANSCENDENTAL
+             );
+/* USF END */
+
 /****************************************************************************
  * Step 2 - Add your TA function to the table.
  *          Keep in alphabetical order. Must be NULL terminated.
@@ -193,6 +292,8 @@ const TA_FuncDef *TA_DEF_TableU[] =
    ADD_TO_TABLE(ULCER),
    ADD_TO_TABLE(ULCER_ROLL),
    ADD_TO_TABLE(ULTOSC),
+   ADD_TO_TABLE(UNIOSC),
+   ADD_TO_TABLE(USF),
    NULL
 };
 

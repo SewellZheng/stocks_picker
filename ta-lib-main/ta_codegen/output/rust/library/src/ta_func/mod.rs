@@ -54,6 +54,8 @@ pub enum MAType {
     ALMA = 15,
     /// The `TA_MAType_SSF` moving average.
     SSF = 16,
+    /// The `TA_MAType_USF` moving average.
+    USF = 17,
 }
 
 impl TryFrom<i32> for MAType {
@@ -90,6 +92,7 @@ impl TryFrom<i32> for MAType {
             14 => Self::VIDYA,
             15 => Self::ALMA,
             16 => Self::SSF,
+            17 => Self::USF,
             i32::MIN => Self::DEFAULT,
             _ => return Err(RetCode::BadParam),
         })
@@ -291,6 +294,7 @@ mod linearreg_intercept;
 mod linearreg_slope;
 mod ln;
 mod log10;
+mod lrsi;
 mod ma;
 mod macd;
 mod macdext;
@@ -339,6 +343,7 @@ mod rocp;
 mod rocr;
 mod rocr100;
 mod rogerssatchell;
+mod roofing;
 mod rsi;
 mod rvi;
 mod rvir;
@@ -383,6 +388,8 @@ mod typprice;
 mod ulcer;
 mod ulcer_roll;
 mod ultosc;
+mod uniosc;
+mod usf;
 mod var;
 mod vhf;
 mod vidya;
@@ -548,6 +555,7 @@ pub use linearreg_intercept::LinearregInterceptStream;
 pub use linearreg_slope::LinearregSlopeStream;
 pub use ln::LnStream;
 pub use log10::Log10Stream;
+pub use lrsi::LrsiStream;
 pub use ma::MaStream;
 pub use macd::MacdStream;
 pub use macdext::MacdextStream;
@@ -596,6 +604,7 @@ pub use rocp::RocpStream;
 pub use rocr::RocrStream;
 pub use rocr100::Rocr100Stream;
 pub use rogerssatchell::RogerssatchellStream;
+pub use roofing::RoofingStream;
 pub use rsi::RsiStream;
 pub use rvi::RviStream;
 pub use rvir::RvirStream;
@@ -640,6 +649,8 @@ pub use typprice::TyppriceStream;
 pub use ulcer::UlcerStream;
 pub use ulcer_roll::UlcerRollStream;
 pub use ultosc::UltoscStream;
+pub use uniosc::UnioscStream;
+pub use usf::UsfStream;
 pub use var::VarStream;
 pub use vhf::VhfStream;
 pub use vidya::VidyaStream;

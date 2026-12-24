@@ -194,7 +194,13 @@ static int awRule( const char *name, int K, int X, int p0, int p1, double r0, do
       return hilbert + (int)ceil( (double)(2*K) / big );
    }
    if( !strcmp(name,"FISHER") ) return awCeilDiv( 5*(K+6), 2 );
-   if( !strcmp(name,"SSF") ) return p0 > 1 ? awCeilDiv( 7*(K+2)*p0, 31 ) : 0;
+   if( !strcmp(name,"SSF") || !strcmp(name,"USF") ) return p0 > 1 ? awCeilDiv( 7*(K+2)*p0, 31 ) : 0;
+   if( !strcmp(name,"LRSI") )
+      return r0 > 0.0 ? (int)ceil( ((double)(K+13) * (1.0 + r0)) / (2.0 * (1.0 - r0)) ) : 0;
+   if( !strcmp(name,"ROOFING") )
+      return awCeilDiv( 5*((K+5) * (p0 > p1 ? p0 : p1) + 2 * (p0 > p1 ? p1 : p0)), 22 );
+   if( !strcmp(name,"UNIOSC") )
+      return awCeilDiv( 7*(K+5)*p0, 31 ) + 150;
    /* STC: p0 = fast, p1 = slow; on top of the EMA count it inherits. */
    if( !strcmp(name,"STC") ) return awCeilDiv( 5*K, 2 ) + 3*( (p0 > p1 ? p0 : p1) + 1 );
    return -1;
@@ -320,6 +326,7 @@ static int awBuildVectors( const TA_FuncInfo *funcInfo, AwVector *vec )
 {
    static const double mamaLimits[4][2] = { {0.01,0.01}, {0.99,0.99}, {0.99,0.01}, {0.01,0.99} };
    static const double bpDelta[2] = { 0.05, 0.5 };
+   static const double lrsiGamma[3] = { 0.0, 0.8, 0.99 };
    const TA_OptInputParameterInfo *opt;
    AwVector def;
    int n = 0, tripled;
@@ -378,6 +385,11 @@ static int awBuildVectors( const TA_FuncInfo *funcInfo, AwVector *vec )
       {
          vec[n] = def; vec[n].label = "delta bound"; vec[n].val[1] = bpDelta[j]; n++;
       }
+   if( !strcmp( funcInfo->name, "LRSI" ) )
+      for( j=0; j < 3; j++ )
+      {
+         vec[n] = def; vec[n].label = "gamma"; vec[n].val[0] = lrsiGamma[j]; n++;
+      }
    if( !strcmp( funcInfo->name, "MAMA" ) )
       for( j=0; j < 4; j++ )
       {
@@ -388,6 +400,10 @@ static int awBuildVectors( const TA_FuncInfo *funcInfo, AwVector *vec )
    if( !strcmp( funcInfo->name, "ADOSC" ) )
    {
       vec[n] = def; vec[n].label = "fast above slow"; vec[n].val[0] = 20.0; vec[n].val[1] = 5.0; n++;
+   }
+   if( !strcmp( funcInfo->name, "ROOFING" ) )
+   {
+      vec[n] = def; vec[n].label = "low-pass longer"; vec[n].val[0] = 48.0; vec[n].val[1] = 10.0; n++;
    }
    if( !strcmp( funcInfo->name, "KVO" ) )
    {
@@ -450,6 +466,10 @@ static TA_FuncUnstId awOwnId( const char *name )
       { "FISHER", TA_FUNC_UNST_FISHER },
       { "SWAK_BP", TA_FUNC_UNST_SWAK_BP },
       { "SSF", TA_FUNC_UNST_SSF },
+      { "LRSI", TA_FUNC_UNST_LRSI },
+      { "ROOFING", TA_FUNC_UNST_ROOFING },
+      { "UNIOSC", TA_FUNC_UNST_UNIOSC },
+      { "USF", TA_FUNC_UNST_USF },
    };
    unsigned int i;
    for( i=0; i < sizeof(own)/sizeof(own[0]); i++ )

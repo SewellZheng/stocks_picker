@@ -7875,6 +7875,57 @@ static void icount_LOG10(int iters) {
     g_sink += acc + outNBElement;
 }
 
+static void icount_LRSI(int iters) {
+    const char *nm = "LRSI";
+    int outBegIdx = 0, outNBElement = 0;
+    double acc = 0.0;
+    TA_RetCode rc;
+    TA_LRSI_Stream *st = NULL;
+    TA_LRSI_Stream *stf = NULL;
+    double v0 = 0.0;
+
+    ICOUNT_ZERO();
+    rc = TA_LRSI(0, g_nPoints - 1, g_close, 0.500000000000000, &outBegIdx, &outNBElement, g_outBuf0);
+    ICOUNT_DUMP("LRSI/batch");
+    icount_row(nm, "batch", 1, rc);
+    acc += g_outBuf0[0];
+
+    ICOUNT_ZERO();
+    rc = TA_LRSI_OpenAndFill(&stf, g_close, g_nPoints, 0.500000000000000, &outBegIdx, &outNBElement, g_outBuf0);
+    ICOUNT_DUMP("LRSI/openfill");
+    icount_row(nm, "openfill", 1, rc);
+    acc += g_outBuf0[0];
+    if( stf ) TA_LRSI_Close(stf);
+
+    ICOUNT_ZERO();
+    rc = TA_LRSI_Open(&st, g_close, g_nPoints, 0.500000000000000, &v0);
+    ICOUNT_DUMP("LRSI/open");
+    icount_row(nm, "open", 1, rc);
+
+    if( rc == TA_SUCCESS && st ) {
+        TA_RetCode src = TA_SUCCESS;
+        ICOUNT_ZERO();
+        for( int it = 0; it < iters; it++ ) {
+            src = TA_LRSI_Update(st, g_close[it & ICOUNT_MASK], &v0);
+            acc += v0;
+        }
+        ICOUNT_DUMP("LRSI/update");
+        icount_row(nm, "update", 1, src);
+        ICOUNT_ZERO();
+        for( int it = 0; it < iters; it++ ) {
+            src = TA_LRSI_Peek(st, g_close[it & ICOUNT_MASK], &v0);
+            acc += v0;
+        }
+        ICOUNT_DUMP("LRSI/peek");
+        icount_row(nm, "peek", 1, src);
+    } else {
+        icount_row(nm, "update", 0, rc);
+        icount_row(nm, "peek", 0, rc);
+    }
+    if( st ) TA_LRSI_Close(st);
+    g_sink += acc + outNBElement;
+}
+
 static void icount_MA(int iters) {
     const char *nm = "MA";
     int outBegIdx = 0, outNBElement = 0;
@@ -10388,6 +10439,57 @@ static void icount_ROGERSSATCHELL(int iters) {
     g_sink += acc + outNBElement;
 }
 
+static void icount_ROOFING(int iters) {
+    const char *nm = "ROOFING";
+    int outBegIdx = 0, outNBElement = 0;
+    double acc = 0.0;
+    TA_RetCode rc;
+    TA_ROOFING_Stream *st = NULL;
+    TA_ROOFING_Stream *stf = NULL;
+    double v0 = 0.0;
+
+    ICOUNT_ZERO();
+    rc = TA_ROOFING(0, g_nPoints - 1, g_close, 10, 48, &outBegIdx, &outNBElement, g_outBuf0);
+    ICOUNT_DUMP("ROOFING/batch");
+    icount_row(nm, "batch", 1, rc);
+    acc += g_outBuf0[0];
+
+    ICOUNT_ZERO();
+    rc = TA_ROOFING_OpenAndFill(&stf, g_close, g_nPoints, 10, 48, &outBegIdx, &outNBElement, g_outBuf0);
+    ICOUNT_DUMP("ROOFING/openfill");
+    icount_row(nm, "openfill", 1, rc);
+    acc += g_outBuf0[0];
+    if( stf ) TA_ROOFING_Close(stf);
+
+    ICOUNT_ZERO();
+    rc = TA_ROOFING_Open(&st, g_close, g_nPoints, 10, 48, &v0);
+    ICOUNT_DUMP("ROOFING/open");
+    icount_row(nm, "open", 1, rc);
+
+    if( rc == TA_SUCCESS && st ) {
+        TA_RetCode src = TA_SUCCESS;
+        ICOUNT_ZERO();
+        for( int it = 0; it < iters; it++ ) {
+            src = TA_ROOFING_Update(st, g_close[it & ICOUNT_MASK], &v0);
+            acc += v0;
+        }
+        ICOUNT_DUMP("ROOFING/update");
+        icount_row(nm, "update", 1, src);
+        ICOUNT_ZERO();
+        for( int it = 0; it < iters; it++ ) {
+            src = TA_ROOFING_Peek(st, g_close[it & ICOUNT_MASK], &v0);
+            acc += v0;
+        }
+        ICOUNT_DUMP("ROOFING/peek");
+        icount_row(nm, "peek", 1, src);
+    } else {
+        icount_row(nm, "update", 0, rc);
+        icount_row(nm, "peek", 0, rc);
+    }
+    if( st ) TA_ROOFING_Close(st);
+    g_sink += acc + outNBElement;
+}
+
 static void icount_RSI(int iters) {
     const char *nm = "RSI";
     int outBegIdx = 0, outNBElement = 0;
@@ -12662,6 +12764,108 @@ static void icount_ULTOSC(int iters) {
     g_sink += acc + outNBElement;
 }
 
+static void icount_UNIOSC(int iters) {
+    const char *nm = "UNIOSC";
+    int outBegIdx = 0, outNBElement = 0;
+    double acc = 0.0;
+    TA_RetCode rc;
+    TA_UNIOSC_Stream *st = NULL;
+    TA_UNIOSC_Stream *stf = NULL;
+    double v0 = 0.0;
+
+    ICOUNT_ZERO();
+    rc = TA_UNIOSC(0, g_nPoints - 1, g_close, 20, &outBegIdx, &outNBElement, g_outBuf0);
+    ICOUNT_DUMP("UNIOSC/batch");
+    icount_row(nm, "batch", 1, rc);
+    acc += g_outBuf0[0];
+
+    ICOUNT_ZERO();
+    rc = TA_UNIOSC_OpenAndFill(&stf, g_close, g_nPoints, 20, &outBegIdx, &outNBElement, g_outBuf0);
+    ICOUNT_DUMP("UNIOSC/openfill");
+    icount_row(nm, "openfill", 1, rc);
+    acc += g_outBuf0[0];
+    if( stf ) TA_UNIOSC_Close(stf);
+
+    ICOUNT_ZERO();
+    rc = TA_UNIOSC_Open(&st, g_close, g_nPoints, 20, &v0);
+    ICOUNT_DUMP("UNIOSC/open");
+    icount_row(nm, "open", 1, rc);
+
+    if( rc == TA_SUCCESS && st ) {
+        TA_RetCode src = TA_SUCCESS;
+        ICOUNT_ZERO();
+        for( int it = 0; it < iters; it++ ) {
+            src = TA_UNIOSC_Update(st, g_close[it & ICOUNT_MASK], &v0);
+            acc += v0;
+        }
+        ICOUNT_DUMP("UNIOSC/update");
+        icount_row(nm, "update", 1, src);
+        ICOUNT_ZERO();
+        for( int it = 0; it < iters; it++ ) {
+            src = TA_UNIOSC_Peek(st, g_close[it & ICOUNT_MASK], &v0);
+            acc += v0;
+        }
+        ICOUNT_DUMP("UNIOSC/peek");
+        icount_row(nm, "peek", 1, src);
+    } else {
+        icount_row(nm, "update", 0, rc);
+        icount_row(nm, "peek", 0, rc);
+    }
+    if( st ) TA_UNIOSC_Close(st);
+    g_sink += acc + outNBElement;
+}
+
+static void icount_USF(int iters) {
+    const char *nm = "USF";
+    int outBegIdx = 0, outNBElement = 0;
+    double acc = 0.0;
+    TA_RetCode rc;
+    TA_USF_Stream *st = NULL;
+    TA_USF_Stream *stf = NULL;
+    double v0 = 0.0;
+
+    ICOUNT_ZERO();
+    rc = TA_USF(0, g_nPoints - 1, g_close, 20, &outBegIdx, &outNBElement, g_outBuf0);
+    ICOUNT_DUMP("USF/batch");
+    icount_row(nm, "batch", 1, rc);
+    acc += g_outBuf0[0];
+
+    ICOUNT_ZERO();
+    rc = TA_USF_OpenAndFill(&stf, g_close, g_nPoints, 20, &outBegIdx, &outNBElement, g_outBuf0);
+    ICOUNT_DUMP("USF/openfill");
+    icount_row(nm, "openfill", 1, rc);
+    acc += g_outBuf0[0];
+    if( stf ) TA_USF_Close(stf);
+
+    ICOUNT_ZERO();
+    rc = TA_USF_Open(&st, g_close, g_nPoints, 20, &v0);
+    ICOUNT_DUMP("USF/open");
+    icount_row(nm, "open", 1, rc);
+
+    if( rc == TA_SUCCESS && st ) {
+        TA_RetCode src = TA_SUCCESS;
+        ICOUNT_ZERO();
+        for( int it = 0; it < iters; it++ ) {
+            src = TA_USF_Update(st, g_close[it & ICOUNT_MASK], &v0);
+            acc += v0;
+        }
+        ICOUNT_DUMP("USF/update");
+        icount_row(nm, "update", 1, src);
+        ICOUNT_ZERO();
+        for( int it = 0; it < iters; it++ ) {
+            src = TA_USF_Peek(st, g_close[it & ICOUNT_MASK], &v0);
+            acc += v0;
+        }
+        ICOUNT_DUMP("USF/peek");
+        icount_row(nm, "peek", 1, src);
+    } else {
+        icount_row(nm, "update", 0, rc);
+        icount_row(nm, "peek", 0, rc);
+    }
+    if( st ) TA_USF_Close(st);
+    g_sink += acc + outNBElement;
+}
+
 static void icount_VAR(int iters) {
     const char *nm = "VAR";
     int outBegIdx = 0, outNBElement = 0;
@@ -13546,6 +13750,7 @@ static void icount_all(const char *filter, int iters) {
     if( func_matches(filter, "LINEARREG_SLOPE") ) { icount_LINEARREG_SLOPE(iters); fflush(stdout); }
     if( func_matches(filter, "LN") ) { icount_LN(iters); fflush(stdout); }
     if( func_matches(filter, "LOG10") ) { icount_LOG10(iters); fflush(stdout); }
+    if( func_matches(filter, "LRSI") ) { icount_LRSI(iters); fflush(stdout); }
     if( func_matches(filter, "MA") ) { icount_MA(iters); fflush(stdout); }
     if( func_matches(filter, "MACD") ) { icount_MACD(iters); fflush(stdout); }
     if( func_matches(filter, "MACDEXT") ) { icount_MACDEXT(iters); fflush(stdout); }
@@ -13594,6 +13799,7 @@ static void icount_all(const char *filter, int iters) {
     if( func_matches(filter, "ROCR") ) { icount_ROCR(iters); fflush(stdout); }
     if( func_matches(filter, "ROCR100") ) { icount_ROCR100(iters); fflush(stdout); }
     if( func_matches(filter, "ROGERSSATCHELL") ) { icount_ROGERSSATCHELL(iters); fflush(stdout); }
+    if( func_matches(filter, "ROOFING") ) { icount_ROOFING(iters); fflush(stdout); }
     if( func_matches(filter, "RSI") ) { icount_RSI(iters); fflush(stdout); }
     if( func_matches(filter, "RVI") ) { icount_RVI(iters); fflush(stdout); }
     if( func_matches(filter, "RVIR") ) { icount_RVIR(iters); fflush(stdout); }
@@ -13638,6 +13844,8 @@ static void icount_all(const char *filter, int iters) {
     if( func_matches(filter, "ULCER") ) { icount_ULCER(iters); fflush(stdout); }
     if( func_matches(filter, "ULCER_ROLL") ) { icount_ULCER_ROLL(iters); fflush(stdout); }
     if( func_matches(filter, "ULTOSC") ) { icount_ULTOSC(iters); fflush(stdout); }
+    if( func_matches(filter, "UNIOSC") ) { icount_UNIOSC(iters); fflush(stdout); }
+    if( func_matches(filter, "USF") ) { icount_USF(iters); fflush(stdout); }
     if( func_matches(filter, "VAR") ) { icount_VAR(iters); fflush(stdout); }
     if( func_matches(filter, "VHF") ) { icount_VHF(iters); fflush(stdout); }
     if( func_matches(filter, "VIDYA") ) { icount_VIDYA(iters); fflush(stdout); }

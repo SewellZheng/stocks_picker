@@ -3592,6 +3592,22 @@ func ExampleCore_LOG10() {
 	// Output: 252 values from bar 0: [-1.0000, ..., 1.0000]
 }
 
+func ExampleCore_LRSI() {
+	series := make([]float64, 252) // your data, oldest first
+	for i := range series {
+		series[i] = 90 + float64((i%40-20)*(i%40-20))/20
+	}
+	out := make([]float64, 252)
+
+	core := talib.NewCore()
+	r, err := core.LRSI(0, len(series)-1, series, 0.5, out)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, out[0], out[r.NBElement-1])
+	// Output: 249 values from bar 3: [0.1662, ..., 0.0000]
+}
+
 func ExampleCore_MA() {
 	series := make([]float64, 252) // your data, oldest first
 	for i := range series {
@@ -4545,6 +4561,22 @@ func ExampleCore_ROGERSSATCHELL() {
 	// Output: 243 values from bar 9: [0.5275, ..., 0.6667]
 }
 
+func ExampleCore_ROOFING() {
+	series := make([]float64, 252) // your data, oldest first
+	for i := range series {
+		series[i] = 90 + float64((i%40-20)*(i%40-20))/20
+	}
+	out := make([]float64, 252)
+
+	core := talib.NewCore()
+	r, err := core.ROOFING(0, len(series)-1, series, 10, 48, out)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, out[0], out[r.NBElement-1])
+	// Output: 243 values from bar 9: [-5.7640, ..., -6.3252]
+}
+
 func ExampleCore_RSI() {
 	series := make([]float64, 252) // your data, oldest first
 	for i := range series {
@@ -5376,6 +5408,38 @@ func ExampleCore_ULTOSC() {
 	}
 	fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, out[0], out[r.NBElement-1])
 	// Output: 224 values from bar 28: [49.2116, ..., 42.8735]
+}
+
+func ExampleCore_UNIOSC() {
+	series := make([]float64, 252) // your data, oldest first
+	for i := range series {
+		series[i] = 90 + float64((i%40-20)*(i%40-20))/20
+	}
+	out := make([]float64, 252)
+
+	core := talib.NewCore()
+	r, err := core.UNIOSC(0, len(series)-1, series, 20, out)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, out[0], out[r.NBElement-1])
+	// Output: 231 values from bar 21: [-0.3550, ..., -0.9954]
+}
+
+func ExampleCore_USF() {
+	series := make([]float64, 252) // your data, oldest first
+	for i := range series {
+		series[i] = 90 + float64((i%40-20)*(i%40-20))/20
+	}
+	out := make([]float64, 252)
+
+	core := talib.NewCore()
+	r, err := core.USF(0, len(series)-1, series, 20, out)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, out[0], out[r.NBElement-1])
+	// Output: 233 values from bar 19: [89.0068, ..., 94.0506]
 }
 
 func ExampleCore_VAR() {

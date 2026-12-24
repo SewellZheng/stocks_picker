@@ -175,6 +175,7 @@
 #include "ta_LINEARREG_SLOPE.c"
 #include "ta_LN.c"
 #include "ta_LOG10.c"
+#include "ta_LRSI.c"
 #include "ta_MACD.c"
 #include "ta_MACDEXT.c"
 #include "ta_MACDFIX.c"
@@ -222,6 +223,7 @@
 #include "ta_ROCR.c"
 #include "ta_ROCR100.c"
 #include "ta_ROGERSSATCHELL.c"
+#include "ta_ROOFING.c"
 #include "ta_RSI.c"
 #include "ta_RVI.c"
 #include "ta_RVIR.c"
@@ -266,6 +268,8 @@
 #include "ta_ULCER.c"
 #include "ta_ULCER_ROLL.c"
 #include "ta_ULTOSC.c"
+#include "ta_UNIOSC.c"
+#include "ta_USF.c"
 #include "ta_VAR.c"
 #include "ta_VHF.c"
 #include "ta_VIDYA.c"
@@ -2798,6 +2802,22 @@ static void bench_all(const char *filter, int iters) {
         printf("LOG10 %lld\n", best / iters);
         fflush(stdout);
     }
+    if( func_matches(filter, "LRSI") ) {
+        long long best = 0;
+        for( int pass = 0; pass < 3; pass++ ) {
+            int outBegIdx, outNBElement;
+            long long t0 = get_nanotime();
+            for( int it = 0; it < iters; it++ ) {
+                TA_LRSI(0, g_nPoints - 1, g_close, 0.500000000000000, &outBegIdx, &outNBElement, g_outBuf0);
+            }
+            long long elapsed = get_nanotime() - t0;
+            if( !best || elapsed < best ) best = elapsed;
+            g_sink += outNBElement;
+            g_sink += g_outBuf0[0];
+        }
+        printf("LRSI %lld\n", best / iters);
+        fflush(stdout);
+    }
     if( func_matches(filter, "MA") ) {
         long long best = 0;
         for( int pass = 0; pass < 3; pass++ ) {
@@ -3579,6 +3599,22 @@ static void bench_all(const char *filter, int iters) {
         printf("ROGERSSATCHELL %lld\n", best / iters);
         fflush(stdout);
     }
+    if( func_matches(filter, "ROOFING") ) {
+        long long best = 0;
+        for( int pass = 0; pass < 3; pass++ ) {
+            int outBegIdx, outNBElement;
+            long long t0 = get_nanotime();
+            for( int it = 0; it < iters; it++ ) {
+                TA_ROOFING(0, g_nPoints - 1, g_close, 10, 48, &outBegIdx, &outNBElement, g_outBuf0);
+            }
+            long long elapsed = get_nanotime() - t0;
+            if( !best || elapsed < best ) best = elapsed;
+            g_sink += outNBElement;
+            g_sink += g_outBuf0[0];
+        }
+        printf("ROOFING %lld\n", best / iters);
+        fflush(stdout);
+    }
     if( func_matches(filter, "RSI") ) {
         long long best = 0;
         for( int pass = 0; pass < 3; pass++ ) {
@@ -4287,6 +4323,38 @@ static void bench_all(const char *filter, int iters) {
             g_sink += g_outBuf0[0];
         }
         printf("ULTOSC %lld\n", best / iters);
+        fflush(stdout);
+    }
+    if( func_matches(filter, "UNIOSC") ) {
+        long long best = 0;
+        for( int pass = 0; pass < 3; pass++ ) {
+            int outBegIdx, outNBElement;
+            long long t0 = get_nanotime();
+            for( int it = 0; it < iters; it++ ) {
+                TA_UNIOSC(0, g_nPoints - 1, g_close, 20, &outBegIdx, &outNBElement, g_outBuf0);
+            }
+            long long elapsed = get_nanotime() - t0;
+            if( !best || elapsed < best ) best = elapsed;
+            g_sink += outNBElement;
+            g_sink += g_outBuf0[0];
+        }
+        printf("UNIOSC %lld\n", best / iters);
+        fflush(stdout);
+    }
+    if( func_matches(filter, "USF") ) {
+        long long best = 0;
+        for( int pass = 0; pass < 3; pass++ ) {
+            int outBegIdx, outNBElement;
+            long long t0 = get_nanotime();
+            for( int it = 0; it < iters; it++ ) {
+                TA_USF(0, g_nPoints - 1, g_close, 20, &outBegIdx, &outNBElement, g_outBuf0);
+            }
+            long long elapsed = get_nanotime() - t0;
+            if( !best || elapsed < best ) best = elapsed;
+            g_sink += outNBElement;
+            g_sink += g_outBuf0[0];
+        }
+        printf("USF %lld\n", best / iters);
         fflush(stdout);
     }
     if( func_matches(filter, "VAR") ) {

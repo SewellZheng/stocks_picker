@@ -1657,6 +1657,17 @@ unsigned int TA_LOG10_FramePPLB( const TA_ParamHolderPriv *params )
 int TA_LOG10_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
 ;
 
+TA_RetCode TA_LRSI_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+;
+unsigned int TA_LRSI_FramePPLB( const TA_ParamHolderPriv *params )
+;
+int TA_LRSI_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+;
+
 TA_RetCode TA_MA_FramePP( const TA_ParamHolderPriv *params,
                            int            startIdx,
                            int            endIdx,
@@ -2185,6 +2196,17 @@ unsigned int TA_ROGERSSATCHELL_FramePPLB( const TA_ParamHolderPriv *params )
 int TA_ROGERSSATCHELL_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
 ;
 
+TA_RetCode TA_ROOFING_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+;
+unsigned int TA_ROOFING_FramePPLB( const TA_ParamHolderPriv *params )
+;
+int TA_ROOFING_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+;
+
 TA_RetCode TA_RSI_FramePP( const TA_ParamHolderPriv *params,
                            int            startIdx,
                            int            endIdx,
@@ -2667,6 +2689,28 @@ TA_RetCode TA_ULTOSC_FramePP( const TA_ParamHolderPriv *params,
 unsigned int TA_ULTOSC_FramePPLB( const TA_ParamHolderPriv *params )
 ;
 int TA_ULTOSC_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+;
+
+TA_RetCode TA_UNIOSC_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+;
+unsigned int TA_UNIOSC_FramePPLB( const TA_ParamHolderPriv *params )
+;
+int TA_UNIOSC_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+;
+
+TA_RetCode TA_USF_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+;
+unsigned int TA_USF_FramePPLB( const TA_ParamHolderPriv *params )
+;
+int TA_USF_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
 ;
 
 TA_RetCode TA_VAR_FramePP( const TA_ParamHolderPriv *params,

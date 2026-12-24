@@ -4,7 +4,7 @@ format 9
 soname libta-lib.so.1
 version-info 5:0:4
 headers ta_abstract.h ta_common.h ta_defs.h ta_func.h ta_libc.h
-function-count 3359
+function-count 3411
 platform pointer=8 long=8 int=4 enum=4
 type TA_FuncInfo sizeof=48 name:const_char_*=0 group:const_char_*=8 hint:const_char_*=16 flags:TA_FuncFlags=24 nbInput:unsigned_int=28 nbOptInput:unsigned_int=32 nbOutput:unsigned_int=36 handle:const_TA_FuncHandle_*=40
 type TA_InputParameterInfo sizeof=24 type:TA_InputParameterType=0 paramName:const_char_*=8 flags:TA_InputFlags=16
@@ -77,6 +77,10 @@ enum TA_FuncUnstId TA_FUNC_UNST_SWAK_2PHP = 34
 enum TA_FuncUnstId TA_FUNC_UNST_SWAK_BP = 35
 enum TA_FuncUnstId TA_FUNC_UNST_FISHER = 36
 enum TA_FuncUnstId TA_FUNC_UNST_SSF = 37
+enum TA_FuncUnstId TA_FUNC_UNST_LRSI = 38
+enum TA_FuncUnstId TA_FUNC_UNST_ROOFING = 39
+enum TA_FuncUnstId TA_FUNC_UNST_UNIOSC = 40
+enum TA_FuncUnstId TA_FUNC_UNST_USF = 41
 enum TA_FuncUnstId TA_FUNC_UNST_ALL = 65535
 enum TA_InputParameterType sizeof=4
 enum TA_InputParameterType TA_Input_Price = 0
@@ -100,6 +104,7 @@ enum TA_MAType TA_MAType_RMA = 13
 enum TA_MAType TA_MAType_VIDYA = 14
 enum TA_MAType TA_MAType_ALMA = 15
 enum TA_MAType TA_MAType_SSF = 16
+enum TA_MAType TA_MAType_USF = 17
 enum TA_OptInputParameterType sizeof=4
 enum TA_OptInputParameterType TA_OptInput_RealRange = 0
 enum TA_OptInputParameterType TA_OptInput_RealList = 1
@@ -1711,6 +1716,16 @@ function TA_RetCode TA_LOG10_OutRange(const TA_LOG10_Stream *, int *, int *)
 function TA_RetCode TA_LOG10_Peek(const TA_LOG10_Stream *, double, double *)
 function TA_RetCode TA_LOG10_Update(TA_LOG10_Stream *, double, double *)
 function TA_RetCode TA_LOG10_Value(const TA_LOG10_Stream *, double *)
+function TA_RetCode TA_LRSI(int, int, const double *, double, int *, int *, double *)
+function TA_RetCode TA_LRSI_Advance(TA_LRSI_Stream *)
+function TA_RetCode TA_LRSI_Clone(const TA_LRSI_Stream *, TA_LRSI_Stream **)
+function TA_RetCode TA_LRSI_Close(TA_LRSI_Stream *)
+function TA_RetCode TA_LRSI_Open(TA_LRSI_Stream **, const double *, int, double, double *)
+function TA_RetCode TA_LRSI_OpenAndFill(TA_LRSI_Stream **, const double *, int, double, int *, int *, double *)
+function TA_RetCode TA_LRSI_OutRange(const TA_LRSI_Stream *, int *, int *)
+function TA_RetCode TA_LRSI_Peek(const TA_LRSI_Stream *, double, double *)
+function TA_RetCode TA_LRSI_Update(TA_LRSI_Stream *, double, double *)
+function TA_RetCode TA_LRSI_Value(const TA_LRSI_Stream *, double *)
 function TA_RetCode TA_MA(int, int, const double *, int, TA_MAType, int *, int *, double *)
 function TA_RetCode TA_MACD(int, int, const double *, int, int, int, int *, int *, double *, double *, double *)
 function TA_RetCode TA_MACDEXT(int, int, const double *, int, TA_MAType, int, TA_MAType, int, TA_MAType, int *, int *, double *, double *, double *)
@@ -2193,6 +2208,16 @@ function TA_RetCode TA_ROGERSSATCHELL_OutRange(const TA_ROGERSSATCHELL_Stream *,
 function TA_RetCode TA_ROGERSSATCHELL_Peek(const TA_ROGERSSATCHELL_Stream *, double, double, double, double, double *)
 function TA_RetCode TA_ROGERSSATCHELL_Update(TA_ROGERSSATCHELL_Stream *, double, double, double, double, double *)
 function TA_RetCode TA_ROGERSSATCHELL_Value(const TA_ROGERSSATCHELL_Stream *, double *)
+function TA_RetCode TA_ROOFING(int, int, const double *, int, int, int *, int *, double *)
+function TA_RetCode TA_ROOFING_Advance(TA_ROOFING_Stream *)
+function TA_RetCode TA_ROOFING_Clone(const TA_ROOFING_Stream *, TA_ROOFING_Stream **)
+function TA_RetCode TA_ROOFING_Close(TA_ROOFING_Stream *)
+function TA_RetCode TA_ROOFING_Open(TA_ROOFING_Stream **, const double *, int, int, int, double *)
+function TA_RetCode TA_ROOFING_OpenAndFill(TA_ROOFING_Stream **, const double *, int, int, int, int *, int *, double *)
+function TA_RetCode TA_ROOFING_OutRange(const TA_ROOFING_Stream *, int *, int *)
+function TA_RetCode TA_ROOFING_Peek(const TA_ROOFING_Stream *, double, double *)
+function TA_RetCode TA_ROOFING_Update(TA_ROOFING_Stream *, double, double *)
+function TA_RetCode TA_ROOFING_Value(const TA_ROOFING_Stream *, double *)
 function TA_RetCode TA_RSI(int, int, const double *, int, int *, int *, double *)
 function TA_RetCode TA_RSI_Advance(TA_RSI_Stream *)
 function TA_RetCode TA_RSI_Clone(const TA_RSI_Stream *, TA_RSI_Stream **)
@@ -2653,6 +2678,7 @@ function TA_RetCode TA_S_LINEARREG_INTERCEPT(int, int, const float *, int, int *
 function TA_RetCode TA_S_LINEARREG_SLOPE(int, int, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_LN(int, int, const float *, int *, int *, double *)
 function TA_RetCode TA_S_LOG10(int, int, const float *, int *, int *, double *)
+function TA_RetCode TA_S_LRSI(int, int, const float *, double, int *, int *, double *)
 function TA_RetCode TA_S_MA(int, int, const float *, int, TA_MAType, int *, int *, double *)
 function TA_RetCode TA_S_MACD(int, int, const float *, int, int, int, int *, int *, double *, double *, double *)
 function TA_RetCode TA_S_MACDEXT(int, int, const float *, int, TA_MAType, int, TA_MAType, int, TA_MAType, int *, int *, double *, double *, double *)
@@ -2701,6 +2727,7 @@ function TA_RetCode TA_S_ROCP(int, int, const float *, int, int *, int *, double
 function TA_RetCode TA_S_ROCR(int, int, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_ROCR100(int, int, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_ROGERSSATCHELL(int, int, const float *, const float *, const float *, const float *, int, double, int *, int *, double *)
+function TA_RetCode TA_S_ROOFING(int, int, const float *, int, int, int *, int *, double *)
 function TA_RetCode TA_S_RSI(int, int, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_RVI(int, int, const float *, int, int, int *, int *, double *)
 function TA_RetCode TA_S_RVIR(int, int, const float *, const float *, int, int, int *, int *, double *)
@@ -2745,6 +2772,8 @@ function TA_RetCode TA_S_TYPPRICE(int, int, const float *, const float *, const 
 function TA_RetCode TA_S_ULCER(int, int, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_ULCER_ROLL(int, int, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_ULTOSC(int, int, const float *, const float *, const float *, int, int, int, int *, int *, double *)
+function TA_RetCode TA_S_UNIOSC(int, int, const float *, int, int *, int *, double *)
+function TA_RetCode TA_S_USF(int, int, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_VAR(int, int, const float *, int, double, int *, int *, double *)
 function TA_RetCode TA_S_VHF(int, int, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_VIDYA(int, int, const float *, int, int, int *, int *, double *)
@@ -2901,6 +2930,26 @@ function TA_RetCode TA_ULTOSC_OutRange(const TA_ULTOSC_Stream *, int *, int *)
 function TA_RetCode TA_ULTOSC_Peek(const TA_ULTOSC_Stream *, double, double, double, double *)
 function TA_RetCode TA_ULTOSC_Update(TA_ULTOSC_Stream *, double, double, double, double *)
 function TA_RetCode TA_ULTOSC_Value(const TA_ULTOSC_Stream *, double *)
+function TA_RetCode TA_UNIOSC(int, int, const double *, int, int *, int *, double *)
+function TA_RetCode TA_UNIOSC_Advance(TA_UNIOSC_Stream *)
+function TA_RetCode TA_UNIOSC_Clone(const TA_UNIOSC_Stream *, TA_UNIOSC_Stream **)
+function TA_RetCode TA_UNIOSC_Close(TA_UNIOSC_Stream *)
+function TA_RetCode TA_UNIOSC_Open(TA_UNIOSC_Stream **, const double *, int, int, double *)
+function TA_RetCode TA_UNIOSC_OpenAndFill(TA_UNIOSC_Stream **, const double *, int, int, int *, int *, double *)
+function TA_RetCode TA_UNIOSC_OutRange(const TA_UNIOSC_Stream *, int *, int *)
+function TA_RetCode TA_UNIOSC_Peek(const TA_UNIOSC_Stream *, double, double *)
+function TA_RetCode TA_UNIOSC_Update(TA_UNIOSC_Stream *, double, double *)
+function TA_RetCode TA_UNIOSC_Value(const TA_UNIOSC_Stream *, double *)
+function TA_RetCode TA_USF(int, int, const double *, int, int *, int *, double *)
+function TA_RetCode TA_USF_Advance(TA_USF_Stream *)
+function TA_RetCode TA_USF_Clone(const TA_USF_Stream *, TA_USF_Stream **)
+function TA_RetCode TA_USF_Close(TA_USF_Stream *)
+function TA_RetCode TA_USF_Open(TA_USF_Stream **, const double *, int, int, double *)
+function TA_RetCode TA_USF_OpenAndFill(TA_USF_Stream **, const double *, int, int, int *, int *, double *)
+function TA_RetCode TA_USF_OutRange(const TA_USF_Stream *, int *, int *)
+function TA_RetCode TA_USF_Peek(const TA_USF_Stream *, double, double *)
+function TA_RetCode TA_USF_Update(TA_USF_Stream *, double, double *)
+function TA_RetCode TA_USF_Value(const TA_USF_Stream *, double *)
 function TA_RetCode TA_VAR(int, int, const double *, int, double, int *, int *, double *)
 function TA_RetCode TA_VAR_Advance(TA_VAR_Stream *)
 function TA_RetCode TA_VAR_Clone(const TA_VAR_Stream *, TA_VAR_Stream **)
@@ -3348,6 +3397,8 @@ function int TA_LN_DisplayShift(int)
 function int TA_LN_Lookback(void)
 function int TA_LOG10_DisplayShift(int)
 function int TA_LOG10_Lookback(void)
+function int TA_LRSI_DisplayShift(double, int)
+function int TA_LRSI_Lookback(double)
 function int TA_MACDEXT_DisplayShift(int, TA_MAType, int, TA_MAType, int, TA_MAType, int)
 function int TA_MACDEXT_Lookback(int, TA_MAType, int, TA_MAType, int, TA_MAType)
 function int TA_MACDFIX_DisplayShift(int, int)
@@ -3444,6 +3495,8 @@ function int TA_ROC_DisplayShift(int, int)
 function int TA_ROC_Lookback(int)
 function int TA_ROGERSSATCHELL_DisplayShift(int, double, int)
 function int TA_ROGERSSATCHELL_Lookback(int, double)
+function int TA_ROOFING_DisplayShift(int, int, int)
+function int TA_ROOFING_Lookback(int, int)
 function int TA_RSI_DisplayShift(int, int)
 function int TA_RSI_Lookback(int)
 function int TA_RVIR_DisplayShift(int, int, int)
@@ -3532,6 +3585,10 @@ function int TA_ULCER_ROLL_DisplayShift(int, int)
 function int TA_ULCER_ROLL_Lookback(int)
 function int TA_ULTOSC_DisplayShift(int, int, int, int)
 function int TA_ULTOSC_Lookback(int, int, int)
+function int TA_UNIOSC_DisplayShift(int, int)
+function int TA_UNIOSC_Lookback(int)
+function int TA_USF_DisplayShift(int, int)
+function int TA_USF_Lookback(int)
 function int TA_VAR_DisplayShift(int, double, int)
 function int TA_VAR_Lookback(int, double)
 function int TA_VHF_DisplayShift(int, int)

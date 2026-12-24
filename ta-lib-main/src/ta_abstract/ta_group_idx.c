@@ -160,6 +160,7 @@ extern const TA_FuncDef TA_DEF_LINEARREG_INTERCEPT;
 extern const TA_FuncDef TA_DEF_LINEARREG_SLOPE;
 extern const TA_FuncDef TA_DEF_LN;
 extern const TA_FuncDef TA_DEF_LOG10;
+extern const TA_FuncDef TA_DEF_LRSI;
 extern const TA_FuncDef TA_DEF_MA;
 extern const TA_FuncDef TA_DEF_MACD;
 extern const TA_FuncDef TA_DEF_MACDEXT;
@@ -208,6 +209,7 @@ extern const TA_FuncDef TA_DEF_ROCP;
 extern const TA_FuncDef TA_DEF_ROCR;
 extern const TA_FuncDef TA_DEF_ROCR100;
 extern const TA_FuncDef TA_DEF_ROGERSSATCHELL;
+extern const TA_FuncDef TA_DEF_ROOFING;
 extern const TA_FuncDef TA_DEF_RSI;
 extern const TA_FuncDef TA_DEF_RVI;
 extern const TA_FuncDef TA_DEF_RVIR;
@@ -252,6 +254,8 @@ extern const TA_FuncDef TA_DEF_TYPPRICE;
 extern const TA_FuncDef TA_DEF_ULCER;
 extern const TA_FuncDef TA_DEF_ULCER_ROLL;
 extern const TA_FuncDef TA_DEF_ULTOSC;
+extern const TA_FuncDef TA_DEF_UNIOSC;
+extern const TA_FuncDef TA_DEF_USF;
 extern const TA_FuncDef TA_DEF_VAR;
 extern const TA_FuncDef TA_DEF_VHF;
 extern const TA_FuncDef TA_DEF_VIDYA;
@@ -338,6 +342,7 @@ const TA_FuncDef *TA_PerGroupFunc_2[] = {
 &TA_DEF_T3,
 &TA_DEF_TEMA,
 &TA_DEF_TRIMA,
+&TA_DEF_USF,
 &TA_DEF_VIDYA,
 &TA_DEF_VWMA,
 &TA_DEF_WMA,
@@ -399,6 +404,7 @@ const TA_FuncDef *TA_PerGroupFunc_4[] = {
 &TA_DEF_KDJ,
 &TA_DEF_KST,
 &TA_DEF_KSTEXT,
+&TA_DEF_LRSI,
 &TA_DEF_MACD,
 &TA_DEF_MACDEXT,
 &TA_DEF_MACDFIX,
@@ -428,6 +434,7 @@ const TA_FuncDef *TA_PerGroupFunc_4[] = {
 &TA_DEF_TRIX,
 &TA_DEF_TSI,
 &TA_DEF_ULTOSC,
+&TA_DEF_UNIOSC,
 &TA_DEF_VHF,
 &TA_DEF_VORTEX,
 &TA_DEF_WAD,
@@ -442,6 +449,7 @@ const TA_FuncDef *TA_PerGroupFunc_5[] = {
 &TA_DEF_HT_PHASOR,
 &TA_DEF_HT_SINE,
 &TA_DEF_HT_TRENDMODE,
+&TA_DEF_ROOFING,
 &TA_DEF_SWAK_2PHP,
 &TA_DEF_SWAK_BP,
 &TA_DEF_SWAK_HP,

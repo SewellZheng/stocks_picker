@@ -984,6 +984,12 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, c.Series(0), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["LRSI"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.LrsiImpl(
+                startIdx, endIdx, c.Series(0), c.RealOpt(0), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
         ["MA"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.MaImpl(
@@ -1272,6 +1278,12 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, c.Price(0, PriceComponents.Open), c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close), c.IntOpt(0), c.RealOpt(1), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["ROOFING"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.RoofingImpl(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), c.IntOpt(1), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
         ["RSI"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.RsiImpl(
@@ -1534,6 +1546,18 @@ internal static class NoPhantomIoBinder
         {
             RetCode rc = core.UltoscImpl(
                 startIdx, endIdx, c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close), c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
+        ["UNIOSC"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.UnioscImpl(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
+        ["USF"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.UsfImpl(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
         ["VAR"] = static (core, c, startIdx, endIdx) =>
@@ -2519,6 +2543,12 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, Narrow(c.Series(0)), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["LRSI"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.LrsiImpl(
+                startIdx, endIdx, Narrow(c.Series(0)), c.RealOpt(0), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
         ["MA"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.MaImpl(
@@ -2807,6 +2837,12 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, Narrow(c.Price(0, PriceComponents.Open)), Narrow(c.Price(0, PriceComponents.High)), Narrow(c.Price(0, PriceComponents.Low)), Narrow(c.Price(0, PriceComponents.Close)), c.IntOpt(0), c.RealOpt(1), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["ROOFING"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.RoofingImpl(
+                startIdx, endIdx, Narrow(c.Series(0)), c.IntOpt(0), c.IntOpt(1), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
         ["RSI"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.RsiImpl(
@@ -3071,6 +3107,18 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, Narrow(c.Price(0, PriceComponents.High)), Narrow(c.Price(0, PriceComponents.Low)), Narrow(c.Price(0, PriceComponents.Close)), c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["UNIOSC"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.UnioscImpl(
+                startIdx, endIdx, Narrow(c.Series(0)), c.IntOpt(0), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
+        ["USF"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.UsfImpl(
+                startIdx, endIdx, Narrow(c.Series(0)), c.IntOpt(0), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
         ["VAR"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.VarImpl(
@@ -3309,6 +3357,7 @@ internal static class NoPhantomIoBinder
         ["LINEARREG_SLOPE"] = static (core, c) => core.LinearregSlopeOpen(c.Series(0), c.IntOpt(0)),
         ["LN"] = static (core, c) => core.LnOpen(c.Series(0)),
         ["LOG10"] = static (core, c) => core.Log10Open(c.Series(0)),
+        ["LRSI"] = static (core, c) => core.LrsiOpen(c.Series(0), c.RealOpt(0)),
         ["MA"] = static (core, c) => core.MaOpen(c.Series(0), c.IntOpt(0), (MAType)c.IntOpt(1)),
         ["MACD"] = static (core, c) => core.MacdOpen(c.Series(0), c.IntOpt(0), c.IntOpt(1), c.IntOpt(2)),
         ["MACDEXT"] = static (core, c) => core.MacdextOpen(c.Series(0), c.IntOpt(0), (MAType)c.IntOpt(1), c.IntOpt(2), (MAType)c.IntOpt(3), c.IntOpt(4), (MAType)c.IntOpt(5)),
@@ -3357,6 +3406,7 @@ internal static class NoPhantomIoBinder
         ["ROCR"] = static (core, c) => core.RocrOpen(c.Series(0), c.IntOpt(0)),
         ["ROCR100"] = static (core, c) => core.Rocr100Open(c.Series(0), c.IntOpt(0)),
         ["ROGERSSATCHELL"] = static (core, c) => core.RogerssatchellOpen(c.Price(0, PriceComponents.Open), c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close), c.IntOpt(0), c.RealOpt(1)),
+        ["ROOFING"] = static (core, c) => core.RoofingOpen(c.Series(0), c.IntOpt(0), c.IntOpt(1)),
         ["RSI"] = static (core, c) => core.RsiOpen(c.Series(0), c.IntOpt(0)),
         ["RVI"] = static (core, c) => core.RviOpen(c.Series(0), c.IntOpt(0), c.IntOpt(1)),
         ["RVIR"] = static (core, c) => core.RvirOpen(c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.IntOpt(0), c.IntOpt(1)),
@@ -3401,6 +3451,8 @@ internal static class NoPhantomIoBinder
         ["ULCER"] = static (core, c) => core.UlcerOpen(c.Series(0), c.IntOpt(0)),
         ["ULCER_ROLL"] = static (core, c) => core.UlcerRollOpen(c.Series(0), c.IntOpt(0)),
         ["ULTOSC"] = static (core, c) => core.UltoscOpen(c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close), c.IntOpt(0), c.IntOpt(1), c.IntOpt(2)),
+        ["UNIOSC"] = static (core, c) => core.UnioscOpen(c.Series(0), c.IntOpt(0)),
+        ["USF"] = static (core, c) => core.UsfOpen(c.Series(0), c.IntOpt(0)),
         ["VAR"] = static (core, c) => core.VarOpen(c.Series(0), c.IntOpt(0), c.RealOpt(1)),
         ["VHF"] = static (core, c) => core.VhfOpen(c.Series(0), c.IntOpt(0)),
         ["VIDYA"] = static (core, c) => core.VidyaOpen(c.Series(0), c.IntOpt(0), c.IntOpt(1)),

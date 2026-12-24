@@ -6134,6 +6134,42 @@ static TA_RetCode TA_LOG10_SFrameClose( void *stream )
    return TA_LOG10_Close( (TA_LOG10_Stream *)stream );
 }
 
+static TA_RetCode TA_LRSI_SFrameOpen( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_LRSI_Open(
+               (TA_LRSI_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               optIn[0] /* optInGamma */,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_LRSI_SFrameFill( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_LRSI_OpenAndFill(
+               (TA_LRSI_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               optIn[0] /* optInGamma */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_LRSI_SFrameClose( void *stream )
+{
+   return TA_LRSI_Close( (TA_LRSI_Stream *)stream );
+}
+
 static TA_RetCode TA_MA_SFrameOpen( void **stream,
                   const double *const in[], int historyLen,
                   const double optIn[],
@@ -8002,6 +8038,44 @@ static TA_RetCode TA_ROGERSSATCHELL_SFrameClose( void *stream )
    return TA_ROGERSSATCHELL_Close( (TA_ROGERSSATCHELL_Stream *)stream );
 }
 
+static TA_RetCode TA_ROOFING_SFrameOpen( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ROOFING_Open(
+               (TA_ROOFING_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               (int)optIn[0] /* optInLPPeriod */,
+               (int)optIn[1] /* optInHPPeriod */,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_ROOFING_SFrameFill( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ROOFING_OpenAndFill(
+               (TA_ROOFING_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               (int)optIn[0] /* optInLPPeriod */,
+               (int)optIn[1] /* optInHPPeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_ROOFING_SFrameClose( void *stream )
+{
+   return TA_ROOFING_Close( (TA_ROOFING_Stream *)stream );
+}
+
 static TA_RetCode TA_RSI_SFrameOpen( void **stream,
                   const double *const in[], int historyLen,
                   const double optIn[],
@@ -9720,6 +9794,78 @@ static TA_RetCode TA_ULTOSC_SFrameClose( void *stream )
    return TA_ULTOSC_Close( (TA_ULTOSC_Stream *)stream );
 }
 
+static TA_RetCode TA_UNIOSC_SFrameOpen( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_UNIOSC_Open(
+               (TA_UNIOSC_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               (int)optIn[0] /* optInTimePeriod */,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_UNIOSC_SFrameFill( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_UNIOSC_OpenAndFill(
+               (TA_UNIOSC_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               (int)optIn[0] /* optInTimePeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_UNIOSC_SFrameClose( void *stream )
+{
+   return TA_UNIOSC_Close( (TA_UNIOSC_Stream *)stream );
+}
+
+static TA_RetCode TA_USF_SFrameOpen( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_USF_Open(
+               (TA_USF_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               (int)optIn[0] /* optInTimePeriod */,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_USF_SFrameFill( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_USF_OpenAndFill(
+               (TA_USF_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               (int)optIn[0] /* optInTimePeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_USF_SFrameClose( void *stream )
+{
+   return TA_USF_Close( (TA_USF_Stream *)stream );
+}
+
 static TA_RetCode TA_VAR_SFrameOpen( void **stream,
                   const double *const in[], int historyLen,
                   const double optIn[],
@@ -10569,6 +10715,8 @@ static const TA_StreamEntry TA_StreamTable[] = {
      1, TA_VIn_LN, 0, NULL, 1, TA_VOutIsInt_LN, 0, { -1, -1, -1 } },
    { "LOG10", TA_LOG10_SFrameOpen, TA_LOG10_SFrameFill, TA_LOG10_SFrameClose,
      1, TA_VIn_LOG10, 0, NULL, 1, TA_VOutIsInt_LOG10, 0, { -1, -1, -1 } },
+   { "LRSI", TA_LRSI_SFrameOpen, TA_LRSI_SFrameFill, TA_LRSI_SFrameClose,
+     1, TA_VIn_LRSI, 1, TA_VOpt_LRSI, 1, TA_VOutIsInt_LRSI, 0, { -1, -1, -1 } },
    { "MA", TA_MA_SFrameOpen, TA_MA_SFrameFill, TA_MA_SFrameClose,
      1, TA_VIn_MA, 2, TA_VOpt_MA, 1, TA_VOutIsInt_MA, 0, { -1, -1, -1 } },
    { "MACD", TA_MACD_SFrameOpen, TA_MACD_SFrameFill, TA_MACD_SFrameClose,
@@ -10665,6 +10813,8 @@ static const TA_StreamEntry TA_StreamTable[] = {
      1, TA_VIn_ROCR100, 1, TA_VOpt_ROCR100, 1, TA_VOutIsInt_ROCR100, 0, { -1, -1, -1 } },
    { "ROGERSSATCHELL", TA_ROGERSSATCHELL_SFrameOpen, TA_ROGERSSATCHELL_SFrameFill, TA_ROGERSSATCHELL_SFrameClose,
      4, TA_VIn_ROGERSSATCHELL, 2, TA_VOpt_ROGERSSATCHELL, 1, TA_VOutIsInt_ROGERSSATCHELL, 0, { -1, -1, -1 } },
+   { "ROOFING", TA_ROOFING_SFrameOpen, TA_ROOFING_SFrameFill, TA_ROOFING_SFrameClose,
+     1, TA_VIn_ROOFING, 2, TA_VOpt_ROOFING, 1, TA_VOutIsInt_ROOFING, 0, { -1, -1, -1 } },
    { "RSI", TA_RSI_SFrameOpen, TA_RSI_SFrameFill, TA_RSI_SFrameClose,
      1, TA_VIn_RSI, 1, TA_VOpt_RSI, 1, TA_VOutIsInt_RSI, 0, { -1, -1, -1 } },
    { "RVI", TA_RVI_SFrameOpen, TA_RVI_SFrameFill, TA_RVI_SFrameClose,
@@ -10753,6 +10903,10 @@ static const TA_StreamEntry TA_StreamTable[] = {
      1, TA_VIn_ULCER_ROLL, 1, TA_VOpt_ULCER_ROLL, 1, TA_VOutIsInt_ULCER_ROLL, 0, { -1, -1, -1 } },
    { "ULTOSC", TA_ULTOSC_SFrameOpen, TA_ULTOSC_SFrameFill, TA_ULTOSC_SFrameClose,
      3, TA_VIn_ULTOSC, 3, TA_VOpt_ULTOSC, 1, TA_VOutIsInt_ULTOSC, 0, { -1, -1, -1 } },
+   { "UNIOSC", TA_UNIOSC_SFrameOpen, TA_UNIOSC_SFrameFill, TA_UNIOSC_SFrameClose,
+     1, TA_VIn_UNIOSC, 1, TA_VOpt_UNIOSC, 1, TA_VOutIsInt_UNIOSC, 0, { -1, -1, -1 } },
+   { "USF", TA_USF_SFrameOpen, TA_USF_SFrameFill, TA_USF_SFrameClose,
+     1, TA_VIn_USF, 1, TA_VOpt_USF, 1, TA_VOutIsInt_USF, 0, { -1, -1, -1 } },
    { "VAR", TA_VAR_SFrameOpen, TA_VAR_SFrameFill, TA_VAR_SFrameClose,
      1, TA_VIn_VAR, 2, TA_VOpt_VAR, 1, TA_VOutIsInt_VAR, 0, { -1, -1, -1 } },
    { "VHF", TA_VHF_SFrameOpen, TA_VHF_SFrameFill, TA_VHF_SFrameClose,
@@ -10783,6 +10937,6 @@ static const TA_StreamEntry TA_StreamTable[] = {
      1, TA_VIn_ZSCORE, 1, TA_VOpt_ZSCORE, 1, TA_VOutIsInt_ZSCORE, 0, { -1, -1, -1 } },
 };
 
-#define TA_STREAM_TABLE_SIZE 255
+#define TA_STREAM_TABLE_SIZE 259
 
 #endif /* TA_STREAM_FRAME_H */
