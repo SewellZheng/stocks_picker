@@ -28,6 +28,7 @@
  *  120926 MF,CC #691. Block-scan the batch Fast-K window extremes (Van Herk /
  *               Gil-Werman); the stream, and the Go and TS batch, keep the
  *               rescan as stoch_ALT1.
+ *  122426 MF,CC #763. A flat window answers the neutral 50, not 0.
  */
 
    /**
@@ -371,7 +372,7 @@
          if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
             tempBuffer[outIdx++] = (inClose[today] - lowest) / (highest - lowest) * 100.0;
          } else {
-            tempBuffer[outIdx++] = 0.0;
+            tempBuffer[outIdx++] = 50.0;
          }
          today += 1;
          if( today <= endIdx ) {
@@ -413,7 +414,7 @@
                if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
                   tempBuffer[outIdx++] = (inClose[today + m - 1] - lowest) / (highest - lowest) * 100.0;
                } else {
-                  tempBuffer[outIdx++] = 0.0;
+                  tempBuffer[outIdx++] = 50.0;
                }
                m += 1;
             }
@@ -570,7 +571,7 @@
          if( !(Math.abs(Double.longBitsToDouble(highest) - Double.longBitsToDouble(lowest)) <= 0.00000000000001 * (Math.abs(Double.longBitsToDouble(highest)) + Math.abs(Double.longBitsToDouble(lowest)))) ) {
             tempBuffer[outIdx++] = (inClose[today] - Double.longBitsToDouble(lowest)) / (Double.longBitsToDouble(highest) - Double.longBitsToDouble(lowest)) * 100.0;
          } else {
-            tempBuffer[outIdx++] = 0.0;
+            tempBuffer[outIdx++] = 50.0;
          }
          today += 1;
          if( today <= endIdx ) {
@@ -602,7 +603,7 @@
                if( !(Math.abs(Double.longBitsToDouble(highest) - Double.longBitsToDouble(lowest)) <= 0.00000000000001 * (Math.abs(Double.longBitsToDouble(highest)) + Math.abs(Double.longBitsToDouble(lowest)))) ) {
                   tempBuffer[outIdx++] = (inClose[today + m - 1] - Double.longBitsToDouble(lowest)) / (Double.longBitsToDouble(highest) - Double.longBitsToDouble(lowest)) * 100.0;
                } else {
-                  tempBuffer[outIdx++] = 0.0;
+                  tempBuffer[outIdx++] = 50.0;
                }
                m += 1;
             }
@@ -775,7 +776,7 @@
          if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
             tempBuffer[outIdx++] = ((double)inClose[today] - lowest) / (highest - lowest) * 100.0;
          } else {
-            tempBuffer[outIdx++] = 0.0;
+            tempBuffer[outIdx++] = 50.0;
          }
          today += 1;
          if( today <= endIdx ) {
@@ -815,7 +816,7 @@
                if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
                   tempBuffer[outIdx++] = ((double)inClose[today + m - 1] - lowest) / (highest - lowest) * 100.0;
                } else {
-                  tempBuffer[outIdx++] = 0.0;
+                  tempBuffer[outIdx++] = 50.0;
                }
                m += 1;
             }
@@ -952,7 +953,7 @@
          if( !(Math.abs(Double.longBitsToDouble(highest) - Double.longBitsToDouble(lowest)) <= 0.00000000000001 * (Math.abs(Double.longBitsToDouble(highest)) + Math.abs(Double.longBitsToDouble(lowest)))) ) {
             tempBuffer[outIdx++] = ((double)inClose[today] - Double.longBitsToDouble(lowest)) / (Double.longBitsToDouble(highest) - Double.longBitsToDouble(lowest)) * 100.0;
          } else {
-            tempBuffer[outIdx++] = 0.0;
+            tempBuffer[outIdx++] = 50.0;
          }
          today += 1;
          if( today <= endIdx ) {
@@ -984,7 +985,7 @@
                if( !(Math.abs(Double.longBitsToDouble(highest) - Double.longBitsToDouble(lowest)) <= 0.00000000000001 * (Math.abs(Double.longBitsToDouble(highest)) + Math.abs(Double.longBitsToDouble(lowest)))) ) {
                   tempBuffer[outIdx++] = ((double)inClose[today + m - 1] - Double.longBitsToDouble(lowest)) / (Double.longBitsToDouble(highest) - Double.longBitsToDouble(lowest)) * 100.0;
                } else {
-                  tempBuffer[outIdx++] = 0.0;
+                  tempBuffer[outIdx++] = 50.0;
                }
                m += 1;
             }
@@ -1018,7 +1019,7 @@
     * href="https://ta-lib.org/functions/stoch">ta-lib.org/functions/stoch</a>.
     * <p><b>Notes</b>
     * <ul>
-    * <li>When the high-low range over the window is zero, the raw stochastic is set to 0 instead of being undefined.</li>
+    * <li>When the high-low range over the window is zero, the raw stochastic is 0/0 and takes the neutral 50. Up to 0.8.4 it was 0, which was wrongly read as oversold.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
     * {@link OutRange} says where they start and how many there are, and the
@@ -1112,7 +1113,7 @@
     * href="https://ta-lib.org/functions/stoch">ta-lib.org/functions/stoch</a>.
     * <p><b>Notes</b>
     * <ul>
-    * <li>When the high-low range over the window is zero, the raw stochastic is set to 0 instead of being undefined.</li>
+    * <li>When the high-low range over the window is zero, the raw stochastic is 0/0 and takes the neutral 50. Up to 0.8.4 it was 0, which was wrongly read as oversold.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
     * {@code double} before being written to the {@code double[]} output, so a
@@ -1219,12 +1220,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class StochStream {
-      private Core core;
-      private int optInFastK_Period;
-      private int optInSlowK_Period;
-      private MAType optInSlowK_MAType;
-      private int optInSlowD_Period;
-      private MAType optInSlowD_MAType;
       private double lowest;
       private double highest;
       private int lowestIdx;
@@ -1243,7 +1238,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private StochStream( Core core ) { this.core = core; }
+      private StochStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -1280,12 +1275,6 @@
       }
 
       private StochStream( StochStream other ) {
-         this.core = other.core;
-         this.optInFastK_Period = other.optInFastK_Period;
-         this.optInSlowK_Period = other.optInSlowK_Period;
-         this.optInSlowK_MAType = other.optInSlowK_MAType;
-         this.optInSlowD_Period = other.optInSlowD_Period;
-         this.optInSlowD_MAType = other.optInSlowD_MAType;
          this.lowest = other.lowest;
          this.highest = other.highest;
          this.lowestIdx = other.lowestIdx;
@@ -1329,7 +1318,7 @@
          requireArgument("STOCH update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("STOCH update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.stochStepImpl(this, inHigh, inLow, inClose);
+         Core.stochStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          out.slowK = this.cur_outSlowK;
          out.slowD = this.cur_outSlowD;
@@ -1410,7 +1399,7 @@
          if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
             cur_tempBuffer = ((((sp.today & sp.xMask) != pkSlot0) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2) - lowest) / (highest - lowest) * 100.0;
          } else {
-            cur_tempBuffer = 0.0;
+            cur_tempBuffer = 50.0;
          }
          /* Pipeline the new bar through the sub-streams (batch tail order). */
          cur_tempBuffer = sp.sub0.peek(cur_tempBuffer);
@@ -1434,9 +1423,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1470,7 +1457,7 @@
       /** Signal line: SlowK smoothed by SlowD_Period MA. */
       public double slowD;
    }
-   private void stochStepImpl( StochStream sp, double inHigh, double inLow, double inClose )
+   private static void stochStepImpl( StochStream sp, double inHigh, double inLow, double inClose )
    {
       double tmp = 0.0;
       double cur_tempBuffer = 0.0;
@@ -1525,7 +1512,7 @@
       if( !(Math.abs(sp.highest - sp.lowest) <= 0.00000000000001 * (Math.abs(sp.highest) + Math.abs(sp.lowest))) ) {
          cur_tempBuffer = (sp.x_inClose[sp.today & sp.xMask] - sp.lowest) / (sp.highest - sp.lowest) * 100.0;
       } else {
-         cur_tempBuffer = 0.0;
+         cur_tempBuffer = 50.0;
       }
       sp.trailingIdx += 1;
       sp.today += 1;
@@ -1713,7 +1700,7 @@
          if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
             tempBuffer[outIdx++] = (inClose[today] - lowest) / (highest - lowest) * 100.0;
          } else {
-            tempBuffer[outIdx++] = 0.0;
+            tempBuffer[outIdx++] = 50.0;
          }
          trailingIdx += 1;
          today += 1;
@@ -1777,11 +1764,6 @@
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
          capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
       }
-      sp.optInFastK_Period = optInFastK_Period;
-      sp.optInSlowK_Period = optInSlowK_Period;
-      sp.optInSlowK_MAType = optInSlowK_MAType;
-      sp.optInSlowD_Period = optInSlowD_Period;
-      sp.optInSlowD_MAType = optInSlowD_MAType;
       sp.lowest = lowest;
       sp.highest = highest;
       sp.lowestIdx = lowestIdx;
@@ -1802,7 +1784,7 @@
    /* stochOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    StochStream stochOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastK_Period, int optInSlowK_Period, MAType optInSlowK_MAType, int optInSlowD_Period, MAType optInSlowD_MAType, MInteger outBegIdx, MInteger outNBElement, double outSlowK[], double outSlowD[] )
    {
-      StochStream sp = new StochStream(this);
+      StochStream sp = new StochStream();
       RetCode retCode = stochOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, outSlowK, outSlowD, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1817,7 +1799,7 @@
    /* Internal startIdx-anchored open behind stochOpen (composition seam). */
    StochStream stochOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastK_Period, int optInSlowK_Period, MAType optInSlowK_MAType, int optInSlowD_Period, MAType optInSlowD_MAType )
    {
-      StochStream sp = new StochStream(this);
+      StochStream sp = new StochStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outSlowK = new double[1];

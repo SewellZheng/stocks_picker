@@ -32,8 +32,14 @@ Values move in the last digits, from floating-point re-ordering (#692):
 Rust on Apple Silicon: batch SIN, COS, TAN, ASIN, ACOS, ATAN, SINH, COSH, TANH, EXP, LN and LOG10
 now use Apple's vForce, as C does. Values can differ in the last digits. (#701)
 
-EMV: a bar far out of line with its neighbours (a bad tick) no longer costs the bars after it
-their digits. Values move in the last digits. (#742)
+EMV: a bad tick no longer makes the values after it less accurate. Other values can differ in the
+last digits. (#742)
+
+MFI: a window in which no bar carried money flow (every typical price unchanged, or no volume)
+answers the neutral 50 instead of 0, which was wrongly read as oversold. (#760)
+
+STOCH, STOCHF, STOCHRSI, KDJ, WILLR, ULTOSC: a window with no price range counts as neutral instead
+of 0: 50, -50 for WILLR, and 0.5 for each period of ULTOSC. (#763)
 
 ### Fixed
 - (#735) PLUS_DI and MINUS_DI at a period of 1 return a percentage, as every other period does, instead of a ratio.

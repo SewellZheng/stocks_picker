@@ -141,7 +141,7 @@ impl Core {
         *outBegIdx = startIdx;
         trailingIdx = startIdx - lookbackTotal;
         dPeriod = optInTimePeriod as f64;
-        invPeriod = 1.0 / dPeriod;
+        invPeriod = settled!(1.0 / dPeriod);
         // The ramp side is data-independent and collapses to two constants. With y
         // running 0..optInTimePeriod-1 as BARS AGO,
         //
@@ -153,7 +153,7 @@ impl Core {
         // for every n >= 2, which is why only the price side can make a window
         // degenerate.
         sumY = dPeriod * (dPeriod - 1.0) * 0.5;
-        ssY = dPeriod * (dPeriod * dPeriod - 1.0) / 12.0;
+        ssY = settled!(dPeriod * (dPeriod * dPeriod - 1.0) / 12.0);
         // Measure the price side against a shift near the window, as correl.c does
         // (#242): n*Sxx - Sx*Sx on raw price levels, as the author's listing writes
         // it, cancels catastrophically once the spread is small against the level.
@@ -440,7 +440,7 @@ struct CtiStreamState {
     sumX: f64,
     barsSinceReseed: usize,
     sumX2: f64,
-    x_inReal: Vec<f64>,
+    x_inReal: Box<[f64]>,
     sumXY: f64,
     _pad0: u64,
     peakX2: f64,
@@ -474,7 +474,7 @@ struct CtiStreamState {
     j: i32,
     today: i32,
     xMask: i32,
-    x_inReal: Vec<f64>,
+    x_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -855,7 +855,7 @@ impl Core {
             today: today as i32,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             xMask: (physX - 1) as i32,
-            x_inReal,
+            x_inReal: x_inReal.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]

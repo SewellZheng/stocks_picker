@@ -1,4 +1,4 @@
-//! Two loop shapes Go lowers differently from the C it transcribes.
+//! A loop shape Go lowers differently from the C it transcribes.
 //!
 //! The lockstep counted loop ([`plan`]): each contract or scratch array the
 //! loop reads or writes at `v + c`, `v` an index that moves by one on every
@@ -6,10 +6,6 @@
 //! `int` counter, which is what lets gc's prove drop the bounds checks. The index
 //! steps leave the loop: inside it a read of `v` is `v + int32(k)`, and after
 //! it `v` takes its last value only where something reads it.
-//!
-//! The padded constant-cap loop ([`capped`]): `for (v = a; v < K; v++) if (v <
-//! B) S` runs `S` for `v` below `min(K, B)` and nothing else, so it stops
-//! there.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -76,6 +72,9 @@ pub(super) struct Plan {
     pub lanes: Vec<Lane>,
     /// The lanes' indices move down, so the counter runs from `n-1` to 0.
     pub down: bool,
+    /// Two bars a pass ([`plan_pair`]): the counter moves by two, and a lane
+    /// of element 1 is the cut of element 0 read one further on.
+    pub pair: bool,
     /// The body, then the `for` update, blocks inlined and every step a
     /// statement of its own.
     pub pass: Vec<Statement>,
@@ -196,7 +195,7 @@ pub(super) fn plan(cond: &Expr, body: &[Statement], update: Option<&Statement>, 
         down = true;
         lanes = choose_lanes(&pass, &before, &steps, &facts, env, &f.counter, &trip, -1);
     }
-    let mut plan = Plan { counter: f.counter, trip, steps, facts, lanes, down, pass, before, unroll: None, calls_out: false, scan: None };
+    let mut plan = Plan { counter: f.counter, trip, steps, facts, lanes, down, pair: false, pass, before, unroll: None, calls_out: false, scan: None };
     if tracking {
         plan.scan = Some(scan_shape(&plan, env).ok_or(Refusal::IndexTracking)?);
     } else if plan.lanes.is_empty() {
@@ -216,6 +215,69 @@ pub(super) fn plan(cond: &Expr, body: &[Statement], update: Option<&Statement>, 
         plan.unroll = unroll(&plan, env);
     }
     Ok(plan)
+}
+
+/// `while( c < endIdx ) { ...; c += 2; o += 2; }`: straight-line code over two
+/// bars, each contract array read or written at `v` and at `v + 1` on every
+/// pass, for `v` an index stepped by two at the end of the body, and no index
+/// named anywhere else.
+pub(super) fn plan_pair(cond: &Expr, body: &[Statement], env: &Env) -> Option<Plan> {
+    let Expr::BinOp(c, BinOp::Less, bound) = cond else { return None };
+    let Expr::Var(counter) = c.as_ref() else { return None };
+    if !(env.fixed_end)(bound) || env.nested || env.branched {
+        return None;
+    }
+    let mut steps = BTreeMap::new();
+    let mut pass: Vec<Statement> = body.iter().filter(|s| !matches!(s, Statement::Comment(_))).cloned().collect();
+    while let Some(v) = pass.last().and_then(step_by_two).filter(|v| (env.int_local)(v)).map(str::to_string) {
+        if steps.insert(v, 2).is_some() {
+            return None;
+        }
+        pass.pop();
+    }
+    let plain = pass.iter().all(|s| matches!(s, Statement::Assign { target: Expr::Var(_) | Expr::ArrayAccess(..), .. }));
+    let facts = Facts::of(&pass);
+    if !plain || !steps.contains_key(counter) || steps.keys().any(|v| facts.assigned.contains(v)) {
+        return None;
+    }
+    let mut lanes: Vec<Lane> = Vec::new();
+    let (mut in_lanes, mut mentioned) = (0, 0);
+    for s in &pass {
+        let mut cut = true;
+        each_access(s, &mut |array, idx, reach| {
+            let lane = linear(idx, &steps, &facts).filter(|(_, inv, elem)| {
+                reach == Reach::Every && inv.is_empty() && (0..2).contains(elem) && (env.contract)(array).is_some_and(|c| c != Contract::Scratch)
+            });
+            let Some((var, inv, elem)) = lane else {
+                cut = false;
+                return;
+            };
+            in_lanes += 1;
+            if !lanes.iter().any(|l| l.array == array && l.var == var && l.elem == elem) {
+                lanes.push(Lane { array: array.to_string(), start: shifted(&var, 0), var, inv, elem });
+            }
+        });
+        if !cut {
+            return None;
+        }
+        crate::streaming::walk_stmt_exprs(s, &mut |top| {
+            crate::streaming::walk_expr(top, &mut |e| mentioned += usize::from(matches!(e, Expr::Var(n) if steps.contains_key(n))));
+        });
+    }
+    let paired = |l: &Lane| lanes.iter().any(|m| m.array == l.array && m.var == l.var && m.elem == 1 - l.elem);
+    if lanes.is_empty() || mentioned != in_lanes || !lanes.iter().all(paired) {
+        return None;
+    }
+    lanes.sort_by_key(|l| l.elem);
+    let before = vec![BTreeMap::new(); pass.len()];
+    let trip = Trip::Up { bound: bound.as_ref().clone(), inclusive: true };
+    Some(Plan { counter: counter.clone(), trip, steps, facts, lanes, down: false, pair: true, pass, before, unroll: None, calls_out: false, scan: None })
+}
+
+/// `v += 2` or `v = v + 2`.
+fn step_by_two(s: &Statement) -> Option<&str> {
+    let Statement::Assign { target: Expr::Var(var), value, .. } = s else { return None };
+    (*value == shifted(var, 2)).then_some(var.as_str())
 }
 
 /// A call gc keeps a call at the default GOAMD64: every value live across the
@@ -809,54 +871,6 @@ pub(super) fn branched_loops(body: &[Statement], env: &Env, out: &mut HashSet<us
 }
 
 // ---------------------------------------------------------------------------
-// The padded constant-cap loop
-// ---------------------------------------------------------------------------
-
-pub(super) struct Capped<'s> {
-    pub var: String,
-    pub cap: i64,
-    pub bound: &'s Expr,
-    pub body: &'s [Statement],
-}
-
-/// `for( v = a; v < K; v++ ) { if( v < B ) S }`, `a <= K`, the `if` the whole
-/// body with no `else`, `S` writing neither `v` nor what `B` reads, and
-/// leaving the loop no other way than by its test, and `B` an integer.
-pub(super) fn capped<'s>(init: &Statement, cond: &Expr, update: &Statement, body: &'s [Statement], int_expr: &dyn Fn(&Expr) -> bool) -> Option<Capped<'s>> {
-    let Statement::Assign { target: Expr::Var(v), value: Expr::IntLiteral(first), compound: false } = init else { return None };
-    let Expr::BinOp(lhs, BinOp::Less, limit) = cond else { return None };
-    let (Expr::Var(tested), Expr::IntLiteral(cap)) = (lhs.as_ref(), limit.as_ref()) else { return None };
-    let up = as_step(update) == Some((v.as_str(), 1))
-        || matches!(update, Statement::Expr(Expr::PostIncrement(stepped) | Expr::PreIncrement(stepped)) if matches!(stepped.as_ref(), Expr::Var(n) if n == v));
-    if tested != v || first > cap || !up {
-        return None;
-    }
-    let code: Vec<&Statement> = body.iter().filter(|s| !matches!(s, Statement::Comment(_))).collect();
-    let [Statement::If { condition, then_body, else_body, .. }] = code.as_slice() else { return None };
-    let Expr::BinOp(gl, BinOp::Less, bound) = condition else { return None };
-    if !matches!(gl.as_ref(), Expr::Var(n) if n == v) || !else_body.is_empty() || mentions(bound, v) || !int_expr(bound) {
-        return None;
-    }
-    let facts = Facts::of(then_body);
-    if !invariant(bound, &facts) || facts.assigned.contains(v) || leaves(then_body, false) {
-        return None;
-    }
-    Some(Capped { var: v.clone(), cap: *cap, bound, body: then_body })
-}
-
-/// A `break` or `continue` of the loop holding `list`, or a `goto`-like exit.
-fn leaves(list: &[Statement], nested: bool) -> bool {
-    list.iter().any(|s| match s {
-        Statement::Break | Statement::Continue => !nested,
-        Statement::If { then_body, else_body, .. } => leaves(then_body, nested) || leaves(else_body, nested),
-        Statement::Block { body } => leaves(body, nested),
-        Statement::While { body, .. } | Statement::DoWhile { body, .. } | Statement::For { body, .. } | Statement::ForC { body, .. } => leaves(body, true),
-        Statement::Switch { cases, default, .. } => cases.iter().any(|(_, b)| leaves(b, true)) || leaves(default, true),
-        _ => false,
-    })
-}
-
-// ---------------------------------------------------------------------------
 // What is read after a loop
 // ---------------------------------------------------------------------------
 
@@ -1008,7 +1022,7 @@ impl Live<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{branched_loops, capped, live_after_loops, plan, Contract, Env, Refusal};
+    use super::{branched_loops, live_after_loops, plan, plan_pair, Contract, Env, Refusal};
     use crate::backends::go_select::addr;
     use crate::backends::lockstep::{bin, int, step, var};
     use crate::ir::{BinOp, Expr, Statement};
@@ -1054,6 +1068,30 @@ mod tests {
     }
     fn le_end() -> Expr {
         bin(var("i"), BinOp::LessEq, var("endIdx"))
+    }
+
+    /// Both bars of every array, or no plan: a cut reached on some passes only
+    /// could panic where the loop as written does not.
+    #[test]
+    fn a_two_bar_pass_cuts_each_array_once() {
+        let by_two = |v: &str| Statement::Assign { target: var(v), value: bin(var(v), BinOp::Add, int(2)), compound: true };
+        let next = |v: &str| bin(var(v), BinOp::Add, int(1));
+        let cond = bin(var("i"), BinOp::Less, var("endIdx"));
+        let pair = |body: &[Statement]| with_env(false, |env| plan_pair(&cond, body, env));
+        let whole = [set(at("out", var("o")), at("in", var("i"))), set(at("out", next("o")), at("in", next("i"))), by_two("o"), by_two("i")];
+        let p = pair(&whole).expect("planned");
+        assert_eq!(p.lanes.iter().map(|l| l.elem).collect::<Vec<_>>(), [0, 0, 1, 1]);
+        assert_eq!(p.steps, [("i".to_string(), 2), ("o".to_string(), 2)].into());
+        let without = |k: usize| whole.iter().enumerate().filter(|(i, _)| *i != k).map(|(_, s)| s.clone()).collect::<Vec<_>>();
+        for k in 0..4 {
+            assert!(pair(&without(k)).is_none(), "statement {k}");
+        }
+        let far = set(at("out", next("o")), at("in", bin(var("i"), BinOp::Add, int(2))));
+        assert!(pair(&[whole[0].clone(), far, by_two("o"), by_two("i")]).is_none());
+        let index_read = set(var("r"), var("i"));
+        assert!(pair(&[whole[0].clone(), whole[1].clone(), index_read, by_two("o"), by_two("i")]).is_none());
+        let other_bound = bin(var("i"), BinOp::Less, var("n"));
+        assert!(with_env(false, |env| plan_pair(&other_bound, &whole, env)).is_none());
     }
 
     /// `out[o++] = in[i++] - in[t++]` steps three indices in one statement,
@@ -1308,30 +1346,6 @@ mod tests {
         let Statement::If { then_body: t2, .. } = &t[1] else { unreachable!() };
         let Statement::If { then_body: half, .. } = &b[3] else { unreachable!() };
         assert_eq!(got, HashSet::from([addr(&t[0]), addr(&t2[0]), addr(&half[0])]));
-    }
-
-    #[test]
-    fn a_padded_loop_and_its_near_misses() {
-        let init = set(var("i"), int(0));
-        let cond = bin(var("i"), BinOp::Less, int(50));
-        let guarded = |b: Expr, s: Vec<Statement>| vec![Statement::If { condition: bin(var("i"), BinOp::Less, b), then_body: s, else_body: vec![], cond_comments: vec![] }];
-        let sum = vec![Statement::Assign { target: var("s"), value: at("in", bin(var("t"), BinOp::Sub, var("i"))), compound: true }];
-        let body = guarded(var("p"), sum.clone());
-        let c = capped(&init, &cond, &step("i", 1), &body, &int_expr).expect("capped");
-        assert_eq!((c.var.as_str(), c.cap), ("i", 50));
-        let writes_bound = guarded(var("p"), vec![set(var("p"), int(3))]);
-        assert!(capped(&init, &cond, &step("i", 1), &writes_bound, &int_expr).is_none());
-        let writes_var = guarded(var("p"), vec![set(var("i"), int(3))]);
-        assert!(capped(&init, &cond, &step("i", 1), &writes_var, &int_expr).is_none());
-        let mut with_else = guarded(var("p"), sum.clone());
-        if let Statement::If { else_body, .. } = &mut with_else[0] {
-            else_body.push(Statement::Break);
-        }
-        assert!(capped(&init, &cond, &step("i", 1), &with_else, &int_expr).is_none());
-        let mut two = guarded(var("p"), sum);
-        two.push(set(var("x"), int(1)));
-        assert!(capped(&init, &cond, &step("i", 1), &two, &int_expr).is_none());
-        assert!(capped(&init, &cond, &step("i", 1), &guarded(var("r"), vec![set(var("x"), int(1))]), &int_expr).is_none(), "a real guard");
     }
 
     #[test]

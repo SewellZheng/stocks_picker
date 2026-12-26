@@ -24,6 +24,7 @@
  *                literal cap lets the streaming rescan-window machinery bound it.
  *  100726 MF,CC  #492. The Auto rule sized on when the integer cycle period
  *                of two starts stops disagreeing.
+ *  122326 MF,CC  The price sum stops at the cycle period.
  */
 
    /**
@@ -428,18 +429,10 @@
           * Trendline sums Price — not SmoothPrice, which only feeds
           * the Hilbert detrender above). See issue #88.
           */
-         /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-          * loop with an inner guard is a streaming-friendly rewrite of the
-          * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-          * (idx starting at today): identical terms in identical order, so
-          * bit-for-bit unchanged, but the constant cap lets the rescan-window
-          * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-          */
+         /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
          tempReal = 0.0;
-         for( i = 0; i < 50; i += 1 ) {
-            if( i < DCPeriodInt ) {
-               tempReal += inReal[today - i];
-            }
+         for( i = 0; i < 50 && i < DCPeriodInt; i += 1 ) {
+            tempReal += inReal[today - i];
          }
          if( DCPeriodInt > 0 ) {
             tempReal = tempReal / (double)DCPeriodInt;
@@ -753,10 +746,8 @@
             DCPeriodInt = 0;
          }
          tempReal = 0.0;
-         for( i = 0; i < 50; i += 1 ) {
-            if( i < DCPeriodInt ) {
-               tempReal += (double)inReal[today - i];
-            }
+         for( i = 0; i < 50 && i < DCPeriodInt; i += 1 ) {
+            tempReal += (double)inReal[today - i];
          }
          if( DCPeriodInt > 0 ) {
             tempReal = tempReal / (double)DCPeriodInt;
@@ -903,7 +894,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class HtTrendlineStream {
-      private Core core;
       private double period;
       private double periodWMASum;
       private double periodWMASub;
@@ -959,7 +949,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private HtTrendlineStream( Core core ) { this.core = core; }
+      private HtTrendlineStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -996,7 +986,6 @@
       }
 
       private HtTrendlineStream( HtTrendlineStream other ) {
-         this.core = other.core;
          this.period = other.period;
          this.periodWMASum = other.periodWMASum;
          this.periodWMASub = other.periodWMASub;
@@ -1076,7 +1065,7 @@
             throw failure("HT_TRENDLINE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("HT_TRENDLINE update", "inReal");
-         core.htTrendlineStepImpl(this, inReal);
+         Core.htTrendlineStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -1264,19 +1253,11 @@
           * Trendline sums Price — not SmoothPrice, which only feeds
           * the Hilbert detrender above). See issue #88.
           */
-         /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-          * loop with an inner guard is a streaming-friendly rewrite of the
-          * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-          * (idx starting at today): identical terms in identical order, so
-          * bit-for-bit unchanged, but the constant cap lets the rescan-window
-          * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-          */
+         /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
          tempReal = 0.0;
-         for( i = 0; i < 50; i += 1 ) {
-            if( i < DCPeriodInt ) {
-               pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-               tempReal += (pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
-            }
+         for( i = 0; i < 50 && i < DCPeriodInt; i += 1 ) {
+            pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+            tempReal += (pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
          }
          if( DCPeriodInt > 0 ) {
             tempReal = tempReal / (double)DCPeriodInt;
@@ -1298,9 +1279,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1312,7 +1291,7 @@
          return new HtTrendlineStream(this);
       }
    }
-   private void htTrendlineStepImpl( HtTrendlineStream sp, double inReal )
+   private static void htTrendlineStepImpl( HtTrendlineStream sp, double inReal )
    {
       int i;
       double tempReal;
@@ -1477,18 +1456,10 @@
        * Trendline sums Price — not SmoothPrice, which only feeds
        * the Hilbert detrender above). See issue #88.
        */
-      /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-       * loop with an inner guard is a streaming-friendly rewrite of the
-       * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-       * (idx starting at today): identical terms in identical order, so
-       * bit-for-bit unchanged, but the constant cap lets the rescan-window
-       * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-       */
+      /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
       tempReal = 0.0;
-      for( i = 0; i < 50; i += 1 ) {
-         if( i < DCPeriodInt ) {
-            tempReal += sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
-         }
+      for( i = 0; i < 50 && i < DCPeriodInt; i += 1 ) {
+         tempReal += sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
       }
       if( DCPeriodInt > 0 ) {
          tempReal = tempReal / (double)DCPeriodInt;
@@ -1866,18 +1837,10 @@
           * Trendline sums Price — not SmoothPrice, which only feeds
           * the Hilbert detrender above). See issue #88.
           */
-         /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-          * loop with an inner guard is a streaming-friendly rewrite of the
-          * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-          * (idx starting at today): identical terms in identical order, so
-          * bit-for-bit unchanged, but the constant cap lets the rescan-window
-          * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-          */
+         /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
          tempReal = 0.0;
-         for( i = 0; i < 50; i += 1 ) {
-            if( i < DCPeriodInt ) {
-               tempReal += inReal[today - i];
-            }
+         for( i = 0; i < 50 && i < DCPeriodInt; i += 1 ) {
+            tempReal += inReal[today - i];
          }
          if( DCPeriodInt > 0 ) {
             tempReal = tempReal / (double)DCPeriodInt;
@@ -1964,7 +1927,7 @@
    /* htTrendlineOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    HtTrendlineStream htTrendlineOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      HtTrendlineStream sp = new HtTrendlineStream(this);
+      HtTrendlineStream sp = new HtTrendlineStream();
       RetCode retCode = htTrendlineOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1979,7 +1942,7 @@
    /* Internal startIdx-anchored open behind htTrendlineOpen (composition seam). */
    HtTrendlineStream htTrendlineOpenInternal( double inReal[], int startIdx )
    {
-      HtTrendlineStream sp = new HtTrendlineStream(this);
+      HtTrendlineStream sp = new HtTrendlineStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

@@ -50,6 +50,10 @@ export class VidyaStream {
   ring_trailingIdx_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first outRangeCount `update` cannot take its fast path at: 0 where a
+  // period of 1 leaves the step, else the ceiling.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
@@ -97,13 +101,13 @@ export class VidyaStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('VIDYA update', RetCode.OUT_OF_RANGE_END_INDEX);
+    if (this.outRangeCount >= this.nextEvent) {
+      return +vidyaUpdateEvent(this, real);
     }
     if (!Number.isFinite(real)) {
       throw nonFiniteBar('VIDYA update', 'real');
     }
-    vidyaStepImpl(this, real);
+    vidyaFastStepImpl(this, real);
     this.outRangeCount++;
     return this.cur_outReal;
   }
@@ -150,8 +154,15 @@ export class VidyaStream {
       k = 0.0;
     } else {
       sum = upSum + downSum;
-      if (sum > 0.0) {
-        k = sp.alpha * (Math.abs(100.0 * (upSum - downSum) / sum) / 100.0);
+      diff = Math.abs(upSum - downSum);
+      if (sum > diff) {
+        k = sp.alpha * (100.0 * diff / sum / 100.0);
+      } else if (sum > 0.0) {
+        k = 100.0 * diff / sum / 100.0;
+        if (k > 1.0) {
+          k = 1.0;
+        }
+        k = sp.alpha * k;
       } else {
         k = 0.0;
       }
@@ -187,10 +198,76 @@ export class VidyaStream {
     c.ringCap_trailingIdx = this.ringCap_trailingIdx;
     c.ring_trailingIdx_inReal = this.ring_trailingIdx_inReal.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
     return c;
   }
+}
+
+function vidyaUpdateEvent(sp: VidyaStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+    throw streamFailure('VIDYA update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('VIDYA update', 'real');
+  }
+  vidyaStepImpl(sp, real);
+  sp.outRangeCount++;
+  return sp.cur_outReal;
+}
+
+function vidyaFastStepImpl(sp: VidyaStream, inReal: number): void {
+  let live = 0;
+  let sum = 0;
+  let diff = 0;
+  let up = 0;
+  let tempReal = 0;
+  let k = 0;
+  let ringPosL_trailingIdx = 0;
+  let ringCapL_trailingIdx = 0;
+  tempReal = inReal;
+  diff = tempReal - sp.prevValue;
+  sp.prevValue = tempReal;
+  up = (diff + Math.abs(diff)) * 0.5;
+  sp.upSum += up;
+  sp.downSum += up - diff;
+  live = +(!(Math.abs(diff) <= 0.0));
+  sp.nullRun = (sp.nullRun + 1) & (live - 1);
+  if (sp.nullRun >= sp.optInCMOPeriod) {
+    sp.nullRun = sp.optInCMOPeriod;
+    sp.upSum = 0.0;
+    sp.downSum = 0.0;
+    k = 0.0;
+  } else {
+    sum = sp.upSum + sp.downSum;
+    diff = Math.abs(sp.upSum - sp.downSum);
+    if (sum > diff) {
+      k = sp.alpha * (100.0 * diff / sum / 100.0);
+    } else if (sum > 0.0) {
+      k = 100.0 * diff / sum / 100.0;
+      if (k > 1.0) {
+        k = 1.0;
+      }
+      k = sp.alpha * k;
+    } else {
+      k = 0.0;
+    }
+  }
+  sp.prevVIDYA = fma(sp.prevValue - sp.prevVIDYA, k, sp.prevVIDYA);
+  sp.cur_outReal = sp.prevVIDYA;
+  tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+  diff = tempReal - sp.trailingValue;
+  sp.trailingValue = tempReal;
+  up = (diff + Math.abs(diff)) * 0.5;
+  sp.upSum -= up;
+  sp.downSum -= up - diff;
+  ringCapL_trailingIdx = sp.ringCap_trailingIdx;
+  ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+  sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
+  ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
+  ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
+  sp.ringPos_trailingIdx = ringPosL_trailingIdx;
 }
 
 function vidyaStepImpl(sp: VidyaStream, inReal: number): void {
@@ -221,8 +298,15 @@ function vidyaStepImpl(sp: VidyaStream, inReal: number): void {
     k = 0.0;
   } else {
     sum = sp.upSum + sp.downSum;
-    if (sum > 0.0) {
-      k = sp.alpha * (Math.abs(100.0 * (sp.upSum - sp.downSum) / sum) / 100.0);
+    diff = Math.abs(sp.upSum - sp.downSum);
+    if (sum > diff) {
+      k = sp.alpha * (100.0 * diff / sum / 100.0);
+    } else if (sum > 0.0) {
+      k = 100.0 * diff / sum / 100.0;
+      if (k > 1.0) {
+        k = 1.0;
+      }
+      k = sp.alpha * k;
     } else {
       k = 0.0;
     }
@@ -336,10 +420,14 @@ function vidyaOpenImpl(
   }
   alpha = 2.0 / (optInTimePeriod + 1);
   /* The CMO below is TA_CMOU's loop, spelling and nullRun reset included, so
-   * that from the first full window on VIDYA equals the composite of TA_CMOU
-   * bit for bit. The recursion is seeded on the window's first price and
-   * steps through the warm-up with the CMO of the changes seen so far. The
+   * that from the first full window on VIDYA equals the composite of TA_CMOU,
+   * capped at 100, bit for bit. The recursion is seeded on the window's first
+   * price and steps through the warm-up with the CMO of the changes seen so far. The
    * unstable period enters it that many bars before startIdx.
+   *
+   * |CMO| cannot exceed 100 in exact arithmetic, but the sums drift once the
+   * changes shrink below their rounding, so the ratio is capped at 1. While
+   * sum > |up - down| it needs no cap, and the hot arm pays no extra test.
    */
   today = startIdx - lookbackTotal;
   trailingIdx = today + 1;
@@ -409,8 +497,15 @@ function vidyaOpenImpl(
       k = 0.0;
     } else {
       sum = upSum + downSum;
-      if (sum > 0.0) {
-        k = alpha * (Math.abs(100.0 * (upSum - downSum) / sum) / 100.0);
+      diff = Math.abs(upSum - downSum);
+      if (sum > diff) {
+        k = alpha * (100.0 * diff / sum / 100.0);
+      } else if (sum > 0.0) {
+        k = 100.0 * diff / sum / 100.0;
+        if (k > 1.0) {
+          k = 1.0;
+        }
+        k = alpha * k;
       } else {
         k = 0.0;
       }
@@ -457,8 +552,15 @@ function vidyaOpenImpl(
       k = 0.0;
     } else {
       sum = upSum + downSum;
-      if (sum > 0.0) {
-        k = alpha * (Math.abs(100.0 * (upSum - downSum) / sum) / 100.0);
+      diff = Math.abs(upSum - downSum);
+      if (sum > diff) {
+        k = alpha * (100.0 * diff / sum / 100.0);
+      } else if (sum > 0.0) {
+        k = 100.0 * diff / sum / 100.0;
+        if (k > 1.0) {
+          k = 1.0;
+        }
+        k = alpha * k;
       } else {
         k = 0.0;
       }
@@ -528,6 +630,7 @@ export function vidyaOpenAndFillInternal(
   const retCode = vidyaOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInCMOPeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -555,6 +658,7 @@ export function vidyaOpenInternal(
   const retCode = vidyaOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInCMOPeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -709,8 +813,15 @@ export function vidyaStepTape(sp: VidyaStream, tape: Float64Array, tapeBase: num
     k = 0.0;
   } else {
     sum = sp.upSum + sp.downSum;
-    if (sum > 0.0) {
-      k = sp.alpha * (Math.abs(100.0 * (sp.upSum - sp.downSum) / sum) / 100.0);
+    diff = Math.abs(sp.upSum - sp.downSum);
+    if (sum > diff) {
+      k = sp.alpha * (100.0 * diff / sum / 100.0);
+    } else if (sum > 0.0) {
+      k = 100.0 * diff / sum / 100.0;
+      if (k > 1.0) {
+        k = 1.0;
+      }
+      k = sp.alpha * k;
     } else {
       k = 0.0;
     }
@@ -753,8 +864,15 @@ export function vidyaPeekTape(sp: VidyaStream, _tape: Float64Array, _tapeBase: n
     k = 0.0;
   } else {
     sum = upSum + downSum;
-    if (sum > 0.0) {
-      k = sp.alpha * (Math.abs(100.0 * (upSum - downSum) / sum) / 100.0);
+    diff = Math.abs(upSum - downSum);
+    if (sum > diff) {
+      k = sp.alpha * (100.0 * diff / sum / 100.0);
+    } else if (sum > 0.0) {
+      k = 100.0 * diff / sum / 100.0;
+      if (k > 1.0) {
+        k = 1.0;
+      }
+      k = sp.alpha * k;
     } else {
       k = 0.0;
     }

@@ -896,6 +896,7 @@ fn backends_render_max_min_fmax_fmin_abs() {
         private_param_init: vec![],
         has_explicit_private: false,
         opt_outs: vec![],
+        stream_arm: None,
         header_comments: vec![],
         doc: None,
         streaming: false,
@@ -2288,6 +2289,7 @@ fn make_func_with_helper_call(
         private_param_init: vec![],
         has_explicit_private: false,
         opt_outs: vec![],
+        stream_arm: None,
         header_comments: vec![],
         doc: None,
         streaming: false,
@@ -2445,6 +2447,7 @@ fn inlining_counter_avoids_name_collisions() {
         private_param_init: vec![],
         has_explicit_private: false,
         opt_outs: vec![],
+        stream_arm: None,
         header_comments: vec![],
         doc: None,
         streaming: false,
@@ -2784,7 +2787,8 @@ fn java_renders_the_block_scan_with_a_keyed_twin() {
     let registry = common::make_registry();
     let helpers = common::make_helpers();
     // (name, selects per twin, key arrays per twin, the guard's scanned inputs, the lookback's arguments)
-    let scans: [(&str, usize, usize, &[&str], &str); 8] = [
+    let scans: [(&str, usize, usize, &[&str], &str); 9] = [
+        ("donchian", 10, 4, &["inHigh", "inLow"], "optInTimePeriod"),
         ("max", 3, 2, &["inReal"], "optInTimePeriod"),
         ("midpoint", 6, 4, &["inReal"], "optInTimePeriod"),
         ("midprice", 6, 4, &["inHigh", "inLow"], "optInTimePeriod"),
@@ -3083,6 +3087,57 @@ TA_RetCode sma( int startIdx, int endIdx,
             "{lang}: the in-loop `kk` must stay plain:\n{text}"
         );
     }
+}
+
+/// A divide a later loop only reads goes through `settled!`, in the Rust batch body
+/// alone; not one the loop recomputes, one no loop reads, one with a second writer, a
+/// compile-time constant or a coefficient without a divide. No value or native instruction shows the difference.
+#[test]
+fn a_divide_a_later_loop_reads_is_settled() {
+    let src = r#"
+int sma_lookback( int optInTimePeriod )
+{
+   return optInTimePeriod - 1;
+}
+
+TA_RetCode sma( int startIdx, int endIdx,
+   const double inReal[],
+   int optInTimePeriod,
+   int *outBegIdx, int *outNBElement,
+   double outReal[] )
+{
+   double k, twice, moved, seed, lit, fixed;
+   int i;
+   k = 2.0 / (double)(optInTimePeriod + 1);
+   twice = 2.0 * k;
+   moved = 1.0 / (double)(optInTimePeriod + 2);
+   seed = inReal[startIdx] / (double)(optInTimePeriod + 3);
+   lit = 1.0 / 3.0;
+   fixed = 1.0 / (double)(optInTimePeriod + 5);
+   if( fixed < 0.125 )
+      fixed = 1.0 - k;
+   outReal[0] = seed;
+   for( i = startIdx; i <= endIdx; i++ )
+   {
+      outReal[i - startIdx] = k * inReal[i] + twice * moved + lit * fixed;
+      moved = inReal[i] / (double)(optInTimePeriod + 4);
+   }
+   *outBegIdx = startIdx;
+   *outNBElement = endIdx - startIdx + 1;
+   return TA_SUCCESS;
+}
+"#;
+    let (func, enums) = load_indicator_with_source("sma", src);
+    let rust = generate_all(&func, &enums).rust;
+    let wrapped: Vec<&str> = rust.lines().map(str::trim).filter(|l| l.contains("settled!(")).collect();
+    assert!(!wrapped.is_empty() && wrapped.iter().all(|l| l.starts_with("k = settled!(2.0 / ")), "{wrapped:?}\n{rust}");
+
+    let (func, enums) = load_indicator("tema");
+    let rust = generate_all(&func, &enums).rust;
+    let open = rust.find("fn tema_open_impl_scalar(").expect("TEMA's Open");
+    let batch = rust.find("fn tema_open_impl(").expect("TEMA's Open dispatcher");
+    assert!(rust[..batch].contains("emaBeta = settled!("), "TEMA's batch:\n{rust}");
+    assert!(rust[open..].contains("emaBeta = ") && !rust[open..].contains("settled!("), "TEMA's Open:\n{rust}");
 }
 
 /// A stream's Open transcribes the batch body, so its coefficient is reloaded too;

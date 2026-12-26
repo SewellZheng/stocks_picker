@@ -81,6 +81,9 @@ func (c *Core) COSHDisplayShift(outputIdx int) (int, error) {
 // [OutRange], and BegIdx is at least [Core.COSHLookback]: a range that ends
 // before it returns NBElement 0.
 //
+// Some inputs have no finite result: an output can then be NaN or ±Inf. The
+// function's page says when.
+//
 // A real output may be one of the inputs, the same slice, to compute in place;
 // outputs may not otherwise share memory with an input or with each other.
 //
@@ -122,9 +125,11 @@ func (c *Core) COSH(startIdx, endIdx int, inReal, outReal []float64) (OutRange, 
 // over the same series. Open one with [Core.COSHOpen] or
 // [Core.COSHOpenAndFill].
 //
+// A bar that is accepted can still have no finite result: the value is then NaN
+// or ±Inf, as in [Core.COSH].
+//
 // A stream belongs to one goroutine; [COSHStream.Clone] forks it.
 type COSHStream struct {
-	core           *Core
 	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -210,7 +215,7 @@ func (c *Core) coshOpenImpl(sp *COSHStream, inReal []float64, startIdx int32, ou
 }
 
 func (c *Core) coshOpenAndFillInternal(inReal []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*COSHStream, error) {
-	sp := &COSHStream{core: c}
+	sp := &COSHStream{}
 	if retCode := c.coshOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -220,7 +225,7 @@ func (c *Core) coshOpenAndFillInternal(inReal []float64, startIdx int32, outBegI
 }
 
 func (c *Core) coshOpenInternal(inReal []float64, startIdx int32) (*COSHStream, error) {
-	sp := &COSHStream{core: c}
+	sp := &COSHStream{}
 	anchor := startIdx
 	if n := len(inReal); n <= IndexMax+1 && int(startIdx)+1 < n {
 		anchor = int32(n - 1)

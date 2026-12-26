@@ -27,10 +27,18 @@ pub(crate) fn c_max(a: f64, b: f64) -> f64 {
 /// A loop-carried `v` is written `fmadd!(a, v @ v_c, c)`, with `carry!(let v_c = v)`
 /// ahead of the loop and `carry!(v_c = v)` after its other writes: on WASM `v_c`
 /// keeps `v` splatted, which takes V8's re-splat off the recurrence's latency chain.
+/// An addend that is itself carried is marked too: on ARM64 V8 splats a lane it has
+/// just extracted with two inserts, which wait for the register's previous value.
 /// Everywhere else `carry!` is empty and `@ v_c` is dropped, so the expansion is
 /// the unmarked one token for token; keep it so, or native code moves.
 #[cfg(not(all(target_arch = "wasm32", target_feature = "relaxed-simd")))]
 macro_rules! fmadd {
+    ($v:ident @ $vc:ident, $b:expr, $c:ident @ $cc:ident) => {
+        ($v).mul_add($b, $c)
+    };
+    ($a:expr, $v:ident @ $vc:ident, $c:ident @ $cc:ident) => {
+        ($a).mul_add($v, $c)
+    };
     ($v:ident @ $vc:ident, $b:expr, $c:expr) => {
         ($v).mul_add($b, $c)
     };
@@ -48,6 +56,14 @@ macro_rules! carry {
 }
 #[cfg(all(target_arch = "wasm32", target_feature = "relaxed-simd"))]
 macro_rules! fmadd {
+    ($v:ident @ $vc:ident, $b:expr, $c:ident @ $cc:ident) => {{
+        $vc = core::arch::wasm32::f64x2_relaxed_madd($vc, core::arch::wasm32::f64x2_splat($b), $cc);
+        core::arch::wasm32::f64x2_extract_lane::<0>($vc)
+    }};
+    ($a:expr, $v:ident @ $vc:ident, $c:ident @ $cc:ident) => {{
+        $vc = core::arch::wasm32::f64x2_relaxed_madd(core::arch::wasm32::f64x2_splat($a), $vc, $cc);
+        core::arch::wasm32::f64x2_extract_lane::<0>($vc)
+    }};
     ($v:ident @ $vc:ident, $b:expr, $c:expr) => {{
         $vc = core::arch::wasm32::f64x2_relaxed_madd(
             $vc,
@@ -64,6 +80,9 @@ macro_rules! fmadd {
         );
         core::arch::wasm32::f64x2_extract_lane::<0>($vc)
     }};
+    ($a:expr, $b:expr, fmadd!($($inner:tt)+)) => {
+        core::arch::wasm32::f64x2_extract_lane::<0>(fmadd_wide!($a, $b, fmadd!($($inner)+)))
+    };
     ($a:expr, $b:expr, $c:expr) => {
         core::arch::wasm32::f64x2_extract_lane::<0>(core::arch::wasm32::f64x2_relaxed_madd(
             core::arch::wasm32::f64x2_splat($a),
@@ -81,6 +100,27 @@ macro_rules! carry {
         $vc = core::arch::wasm32::f64x2_splat($v);
     };
 }
+/// A nested `fmadd!`'s result, both lanes, so that no lane is extracted only to be
+/// splatted again: on ARM64 V8 does that with two inserts.
+#[cfg(all(target_arch = "wasm32", target_feature = "relaxed-simd"))]
+macro_rules! fmadd_wide {
+    ($a:expr, $b:expr, fmadd!($($inner:tt)+)) => {
+        core::arch::wasm32::f64x2_relaxed_madd(
+            core::arch::wasm32::f64x2_splat($a),
+            core::arch::wasm32::f64x2_splat($b),
+            fmadd_wide!($($inner)+),
+        )
+    };
+    ($a:expr, $b:expr, $c:expr) => {
+        core::arch::wasm32::f64x2_relaxed_madd(
+            core::arch::wasm32::f64x2_splat($a),
+            core::arch::wasm32::f64x2_splat($b),
+            core::arch::wasm32::f64x2_splat($c),
+        )
+    };
+}
+#[cfg(all(target_arch = "wasm32", target_feature = "relaxed-simd"))]
+pub(crate) use fmadd_wide;
 pub(crate) use carry;
 pub(crate) use fmadd;
 
@@ -126,6 +166,24 @@ macro_rules! reload {
     }};
 }
 pub(crate) use reload;
+
+/// `v` through memory on WASM. V8 moves a value it can compute again next to its
+/// use, and into a loop where an exit comes before that use: a coefficient's
+/// divide then runs on every pass. Everywhere else the expansion is `v` itself;
+/// keep it so, or native code moves.
+#[cfg(all(target_arch = "wasm32", target_feature = "relaxed-simd"))]
+macro_rules! settled {
+    ($v:expr) => {
+        core::hint::black_box($v)
+    };
+}
+#[cfg(not(all(target_arch = "wasm32", target_feature = "relaxed-simd")))]
+macro_rules! settled {
+    ($v:expr) => {
+        $v
+    };
+}
+pub(crate) use settled;
 
 /// The weight of a counted pair's second condition, so that both hold is one
 /// compare and one branch. x86-64 LLVM folds the plain count into an `and` and
@@ -207,6 +265,20 @@ pub(crate) fn c_ceil(x: f64) -> f64 {
     #[cfg(not(all(target_arch = "x86_64", not(target_feature = "sse4.1"))))]
     {
         x.ceil()
+    }
+}
+
+/// NaN or infinite: `v - v` is `+0.0`, all bits zero, for every finite value
+/// and NaN otherwise. `f64::is_finite` needs a 64-bit constant, which x86
+/// reloads after each call to the library's `fma`. ARM64 reads the bits, since
+/// Apple cores make one float compare a cycle.
+#[allow(clippy::eq_op, clippy::inline_always)]
+#[inline(always)]
+pub(crate) fn not_finite(v: f64) -> bool {
+    if cfg!(target_arch = "aarch64") {
+        (v - v).to_bits() != 0
+    } else {
+        (v - v).is_nan()
     }
 }
 

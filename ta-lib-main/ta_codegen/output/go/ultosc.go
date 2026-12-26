@@ -233,7 +233,7 @@ func (c *Core) ultoscImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float
 				b2Total = 0.0
 				a3Total = 0.0
 				b3Total = 0.0
-				output = 0.0
+				output = 3.5
 			} else {
 				a1Total += closeMinusTrueLow
 				a2Total += closeMinusTrueLow
@@ -250,13 +250,19 @@ func (c *Core) ultoscImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float
 					}
 				}
 				output = 0.0
-				if b1Total > 0.0 {
+				if b1Total <= 0.0 {
+					output += 2.0
+				} else {
 					output += float64(4.0 * (a1Total / b1Total))
 				}
-				if b2Total > 0.0 {
+				if b2Total <= 0.0 {
+					output += 1.0
+				} else {
 					output += float64(2.0 * (a2Total / b2Total))
 				}
-				if b3Total > 0.0 {
+				if b3Total <= 0.0 {
+					output += 0.5
+				} else {
 					output += a3Total / b3Total
 				}
 				a1Total -= term_closeMinusTrueLow[trailingPos1]
@@ -446,7 +452,6 @@ func (c *Core) ULTOSC(startIdx, endIdx int, inHigh, inLow, inClose []float64, op
 //
 // A stream belongs to one goroutine; [ULTOSCStream.Clone] forks it.
 type ULTOSCStream struct {
-	core                      *Core
 	lag1_inClose              float64
 	outRangeBegIdx            int
 	outRangeCount             int
@@ -465,7 +470,6 @@ type ULTOSCStream struct {
 	trailingPos3              int32
 	nullRun                   int32
 	term_Idx                  int32
-	maxIdx_term               int32
 	cb_term_closeMinusTrueLow []float64
 	cb_term_trueRange         []float64
 	cur_outReal               float64
@@ -552,7 +556,7 @@ func (sp *ULTOSCStream) Update(inHigh, inLow, inClose float64) (float64, error) 
 		sp.b2Total = 0.0
 		sp.a3Total = 0.0
 		sp.b3Total = 0.0
-		output = 0.0
+		output = 3.5
 	} else {
 		sp.a1Total += closeMinusTrueLow
 		sp.a2Total += closeMinusTrueLow
@@ -569,13 +573,19 @@ func (sp *ULTOSCStream) Update(inHigh, inLow, inClose float64) (float64, error) 
 			}
 		}
 		output = 0.0
-		if sp.b1Total > 0.0 {
+		if sp.b1Total <= 0.0 {
+			output += 2.0
+		} else {
 			output += float64(4.0 * (sp.a1Total / sp.b1Total))
 		}
-		if sp.b2Total > 0.0 {
+		if sp.b2Total <= 0.0 {
+			output += 1.0
+		} else {
 			output += float64(2.0 * (sp.a2Total / sp.b2Total))
 		}
-		if sp.b3Total > 0.0 {
+		if sp.b3Total <= 0.0 {
+			output += 0.5
+		} else {
 			output += sp.a3Total / sp.b3Total
 		}
 		sp.a1Total -= sp.cb_term_closeMinusTrueLow[sp.trailingPos1]
@@ -699,7 +709,7 @@ func (sp *ULTOSCStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 	live = b2i(!(trueRange+math.Abs(closeMinusTrueLow) <= 0.0))
 	nullRun = (nullRun + 1) & (live - 1)
 	if nullRun >= sp.optInTimePeriod3 {
-		output = 0.0
+		output = 3.5
 	} else {
 		a1Total += closeMinusTrueLow
 		a2Total += closeMinusTrueLow
@@ -716,13 +726,19 @@ func (sp *ULTOSCStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 			}
 		}
 		output = 0.0
-		if b1Total > 0.0 {
+		if b1Total <= 0.0 {
+			output += 2.0
+		} else {
 			output += float64(4.0 * (a1Total / b1Total))
 		}
-		if b2Total > 0.0 {
+		if b2Total <= 0.0 {
+			output += 1.0
+		} else {
 			output += float64(2.0 * (a2Total / b2Total))
 		}
-		if b3Total > 0.0 {
+		if b3Total <= 0.0 {
+			output += 0.5
+		} else {
 			output += a3Total / b3Total
 		}
 		var _T0 float64
@@ -973,7 +989,7 @@ func (c *Core) ultoscOpenImpl(sp *ULTOSCStream, inHigh, inLow, inClose []float64
 			b2Total = 0.0
 			a3Total = 0.0
 			b3Total = 0.0
-			output = 0.0
+			output = 3.5
 		} else {
 			a1Total += closeMinusTrueLow
 			a2Total += closeMinusTrueLow
@@ -990,13 +1006,19 @@ func (c *Core) ultoscOpenImpl(sp *ULTOSCStream, inHigh, inLow, inClose []float64
 				}
 			}
 			output = 0.0
-			if b1Total > 0.0 {
+			if b1Total <= 0.0 {
+				output += 2.0
+			} else {
 				output += float64(4.0 * (a1Total / b1Total))
 			}
-			if b2Total > 0.0 {
+			if b2Total <= 0.0 {
+				output += 1.0
+			} else {
 				output += float64(2.0 * (a2Total / b2Total))
 			}
-			if b3Total > 0.0 {
+			if b3Total <= 0.0 {
+				output += 0.5
+			} else {
 				output += a3Total / b3Total
 			}
 			a1Total -= term_closeMinusTrueLow[trailingPos1]
@@ -1073,7 +1095,6 @@ func (c *Core) ultoscOpenImpl(sp *ULTOSCStream, inHigh, inLow, inClose []float64
 	sp.trailingPos3 = trailingPos3
 	sp.nullRun = nullRun
 	sp.term_Idx = term_Idx
-	sp.maxIdx_term = maxIdx_term
 	sp.lag1_inClose = inClose[historyLen-1]
 	sp.cb_term_closeMinusTrueLow = term_closeMinusTrueLow
 	sp.cb_term_trueRange = term_trueRange
@@ -1082,7 +1103,7 @@ func (c *Core) ultoscOpenImpl(sp *ULTOSCStream, inHigh, inLow, inClose []float64
 }
 
 func (c *Core) ultoscOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3 int32, outBegIdx, outNBElement *int32, outReal []float64) (*ULTOSCStream, error) {
-	sp := &ULTOSCStream{core: c}
+	sp := &ULTOSCStream{}
 	if retCode := c.ultoscOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1092,7 +1113,7 @@ func (c *Core) ultoscOpenAndFillInternal(inHigh, inLow, inClose []float64, start
 }
 
 func (c *Core) ultoscOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3 int32) (*ULTOSCStream, error) {
-	sp := &ULTOSCStream{core: c}
+	sp := &ULTOSCStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.ultoscOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

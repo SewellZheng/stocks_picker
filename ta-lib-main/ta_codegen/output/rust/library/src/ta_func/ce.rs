@@ -247,7 +247,7 @@ impl Core {
         // distances in that order; the seed summed from 0.0 over the first 'period'
         // True Ranges and divided once; the same two Wilder coefficients, wBeta
         // rounded and wAlpha derived from it, in one fused statement.
-        wBeta = ((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64);
+        wBeta = settled!(((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64));
         wAlpha = 1.0 - wBeta;
         today = startIdx - lookbackTotal + 1;
         periodTotal = 0.0;
@@ -567,8 +567,8 @@ pub struct CeStream {
 #[derive(Debug, Clone)]
 struct CeStreamState {
     scalars: CeStreamScalars,
-    cb_hhBuf: Vec<f64>,
-    cb_llBuf: Vec<f64>,
+    cb_hhBuf: Box<[f64]>,
+    cb_llBuf: Box<[f64]>,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -958,8 +958,8 @@ impl Core {
                 #[cfg(target_arch = "aarch64")]
                 _pad1: 0,
             },
-            cb_hhBuf: hhBuf,
-            cb_llBuf: llBuf,
+            cb_hhBuf: hhBuf.into_boxed_slice(),
+            cb_llBuf: llBuf.into_boxed_slice(),
         };
         Ok(CeStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

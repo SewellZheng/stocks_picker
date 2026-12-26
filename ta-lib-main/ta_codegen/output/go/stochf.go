@@ -157,7 +157,7 @@ func (c *Core) stochfImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float
 			if !isZeroScaled(highest-lowest, math.Abs(highest)+math.Abs(lowest)) {
 				tempBuffer[_i7] = float64((_x0[_t4] - lowest) / (highest - lowest) * 100.0)
 			} else {
-				tempBuffer[_i7] = 0.0
+				tempBuffer[_i7] = 50.0
 			}
 			_i7++
 			_i8++
@@ -307,26 +307,22 @@ func (c *Core) STOCHF(startIdx, endIdx int, inHigh, inLow, inClose []float64, op
 //
 // A stream belongs to one goroutine; [STOCHFStream.Clone] forks it.
 type STOCHFStream struct {
-	core              *Core
-	optInFastK_Period int32
-	optInFastD_Period int32
-	optInFastD_MAType int32
-	lowest            float64
-	highest           float64
-	lowestIdx         int32
-	highestIdx        int32
-	trailingIdx       int32
-	i                 int32
-	today             int32
-	xMask             int32
-	x_inHigh          []float64
-	x_inLow           []float64
-	x_inClose         []float64
-	cur_outFastK      float64
-	cur_outFastD      float64
-	sub0              *MAStream
-	outRangeBegIdx    int
-	outRangeCount     int
+	lowest         float64
+	highest        float64
+	lowestIdx      int32
+	highestIdx     int32
+	trailingIdx    int32
+	i              int32
+	today          int32
+	xMask          int32
+	x_inHigh       []float64
+	x_inLow        []float64
+	x_inClose      []float64
+	cur_outFastK   float64
+	cur_outFastD   float64
+	sub0           *MAStream
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.STOCHF]
@@ -439,7 +435,7 @@ func (sp *STOCHFStream) Update(inHigh, inLow, inClose float64) (float64, float64
 	if !isZeroScaled(sp.highest-sp.lowest, math.Abs(sp.highest)+math.Abs(sp.lowest)) {
 		cur_tempBuffer = float64((sp.x_inClose[sp.today&sp.xMask] - sp.lowest) / (sp.highest - sp.lowest) * 100.0)
 	} else {
-		cur_tempBuffer = 0.0
+		cur_tempBuffer = 50.0
 	}
 	sp.trailingIdx += 1
 	sp.today += 1
@@ -575,7 +571,7 @@ func (sp *STOCHFStream) Peek(inHigh, inLow, inClose float64) (float64, float64, 
 		}
 		cur_tempBuffer = float64((_T6 - lowest) / (highest - lowest) * 100.0)
 	} else {
-		cur_tempBuffer = 0.0
+		cur_tempBuffer = 50.0
 	}
 	cur_outFastD, subErr = sp.sub0.Peek(cur_tempBuffer)
 	if subErr != nil {
@@ -739,7 +735,7 @@ func (c *Core) stochfOpenImpl(sp *STOCHFStream, inHigh, inLow, inClose []float64
 			tempBuffer[outIdx] = float64((inClose[today] - lowest) / (highest - lowest) * 100.0)
 			outIdx++
 		} else {
-			tempBuffer[outIdx] = 0.0
+			tempBuffer[outIdx] = 50.0
 			outIdx++
 		}
 		trailingIdx += 1
@@ -775,9 +771,6 @@ func (c *Core) stochfOpenImpl(sp *STOCHFStream, inHigh, inLow, inClose []float64
 		capX_inLow[fillJ&(physX-1)] = inLow[fillJ]
 		capX_inClose[fillJ&(physX-1)] = inClose[fillJ]
 	}
-	sp.optInFastK_Period = optInFastK_Period
-	sp.optInFastD_Period = optInFastD_Period
-	sp.optInFastD_MAType = optInFastD_MAType
 	sp.lowest = lowest
 	sp.highest = highest
 	sp.lowestIdx = lowestIdx
@@ -796,7 +789,7 @@ func (c *Core) stochfOpenImpl(sp *STOCHFStream, inHigh, inLow, inClose []float64
 }
 
 func (c *Core) stochfOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInFastK_Period, optInFastD_Period, optInFastD_MAType int32, outBegIdx, outNBElement *int32, outFastK, outFastD []float64) (*STOCHFStream, error) {
-	sp := &STOCHFStream{core: c}
+	sp := &STOCHFStream{}
 	if retCode := c.stochfOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -806,7 +799,7 @@ func (c *Core) stochfOpenAndFillInternal(inHigh, inLow, inClose []float64, start
 }
 
 func (c *Core) stochfOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInFastK_Period, optInFastD_Period, optInFastD_MAType int32) (*STOCHFStream, error) {
-	sp := &STOCHFStream{core: c}
+	sp := &STOCHFStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outFastK [1]float64
 	var sink_outFastD [1]float64

@@ -27,6 +27,7 @@
  *               branchlessly; clamp the emitted ratio into [0,100].
  *  092526 MF,CC #442. Allocate the money-flow ring only when there is output.
  *  102326 MF,CC #554 rare reset.
+ *  122426 MF,CC #760. An empty window answers the neutral 50, not 0.
  */
 
    /**
@@ -189,9 +190,9 @@
        *    MFI = 100 * (posSumMF/(posSumMF+negSumMF))
        * The second equation is used here for speed optimization.
        *
-       * Both sums are non-negative, so the total is zero only for a window that
-       * received no money flow at all -- 0/0, reported as 0.0.  The test is on
-       * the total itself, not on a fixed threshold: money flow is a price times
+       * An empty window is recognized by the zero-flow count, not by the sums,
+       * and answers the neutral 50.  Any other total <= 0 answers 0.  The test is
+       * on the total itself, not on a fixed threshold: money flow is a price times
        * a volume, so any constant compared against it is a constant in some
        * arbitrary unit, and would zero a healthy index for any instrument
        * quoted small enough to fall under it (issue #244).
@@ -206,7 +207,7 @@
       tempValue1 = posSumMF + negSumMF;
       posClamped = (posSumMF < 0.0) ? 0.0 : ((posSumMF > tempValue1) ? tempValue1 : posSumMF);
       if( tempValue1 <= 0.0 ) {
-         outReal[outIdx++] = 0.0;
+         outReal[outIdx++] = (nullRun >= optInTimePeriod) ? 50.0 : 0.0;
       } else {
          outReal[outIdx++] = 100.0 * (posClamped / tempValue1);
       }
@@ -238,7 +239,7 @@
          tempValue1 = posSumMF + negSumMF;
          posClamped = (posSumMF < 0.0) ? 0.0 : ((posSumMF > tempValue1) ? tempValue1 : posSumMF);
          if( tempValue1 <= 0.0 ) {
-            outReal[outIdx++] = 0.0;
+            outReal[outIdx++] = (nullRun >= optInTimePeriod) ? 50.0 : 0.0;
          } else {
             outReal[outIdx++] = 100.0 * (posClamped / tempValue1);
          }
@@ -336,7 +337,7 @@
       tempValue1 = posSumMF + negSumMF;
       posClamped = (posSumMF < 0.0) ? 0.0 : ((posSumMF > tempValue1) ? tempValue1 : posSumMF);
       if( tempValue1 <= 0.0 ) {
-         outReal[outIdx++] = 0.0;
+         outReal[outIdx++] = (nullRun >= optInTimePeriod) ? 50.0 : 0.0;
       } else {
          outReal[outIdx++] = 100.0 * (posClamped / tempValue1);
       }
@@ -364,7 +365,7 @@
          tempValue1 = posSumMF + negSumMF;
          posClamped = (posSumMF < 0.0) ? 0.0 : ((posSumMF > tempValue1) ? tempValue1 : posSumMF);
          if( tempValue1 <= 0.0 ) {
-            outReal[outIdx++] = 0.0;
+            outReal[outIdx++] = (nullRun >= optInTimePeriod) ? 50.0 : 0.0;
          } else {
             outReal[outIdx++] = 100.0 * (posClamped / tempValue1);
          }
@@ -385,7 +386,7 @@
     * <ul>
     * <li><b>The prices are assumed positive or zero.</b> A negative typical price makes its bar's money flow negative, which can drive the window's total money flow to zero or below; the index is then written as 0, and no error is returned.</li>
     * <li>When the typical price is unchanged from the prior bar, that bar's money flow is counted as neither positive nor negative.</li>
-    * <li>A window in which no bar contributed any money flow — every typical price unchanged, or no volume traded — leaves the index undefined (0/0); 0 is returned. The result does not otherwise depend on the size of the money flow: scaling every volume, or quoting the instrument in a different unit, leaves the index unchanged.</li>
+    * <li>When no bar of the window contributed any money flow (every typical price unchanged, or no volume traded), the index is 0/0: the output is the neutral 50. Up to 0.8.4 it was 0, which was wrongly read as oversold. The result does not otherwise depend on the size of the money flow: scaling every volume, or quoting the instrument in a different unit, leaves the index unchanged.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
     * {@link OutRange} says where they start and how many there are, and the
@@ -457,7 +458,7 @@
     * <ul>
     * <li><b>The prices are assumed positive or zero.</b> A negative typical price makes its bar's money flow negative, which can drive the window's total money flow to zero or below; the index is then written as 0, and no error is returned.</li>
     * <li>When the typical price is unchanged from the prior bar, that bar's money flow is counted as neither positive nor negative.</li>
-    * <li>A window in which no bar contributed any money flow — every typical price unchanged, or no volume traded — leaves the index undefined (0/0); 0 is returned. The result does not otherwise depend on the size of the money flow: scaling every volume, or quoting the instrument in a different unit, leaves the index unchanged.</li>
+    * <li>When no bar of the window contributed any money flow (every typical price unchanged, or no volume traded), the index is 0/0: the output is the neutral 50. Up to 0.8.4 it was 0, which was wrongly read as oversold. The result does not otherwise depend on the size of the money flow: scaling every volume, or quoting the instrument in a different unit, leaves the index unchanged.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
     * {@code double} before being written to the {@code double[]} output, so a
@@ -539,7 +540,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class MfiStream {
-      private Core core;
       private int optInTimePeriod;
       private double posSumMF;
       private double negSumMF;
@@ -553,7 +553,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MfiStream( Core core ) { this.core = core; }
+      private MfiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -590,7 +590,6 @@
       }
 
       private MfiStream( MfiStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.posSumMF = other.posSumMF;
          this.negSumMF = other.negSumMF;
@@ -628,7 +627,7 @@
             throw failure("MFI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("MFI update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : !Double.isFinite(inClose) ? "inClose" : "inVolume");
-         core.mfiStepImpl(this, inHigh, inLow, inClose, inVolume);
+         Core.mfiStepImpl(this, inHigh, inLow, inClose, inVolume);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -673,13 +672,14 @@
          negSumMF += negFlow;
          nullRun = (moneyFlow == 0.0) ? nullRun + 1 : 0;
          if( nullRun >= sp.optInTimePeriod ) {
+            nullRun = sp.optInTimePeriod;
             posSumMF = 0.0;
             negSumMF = 0.0;
          }
          tempValue1 = posSumMF + negSumMF;
          posClamped = (posSumMF < 0.0) ? 0.0 : ((posSumMF > tempValue1) ? tempValue1 : posSumMF);
          if( tempValue1 <= 0.0 ) {
-            cur_outReal = 0.0;
+            cur_outReal = (nullRun >= sp.optInTimePeriod) ? 50.0 : 0.0;
          } else {
             cur_outReal = 100.0 * (posClamped / tempValue1);
          }
@@ -698,9 +698,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -712,7 +710,7 @@
          return new MfiStream(this);
       }
    }
-   private void mfiStepImpl( MfiStream sp, double inHigh, double inLow, double inClose, double inVolume )
+   private static void mfiStepImpl( MfiStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
       double tempValue1;
       double tempValue2;
@@ -747,7 +745,7 @@
       tempValue1 = sp.posSumMF + sp.negSumMF;
       posClamped = (sp.posSumMF < 0.0) ? 0.0 : ((sp.posSumMF > tempValue1) ? tempValue1 : sp.posSumMF);
       if( tempValue1 <= 0.0 ) {
-         sp.cur_outReal = 0.0;
+         sp.cur_outReal = (sp.nullRun >= sp.optInTimePeriod) ? 50.0 : 0.0;
       } else {
          sp.cur_outReal = 100.0 * (posClamped / tempValue1);
       }
@@ -871,9 +869,9 @@
        *    MFI = 100 * (posSumMF/(posSumMF+negSumMF))
        * The second equation is used here for speed optimization.
        *
-       * Both sums are non-negative, so the total is zero only for a window that
-       * received no money flow at all -- 0/0, reported as 0.0.  The test is on
-       * the total itself, not on a fixed threshold: money flow is a price times
+       * An empty window is recognized by the zero-flow count, not by the sums,
+       * and answers the neutral 50.  Any other total <= 0 answers 0.  The test is
+       * on the total itself, not on a fixed threshold: money flow is a price times
        * a volume, so any constant compared against it is a constant in some
        * arbitrary unit, and would zero a healthy index for any instrument
        * quoted small enough to fall under it (issue #244).
@@ -888,7 +886,7 @@
       tempValue1 = posSumMF + negSumMF;
       posClamped = (posSumMF < 0.0) ? 0.0 : ((posSumMF > tempValue1) ? tempValue1 : posSumMF);
       if( tempValue1 <= 0.0 ) {
-         outReal[outIdx++ * outStride] = 0.0;
+         outReal[outIdx++ * outStride] = (nullRun >= optInTimePeriod) ? 50.0 : 0.0;
       } else {
          outReal[outIdx++ * outStride] = 100.0 * (posClamped / tempValue1);
       }
@@ -920,7 +918,7 @@
          tempValue1 = posSumMF + negSumMF;
          posClamped = (posSumMF < 0.0) ? 0.0 : ((posSumMF > tempValue1) ? tempValue1 : posSumMF);
          if( tempValue1 <= 0.0 ) {
-            outReal[outIdx++ * outStride] = 0.0;
+            outReal[outIdx++ * outStride] = (nullRun >= optInTimePeriod) ? 50.0 : 0.0;
          } else {
             outReal[outIdx++ * outStride] = 100.0 * (posClamped / tempValue1);
          }
@@ -949,7 +947,7 @@
    /* mfiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MfiStream mfiOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      MfiStream sp = new MfiStream(this);
+      MfiStream sp = new MfiStream();
       RetCode retCode = mfiOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -964,7 +962,7 @@
    /* Internal startIdx-anchored open behind mfiOpen (composition seam). */
    MfiStream mfiOpenInternal( double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx, int optInTimePeriod )
    {
-      MfiStream sp = new MfiStream(this);
+      MfiStream sp = new MfiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

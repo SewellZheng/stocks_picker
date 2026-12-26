@@ -964,11 +964,11 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_PSO_OpenImpl( struct TA_PSO_Stream **str
        * The affine step comes BEFORE the smoothing, as the article's listing
        * spells it. Moving it after is equal in real arithmetic and differs by up
        * to 6.0e-16 absolute in doubles, which no golden at a sane tolerance can
-       * see; only the composite gate against TA_STOCHF + TA_EMA + TA_EMA can.
+       * see; only the bit compare with TA_STOCHF and two one-bar EMAs can.
        *
        * Each pass seeds the way ema.c does -- by default a simple average of that
        * pass's first optInEMAPeriod inputs, summed from 0.0 in production order --
-       * so the result is bit-identical to that composed chain. The stage boundary
+       * so the result is that composed chain to rounding. The stage boundary
        * below is the callee LOOKBACK, not (period-1), so that a warm
        * TA_SetUnstablePeriod(TA_FUNC_UNST_EMA) folds in: the second pass then
        * seeds from the values the first would have published, exactly as the
@@ -1131,11 +1131,6 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_PSO_OpenImpl( struct TA_PSO_Stream **str
              * scale by 100.0 after, guarded by the very expression the division
              * uses, against ITS OWN two extremes rather than a fixed constant
              * (issue #253).
-             *
-             * Where STOCHF answers 0.0 on a flat window, PSO answers 50.0, the
-             * Fast-K midpoint, so that a flat market reads PSO 0 instead of
-             * -tanh(2.5) = -0.9866, a near-extreme oversold reading that nothing in
-             * the window supports (#473 Q4, the neutral-point rule of #112).
              */
             if( !TA_IS_ZERO_SCALED(highest - lowest, fabs(highest) + fabs(lowest)) )
             {

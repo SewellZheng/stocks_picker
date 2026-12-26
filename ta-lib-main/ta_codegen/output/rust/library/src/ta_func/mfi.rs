@@ -40,6 +40,7 @@
  *               branchlessly; clamp the emitted ratio into [0,100].
  *  092526 MF,CC #442. Allocate the money-flow ring only when there is output.
  *  102326 MF,CC #554 rare reset.
+ *  122426 MF,CC #760. An empty window answers the neutral 50, not 0.
  */
 
 // Import types from parent module
@@ -234,9 +235,9 @@ impl Core {
         //    MFI = 100 * (posSumMF/(posSumMF+negSumMF))
         // The second equation is used here for speed optimization.
         //
-        // Both sums are non-negative, so the total is zero only for a window that
-        // received no money flow at all -- 0/0, reported as 0.0.  The test is on
-        // the total itself, not on a fixed threshold: money flow is a price times
+        // An empty window is recognized by the zero-flow count, not by the sums,
+        // and answers the neutral 50.  Any other total <= 0 answers 0.  The test is
+        // on the total itself, not on a fixed threshold: money flow is a price times
         // a volume, so any constant compared against it is a constant in some
         // arbitrary unit, and would zero a healthy index for any instrument
         // quoted small enough to fall under it (issue #244).
@@ -249,7 +250,7 @@ impl Core {
         tempValue1 = posSumMF + negSumMF;
         posClamped = if posSumMF < 0.0 { 0.0 } else { (if posSumMF > tempValue1 { tempValue1 } else { posSumMF }) };
         if tempValue1 <= 0.0 {
-            outReal[outIdx] = 0.0;
+            outReal[outIdx] = if nullRun >= (optInTimePeriod as usize) { 50.0 } else { 0.0 };
             outIdx += 1;
         } else {
             outReal[outIdx] = 100.0 * (posClamped / tempValue1);
@@ -283,7 +284,8 @@ impl Core {
             tempValue1 = posSumMF + negSumMF;
             posClamped = if posSumMF < 0.0 { 0.0 } else { (if posSumMF > tempValue1 { tempValue1 } else { posSumMF }) };
             if tempValue1 <= 0.0 {
-                outReal[outIdx] = 0.0;
+                unlikely_arm();
+                outReal[outIdx] = if nullRun >= (optInTimePeriod as usize) { 50.0 } else { 0.0 };
                 outIdx += 1;
             } else {
                 outReal[outIdx] = 100.0 * (posClamped / tempValue1);
@@ -459,8 +461,8 @@ struct MfiStreamState {
     prevValue: f64,
     maxIdx_mflow: usize,
     cur_outReal: f64,
-    cb_mflow_positive: Vec<f64>,
-    cb_mflow_negative: Vec<f64>,
+    cb_mflow_positive: Box<[f64]>,
+    cb_mflow_negative: Box<[f64]>,
     optInTimePeriod: i32,
 }
 
@@ -474,8 +476,8 @@ struct MfiStreamState {
     nullRun: usize,
     mflow_Idx: usize,
     maxIdx_mflow: usize,
-    cb_mflow_positive: Vec<f64>,
-    cb_mflow_negative: Vec<f64>,
+    cb_mflow_positive: Box<[f64]>,
+    cb_mflow_negative: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -516,7 +518,8 @@ impl Core {
         tempValue1 = sp.posSumMF + sp.negSumMF;
         posClamped = if sp.posSumMF < 0.0 { 0.0 } else { (if sp.posSumMF > tempValue1 { tempValue1 } else { sp.posSumMF }) };
         if tempValue1 <= 0.0 {
-            *outReal = 0.0;
+            unlikely_arm();
+            *outReal = if sp.nullRun >= (sp.optInTimePeriod as usize) { 50.0 } else { 0.0 };
         } else {
             *outReal = 100.0 * (posClamped / tempValue1);
         }
@@ -646,9 +649,9 @@ impl Core {
         //    MFI = 100 * (posSumMF/(posSumMF+negSumMF))
         // The second equation is used here for speed optimization.
         //
-        // Both sums are non-negative, so the total is zero only for a window that
-        // received no money flow at all -- 0/0, reported as 0.0.  The test is on
-        // the total itself, not on a fixed threshold: money flow is a price times
+        // An empty window is recognized by the zero-flow count, not by the sums,
+        // and answers the neutral 50.  Any other total <= 0 answers 0.  The test is
+        // on the total itself, not on a fixed threshold: money flow is a price times
         // a volume, so any constant compared against it is a constant in some
         // arbitrary unit, and would zero a healthy index for any instrument
         // quoted small enough to fall under it (issue #244).
@@ -661,7 +664,7 @@ impl Core {
         tempValue1 = posSumMF + negSumMF;
         posClamped = if posSumMF < 0.0 { 0.0 } else { (if posSumMF > tempValue1 { tempValue1 } else { posSumMF }) };
         if tempValue1 <= 0.0 {
-            outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = 0.0;
+            outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = if nullRun >= (optInTimePeriod as usize) { 50.0 } else { 0.0 };
         } else {
             outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = 100.0 * (posClamped / tempValue1);
         }
@@ -693,7 +696,8 @@ impl Core {
             tempValue1 = posSumMF + negSumMF;
             posClamped = if posSumMF < 0.0 { 0.0 } else { (if posSumMF > tempValue1 { tempValue1 } else { posSumMF }) };
             if tempValue1 <= 0.0 {
-                outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = 0.0;
+                unlikely_arm();
+                outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = if nullRun >= (optInTimePeriod as usize) { 50.0 } else { 0.0 };
             } else {
                 outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = 100.0 * (posClamped / tempValue1);
             }
@@ -717,8 +721,8 @@ impl Core {
             mflow_Idx,
             maxIdx_mflow,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            cb_mflow_positive: mflow_positive,
-            cb_mflow_negative: mflow_negative,
+            cb_mflow_positive: mflow_positive.into_boxed_slice(),
+            cb_mflow_negative: mflow_negative.into_boxed_slice(),
         };
         Ok(MfiStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }
@@ -891,6 +895,7 @@ impl MfiStream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_MFI_Peek")]
+    #[inline]
     pub fn peek(&self, inHigh: f64, inLow: f64, inClose: f64, inVolume: f64) -> Result<f64, RetCode> {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() || !inVolume.is_finite() {
             return Err(RetCode::BadParam);
@@ -925,13 +930,14 @@ impl MfiStream {
             negSumMF += negFlow;
             nullRun = if moneyFlow == 0.0 { nullRun + 1 } else { 0 };
             if nullRun >= (sp.optInTimePeriod as usize) {
+                nullRun = sp.optInTimePeriod as usize;
                 posSumMF = 0.0;
                 negSumMF = 0.0;
             }
             tempValue1 = posSumMF + negSumMF;
             posClamped = if posSumMF < 0.0 { 0.0 } else { (if posSumMF > tempValue1 { tempValue1 } else { posSumMF }) };
             if tempValue1 <= 0.0 {
-                *outReal = 0.0;
+                *outReal = if nullRun >= (sp.optInTimePeriod as usize) { 50.0 } else { 0.0 };
             } else {
                 *outReal = 100.0 * (posClamped / tempValue1);
             }

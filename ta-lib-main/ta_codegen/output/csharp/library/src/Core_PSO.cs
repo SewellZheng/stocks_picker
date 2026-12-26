@@ -586,7 +586,7 @@ public partial class Core
    /// <list type="bullet">
    /// <item><description>The affine step comes before the smoothing, as the author's listing spells it. Smoothing first and recentring after is the same value in real arithmetic and differs in the last bit or two in doubles.</description></item>
    /// <item><description>The squash is computed as <c>tanh(SS/2)</c>, which is the published quotient rewritten. The quotient form is <c>inf/inf</c> once <c>SS</c> exceeds 709.78, which a bar whose close lies outside its own high/low range can reach; <c>tanh</c> saturates at ±1 instead.</description></item>
-   /// <item><description>A Fast-K window whose range is zero reads 50, the midpoint, so a flat market reads PSO 0 rather than the near-extreme the Fast-K convention of 0 would give it. The flatness test is the one STOCHF applies, against the window's own extremes rather than a fixed band.</description></item>
+   /// <item><description>A Fast-K window whose range is zero reads 50, the midpoint, as in STOCHF, so a flat market reads PSO 0. The flatness test is the one STOCHF applies, against the window's own extremes rather than a fixed band.</description></item>
    /// <item><description>Each exponential pass is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, and the second pass seeds on what the first publishes. <c>TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)</c> discards more of that warm-up, through both passes. Implementations seeding each pass from a single first sample differ over the transient and agree once it decays. Under the <see href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</see> <c>FIRST_BAR_SEED</c>, each is seeded with the first value it is fed instead.</description></item>
    /// <item><description>Leibfarth parameterises the smoothing as the square root of a longer period, 25 in his article. The length is taken here directly, as an integer, because the sources that follow the square root disagree over how to round it.</description></item>
    /// </list>
@@ -682,7 +682,7 @@ public partial class Core
    /// <list type="bullet">
    /// <item><description>The affine step comes before the smoothing, as the author's listing spells it. Smoothing first and recentring after is the same value in real arithmetic and differs in the last bit or two in doubles.</description></item>
    /// <item><description>The squash is computed as <c>tanh(SS/2)</c>, which is the published quotient rewritten. The quotient form is <c>inf/inf</c> once <c>SS</c> exceeds 709.78, which a bar whose close lies outside its own high/low range can reach; <c>tanh</c> saturates at ±1 instead.</description></item>
-   /// <item><description>A Fast-K window whose range is zero reads 50, the midpoint, so a flat market reads PSO 0 rather than the near-extreme the Fast-K convention of 0 would give it. The flatness test is the one STOCHF applies, against the window's own extremes rather than a fixed band.</description></item>
+   /// <item><description>A Fast-K window whose range is zero reads 50, the midpoint, as in STOCHF, so a flat market reads PSO 0. The flatness test is the one STOCHF applies, against the window's own extremes rather than a fixed band.</description></item>
    /// <item><description>Each exponential pass is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, and the second pass seeds on what the first publishes. <c>TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)</c> discards more of that warm-up, through both passes. Implementations seeding each pass from a single first sample differ over the transient and agree once it decays. Under the <see href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</see> <c>FIRST_BAR_SEED</c>, each is seeded with the first value it is fed instead.</description></item>
    /// <item><description>Leibfarth parameterises the smoothing as the square root of a longer period, 25 in his article. The length is taken here directly, as an integer, because the sources that follow the square root disagree over how to round it.</description></item>
    /// </list>
@@ -790,9 +790,6 @@ public partial class Core
    /// </remarks>
    public sealed class PsoStream
    {
-      internal Core core;
-      internal int optInFastK_Period;
-      internal int optInEMAPeriod;
       internal double emaK;
       internal double emaBeta;
       internal double highest;
@@ -812,7 +809,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal PsoStream( Core core ) { this.core = core; }
+      internal PsoStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -849,9 +846,6 @@ public partial class Core
 
       internal PsoStream( PsoStream other )
       {
-         this.core = other.core;
-         this.optInFastK_Period = other.optInFastK_Period;
-         this.optInEMAPeriod = other.optInEMAPeriod;
          this.emaK = other.emaK;
          this.emaBeta = other.emaBeta;
          this.highest = other.highest;
@@ -900,7 +894,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("PSO", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("PSO", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.PsoStepImpl(this, inHigh, inLow, inClose);
+         Core.PsoStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outReal;
       }
@@ -1003,7 +997,7 @@ public partial class Core
       }
    }
 
-   private void PsoStepImpl( PsoStream sp, double inHigh, double inLow, double inClose )
+   private static void PsoStepImpl( PsoStream sp, double inHigh, double inLow, double inClose )
    {
       double tmp;
       double fastK;
@@ -1126,11 +1120,11 @@ public partial class Core
        * The affine step comes BEFORE the smoothing, as the article's listing
        * spells it. Moving it after is equal in real arithmetic and differs by up
        * to 6.0e-16 absolute in doubles, which no golden at a sane tolerance can
-       * see; only the composite gate against TA_STOCHF + TA_EMA + TA_EMA can.
+       * see; only the bit compare with TA_STOCHF and two one-bar EMAs can.
        *
        * Each pass seeds the way ema.c does -- by default a simple average of that
        * pass's first optInEMAPeriod inputs, summed from 0.0 in production order --
-       * so the result is bit-identical to that composed chain. The stage boundary
+       * so the result is that composed chain to rounding. The stage boundary
        * below is the callee LOOKBACK, not (period-1), so that a warm
        * TA_SetUnstablePeriod(TA_FUNC_UNST_EMA) folds in: the second pass then
        * seeds from the values the first would have published, exactly as the
@@ -1265,11 +1259,6 @@ public partial class Core
              * scale by 100.0 after, guarded by the very expression the division
              * uses, against ITS OWN two extremes rather than a fixed constant
              * (issue #253).
-             *
-             * Where STOCHF answers 0.0 on a flat window, PSO answers 50.0, the
-             * Fast-K midpoint, so that a flat market reads PSO 0 instead of
-             * -tanh(2.5) = -0.9866, a near-extreme oversold reading that nothing in
-             * the window supports (#473 Q4, the neutral-point rule of #112).
              */
             if( !(Math.Abs(highest - lowest) <= 0.00000000000001 * (Math.Abs(highest) + Math.Abs(lowest))) ) {
                fastK = (inClose[today] - lowest) / (highest - lowest) * 100.0;
@@ -1381,8 +1370,6 @@ public partial class Core
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
          capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
       }
-      sp.optInFastK_Period = optInFastK_Period;
-      sp.optInEMAPeriod = optInEMAPeriod;
       sp.emaK = emaK;
       sp.emaBeta = emaBeta;
       sp.highest = highest;
@@ -1405,7 +1392,7 @@ public partial class Core
    /* PsoOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal PsoStream PsoOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInFastK_Period, int optInEMAPeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      PsoStream sp = new PsoStream(this);
+      PsoStream sp = new PsoStream();
       RetCode retCode = PsoOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInEMAPeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1421,7 +1408,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind PsoOpen (composition seam). */
    internal PsoStream PsoOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInFastK_Period, int optInEMAPeriod )
    {
-      PsoStream sp = new PsoStream(this);
+      PsoStream sp = new PsoStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = PsoOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInEMAPeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

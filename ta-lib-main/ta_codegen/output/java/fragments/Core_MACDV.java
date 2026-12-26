@@ -180,7 +180,7 @@
          optInSlowPeriod = optInFastPeriod;
          optInFastPeriod = tempInteger;
       }
-      /* ema.c's k and beta for the three EMA, macd.c's spelling. */
+      /* macd.c's k and beta for the three EMA. */
       slowBeta = (double)(optInSlowPeriod - 1) / (double)(optInSlowPeriod + 1);
       slowK = 1.0 - slowBeta;
       if( slowBeta < 0.5 ) {
@@ -191,10 +191,10 @@
       if( fastBeta < 0.5 ) {
          fastBeta = 1.0 - fastK;
       }
-      /* A signal period of 1 disables signal-line smoothing: the signal IS the
-       * MACD-V line and the histogram is exactly zero. The recursion below, at a
-       * k of 1.0 and a beta of 0.0, does not keep the sign of a -0.0 line value;
-       * hence the explicit arm at each step.
+      /* At a signal period of 1 the recursion, with a beta of 0.0 and a k of 1.0,
+       * returns its input: the signal IS the MACD-V line and the histogram is
+       * exactly zero. It would lose the sign of a -0.0, which macd.c guards
+       * against; here the line is one only when the division underflows.
        */
       signalBeta = (double)(optInSignalPeriod - 1) / (double)(optInSignalPeriod + 1);
       signalK = 1.0 - signalBeta;
@@ -232,9 +232,10 @@
        * is the MACD-V line, and each line value is immediately fed into the
        * signal EMA. No temporary buffers.
        *
-       * The arithmetic order below is the bit-exactness contract with TA_EMA,
+       * The arithmetic order below is the bit-exactness contract with
        * TA_MACD and TA_ATR (do not reorder or fuse operations):
-       *  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
+       *  - EMA recursion: k*x + beta*prev. Each pair must sum to
+       *    exactly 1.0, or a flat input drifts off its level.
        *  - True Range: start from high-low, then compare/replace with the two
        *    previous-close distances, in that order; Wilder smoothing in ONE
        *    statement.
@@ -425,11 +426,7 @@
          if( !(Math.abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308 ) {
             lineValue = spread / prevATR * 100.0;
          }
-         if( optInSignalPeriod == 1 ) {
-            prevSignal = lineValue;
-         } else {
-            prevSignal = Math.fma(signalBeta, prevSignal, signalK * lineValue);
-         }
+         prevSignal = Math.fma(signalBeta, prevSignal, signalK * lineValue);
          today += 1;
       }
       /* Stable zone: keep advancing in lockstep and write the three outputs. */
@@ -465,11 +462,7 @@
          if( !(Math.abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308 ) {
             lineValue = spread / prevATR * 100.0;
          }
-         if( optInSignalPeriod == 1 ) {
-            prevSignal = lineValue;
-         } else {
-            prevSignal = Math.fma(signalBeta, prevSignal, signalK * lineValue);
-         }
+         prevSignal = Math.fma(signalBeta, prevSignal, signalK * lineValue);
          outMACDV[outIdx] = lineValue;
          outMACDVSignal[outIdx] = prevSignal;
          outMACDVHist[outIdx] = lineValue - prevSignal;
@@ -734,11 +727,7 @@
          if( !(Math.abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308 ) {
             lineValue = spread / prevATR * 100.0;
          }
-         if( optInSignalPeriod == 1 ) {
-            prevSignal = lineValue;
-         } else {
-            prevSignal = Math.fma(signalBeta, prevSignal, signalK * lineValue);
-         }
+         prevSignal = Math.fma(signalBeta, prevSignal, signalK * lineValue);
          today += 1;
       }
       outMACDV[0] = lineValue;
@@ -772,11 +761,7 @@
          if( !(Math.abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308 ) {
             lineValue = spread / prevATR * 100.0;
          }
-         if( optInSignalPeriod == 1 ) {
-            prevSignal = lineValue;
-         } else {
-            prevSignal = Math.fma(signalBeta, prevSignal, signalK * lineValue);
-         }
+         prevSignal = Math.fma(signalBeta, prevSignal, signalK * lineValue);
          outMACDV[outIdx] = lineValue;
          outMACDVSignal[outIdx] = prevSignal;
          outMACDVHist[outIdx] = lineValue - prevSignal;
@@ -1001,10 +986,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class MacdvStream {
-      private Core core;
-      private int optInFastPeriod;
-      private int optInSlowPeriod;
-      private int optInSignalPeriod;
       private double prevFast;
       private double prevSlow;
       private double prevATR;
@@ -1025,7 +1006,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MacdvStream( Core core ) { this.core = core; }
+      private MacdvStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -1062,10 +1043,6 @@
       }
 
       private MacdvStream( MacdvStream other ) {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInSignalPeriod = other.optInSignalPeriod;
          this.prevFast = other.prevFast;
          this.prevSlow = other.prevSlow;
          this.prevATR = other.prevATR;
@@ -1111,7 +1088,7 @@
          requireArgument("MACDV update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("MACDV update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.macdvStepImpl(this, inHigh, inLow, inClose);
+         Core.macdvStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          out.macdv = this.cur_outMACDV;
          out.macdvSignal = this.cur_outMACDVSignal;
@@ -1175,11 +1152,7 @@
          if( !(Math.abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308 ) {
             lineValue = spread / prevATR * 100.0;
          }
-         if( sp.optInSignalPeriod == 1 ) {
-            prevSignal = lineValue;
-         } else {
-            prevSignal = Math.fma(sp.signalBeta, prevSignal, sp.signalK * lineValue);
-         }
+         prevSignal = Math.fma(sp.signalBeta, prevSignal, sp.signalK * lineValue);
          cur_outMACDV = lineValue;
          cur_outMACDVSignal = prevSignal;
          cur_outMACDVHist = lineValue - prevSignal;
@@ -1203,9 +1176,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1241,7 +1212,7 @@
       /** MACD-V minus signal line. */
       public double macdvHist;
    }
-   private void macdvStepImpl( MacdvStream sp, double inHigh, double inLow, double inClose )
+   private static void macdvStepImpl( MacdvStream sp, double inHigh, double inLow, double inClose )
    {
       double lineValue;
       double tempReal;
@@ -1280,11 +1251,7 @@
       if( !(Math.abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.abs(sp.prevATR) <= 0.00000000000001 * (bandScale)) && sp.prevATR >= 2.2250738585072014e-308 ) {
          lineValue = spread / sp.prevATR * 100.0;
       }
-      if( sp.optInSignalPeriod == 1 ) {
-         sp.prevSignal = lineValue;
-      } else {
-         sp.prevSignal = Math.fma(sp.signalBeta, sp.prevSignal, sp.signalK * lineValue);
-      }
+      sp.prevSignal = Math.fma(sp.signalBeta, sp.prevSignal, sp.signalK * lineValue);
       sp.cur_outMACDV = lineValue;
       sp.cur_outMACDVSignal = sp.prevSignal;
       sp.cur_outMACDVHist = lineValue - sp.prevSignal;
@@ -1363,7 +1330,7 @@
          optInSlowPeriod = optInFastPeriod;
          optInFastPeriod = tempInteger;
       }
-      /* ema.c's k and beta for the three EMA, macd.c's spelling. */
+      /* macd.c's k and beta for the three EMA. */
       slowBeta = (double)(optInSlowPeriod - 1) / (double)(optInSlowPeriod + 1);
       slowK = 1.0 - slowBeta;
       if( slowBeta < 0.5 ) {
@@ -1374,10 +1341,10 @@
       if( fastBeta < 0.5 ) {
          fastBeta = 1.0 - fastK;
       }
-      /* A signal period of 1 disables signal-line smoothing: the signal IS the
-       * MACD-V line and the histogram is exactly zero. The recursion below, at a
-       * k of 1.0 and a beta of 0.0, does not keep the sign of a -0.0 line value;
-       * hence the explicit arm at each step.
+      /* At a signal period of 1 the recursion, with a beta of 0.0 and a k of 1.0,
+       * returns its input: the signal IS the MACD-V line and the histogram is
+       * exactly zero. It would lose the sign of a -0.0, which macd.c guards
+       * against; here the line is one only when the division underflows.
        */
       signalBeta = (double)(optInSignalPeriod - 1) / (double)(optInSignalPeriod + 1);
       signalK = 1.0 - signalBeta;
@@ -1415,9 +1382,10 @@
        * is the MACD-V line, and each line value is immediately fed into the
        * signal EMA. No temporary buffers.
        *
-       * The arithmetic order below is the bit-exactness contract with TA_EMA,
+       * The arithmetic order below is the bit-exactness contract with
        * TA_MACD and TA_ATR (do not reorder or fuse operations):
-       *  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
+       *  - EMA recursion: k*x + beta*prev. Each pair must sum to
+       *    exactly 1.0, or a flat input drifts off its level.
        *  - True Range: start from high-low, then compare/replace with the two
        *    previous-close distances, in that order; Wilder smoothing in ONE
        *    statement.
@@ -1608,11 +1576,7 @@
          if( !(Math.abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308 ) {
             lineValue = spread / prevATR * 100.0;
          }
-         if( optInSignalPeriod == 1 ) {
-            prevSignal = lineValue;
-         } else {
-            prevSignal = Math.fma(signalBeta, prevSignal, signalK * lineValue);
-         }
+         prevSignal = Math.fma(signalBeta, prevSignal, signalK * lineValue);
          today += 1;
       }
       /* Stable zone: keep advancing in lockstep and write the three outputs. */
@@ -1648,11 +1612,7 @@
          if( !(Math.abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308 ) {
             lineValue = spread / prevATR * 100.0;
          }
-         if( optInSignalPeriod == 1 ) {
-            prevSignal = lineValue;
-         } else {
-            prevSignal = Math.fma(signalBeta, prevSignal, signalK * lineValue);
-         }
+         prevSignal = Math.fma(signalBeta, prevSignal, signalK * lineValue);
          outMACDV[outIdx * outStride] = lineValue;
          outMACDVSignal[outIdx * outStride] = prevSignal;
          outMACDVHist[outIdx * outStride] = lineValue - prevSignal;
@@ -1663,9 +1623,6 @@
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInSignalPeriod = optInSignalPeriod;
       sp.prevFast = prevFast;
       sp.prevSlow = prevSlow;
       sp.prevATR = prevATR;
@@ -1688,7 +1645,7 @@
    /* macdvOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MacdvStream macdvOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, MInteger outBegIdx, MInteger outNBElement, double outMACDV[], double outMACDVSignal[], double outMACDVHist[] )
    {
-      MacdvStream sp = new MacdvStream(this);
+      MacdvStream sp = new MacdvStream();
       RetCode retCode = macdvOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outMACDV, outMACDVSignal, outMACDVHist, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1703,7 +1660,7 @@
    /* Internal startIdx-anchored open behind macdvOpen (composition seam). */
    MacdvStream macdvOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod )
    {
-      MacdvStream sp = new MacdvStream(this);
+      MacdvStream sp = new MacdvStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outMACDV = new double[1];

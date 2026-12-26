@@ -1247,7 +1247,7 @@ fn bbands_derives_composed_plan_after_sma_fusion() {
     // `is_fastpath_block` must recognize it by its MA-type (enum) guard and keep
     // excluding it, so BBANDS still streams as the general TA_MA + TA_STDDEV
     // composition.
-    let f = load("bbands");
+    let f = load("bbands").resolved_for(ir::Lang::C).into_owned();
     assert!(f.streaming, "bbands.yaml must carry the stream flag");
     let plan = streaming::validate_streamable(&f, lookup()).expect("BBANDS derives a plan");
     let streaming::StreamPlan::Composed(cp) = plan else {
@@ -1904,11 +1904,11 @@ fn derived_taps(cp: &streaming::ComposedPlan<'_>) -> Vec<(String, String)> {
 }
 
 #[test]
-fn gator_start_form_derives_four_lagged_reads() {
+fn synth29_start_form_derives_four_lagged_reads() {
     // Equal shifts give a leg a read-back of zero, so no tap is provably >= 1.
-    let f = load("gator");
+    let f = crate::common::load_synth("synth29").0;
     let Ok(streaming::StreamPlan::Composed(cp)) = streaming::validate_streamable(&f, lookup()) else {
-        panic!("GATOR must derive a composed plan");
+        panic!("SYNTH29 must derive a composed plan");
     };
     let taps = derived_taps(&cp);
     let defs: std::collections::BTreeSet<&str> = taps.iter().map(|(d, _)| d.as_str()).collect();
@@ -1917,17 +1917,21 @@ fn gator_start_form_derives_four_lagged_reads() {
         ["tempA,1", "tempA,2", "tempB,1", "tempB,2"].into_iter().collect(),
         "every leg buffer definition is read through a tap: {taps:?}"
     );
-    assert!(taps.iter().all(|(_, c)| !c.ends_with(" ge1")), "no GATOR tap is ge1: {taps:?}");
+    assert!(taps.iter().all(|(_, c)| !c.ends_with(" ge1")), "no SYNTH29 tap is ge1: {taps:?}");
+    let (f, enums) = crate::common::load_synth("synth29");
+    let c = ta_codegen_lib::backends::c_stream::generate(&f, &enums, crate::common::make_registry(), crate::common::make_helpers());
+    assert!(c.contains("(sp->lagCap0 == 0) ? lagIn0 : lagTap0_0"), "a read-back of zero is this bar's value:\n{c}");
 }
 
 #[test]
-fn gator_end_form_taps_the_median_price_once_per_leg() {
-    // The form whose legs end early: each rma ends `back` bars before tempMP's
+fn synth29_end_form_taps_the_median_price_once_per_leg() {
+    // The form whose legs end early: each midpoint ends `back` bars before tempMP's
     // newest element, so it reads tempMP `back` bars behind, exact, and 0 for one
     // leg of each pair; four depths with no fixed difference share one line. Each
     // leg then holds nbElement elements, a 0 the prover sees only by presuming each
     // begin at its start argument.
-    let mut src = std::fs::read_to_string(input_dir().join("gator/gator.c")).expect("gator.c");
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("input_synth/synth29");
+    let mut src = std::fs::read_to_string(dir.join("synth29.c")).expect("synth29.c");
     let edits = [
         ("   int i, nbElement, maxBack;", "   int i, nbElement;"),
         (
@@ -1956,7 +1960,9 @@ fn gator_end_form_taps_the_median_price_once_per_leg() {
         "presumed lagzero.tempA.2.map1.r0 <- (tempA,2) map1 tempA[i]",
         "presumed lagzero.tempB.2.map1.r0 <- (tempB,2) map1 tempB[i]",
     ];
-    assert_classifier_verdict(&load_with_source("gator", &src), &format!("accepted {want:?}"), "the end form");
+    let mut f = crate::common::load_synth("synth29").0;
+    parser::c_source::wire_parsed_source(&mut f, &parser::c_source::parse_c_source_str(&src));
+    assert_classifier_verdict(&f, &format!("accepted {want:?}"), "the end form");
 }
 
 #[test]
@@ -2786,10 +2792,7 @@ fn composed_sub_call_destination_funcs() {
     // Membership alone would not tell the next author WHICH invariant to keep:
     // no two of these are safe for the same reason. The reason is recorded with
     // each entry and printed on failure. (Reasons proved by kevinlincg, #205.)
-    let expected: [(&str, &str); 20] = [
-        ("ALLIGATOR", "each rma writes one of the three lines and is entered at lookbackTotal \
-                 over a median buffer that begins lookbackTotal bars before startIdx, so it \
-                 clamps nothing: its count is endIdx-startIdx+1, the count ALLIGATOR returns"),
+    let expected: [(&str, &str); 19] = [
         ("APO", "sub-call uses optInSlowPeriod and the body swaps so slow == max(slow,fast); \
                  the swap is load-bearing -- see apo_family_period_swap_is_a_write_bound_precondition"),
         ("BBANDS", "stddev is entered at the MA's begIdx and the bands are combined over the \
@@ -2902,7 +2905,7 @@ impl streaming::CalleeLookup for FlagOneCallee<'_> {
 #[test]
 fn nan_inf_callee_is_refused() {
     let reg = lookup();
-    let bbands = load("bbands"); // composes MA (sub0) and STDDEV (sub1)
+    let bbands = load("bbands").resolved_for(ir::Lang::C).into_owned(); // composes MA (sub0) and STDDEV (sub1)
     let sma = sma_stream(None); // loop tier: composes nothing
 
     // Control: as shipped, MA is finite-output and BBANDS composes it happily.
@@ -3090,31 +3093,14 @@ fn classified_corpus() -> Vec<(String, ir::Lang, Result<Vec<String>, String>)> {
 /// hand derivation of that 0.
 #[test]
 fn composed_edge_classes_are_pinned() {
-    let expected: [(&str, &[&str], &str); 29] = [
+    let expected: [(&str, &[&str], &str); 28] = [
         ("ADXR", &["tap lagdepth.adx.1.t0 ge1 Oldest <- (adx,1) map0 adx[outIdx]"],
             "outReal[i] averages adx[i+(p-1)] with adx[i], a lag fixed by the period and \
              at least 1 for every accepted one"),
-        ("ALLIGATOR", &[
-            "presumed lagzero.outJaw.1.ret.outJaw <- (outJaw,1) ret outJaw",
-            "presumed lagzero.outTeeth.1.ret.outTeeth <- (outTeeth,1) ret outTeeth",
-        ], "every rma starts at lookbackTotal, the largest of the three rma lookbacks, so no leg \
-            clamps and each line holds the lips count the body returns; the prover only sees each \
-            begin as max(lookbackTotal, that leg's rma_lookback)"),
         ("APO", &[], ""),
-        ("BBANDS", &["presumed lagzero.tempBuffer1.1.copy0 <- (tempBuffer1,1) copy0"],
-            "stddev starts at the ma's begin, so it begins no earlier and shiftIdx is exactly the \
-             begin difference: the memmove takes the ma's last n elements; the guarded difference \
-             is an opaque join to the prover"),
+        ("BBANDS", &[], ""),
         ("BBW", &[], ""),
         ("CRSI", &[], ""),
-        ("GATOR", &[
-            "tap lagdepth.tempA.1.t0 Oldest <- (tempA,1) map0 tempA[i]",
-            "tap lagdepth.tempB.1.t0 Oldest <- (tempB,1) map0 tempB[i]",
-            "tap lagdepth.tempA.2.t0 Oldest <- (tempA,2) map1 tempA[i]",
-            "tap lagdepth.tempB.2.t0 Oldest <- (tempB,2) map1 tempB[i]",
-        ], "each rma starts max(its shift - its partner's shift, 0) bars before lookbackTotal, so \
-            its cursor read is that many bars behind its newest element: 0 for one leg of every \
-            pair at any parameter set, so no tap is ge1"),
         ("ICHIMOKU", &[
             "presumed lagzero.tempT.1.sub3 <- (tempT,1) sub3.in0",
             "presumed lagzero.tempK.1.sub3 <- (tempK,1) sub3.in1",
@@ -3126,9 +3112,11 @@ fn composed_edge_classes_are_pinned() {
         ("KC", &[
             "presumed lagzero.tempTP.1.sub2 <- (tempTP,1) sub2.in0",
             "presumed lagzero.tempATR.1.map0.r0 <- (tempATR,1) map0 tempATR[i]",
+            "presumed lagzero.tempATR.1.map1.r0 <- (tempATR,1) map1 tempATR[i]",
+            "presumed lagzero.inClose.1.map1.r0 <- (inClose,1) map1 inClose[atrBegIdx+i]",
         ], "startIdx is clamped to max(ema_lookback, atr_lookback), so typprice starts at or after \
-            0 and atr at or after its lookback: neither clamps, and both hold the ema's count; the \
-            prover keeps that max opaque"),
+            0 and atr at or after its lookback: neither clamps, both hold the ema's count, and \
+            atrBegIdx is startIdx, the bar of element 0; the prover keeps that max opaque"),
         ("KDJ", &[], ""),
         ("KSTEXT", &[
             "presumed lagzero.tempBuffer.2.map0.r0 <- (tempBuffer,2) map0 tempBuffer[i]",
@@ -3216,6 +3204,14 @@ fn composed_edge_classes_are_pinned() {
             lag: the second memmove takes it lag behind. The in-place period-2 midpoint holds \
             nA - 1, so the partial write's prior is lag - 1 behind. tempD holds nA, so tempD[i] \
             is lag behind"),
+        ("SYNTH29", &[
+            "tap lagdepth.tempA.1.t0 Oldest <- (tempA,1) map0 tempA[i]",
+            "tap lagdepth.tempB.1.t0 Oldest <- (tempB,1) map0 tempB[i]",
+            "tap lagdepth.tempA.2.t0 Oldest <- (tempA,2) map1 tempA[i]",
+            "tap lagdepth.tempB.2.t0 Oldest <- (tempB,2) map1 tempB[i]",
+        ], "each midpoint starts max(its shift - its partner's shift, 0) bars before lookbackTotal, so \
+            its cursor read is that many bars behind its newest element: 0 for one leg of every \
+            pair at any parameter set, so no tap is ge1"),
     ];
     let want: std::collections::BTreeMap<&str, Vec<String>> = expected
         .iter()
@@ -3234,7 +3230,7 @@ fn composed_edge_classes_are_pinned() {
     for (name, lang, got) in classified_corpus() {
         check(name, &format!("{lang:?}"), got);
     }
-    for synth in ["synth13", "synth14", "synth25", "synth26", "synth27", "synth28"] {
+    for synth in ["synth13", "synth14", "synth25", "synth26", "synth27", "synth28", "synth29"] {
         let f = crate::common::load_synth(synth).0;
         let got = streaming::analyze_composed(&f, lookup()).map(|cp| non_zero_edges(&cp));
         check(synth.to_uppercase(), "base", got.map_err(|e| e.to_string()));
@@ -4101,8 +4097,8 @@ fn a_tap_fuses_in_the_step_where_its_read_fuses_in_batch() {
     let rows = [
         ("c", backends::c::generate(&f, &enums, reg, helpers), "TA_RetCode TA_APO(", "TA_RetCode TA_APO_StepImpl( struct", "fma("),
         ("rust", rust.clone(), rust_batch, "fn apo_step_impl(", "fmadd!("),
-        ("java", backends::java::generate(&f, &enums, reg, helpers), "RetCode apoImpl(", "private void apoStepImpl(", "Math.fma("),
-        ("csharp", backends::csharp::generate(&f, &enums, reg, helpers), "internal RetCode ApoImpl(", "private void ApoStepImpl(", "Math.FusedMultiplyAdd("),
+        ("java", backends::java::generate(&f, &enums, reg, helpers), "RetCode apoImpl(", "private static void apoStepImpl(", "Math.fma("),
+        ("csharp", backends::csharp::generate(&f, &enums, reg, helpers), "internal RetCode ApoImpl(", "private static void ApoStepImpl(", "Math.FusedMultiplyAdd("),
         ("ts", backends::ts::generate(&f, &enums, reg, helpers), "export function apoImpl(", "function apoStepImpl(", "fma("),
         // Go runs the step inside Update.
         ("go", backends::go::generate(&f, &enums, reg, helpers), "func (c *Core) apoImpl(", "func (sp *APOStream) Update(", "math.FMA("),
@@ -4213,7 +4209,7 @@ fn ema_variation_read_is_refused_in_the_step() {
 fn source_variant(name: &str, from: &str, to: &str) -> FuncDef {
     let src = std::fs::read_to_string(input_dir().join(name).join(format!("{name}.c"))).expect("source");
     assert!(src.contains(from), "{name}.c no longer contains {from:?}");
-    load_with_source(name, &src.replacen(from, to, 1))
+    load_with_source(name, &src.replace(from, to)).resolved_for(ir::Lang::C).into_owned()
 }
 
 /// An EMA-variation arm moves where a series starts. Walked jointly, the two arms
@@ -4232,7 +4228,7 @@ fn an_ema_variation_arm_is_proved_under_each_setting() {
     assert!(err.to_string().contains("not proved to stay at or after"), "{err}");
 
     // KC's typical price starts on bar 0, its average entered at startIdx.
-    assert!(streaming::analyze_composed(&load("kc"), lookup()).is_ok());
+    assert!(streaming::analyze_composed(&load("kc").resolved_for(ir::Lang::C), lookup()).is_ok());
     let refusal = |f: &FuncDef| streaming::analyze_composed(f, lookup()).err().map(|e| e.to_string()).unwrap_or_default();
     let joined = refusal(&source_variant("kc", first_bar, "optInNbDev > 1000.0"));
     assert!(joined.contains("depends on data or an unmodelled value"), "{joined}");
@@ -4250,8 +4246,9 @@ fn a_delay_plan_the_ema_variation_moves_is_refused() {
             streaming::CalleeLookup::callee(lookup(), name)
         }
     }
-    assert!(streaming::validate_streamable(&load("kc"), lookup()).is_ok());
-    let Err(err) = streaming::validate_streamable(&load("kc"), &SignaturesOnly) else {
+    let kc = load("kc").resolved_for(ir::Lang::C).into_owned();
+    assert!(streaming::validate_streamable(&kc, lookup()).is_ok());
+    let Err(err) = streaming::validate_streamable(&kc, &SignaturesOnly) else {
         panic!("KC streamed with no callee lookback")
     };
     assert!(err.to_string().contains("the EMA variation changes the stream's delay plan"), "{err}");
@@ -4281,4 +4278,230 @@ fn peek_hoists_a_wrapped_ring_index_once_and_only_for_the_jits() {
     ] {
         assert!(!src.contains("pkIdx"), "{lang}: an AOT backend keeps the index inline");
     }
+}
+
+/// The plan of EMA's stream with one piece of its source replaced everywhere.
+fn merged_local_of_ema(from: &str, to: &str) -> Option<String> {
+    let dir = input_dir().join("ema");
+    let source = std::fs::read_to_string(dir.join("ema.c")).unwrap();
+    let edited = source.replace(from, to);
+    assert!(from.is_empty() || edited != source, "{from:?} is not in ema.c");
+    let mut func = parser::yaml::parse_yaml(&dir.join("ema.yaml"));
+    parser::c_source::wire_parsed_source(&mut func, &parser::c_source::parse_c_source_str(&edited));
+    match streaming::validate_streamable(&func, lookup()) {
+        Ok(streaming::StreamPlan::Loop(m)) => {
+            if let Some(merged) = &m.merged {
+                assert!(m.state.iter().all(|(n, _)| *n != merged.local), "{} is still a field", merged.local);
+            }
+            m.merged.map(|merged| merged.local)
+        }
+        other => panic!("not a one-loop stream: {:?}", other.map(|_| ())),
+    }
+}
+
+/// The newest EMA is the output, so the handle holds it once. Each edit leaves
+/// the two different between steps, or makes the step compute with the local.
+#[test]
+fn a_local_shares_the_output_field_only_while_both_hold_one_value() {
+    assert_eq!(merged_local_of_ema("", "").as_deref(), Some("prevMA"));
+    for (why, from, to) in [
+        ("the step moves it after the output", "outReal[outIdx++] = prevMA;\n", "outReal[outIdx++] = prevMA;\n      prevMA = newMA + tempK;\n"),
+        ("Open moves it after the first output", "outReal[0] = prevMA;\n", "outReal[0] = prevMA;\n   prevMA = prevMA + held;\n"),
+        ("Open writes another value first", "outReal[0] = prevMA;\n", "outReal[0] = held;\n"),
+        ("Open moves it after the loop", "   *outNBElement = outIdx;\n\n", "   *outNBElement = outIdx;\n   prevMA = prevMA + held;\n\n"),
+        ("Open moves the output after the loop", "   *outNBElement = outIdx;\n\n", "   *outNBElement = outIdx;\n   outReal[outIdx-1] = held;\n\n"),
+        ("the output is computed", "outReal[outIdx++] = prevMA;\n", "outReal[outIdx++] = prevMA + held;\n"),
+        ("the step computes with it", "backMA = prevMA;\n", "backMA = prevMA + 0.0;\n"),
+    ] {
+        assert_eq!(merged_local_of_ema(from, to), None, "{why}");
+    }
+}
+
+fn plan_error(name: &str, edits: &[(&str, &str)]) -> Option<String> {
+    let dir = input_dir().join(name);
+    let mut source = std::fs::read_to_string(dir.join(format!("{name}.c"))).unwrap();
+    for (from, to) in edits {
+        assert!(source.contains(from), "{from:?} is not in {name}.c");
+        source = source.replace(from, to);
+    }
+    let mut func = parser::yaml::parse_yaml(&dir.join(format!("{name}.yaml")));
+    parser::c_source::wire_parsed_source(&mut func, &parser::c_source::parse_c_source_str(&source));
+    streaming::validate_streamable(&func, lookup()).err()
+}
+
+/// Ignored, any of these would stream values the batch does not give.
+#[test]
+fn a_streamed_arm_that_cannot_be_followed_is_refused() {
+    const EMA: &str = "PRAGMA TA_STREAM_ARM=TA_MAType_EMA";
+    for (name, edits, why) in [
+        ("ppo", vec![(EMA, "PRAGMA TA_STREAM_ARM=TA_MAType_WMA")], "exactly one fast path"),
+        ("macdext", vec![("return macd( startIdx, endIdx, inReal,", "return macd( startIdx, endIdx-1, inReal,")], "whole range"),
+        ("macdext", vec![("return macd( startIdx, endIdx, inReal,", "return macd( startIdx, endIdx, slowMABuffer,")], "whole range"),
+        ("macdext", vec![("outMACD, outMACDSignal, outMACDHist );\n   }", "outMACDSignal, outMACD, outMACDHist );\n   }")], "whole range"),
+        ("ema", vec![("TA_RetCode ema(", "/* PRAGMA TA_STREAM_ARM=TA_MAType_EMA */\nTA_RetCode ema(")], "composes nothing"),
+    ] {
+        assert_eq!(plan_error(name, &[]), None, "{name}");
+        let got = plan_error(name, &edits).unwrap_or_else(|| panic!("{name}: accepted {edits:?}"));
+        assert!(got.contains(why), "{name}: {got}");
+    }
+}
+
+#[test]
+#[should_panic(expected = "a stream has one arm")]
+fn a_second_streamed_arm_is_refused() {
+    let _ = plan_error("ppo", &[("TA_RetCode ppo(", "/* PRAGMA TA_STREAM_ARM=TA_MAType_SMA */\nTA_RetCode ppo(")]);
+}
+
+/// A period of 1 leaves C's step for `UpdateEvent` where nothing else is
+/// scheduled: SMA's re-sums already own `nextEvent`, MULT has no such test. In
+/// `peek` it stays, except in EMA's: the coefficients Open stores there return the
+/// bar. MACD's tests the signal alone, so `UpdateEvent` takes the
+/// whole step.
+#[test]
+fn a_period_of_1_leaves_a_step_that_schedules_nothing() {
+    for (name, period, whole) in [
+        ("EMA", Some("optInTimePeriod"), false),
+        ("DEMA", Some("optInTimePeriod"), false),
+        ("WMA", Some("optInTimePeriod"), false),
+        ("MACD", Some("optInSignalPeriod"), true),
+        ("SMA", None, false),
+        ("MULT", None, false),
+    ] {
+        let c = std::fs::read_to_string(input_dir().join(format!("../../src/ta_func/ta_{name}.c"))).unwrap();
+        let body = |sig: &str| {
+            let at = c.find(sig).unwrap_or_else(|| panic!("{name}: no {sig}"));
+            &c[at..at + c[at..].find("\n}").unwrap()]
+        };
+        let Some(period) = period else {
+            assert!(!c.contains(" == 1 ? INT_MIN : 0)"), "{name}");
+            continue;
+        };
+        let test = format!("sp->{period} == 1");
+        assert!(c.contains(&format!("sp->left = ({period} == 1 ? INT_MIN : 0) + TA_INDEX_MAX + 1 - ")), "{name}: Open sets no limit");
+        assert!(!body(&format!("TA_{name}_StepImpl(")).contains(&test), "{name}: the step still tests the period");
+        let peek = body(&format!("TA_RetCode TA_{name}_Peek("));
+        if name == "EMA" {
+            let pass = "      sp->emaBeta2 = -0.0;\n      sp->held = -0.0;\n      sp->emaK = 1.0;\n";
+            assert!(!peek.contains(" < 0") && c.contains(pass), "{name}: peek tests the period, or Open lets no bar pass");
+        } else {
+            assert!(peek.contains(&test), "{name}: peek lost the test");
+        }
+        assert_eq!(body(&format!("TA_RetCode TA_{name}_UpdateEvent(")).contains(&test), whole, "{name}");
+    }
+}
+
+/// C#'s and Java's opens test the caller's own argument, not the value the body left.
+#[test]
+fn a_period_the_body_writes_leaves_no_step() {
+    let source = std::fs::read_to_string(input_dir().join("macd/macd.c")).unwrap();
+    let beta = "signalBeta = ((double)(optInSignalPeriod - 1))";
+    assert!(source.contains(beta));
+    for (written, edited) in [(false, source.clone()), (true, source.replace(beta, &format!("if( optInSignalPeriod == 2 ) optInSignalPeriod = 1;\n   {beta}")))] {
+        let (mut func, enums) = crate::common::load_indicator_with_source("macd", &edited);
+        func.streaming = true;
+        let (registry, helpers) = (crate::common::make_registry(), crate::common::make_helpers());
+        let text = ta_codegen_lib::backends::csharp_stream::generate(&func, &enums, registry, helpers);
+        assert_eq!(text.contains("optInSignalPeriod == 1 ? int.MinValue : 0"), !written, "written: {written}");
+    }
+}
+
+/// C# and TypeScript split the same functions as C, Rust and Go those whose arm
+/// stands alone. C#, Rust and Go call nothing out of line for it: a caller that
+/// inlines `update` would keep the state in memory, or spill its own registers,
+/// every bar, and Go would set up a stack frame. Go keeps three more `Update`s
+/// whole and inside its inliner's budget.
+#[test]
+fn a_period_of_1_leaves_every_step_it_leaves_in_c() {
+    let root = input_dir().join("../..");
+    let read = |p: String| std::fs::read_to_string(root.join(&p)).unwrap_or_else(|e| panic!("{p}: {e}"));
+    let block = |text: &str, sig: &str, close: &str| {
+        let at = text.find(sig).unwrap_or_else(|| panic!("no {sig}"));
+        text[at..at + text[at..].find(close).unwrap()].to_string()
+    };
+    let (mut split, mut whole) = (0, 0);
+    for name in crate::common::all_indicators() {
+        let up = name.to_uppercase();
+        let c = read(format!("src/ta_func/ta_{up}.c"));
+        let cs = read(format!("ta_codegen/output/csharp/library/src/Core_{up}.cs"));
+        let rs = read(format!("ta_codegen/output/rust/library/src/ta_func/{name}.rs"));
+        let go = read(format!("ta_codegen/output/go/{name}.go"));
+        let ts = read(format!("ta_codegen/output/ts/library/src/func/stream/{}.ts", ta_codegen_lib::backends::common::camel_words(&up)));
+        let in_c = c.contains(" == 1 ? INT_MIN : 0)");
+        let inlined_in_go = ["dema", "ssf"].contains(&name.as_str());
+        let in_go = rs.contains("_rare_step_impl(") && !inlined_in_go;
+        let seeded_in_go = name == "ema";
+        assert_eq!(go.matches(" == 1 {\n\t\tsp.left += -1 << 31\n").count(), if in_go { 2 } else { 0 }, "{name}: Go's opens");
+        assert_eq!(go.matches("\n\tsp.left = IndexMax + 1 - ").count(), if in_go || inlined_in_go { 2 } else { 0 }, "{name}: Go's opens");
+        assert_eq!(ts.matches(" === 1 ? 0 : Core.INDEX_MAX + 1 - ").count(), if in_c { 2 } else { 0 }, "{name}: TypeScript's opens");
+        assert_eq!(ts.matches("FastStepImpl(").count(), if in_c { 2 } else { 0 }, "{name}");
+        let java = read(format!("ta_codegen/output/java/fragments/Core_{up}.java"));
+        for (lang, text, last) in [("C#", &cs, " == 1 ? int.MinValue : 0)"), ("Java", &java, " == 1 ? Integer.MIN_VALUE : 0)")] {
+            assert_eq!(text.matches(last).count(), if in_c { 2 } else { 0 }, "{up}: {lang}'s opens");
+            assert_eq!(text.contains("RareStepImpl("), in_c, "{up}: {lang}");
+        }
+        if !in_c {
+            assert!(!rs.contains("_rare_step_impl("), "{up}");
+            continue;
+        }
+        split += 1;
+        assert!(!block(&ts, "FastStepImpl(sp: ", "\n}\n").contains("Period === 1"), "{name}: TypeScript's step tests the period");
+        let update = block(&go, "Stream) Update(", "\n}\n");
+        assert_eq!(update.contains("\tif left <= 0 {"), in_go && !seeded_in_go, "{name}: {update}");
+        assert_eq!(update.contains("\tif sp.left <= 0 {"), inlined_in_go || seeded_in_go, "{name}: {update}");
+        assert_eq!(update.contains("Period == 1"), !in_go, "{name}: {update}");
+        assert!(!go.contains("updateEvent("), "{name}");
+        if inlined_in_go {
+            assert!(!update.contains("\tvar ") && update.matches("return ").count() == 4 && update.lines().count() <= 19, "{name}: dearer to inline: {update}");
+        }
+        for (text, update) in [(&cs, " Update( "), (&java, " update( ")] {
+            let update = block(text, update, "\n      }\n");
+            assert!(update.contains("RareStepImpl(this") && !update.to_lowercase().contains("updateevent"), "{up}: {update}");
+            let throws = update.matches("NonFiniteBar(").count();
+            assert!(throws <= 1, "{up}: a second throw makes C#'s Update too long to inline: {update}");
+            let step = text.match_indices("StepImpl( ").find(|(at, _)| !text[..*at].ends_with("Rare")).expect("a step").0;
+            let step = block(&text[step..], "StepImpl( ", "\n   }\n");
+            assert!(!step.contains("Period == 1") && !step.contains("sp.left"), "{up}: the step tests the period: {step}");
+        }
+        let in_rust = !block(&c, &format!("TA_RetCode TA_{up}_UpdateEvent("), "\n}").contains("Period == 1");
+        whole += usize::from(!in_rust);
+        assert_eq!(rs.contains("_rare_step_impl("), in_rust, "{name}");
+        assert_eq!(rs.matches("left |= i32::MIN;").count(), usize::from(in_rust), "{name}: Rust's opens");
+        if in_rust {
+            let step = block(&rs, &format!("fn {name}_step_impl("), "\n    }\n");
+            assert!(!step.contains("Period == 1"), "{name}: Rust's step tests the period");
+            let update = block(&rs, "pub fn update(", "\n    }\n");
+            assert!(!update.contains("self.update_event("), "{name}: {update}");
+            let scalar = ["    fn update_scalar(", "    pub fn update("].into_iter().find(|s| rs.contains(s)).unwrap();
+            assert!(block(&rs, scalar, "\n    }\n").contains(&format!("Core::{name}_rare_step_impl(&mut self.state")), "{name}: {update}");
+        }
+    }
+    assert!(split >= 14 && whole >= 2, "{split} functions split, {whole} of them whole");
+}
+
+/// RyuJIT without a profile inlines by IL size, and one more state field is
+/// enough to put a C# step past it: the caller then pays a call every bar. Only
+/// the steps `Update` leaves for a period of 1 ask: a candlestick's runs up to
+/// 2.5 times as long once inlined, and STOCHF's a third longer.
+#[test]
+fn only_a_csharp_step_with_a_period_1_exit_asks_to_be_inlined() {
+    let src = input_dir().join("../output/csharp/library/src");
+    let (mut steps, mut asked, mut bare) = (0, 0, Vec::new());
+    for entry in std::fs::read_dir(src).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|e| e != "cs") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap();
+        let lines: Vec<&str> = text.lines().map(str::trim).collect();
+        for w in lines.windows(2).filter(|w| w[1].starts_with("private ") && w[1].contains("StepImpl( ")) {
+            steps += 1;
+            let marked = w[0] == "[MethodImpl(MethodImplOptions.AggressiveInlining)]";
+            asked += usize::from(marked);
+            if marked != text.contains(" ? int.MinValue : 0)") {
+                bare.push(format!("{}: {}", path.display(), w[1]));
+            }
+        }
+    }
+    assert!(steps > 200 && asked >= 28, "only {steps} steps found, {asked} of them asking");
+    assert!(bare.is_empty(), "{bare:#?}");
 }

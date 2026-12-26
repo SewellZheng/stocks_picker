@@ -175,11 +175,8 @@ impl Core {
         // an EMA of the high-low spread. The spread is never materialised and the
         // EMA is anchored optInROCPeriod bars behind startIdx.
         //
-        // The arithmetic below is TA_EMA's and TA_ROCP's verbatim -- seed sum
-        // accumulated from 0.0 in ascending bar order, k*x + beta*prev, and
-        // 100*((a-b)/b) under an exact zero test. That is what makes this fused pass
-        // bit-identical to composing TA_SUB, TA_EMA and TA_ROCP, which test_cvi.c
-        // holds it to memcmp-exact; reshaping any of it breaks that silently. The
+        // The seed and the unstable period are TA_EMA's, so this agrees, to
+        // rounding, with composing TA_SUB, TA_EMA and TA_ROCP. The
         // guard stays an exact `!= 0.0` and never TA_IS_ZERO -- an epsilon band
         // carries the quote unit and would zero the indicator for anything priced
         // under it (issue #253).
@@ -430,7 +427,7 @@ struct CviStreamState {
     prevEMA: f64,
     maxIdx_emaRing: usize,
     cur_outReal: f64,
-    cb_emaRing: Vec<f64>,
+    cb_emaRing: Box<[f64]>,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -441,7 +438,7 @@ struct CviStreamState {
     emaBeta: f64,
     emaRing_Idx: usize,
     maxIdx_emaRing: usize,
-    cb_emaRing: Vec<f64>,
+    cb_emaRing: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -534,11 +531,8 @@ impl Core {
         // an EMA of the high-low spread. The spread is never materialised and the
         // EMA is anchored optInROCPeriod bars behind startIdx.
         //
-        // The arithmetic below is TA_EMA's and TA_ROCP's verbatim -- seed sum
-        // accumulated from 0.0 in ascending bar order, k*x + beta*prev, and
-        // 100*((a-b)/b) under an exact zero test. That is what makes this fused pass
-        // bit-identical to composing TA_SUB, TA_EMA and TA_ROCP, which test_cvi.c
-        // holds it to memcmp-exact; reshaping any of it breaks that silently. The
+        // The seed and the unstable period are TA_EMA's, so this agrees, to
+        // rounding, with composing TA_SUB, TA_EMA and TA_ROCP. The
         // guard stays an exact `!= 0.0` and never TA_IS_ZERO -- an epsilon band
         // carries the quote unit and would zero the indicator for anything priced
         // under it (issue #253).
@@ -626,7 +620,7 @@ impl Core {
             emaRing_Idx,
             maxIdx_emaRing,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            cb_emaRing: emaRing,
+            cb_emaRing: emaRing.into_boxed_slice(),
         };
         Ok(CviStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

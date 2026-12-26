@@ -358,14 +358,11 @@ func (c *Core) MA(startIdx, endIdx int, inReal []float64, optInTimePeriod int, o
 //
 // A stream belongs to one goroutine; [MAStream.Clone] forks it.
 type MAStream struct {
-	core            *Core
-	optInTimePeriod int32
-	optInMAType     int32
-	cur_outReal     float64
-	sub             any
-	arm             int32
-	outRangeBegIdx  int
-	outRangeCount   int
+	cur_outReal    float64
+	sub            any
+	arm            int32
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.MA] reports
@@ -611,8 +608,6 @@ func (c *Core) maOpenImpl(sp *MAStream, inReal []float64, startIdx, optInTimePer
 		return InsufficientHistory
 	}
 	if optInTimePeriod == 1 || optInMAType == int32(MATypeDISABLED) {
-		sp.optInTimePeriod = optInTimePeriod
-		sp.optInMAType = optInMAType
 		sp.sub = nil
 		sp.arm = -1
 		sp.cur_outReal = inReal[historyLen-1]
@@ -633,78 +628,86 @@ func (c *Core) maOpenImpl(sp *MAStream, inReal []float64, startIdx, optInTimePer
 		if err != nil {
 			return err.(RetCode)
 		}
-		sp.outRangeBegIdx = sub.outRangeBegIdx
-		sp.outRangeCount = sub.outRangeCount
+		r := sub.OutRange()
+		sp.outRangeBegIdx = r.BegIdx
+		sp.outRangeCount = r.NBElement
 		sp.sub = sub
 		sp.arm = 0
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeEMA):
 		sub, err := c.emaOpenInternal(inReal, startIdx, optInTimePeriod)
 		if err != nil {
 			return err.(RetCode)
 		}
-		sp.outRangeBegIdx = sub.outRangeBegIdx
-		sp.outRangeCount = sub.outRangeCount
+		r := sub.OutRange()
+		sp.outRangeBegIdx = r.BegIdx
+		sp.outRangeCount = r.NBElement
 		sp.sub = sub
 		sp.arm = 1
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeWMA):
 		sub, err := c.wmaOpenInternal(inReal, startIdx, optInTimePeriod)
 		if err != nil {
 			return err.(RetCode)
 		}
-		sp.outRangeBegIdx = sub.outRangeBegIdx
-		sp.outRangeCount = sub.outRangeCount
+		r := sub.OutRange()
+		sp.outRangeBegIdx = r.BegIdx
+		sp.outRangeCount = r.NBElement
 		sp.sub = sub
 		sp.arm = 2
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeDEMA):
 		sub, err := c.demaOpenInternal(inReal, startIdx, optInTimePeriod)
 		if err != nil {
 			return err.(RetCode)
 		}
-		sp.outRangeBegIdx = sub.outRangeBegIdx
-		sp.outRangeCount = sub.outRangeCount
+		r := sub.OutRange()
+		sp.outRangeBegIdx = r.BegIdx
+		sp.outRangeCount = r.NBElement
 		sp.sub = sub
 		sp.arm = 3
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeTEMA):
 		sub, err := c.temaOpenInternal(inReal, startIdx, optInTimePeriod)
 		if err != nil {
 			return err.(RetCode)
 		}
-		sp.outRangeBegIdx = sub.outRangeBegIdx
-		sp.outRangeCount = sub.outRangeCount
+		r := sub.OutRange()
+		sp.outRangeBegIdx = r.BegIdx
+		sp.outRangeCount = r.NBElement
 		sp.sub = sub
 		sp.arm = 4
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeTRIMA):
 		sub, err := c.trimaOpenInternal(inReal, startIdx, optInTimePeriod)
 		if err != nil {
 			return err.(RetCode)
 		}
-		sp.outRangeBegIdx = sub.outRangeBegIdx
-		sp.outRangeCount = sub.outRangeCount
+		r := sub.OutRange()
+		sp.outRangeBegIdx = r.BegIdx
+		sp.outRangeCount = r.NBElement
 		sp.sub = sub
 		sp.arm = 5
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeKAMA):
 		sub, err := c.kamaOpenInternal(inReal, startIdx, optInTimePeriod)
 		if err != nil {
 			return err.(RetCode)
 		}
-		sp.outRangeBegIdx = sub.outRangeBegIdx
-		sp.outRangeCount = sub.outRangeCount
+		r := sub.OutRange()
+		sp.outRangeBegIdx = r.BegIdx
+		sp.outRangeCount = r.NBElement
 		sp.sub = sub
 		sp.arm = 6
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeMAMA):
 		sub, err := c.mamaOpenInternal(inReal, startIdx, 0.5, 0.05)
 		if err != nil {
 			return err.(RetCode)
 		}
-		sp.outRangeBegIdx = sub.outRangeBegIdx
-		sp.outRangeCount = sub.outRangeCount
+		r := sub.OutRange()
+		sp.outRangeBegIdx = r.BegIdx
+		sp.outRangeCount = r.NBElement
 		sp.sub = sub
 		sp.arm = 7
 		sp.cur_outReal = sub.cur_outMAMA
@@ -713,86 +716,92 @@ func (c *Core) maOpenImpl(sp *MAStream, inReal []float64, startIdx, optInTimePer
 		if err != nil {
 			return err.(RetCode)
 		}
-		sp.outRangeBegIdx = sub.outRangeBegIdx
-		sp.outRangeCount = sub.outRangeCount
+		r := sub.OutRange()
+		sp.outRangeBegIdx = r.BegIdx
+		sp.outRangeCount = r.NBElement
 		sp.sub = sub
 		sp.arm = 8
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeHMA):
 		sub, err := c.hmaOpenInternal(inReal, startIdx, optInTimePeriod)
 		if err != nil {
 			return err.(RetCode)
 		}
-		sp.outRangeBegIdx = sub.outRangeBegIdx
-		sp.outRangeCount = sub.outRangeCount
+		r := sub.OutRange()
+		sp.outRangeBegIdx = r.BegIdx
+		sp.outRangeCount = r.NBElement
 		sp.sub = sub
 		sp.arm = 9
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeZLEMA):
 		sub, err := c.zlemaOpenInternal(inReal, startIdx, optInTimePeriod)
 		if err != nil {
 			return err.(RetCode)
 		}
-		sp.outRangeBegIdx = sub.outRangeBegIdx
-		sp.outRangeCount = sub.outRangeCount
+		r := sub.OutRange()
+		sp.outRangeBegIdx = r.BegIdx
+		sp.outRangeCount = r.NBElement
 		sp.sub = sub
 		sp.arm = 10
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeRMA):
 		sub, err := c.rmaOpenInternal(inReal, startIdx, optInTimePeriod)
 		if err != nil {
 			return err.(RetCode)
 		}
-		sp.outRangeBegIdx = sub.outRangeBegIdx
-		sp.outRangeCount = sub.outRangeCount
+		r := sub.OutRange()
+		sp.outRangeBegIdx = r.BegIdx
+		sp.outRangeCount = r.NBElement
 		sp.sub = sub
 		sp.arm = 11
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeVIDYA):
 		sub, err := c.vidyaOpenInternal(inReal, startIdx, optInTimePeriod, (3*optInTimePeriod+2)/4)
 		if err != nil {
 			return err.(RetCode)
 		}
-		sp.outRangeBegIdx = sub.outRangeBegIdx
-		sp.outRangeCount = sub.outRangeCount
+		r := sub.OutRange()
+		sp.outRangeBegIdx = r.BegIdx
+		sp.outRangeCount = r.NBElement
 		sp.sub = sub
 		sp.arm = 12
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeALMA):
 		sub, err := c.almaOpenInternal(inReal, startIdx, optInTimePeriod, 6.0, 0.85)
 		if err != nil {
 			return err.(RetCode)
 		}
-		sp.outRangeBegIdx = sub.outRangeBegIdx
-		sp.outRangeCount = sub.outRangeCount
+		r := sub.OutRange()
+		sp.outRangeBegIdx = r.BegIdx
+		sp.outRangeCount = r.NBElement
 		sp.sub = sub
 		sp.arm = 13
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeSSF):
 		sub, err := c.ssfOpenInternal(inReal, startIdx, optInTimePeriod)
 		if err != nil {
 			return err.(RetCode)
 		}
-		sp.outRangeBegIdx = sub.outRangeBegIdx
-		sp.outRangeCount = sub.outRangeCount
+		r := sub.OutRange()
+		sp.outRangeBegIdx = r.BegIdx
+		sp.outRangeCount = r.NBElement
 		sp.sub = sub
 		sp.arm = 14
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeUSF):
 		sub, err := c.usfOpenInternal(inReal, startIdx, optInTimePeriod)
 		if err != nil {
 			return err.(RetCode)
 		}
-		sp.outRangeBegIdx = sub.outRangeBegIdx
-		sp.outRangeCount = sub.outRangeCount
+		r := sub.OutRange()
+		sp.outRangeBegIdx = r.BegIdx
+		sp.outRangeCount = r.NBElement
 		sp.sub = sub
 		sp.arm = 15
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	default:
 		return BadParam
 	}
-	sp.optInTimePeriod = optInTimePeriod
-	sp.optInMAType = optInMAType
 	return Success
 }
 
@@ -821,8 +830,6 @@ func (c *Core) maOpenAndFillImpl(sp *MAStream, inReal []float64, optInTimePeriod
 		return InsufficientHistory
 	}
 	if optInTimePeriod == 1 || optInMAType == int32(MATypeDISABLED) {
-		sp.optInTimePeriod = optInTimePeriod
-		sp.optInMAType = optInMAType
 		sp.sub = nil
 		sp.arm = -1
 		fillLb := c.maLookback(optInTimePeriod, optInMAType)
@@ -844,7 +851,7 @@ func (c *Core) maOpenAndFillImpl(sp *MAStream, inReal []float64, optInTimePeriod
 		*outNBElement = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 0
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeEMA):
 		sub, r, err := c.EMAOpenAndFill(inReal, int(optInTimePeriod), outReal)
 		if err != nil {
@@ -854,7 +861,7 @@ func (c *Core) maOpenAndFillImpl(sp *MAStream, inReal []float64, optInTimePeriod
 		*outNBElement = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 1
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeWMA):
 		sub, r, err := c.WMAOpenAndFill(inReal, int(optInTimePeriod), outReal)
 		if err != nil {
@@ -864,7 +871,7 @@ func (c *Core) maOpenAndFillImpl(sp *MAStream, inReal []float64, optInTimePeriod
 		*outNBElement = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 2
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeDEMA):
 		sub, r, err := c.DEMAOpenAndFill(inReal, int(optInTimePeriod), outReal)
 		if err != nil {
@@ -874,7 +881,7 @@ func (c *Core) maOpenAndFillImpl(sp *MAStream, inReal []float64, optInTimePeriod
 		*outNBElement = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 3
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeTEMA):
 		sub, r, err := c.TEMAOpenAndFill(inReal, int(optInTimePeriod), outReal)
 		if err != nil {
@@ -884,7 +891,7 @@ func (c *Core) maOpenAndFillImpl(sp *MAStream, inReal []float64, optInTimePeriod
 		*outNBElement = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 4
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeTRIMA):
 		sub, r, err := c.TRIMAOpenAndFill(inReal, int(optInTimePeriod), outReal)
 		if err != nil {
@@ -894,7 +901,7 @@ func (c *Core) maOpenAndFillImpl(sp *MAStream, inReal []float64, optInTimePeriod
 		*outNBElement = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 5
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeKAMA):
 		sub, r, err := c.KAMAOpenAndFill(inReal, int(optInTimePeriod), outReal)
 		if err != nil {
@@ -904,7 +911,7 @@ func (c *Core) maOpenAndFillImpl(sp *MAStream, inReal []float64, optInTimePeriod
 		*outNBElement = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 6
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeMAMA):
 		sub, r, err := c.MAMAOpenAndFill(inReal, 0.5, 0.05, outReal, make([]float64, historyLen))
 		if err != nil {
@@ -924,7 +931,7 @@ func (c *Core) maOpenAndFillImpl(sp *MAStream, inReal []float64, optInTimePeriod
 		*outNBElement = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 8
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeHMA):
 		sub, r, err := c.HMAOpenAndFill(inReal, int(optInTimePeriod), outReal)
 		if err != nil {
@@ -934,7 +941,7 @@ func (c *Core) maOpenAndFillImpl(sp *MAStream, inReal []float64, optInTimePeriod
 		*outNBElement = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 9
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeZLEMA):
 		sub, r, err := c.ZLEMAOpenAndFill(inReal, int(optInTimePeriod), outReal)
 		if err != nil {
@@ -944,7 +951,7 @@ func (c *Core) maOpenAndFillImpl(sp *MAStream, inReal []float64, optInTimePeriod
 		*outNBElement = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 10
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeRMA):
 		sub, r, err := c.RMAOpenAndFill(inReal, int(optInTimePeriod), outReal)
 		if err != nil {
@@ -954,7 +961,7 @@ func (c *Core) maOpenAndFillImpl(sp *MAStream, inReal []float64, optInTimePeriod
 		*outNBElement = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 11
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeVIDYA):
 		sub, r, err := c.VIDYAOpenAndFill(inReal, int(optInTimePeriod), int((3*optInTimePeriod+2)/4), outReal)
 		if err != nil {
@@ -964,7 +971,7 @@ func (c *Core) maOpenAndFillImpl(sp *MAStream, inReal []float64, optInTimePeriod
 		*outNBElement = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 12
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeALMA):
 		sub, r, err := c.ALMAOpenAndFill(inReal, int(optInTimePeriod), 6.0, 0.85, outReal)
 		if err != nil {
@@ -974,7 +981,7 @@ func (c *Core) maOpenAndFillImpl(sp *MAStream, inReal []float64, optInTimePeriod
 		*outNBElement = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 13
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeSSF):
 		sub, r, err := c.SSFOpenAndFill(inReal, int(optInTimePeriod), outReal)
 		if err != nil {
@@ -984,7 +991,7 @@ func (c *Core) maOpenAndFillImpl(sp *MAStream, inReal []float64, optInTimePeriod
 		*outNBElement = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 14
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeUSF):
 		sub, r, err := c.USFOpenAndFill(inReal, int(optInTimePeriod), outReal)
 		if err != nil {
@@ -994,12 +1001,10 @@ func (c *Core) maOpenAndFillImpl(sp *MAStream, inReal []float64, optInTimePeriod
 		*outNBElement = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 15
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	default:
 		return BadParam
 	}
-	sp.optInTimePeriod = optInTimePeriod
-	sp.optInMAType = optInMAType
 	return Success
 }
 
@@ -1022,8 +1027,6 @@ func (c *Core) maOpenAndFillInternalImpl(sp *MAStream, inReal []float64, startId
 		return InsufficientHistory
 	}
 	if optInTimePeriod == 1 || optInMAType == int32(MATypeDISABLED) {
-		sp.optInTimePeriod = optInTimePeriod
-		sp.optInMAType = optInMAType
 		sp.sub = nil
 		sp.arm = -1
 		fillLb := c.maLookback(optInTimePeriod, optInMAType)
@@ -1049,7 +1052,7 @@ func (c *Core) maOpenAndFillInternalImpl(sp *MAStream, inReal []float64, startId
 		}
 		sp.sub = sub
 		sp.arm = 0
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeEMA):
 		sub, err := c.emaOpenAndFillInternal(inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal)
 		if err != nil {
@@ -1057,7 +1060,7 @@ func (c *Core) maOpenAndFillInternalImpl(sp *MAStream, inReal []float64, startId
 		}
 		sp.sub = sub
 		sp.arm = 1
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeWMA):
 		sub, err := c.wmaOpenAndFillInternal(inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal)
 		if err != nil {
@@ -1065,7 +1068,7 @@ func (c *Core) maOpenAndFillInternalImpl(sp *MAStream, inReal []float64, startId
 		}
 		sp.sub = sub
 		sp.arm = 2
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeDEMA):
 		sub, err := c.demaOpenAndFillInternal(inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal)
 		if err != nil {
@@ -1073,7 +1076,7 @@ func (c *Core) maOpenAndFillInternalImpl(sp *MAStream, inReal []float64, startId
 		}
 		sp.sub = sub
 		sp.arm = 3
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeTEMA):
 		sub, err := c.temaOpenAndFillInternal(inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal)
 		if err != nil {
@@ -1081,7 +1084,7 @@ func (c *Core) maOpenAndFillInternalImpl(sp *MAStream, inReal []float64, startId
 		}
 		sp.sub = sub
 		sp.arm = 4
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeTRIMA):
 		sub, err := c.trimaOpenAndFillInternal(inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal)
 		if err != nil {
@@ -1089,7 +1092,7 @@ func (c *Core) maOpenAndFillInternalImpl(sp *MAStream, inReal []float64, startId
 		}
 		sp.sub = sub
 		sp.arm = 5
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeKAMA):
 		sub, err := c.kamaOpenAndFillInternal(inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal)
 		if err != nil {
@@ -1097,7 +1100,7 @@ func (c *Core) maOpenAndFillInternalImpl(sp *MAStream, inReal []float64, startId
 		}
 		sp.sub = sub
 		sp.arm = 6
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeMAMA):
 		sub, err := c.mamaOpenAndFillInternal(inReal, startIdx, 0.5, 0.05, outBegIdx, outNBElement, outReal, make([]float64, historyLen))
 		if err != nil {
@@ -1113,7 +1116,7 @@ func (c *Core) maOpenAndFillInternalImpl(sp *MAStream, inReal []float64, startId
 		}
 		sp.sub = sub
 		sp.arm = 8
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeHMA):
 		sub, err := c.hmaOpenAndFillInternal(inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal)
 		if err != nil {
@@ -1121,7 +1124,7 @@ func (c *Core) maOpenAndFillInternalImpl(sp *MAStream, inReal []float64, startId
 		}
 		sp.sub = sub
 		sp.arm = 9
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeZLEMA):
 		sub, err := c.zlemaOpenAndFillInternal(inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal)
 		if err != nil {
@@ -1129,7 +1132,7 @@ func (c *Core) maOpenAndFillInternalImpl(sp *MAStream, inReal []float64, startId
 		}
 		sp.sub = sub
 		sp.arm = 10
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeRMA):
 		sub, err := c.rmaOpenAndFillInternal(inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal)
 		if err != nil {
@@ -1137,7 +1140,7 @@ func (c *Core) maOpenAndFillInternalImpl(sp *MAStream, inReal []float64, startId
 		}
 		sp.sub = sub
 		sp.arm = 11
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeVIDYA):
 		sub, err := c.vidyaOpenAndFillInternal(inReal, startIdx, optInTimePeriod, (3*optInTimePeriod+2)/4, outBegIdx, outNBElement, outReal)
 		if err != nil {
@@ -1145,7 +1148,7 @@ func (c *Core) maOpenAndFillInternalImpl(sp *MAStream, inReal []float64, startId
 		}
 		sp.sub = sub
 		sp.arm = 12
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeALMA):
 		sub, err := c.almaOpenAndFillInternal(inReal, startIdx, optInTimePeriod, 6.0, 0.85, outBegIdx, outNBElement, outReal)
 		if err != nil {
@@ -1153,7 +1156,7 @@ func (c *Core) maOpenAndFillInternalImpl(sp *MAStream, inReal []float64, startId
 		}
 		sp.sub = sub
 		sp.arm = 13
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeSSF):
 		sub, err := c.ssfOpenAndFillInternal(inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal)
 		if err != nil {
@@ -1161,7 +1164,7 @@ func (c *Core) maOpenAndFillInternalImpl(sp *MAStream, inReal []float64, startId
 		}
 		sp.sub = sub
 		sp.arm = 14
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	case int32(MATypeUSF):
 		sub, err := c.usfOpenAndFillInternal(inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal)
 		if err != nil {
@@ -1169,17 +1172,15 @@ func (c *Core) maOpenAndFillInternalImpl(sp *MAStream, inReal []float64, startId
 		}
 		sp.sub = sub
 		sp.arm = 15
-		sp.cur_outReal = sub.cur_outReal
+		sp.cur_outReal = sub.Value()
 	default:
 		return BadParam
 	}
-	sp.optInTimePeriod = optInTimePeriod
-	sp.optInMAType = optInMAType
 	return Success
 }
 
 func (c *Core) maOpenInternal(inReal []float64, startIdx, optInTimePeriod, optInMAType int32) (*MAStream, error) {
-	sp := &MAStream{core: c}
+	sp := &MAStream{}
 	if retCode := c.maOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAType); retCode != Success {
 		return nil, retCode
 	}
@@ -1238,7 +1239,7 @@ func (c *Core) MAOpenAndFill(inReal []float64, optInTimePeriod int, optInMAType 
 		return nil, OutRange{}, BadParam
 	}
 	var outBegIdx, outNBElement int32
-	sp := &MAStream{core: c}
+	sp := &MAStream{}
 	if retCode := c.maOpenAndFillImpl(sp, inReal, int32(optInTimePeriod), int32(optInMAType), &outBegIdx, &outNBElement, outReal); retCode != Success {
 		return nil, OutRange{}, retCode
 	}
@@ -1248,7 +1249,7 @@ func (c *Core) MAOpenAndFill(inReal []float64, optInTimePeriod int, optInMAType 
 }
 
 func (c *Core) maOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod, optInMAType int32, outBegIdx, outNBElement *int32, outReal []float64) (*MAStream, error) {
-	sp := &MAStream{core: c}
+	sp := &MAStream{}
 	if retCode := c.maOpenAndFillInternalImpl(sp, inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal); retCode != Success {
 		return nil, retCode
 	}

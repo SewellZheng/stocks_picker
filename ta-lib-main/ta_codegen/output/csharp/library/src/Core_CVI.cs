@@ -127,11 +127,8 @@ public partial class Core
        * an EMA of the high-low spread. The spread is never materialised and the
        * EMA is anchored optInROCPeriod bars behind startIdx.
        *
-       * The arithmetic below is TA_EMA's and TA_ROCP's verbatim -- seed sum
-       * accumulated from 0.0 in ascending bar order, k*x + beta*prev, and
-       * 100*((a-b)/b) under an exact zero test. That is what makes this fused pass
-       * bit-identical to composing TA_SUB, TA_EMA and TA_ROCP, which test_cvi.c
-       * holds it to memcmp-exact; reshaping any of it breaks that silently. The
+       * The seed and the unstable period are TA_EMA's, so this agrees, to
+       * rounding, with composing TA_SUB, TA_EMA and TA_ROCP. The
        * guard stays an exact `!= 0.0` and never TA_IS_ZERO -- an epsilon band
        * carries the quote unit and would zero the indicator for anything priced
        * under it (issue #253).
@@ -333,7 +330,7 @@ public partial class Core
    /// <list type="bullet">
    /// <item><description>The averaging length and the rate-of-change length are independent, as in Achelis's relay of the author ("an exponential moving average of the difference between the daily high and low prices ... then the percent that this moving average has changed over a specified time period") and in the MathWorks <c>chaikvolat</c> signature. Implementations that expose a single length are the special case where both are set to the same value.</description></item>
    /// <item><description>Some vendors default the rate-of-change length to 12 rather than to Achelis's recommendation, which is the same for both lengths.</description></item>
-   /// <item><description>A window whose bars are all exactly flat, high equal to low, leaves the lagged average at zero. CVI reports 0 there. Tulip Indicators and pandas-ta-classic leave the division unguarded and emit NaN; trading-signals returns 0, as here.</description></item>
+   /// <item><description>When every bar so far is exactly flat, high equal to low, the lagged average is zero and CVI reports 0. After any movement, a flat stretch only makes the average decay, and CVI holds a constant negative value. Tulip Indicators and pandas-ta-classic leave the division unguarded and emit NaN; trading-signals returns 0, as here.</description></item>
    /// <item><description>Implementations disagree on how the inner EMA is seeded. TA-Lib uses its own EMA convention, the simple average of the first <c>optInTimePeriod</c> spreads, where Tulip Indicators and trading-signals seed from a single raw spread and converge to these values only after many bars. Under the <see href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</see> <c>FIRST_BAR_SEED</c>, TA-Lib seeds it with the first spread instead.</description></item>
    /// <item><description>CVI inherits EMA's unstable period rather than owning one: <c>TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)</c> moves CVI's first output too.</description></item>
    /// </list>
@@ -429,7 +426,7 @@ public partial class Core
    /// <list type="bullet">
    /// <item><description>The averaging length and the rate-of-change length are independent, as in Achelis's relay of the author ("an exponential moving average of the difference between the daily high and low prices ... then the percent that this moving average has changed over a specified time period") and in the MathWorks <c>chaikvolat</c> signature. Implementations that expose a single length are the special case where both are set to the same value.</description></item>
    /// <item><description>Some vendors default the rate-of-change length to 12 rather than to Achelis's recommendation, which is the same for both lengths.</description></item>
-   /// <item><description>A window whose bars are all exactly flat, high equal to low, leaves the lagged average at zero. CVI reports 0 there. Tulip Indicators and pandas-ta-classic leave the division unguarded and emit NaN; trading-signals returns 0, as here.</description></item>
+   /// <item><description>When every bar so far is exactly flat, high equal to low, the lagged average is zero and CVI reports 0. After any movement, a flat stretch only makes the average decay, and CVI holds a constant negative value. Tulip Indicators and pandas-ta-classic leave the division unguarded and emit NaN; trading-signals returns 0, as here.</description></item>
    /// <item><description>Implementations disagree on how the inner EMA is seeded. TA-Lib uses its own EMA convention, the simple average of the first <c>optInTimePeriod</c> spreads, where Tulip Indicators and trading-signals seed from a single raw spread and converge to these values only after many bars. Under the <see href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</see> <c>FIRST_BAR_SEED</c>, TA-Lib seeds it with the first spread instead.</description></item>
    /// <item><description>CVI inherits EMA's unstable period rather than owning one: <c>TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)</c> moves CVI's first output too.</description></item>
    /// </list>
@@ -533,9 +530,6 @@ public partial class Core
    /// </remarks>
    public sealed class CviStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
-      internal int optInROCPeriod;
       internal double prevEMA;
       internal double optInK_1;
       internal double emaBeta;
@@ -546,7 +540,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CviStream( Core core ) { this.core = core; }
+      internal CviStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -583,9 +577,6 @@ public partial class Core
 
       internal CviStream( CviStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInROCPeriod = other.optInROCPeriod;
          this.prevEMA = other.prevEMA;
          this.optInK_1 = other.optInK_1;
          this.emaBeta = other.emaBeta;
@@ -622,7 +613,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CVI", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("CVI", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
-         core.CviStepImpl(this, inHigh, inLow);
+         Core.CviStepImpl(this, inHigh, inLow);
          outRangeCount++;
          return cur_outReal;
       }
@@ -681,7 +672,7 @@ public partial class Core
       }
    }
 
-   private void CviStepImpl( CviStream sp, double inHigh, double inLow )
+   private static void CviStepImpl( CviStream sp, double inHigh, double inLow )
    {
       double laggedEMA;
       double tempReal;
@@ -747,11 +738,8 @@ public partial class Core
        * an EMA of the high-low spread. The spread is never materialised and the
        * EMA is anchored optInROCPeriod bars behind startIdx.
        *
-       * The arithmetic below is TA_EMA's and TA_ROCP's verbatim -- seed sum
-       * accumulated from 0.0 in ascending bar order, k*x + beta*prev, and
-       * 100*((a-b)/b) under an exact zero test. That is what makes this fused pass
-       * bit-identical to composing TA_SUB, TA_EMA and TA_ROCP, which test_cvi.c
-       * holds it to memcmp-exact; reshaping any of it breaks that silently. The
+       * The seed and the unstable period are TA_EMA's, so this agrees, to
+       * rounding, with composing TA_SUB, TA_EMA and TA_ROCP. The
        * guard stays an exact `!= 0.0` and never TA_IS_ZERO -- an epsilon band
        * carries the quote unit and would zero the indicator for anything priced
        * under it (issue #253).
@@ -832,8 +820,6 @@ public partial class Core
       if( capCb_emaRing > historyLen + 1 ) {
          return RetCode.InternalError;
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInROCPeriod = optInROCPeriod;
       sp.prevEMA = prevEMA;
       sp.optInK_1 = optInK_1;
       sp.emaBeta = emaBeta;
@@ -847,7 +833,7 @@ public partial class Core
    /* CviOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CviStream CviOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInTimePeriod, int optInROCPeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      CviStream sp = new CviStream(this);
+      CviStream sp = new CviStream();
       RetCode retCode = CviOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, optInROCPeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -863,7 +849,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CviOpen (composition seam). */
    internal CviStream CviOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInTimePeriod, int optInROCPeriod )
    {
-      CviStream sp = new CviStream(this);
+      CviStream sp = new CviStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = CviOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, optInROCPeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

@@ -306,7 +306,7 @@ impl Core {
         lastIdx = (optInCyclePeriod - 1) as usize;
         // The line is TA_MACD's: each SMA seed placed by its own EMA lookback, then
         // both EMAs advanced to lineStart, so that from lineStart on it is
-        // TA_EMA(fast) - TA_EMA(slow) bit for bit. That placement reads out of
+        // TA_EMA(fast) - TA_EMA(slow), to rounding. That placement reads out of
         // bounds or skips bars unless ema_lookback(n) - n never decreases as n
         // grows. The chain is fed from
         // lineStart, not from the EMA seed: TA_FUNC_UNST_EMA then reaches only the
@@ -725,12 +725,12 @@ pub struct StcStream {
 #[derive(Debug, Clone)]
 struct StcStreamState {
     scalars: StcStreamScalars,
-    cb_lineRing: Vec<f64>,
-    cb_lineSufHi: Vec<f64>,
-    cb_lineSufLo: Vec<f64>,
-    cb_pfRing: Vec<f64>,
-    cb_pfSufHi: Vec<f64>,
-    cb_pfSufLo: Vec<f64>,
+    cb_lineRing: Box<[f64]>,
+    cb_lineSufHi: Box<[f64]>,
+    cb_lineSufLo: Box<[f64]>,
+    cb_pfRing: Box<[f64]>,
+    cb_pfSufHi: Box<[f64]>,
+    cb_pfSufLo: Box<[f64]>,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -1044,7 +1044,7 @@ impl Core {
         lastIdx = (optInCyclePeriod - 1) as usize;
         // The line is TA_MACD's: each SMA seed placed by its own EMA lookback, then
         // both EMAs advanced to lineStart, so that from lineStart on it is
-        // TA_EMA(fast) - TA_EMA(slow) bit for bit. That placement reads out of
+        // TA_EMA(fast) - TA_EMA(slow), to rounding. That placement reads out of
         // bounds or skips bars unless ema_lookback(n) - n never decreases as n
         // grows. The chain is fed from
         // lineStart, not from the EMA seed: TA_FUNC_UNST_EMA then reaches only the
@@ -1362,12 +1362,12 @@ impl Core {
                 #[cfg(target_arch = "aarch64")]
                 _pad5: 0,
             },
-            cb_lineRing: lineRing,
-            cb_lineSufHi: lineSufHi,
-            cb_lineSufLo: lineSufLo,
-            cb_pfRing: pfRing,
-            cb_pfSufHi: pfSufHi,
-            cb_pfSufLo: pfSufLo,
+            cb_lineRing: lineRing.into_boxed_slice(),
+            cb_lineSufHi: lineSufHi.into_boxed_slice(),
+            cb_lineSufLo: lineSufLo.into_boxed_slice(),
+            cb_pfRing: pfRing.into_boxed_slice(),
+            cb_pfSufHi: pfSufHi.into_boxed_slice(),
+            cb_pfSufLo: pfSufLo.into_boxed_slice(),
         };
         Ok(StcStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

@@ -39,6 +39,7 @@
  *               skip the rebuild while a close below its low keeps it so.
  *  111126 MF,CC #588 test after the retiring subtraction, past the output;
  *               skip all work on a fully flat window.
+ *  122426 MF,CC #763. An empty window counts as the neutral 0.5, not 0.
  */
 
 // Import types from parent module
@@ -362,7 +363,7 @@ impl Core {
                 b2Total = 0.0;
                 a3Total = 0.0;
                 b3Total = 0.0;
-                output = 0.0;
+                output = 3.5;
             } else {
                 a1Total += closeMinusTrueLow;
                 a2Total += closeMinusTrueLow;
@@ -379,24 +380,27 @@ impl Core {
                         b2Total = 0.0;
                     }
                 }
-                // Calculate the oscillator value for today. Each window contributes only
-                // when it holds a true range; the totals are sums of non-negative terms
-                // and the reseed above removes their residue, so the test is exact.
+                // Calculate the oscillator value for today. A window with no true range
+                // is 0/0 and counts as the neutral 0.5; the reseed above makes its total
+                // exactly zero.
                 output = 0.0;
-                if b1Total > 0.0 {
+                if b1Total <= 0.0 {
+                    unlikely_arm();
+                    output += 2.0;
+                } else {
                     output += 4.0 * (a1Total / b1Total);
-                } else {
-                    cold_arm();
                 }
-                if b2Total > 0.0 {
+                if b2Total <= 0.0 {
+                    unlikely_arm();
+                    output += 1.0;
+                } else {
                     output += 2.0 * (a2Total / b2Total);
-                } else {
-                    cold_arm();
                 }
-                if b3Total > 0.0 {
-                    output += a3Total / b3Total;
+                if b3Total <= 0.0 {
+                    unlikely_arm();
+                    output += 0.5;
                 } else {
-                    cold_arm();
+                    output += a3Total / b3Total;
                 }
                 a1Total -= term_closeMinusTrueLow[trailingPos1];
                 b1Total -= term_trueRange[trailingPos1];
@@ -648,9 +652,9 @@ struct UltoscStreamState {
     a3Total: f64,
     term_Idx: usize,
     b3Total: f64,
-    cb_term_closeMinusTrueLow: Vec<f64>,
+    cb_term_closeMinusTrueLow: Box<[f64]>,
     cur_outReal: f64,
-    cb_term_trueRange: Vec<f64>,
+    cb_term_trueRange: Box<[f64]>,
     optInTimePeriod1: i32,
     optInTimePeriod2: i32,
     optInTimePeriod3: i32,
@@ -675,8 +679,8 @@ struct UltoscStreamState {
     nullRun: usize,
     term_Idx: usize,
     lag1_inClose: f64,
-    cb_term_closeMinusTrueLow: Vec<f64>,
-    cb_term_trueRange: Vec<f64>,
+    cb_term_closeMinusTrueLow: Box<[f64]>,
+    cb_term_trueRange: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -727,7 +731,7 @@ impl Core {
             sp.b2Total = 0.0;
             sp.a3Total = 0.0;
             sp.b3Total = 0.0;
-            output = 0.0;
+            output = 3.5;
         } else {
             sp.a1Total += closeMinusTrueLow;
             sp.a2Total += closeMinusTrueLow;
@@ -744,24 +748,27 @@ impl Core {
                     sp.b2Total = 0.0;
                 }
             }
-            // Calculate the oscillator value for today. Each window contributes only
-            // when it holds a true range; the totals are sums of non-negative terms
-            // and the reseed above removes their residue, so the test is exact.
+            // Calculate the oscillator value for today. A window with no true range
+            // is 0/0 and counts as the neutral 0.5; the reseed above makes its total
+            // exactly zero.
             output = 0.0;
-            if sp.b1Total > 0.0 {
+            if sp.b1Total <= 0.0 {
+                unlikely_arm();
+                output += 2.0;
+            } else {
                 output += 4.0 * (sp.a1Total / sp.b1Total);
-            } else {
-                cold_arm();
             }
-            if sp.b2Total > 0.0 {
+            if sp.b2Total <= 0.0 {
+                unlikely_arm();
+                output += 1.0;
+            } else {
                 output += 2.0 * (sp.a2Total / sp.b2Total);
-            } else {
-                cold_arm();
             }
-            if sp.b3Total > 0.0 {
-                output += sp.a3Total / sp.b3Total;
+            if sp.b3Total <= 0.0 {
+                unlikely_arm();
+                output += 0.5;
             } else {
-                cold_arm();
+                output += sp.a3Total / sp.b3Total;
             }
             sp.a1Total -= sp.cb_term_closeMinusTrueLow[sp.trailingPos1];
             sp.b1Total -= sp.cb_term_trueRange[sp.trailingPos1];
@@ -1076,7 +1083,7 @@ impl Core {
                 b2Total = 0.0;
                 a3Total = 0.0;
                 b3Total = 0.0;
-                output = 0.0;
+                output = 3.5;
             } else {
                 a1Total += closeMinusTrueLow;
                 a2Total += closeMinusTrueLow;
@@ -1093,24 +1100,27 @@ impl Core {
                         b2Total = 0.0;
                     }
                 }
-                // Calculate the oscillator value for today. Each window contributes only
-                // when it holds a true range; the totals are sums of non-negative terms
-                // and the reseed above removes their residue, so the test is exact.
+                // Calculate the oscillator value for today. A window with no true range
+                // is 0/0 and counts as the neutral 0.5; the reseed above makes its total
+                // exactly zero.
                 output = 0.0;
-                if b1Total > 0.0 {
+                if b1Total <= 0.0 {
+                    unlikely_arm();
+                    output += 2.0;
+                } else {
                     output += 4.0 * (a1Total / b1Total);
-                } else {
-                    cold_arm();
                 }
-                if b2Total > 0.0 {
+                if b2Total <= 0.0 {
+                    unlikely_arm();
+                    output += 1.0;
+                } else {
                     output += 2.0 * (a2Total / b2Total);
-                } else {
-                    cold_arm();
                 }
-                if b3Total > 0.0 {
-                    output += a3Total / b3Total;
+                if b3Total <= 0.0 {
+                    unlikely_arm();
+                    output += 0.5;
                 } else {
-                    cold_arm();
+                    output += a3Total / b3Total;
                 }
                 a1Total -= term_closeMinusTrueLow[trailingPos1];
                 b1Total -= term_trueRange[trailingPos1];
@@ -1218,8 +1228,8 @@ impl Core {
             term_Idx,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             lag1_inClose: inClose[historyLen - 1],
-            cb_term_closeMinusTrueLow: term_closeMinusTrueLow,
-            cb_term_trueRange: term_trueRange,
+            cb_term_closeMinusTrueLow: term_closeMinusTrueLow.into_boxed_slice(),
+            cb_term_trueRange: term_trueRange.into_boxed_slice(),
         };
         Ok(UltoscStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }
@@ -1431,7 +1441,7 @@ impl UltoscStream {
             // and the retire, which would only add and remove zeros: held prices
             // take this path on most bars.
             if nullRun >= (sp.optInTimePeriod3 as usize) {
-                output = 0.0;
+                output = 3.5;
             } else {
                 a1Total += closeMinusTrueLow;
                 a2Total += closeMinusTrueLow;
@@ -1447,24 +1457,24 @@ impl UltoscStream {
                         b2Total = 0.0;
                     }
                 }
-                // Calculate the oscillator value for today. Each window contributes only
-                // when it holds a true range; the totals are sums of non-negative terms
-                // and the reseed above removes their residue, so the test is exact.
+                // Calculate the oscillator value for today. A window with no true range
+                // is 0/0 and counts as the neutral 0.5; the reseed above makes its total
+                // exactly zero.
                 output = 0.0;
-                if b1Total > 0.0 {
+                if b1Total <= 0.0 {
+                    output += 2.0;
+                } else {
                     output += 4.0 * (a1Total / b1Total);
-                } else {
-                    cold_arm();
                 }
-                if b2Total > 0.0 {
+                if b2Total <= 0.0 {
+                    output += 1.0;
+                } else {
                     output += 2.0 * (a2Total / b2Total);
-                } else {
-                    cold_arm();
                 }
-                if b3Total > 0.0 {
-                    output += a3Total / b3Total;
+                if b3Total <= 0.0 {
+                    output += 0.5;
                 } else {
-                    cold_arm();
+                    output += a3Total / b3Total;
                 }
             }
             // Store only after this bar's last input read: the output array may be

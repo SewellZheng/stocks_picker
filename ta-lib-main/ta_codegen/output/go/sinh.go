@@ -81,6 +81,9 @@ func (c *Core) SINHDisplayShift(outputIdx int) (int, error) {
 // [OutRange], and BegIdx is at least [Core.SINHLookback]: a range that ends
 // before it returns NBElement 0.
 //
+// Some inputs have no finite result: an output can then be NaN or ±Inf. The
+// function's page says when.
+//
 // A real output may be one of the inputs, the same slice, to compute in place;
 // outputs may not otherwise share memory with an input or with each other.
 //
@@ -122,9 +125,11 @@ func (c *Core) SINH(startIdx, endIdx int, inReal, outReal []float64) (OutRange, 
 // over the same series. Open one with [Core.SINHOpen] or
 // [Core.SINHOpenAndFill].
 //
+// A bar that is accepted can still have no finite result: the value is then NaN
+// or ±Inf, as in [Core.SINH].
+//
 // A stream belongs to one goroutine; [SINHStream.Clone] forks it.
 type SINHStream struct {
-	core           *Core
 	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -210,7 +215,7 @@ func (c *Core) sinhOpenImpl(sp *SINHStream, inReal []float64, startIdx int32, ou
 }
 
 func (c *Core) sinhOpenAndFillInternal(inReal []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*SINHStream, error) {
-	sp := &SINHStream{core: c}
+	sp := &SINHStream{}
 	if retCode := c.sinhOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -220,7 +225,7 @@ func (c *Core) sinhOpenAndFillInternal(inReal []float64, startIdx int32, outBegI
 }
 
 func (c *Core) sinhOpenInternal(inReal []float64, startIdx int32) (*SINHStream, error) {
-	sp := &SINHStream{core: c}
+	sp := &SINHStream{}
 	anchor := startIdx
 	if n := len(inReal); n <= IndexMax+1 && int(startIdx)+1 < n {
 		anchor = int32(n - 1)

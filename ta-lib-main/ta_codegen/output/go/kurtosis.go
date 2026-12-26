@@ -245,6 +245,9 @@ func (c *Core) KURTOSISDisplayShift(optInTimePeriod, outputIdx int) (int, error)
 // [OutRange], and BegIdx is at least [Core.KURTOSISLookback]: a range that ends
 // before it returns NBElement 0.
 //
+// Some inputs have no finite result: an output can then be NaN or ±Inf. The
+// function's page says when.
+//
 // A real output may be one of the inputs, the same slice, to compute in place;
 // outputs may not otherwise share memory with an input or with each other.
 //
@@ -289,10 +292,11 @@ func (c *Core) KURTOSIS(startIdx, endIdx int, inReal []float64, optInTimePeriod 
 // [Core.KURTOSIS] computes at that bar over the same series. Open one with
 // [Core.KURTOSISOpen] or [Core.KURTOSISOpenAndFill].
 //
+// A bar that is accepted can still have no finite result: the value is then NaN
+// or ±Inf, as in [Core.KURTOSIS].
+//
 // A stream belongs to one goroutine; [KURTOSISStream.Clone] forks it.
 type KURTOSISStream struct {
-	core                   *Core
-	optInTimePeriod        int32
 	shift                  float64
 	total1                 float64
 	total2                 float64
@@ -800,7 +804,6 @@ func (c *Core) kurtosisOpenImpl(sp *KURTOSISStream, inReal []float64, startIdx, 
 	for fillJ := historyLen - capX; fillJ < historyLen; fillJ++ {
 		capX_inReal[fillJ&(physX-1)] = inReal[fillJ]
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.shift = shift
 	sp.total1 = total1
 	sp.total2 = total2
@@ -1069,7 +1072,6 @@ func (c *Core) kurtosisOpenSinkFrame(sp *KURTOSISStream, inReal []float64, start
 	for fillJ := historyLen - capX; fillJ < historyLen; fillJ++ {
 		capX_inReal[fillJ&(physX-1)] = inReal[fillJ]
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.shift = shift
 	sp.total1 = total1
 	sp.total2 = total2
@@ -1094,7 +1096,7 @@ func (c *Core) kurtosisOpenSinkFrame(sp *KURTOSISStream, inReal []float64, start
 }
 
 func (c *Core) kurtosisOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*KURTOSISStream, error) {
-	sp := &KURTOSISStream{core: c}
+	sp := &KURTOSISStream{}
 	if retCode := c.kurtosisOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1104,7 +1106,7 @@ func (c *Core) kurtosisOpenAndFillInternal(inReal []float64, startIdx, optInTime
 }
 
 func (c *Core) kurtosisOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*KURTOSISStream, error) {
-	sp := &KURTOSISStream{core: c}
+	sp := &KURTOSISStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.kurtosisOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:]); retCode != Success {

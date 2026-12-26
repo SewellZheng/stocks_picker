@@ -87,7 +87,7 @@ fn test_rust_sma_ring_stream_section() {
     assert!(!s.contains("core: Core,"));
     assert!(s.contains("state: SmaStreamState,"));
     assert!(s.contains("struct SmaStreamState {"));
-    assert!(s.contains("ring_trailingIdx_inReal: Vec<f64>,"));
+    assert!(s.contains("ring_trailingIdx_inReal: Box<[f64]>,"));
     assert!(s.contains("ringPos_trailingIdx: usize,"));
     // No backend carries a peek mirror or a routing flag, so these hold
     // everywhere rather than marking a difference.
@@ -136,11 +136,12 @@ fn test_rust_step_scratch_is_no_state_field() {
 #[test]
 fn test_rust_ema_scalar_recurrence_stream_section() {
     let s = rust_stream_section("ema");
-    // T2 scalar state incl. the private K factor; no heap buffers at all.
+    // T2 scalar state incl. the weights; no heap buffers at all.
     assert!(s.contains("struct EmaStreamState {"));
-    assert!(s.contains("prevMA: f64,"));
-    assert!(s.contains("optInK_1: f64,"));
-    assert!(!s.contains("Vec<f64>,"), "EMA carries only scalars");
+    // The last two values, the newest of them the output.
+    assert!(s.contains("backMA: f64,") && s.contains("cur_outReal: f64,") && !s.contains("prevMA: f64,"));
+    assert!(s.contains("emaK: f64,") && s.contains("emaBackK: f64,"));
+    assert!(!s.contains("Vec<f64>,") && !s.contains("Box<["), "EMA carries only scalars");
     // Update returns the bare value.
     assert!(s.contains("pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {"));
     // Peek runs a frame against the borrowed state.
@@ -468,7 +469,8 @@ fn a_split_open_branches_to_one_frame_per_stride() {
     assert_eq!(single, 2, "only CDLHIKKAKE and CDLHIKKAKEMOD keep one body");
 }
 
-/// The fill frame's loops are the batch body's: windowed where batch's are.
+/// The fill frame's loops are windowed where a batch call of the same source
+/// body windows them: a batch-only alternate is another algorithm.
 #[test]
 fn a_fill_frame_windows_its_loops_where_batch_does() {
     if common::sweep_filtered() {
@@ -478,7 +480,8 @@ fn a_fill_frame_windows_its_loops_where_batch_does() {
     let mut windows = 0usize;
     let mut drifted = Vec::new();
     for common::Framed { base: name, section: s, .. } in &framed {
-        let (func, enums) = load_indicator(name);
+        let (mut func, enums) = load_indicator(name);
+        func.alternates.retain(|a| a.covers(ir::Tier::Stream, ir::Lang::Rust) || !a.covers(ir::Tier::Batch, ir::Lang::Rust));
         let full = backends::rust_lang::generate(&func, &enums, common::make_registry(), common::make_helpers());
         let scalar = format!("    fn {name}_impl_scalar(");
         let batch = body_of(&full, &if full.contains(&scalar) { scalar } else { format!("    pub(crate) fn {name}_impl(") });
@@ -700,12 +703,12 @@ fn rust_accumulator_fields(section: &str) -> BTreeSet<String> {
         .collect()
 }
 
-/// The `Vec<f64>` / `Vec<i32>` fields a struct body declares, `(name, element)`.
+/// The `Box<[f64]>` / `Box<[i32]>` fields a struct body declares, `(name, element)`.
 fn heap_buffer_fields(body: &str) -> Vec<(String, String)> {
     body.lines()
         .filter_map(|l| l.trim().strip_suffix(',')?.split_once(": "))
         .filter_map(|(n, t)| {
-            let elem = t.strip_prefix("Vec<")?.strip_suffix('>')?;
+            let elem = t.strip_prefix("Box<[")?.strip_suffix("]>")?;
             matches!(elem, "f64" | "i32").then(|| (n.to_string(), elem.to_string()))
         })
         .collect()
@@ -846,7 +849,8 @@ fn no_rust_peek_copies_the_handle() {
         let sp_bind = if split { "let sp = &self.state.scalars;" } else { "let sp = &self.state;" };
         let is_binding = |l: &str| {
             let t = l.trim();
-            t == sp_bind || bufs.iter().any(|(b, _)| t == format!("let {b} = &self.state.{b};"))
+            // A handle that may hold a streamed arm borrows through a match.
+            t == sp_bind || t == "let state = match &self.state {" || bufs.iter().any(|(b, _)| t == format!("let {b} = &self.state.{b};"))
         };
         if peek.lines().any(|l| l.contains("self.state") && !is_binding(l)) {
             offenders.push(format!("{name}: reaches the state without the shared `&` binding"));
@@ -1167,7 +1171,7 @@ fn a_tuple_sub_stream_inlines_into_its_composed_step() {
         }
         let upd = body_of(&s, "    pub fn update(");
         let n = name.to_uppercase();
-        if !s.contains(&format!("    #[doc(alias = \"TA_{n}_Update\")]\n    pub fn update("))
+        if !s.contains(&format!("    #[doc(alias = \"TA_{n}_Update\")]\n"))
             || upd.lines().count() != 3
             || !upd.contains("self.update_sub(")
             || !s.contains("    #[inline(always)]\n    pub(crate) fn update_sub(")
@@ -1201,4 +1205,46 @@ fn an_opener_frame_weights_a_counted_pair_with_a_compound_term_on_every_target()
     assert!(compound.contains("2 * u32::from(") && compound.contains(") == 3)") && !compound.contains("COUNT_W"), "{compound}");
     let plain = sink_frame("cdlharami");
     assert!(plain.contains("COUNT_W * u32::from(") && !plain.contains("2 * u32::from("), "{plain}");
+}
+
+/// The mark costs a step that needs every register, so only the functions whose
+/// `update` leaves for a period of 1 carry it, with KC, which steps one of them,
+/// and the two others it steps. A `peek` that keeps its step's rare arm carries it
+/// alone.
+#[test]
+fn only_a_step_with_a_period_1_exit_is_offered_to_the_caller() {
+    let (mut offered, mut looping, mut composed) = (0, 0, 0);
+    for name in streaming_indicators() {
+        let s = rust_stream_section(&name);
+        let step_sig = format!("    fn {name}_step_impl(");
+        let marked = |sig: &str| s.contains(&format!("    #[inline]\n{sig}"));
+        let rare = s.contains(&format!("    fn {name}_rare_step_impl("));
+        let near = ["kc", "atr", "typprice"].contains(&name.as_str());
+        let rare = rare || near;
+        composed += usize::from(near);
+        let loops = |sig: &str| {
+            body_of(&s, sig).lines().map(str::trim_start).any(|l| ["while ", "for ", "loop {"].iter().any(|k| l.starts_with(k)))
+        };
+        let (update, peek) = ("    pub fn update(", "    pub fn peek(");
+        let dispatched = s.contains("fn update_scalar(");
+        assert_eq!(marked(update), rare && !dispatched, "{name}: update");
+        let keeps_arm = ["accbands", "mfi"].contains(&name.as_str());
+        assert_eq!(marked(peek), (rare || keeps_arm) && !loops(peek), "{name}: peek");
+        if rare && !dispatched {
+            assert_eq!(marked(&step_sig), !loops(&step_sig), "{name}: the step");
+            offered += 1;
+            looping += usize::from(loops(&step_sig));
+        }
+    }
+    assert!(common::sweep_filtered() || (offered > looping && looping > 0 && composed == 3), "{offered} offered, {looping} looping, {composed} for KC");
+}
+
+/// Every `MA` handle, and each that holds one, is as large as the largest variant
+/// held in place.
+#[test]
+fn ma_holds_its_large_type_behind_a_pointer() {
+    let s = rust_stream_section("ma");
+    let body = s.split("enum MaSub {").nth(1).and_then(|b| b.split("\n}").next()).expect("MaSub");
+    let boxed: Vec<&str> = body.lines().filter(|l| l.contains("(Box<")).map(|l| l.trim().split('(').next().expect("a variant")).collect();
+    assert_eq!(boxed, ["Mama"]);
 }

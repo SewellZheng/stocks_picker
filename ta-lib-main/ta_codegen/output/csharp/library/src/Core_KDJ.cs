@@ -299,7 +299,7 @@ public partial class Core
    /// <item><description>The default smoothing is Wilder's moving average. The originating 通达信 (Tongdaxin) formula language writes each stage as <c>SMA(X, N, 1)</c>, a recurrence with weight 1/N on the new value, which is Wilder's smoothing under another name — not a simple average.</description></item>
    /// <item><description>How that recurrence is started is a TA-Lib house convention, not something the originating specification settles: like every other Wilder-smoothed function here, the first value is the simple average of the first N inputs, and callers who want the transient gone set the unstable period. Platforms that seed the recurrence at 50, or at the first raw value, differ for the first several dozen bars.</description></item>
    /// <item><description>J is deliberately unbounded. It leaves the 0-100 band routinely and is never clamped.</description></item>
-   /// <item><description>When the high-low range over the window is zero, the raw stochastic is set to 0 instead of being undefined.</description></item>
+   /// <item><description>When the high-low range over the window is zero, the raw stochastic is 0/0 and takes the neutral 50. Up to 0.8.4 it was 0, which was wrongly read as oversold. After a move, the Wilder smoothing brings the three lines to 50 gradually.</description></item>
    /// </list>
    /// <para>
    /// Values are written only where the indicator is defined. The returned
@@ -422,7 +422,7 @@ public partial class Core
    /// <item><description>The default smoothing is Wilder's moving average. The originating 通达信 (Tongdaxin) formula language writes each stage as <c>SMA(X, N, 1)</c>, a recurrence with weight 1/N on the new value, which is Wilder's smoothing under another name — not a simple average.</description></item>
    /// <item><description>How that recurrence is started is a TA-Lib house convention, not something the originating specification settles: like every other Wilder-smoothed function here, the first value is the simple average of the first N inputs, and callers who want the transient gone set the unstable period. Platforms that seed the recurrence at 50, or at the first raw value, differ for the first several dozen bars.</description></item>
    /// <item><description>J is deliberately unbounded. It leaves the 0-100 band routinely and is never clamped.</description></item>
-   /// <item><description>When the high-low range over the window is zero, the raw stochastic is set to 0 instead of being undefined.</description></item>
+   /// <item><description>When the high-low range over the window is zero, the raw stochastic is 0/0 and takes the neutral 50. Up to 0.8.4 it was 0, which was wrongly read as oversold. After a move, the Wilder smoothing brings the three lines to 50 gradually.</description></item>
    /// </list>
    /// <para>
    /// This is the <c>float[]</c> overload: input elements are widened to
@@ -567,12 +567,6 @@ public partial class Core
    /// </remarks>
    public sealed class KdjStream
    {
-      internal Core core;
-      internal int optInFastK_Period;
-      internal int optInSlowK_Period;
-      internal MAType optInSlowK_MAType;
-      internal int optInSlowD_Period;
-      internal MAType optInSlowD_MAType;
       internal double cur_outK;
       internal double cur_outD;
       internal double cur_outJ;
@@ -580,7 +574,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal KdjStream( Core core ) { this.core = core; }
+      internal KdjStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -617,12 +611,6 @@ public partial class Core
 
       internal KdjStream( KdjStream other )
       {
-         this.core = other.core;
-         this.optInFastK_Period = other.optInFastK_Period;
-         this.optInSlowK_Period = other.optInSlowK_Period;
-         this.optInSlowK_MAType = other.optInSlowK_MAType;
-         this.optInSlowD_Period = other.optInSlowD_Period;
-         this.optInSlowD_MAType = other.optInSlowD_MAType;
          this.cur_outK = other.cur_outK;
          this.cur_outD = other.cur_outD;
          this.cur_outJ = other.cur_outJ;
@@ -656,7 +644,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("KDJ", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("KDJ", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.KdjStepImpl(this, inHigh, inLow, inClose);
+         Core.KdjStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return new KdjValue(cur_outK, cur_outD, cur_outJ);
       }
@@ -710,7 +698,7 @@ public partial class Core
       }
    }
 
-   private void KdjStepImpl( KdjStream sp, double inHigh, double inLow, double inClose )
+   private static void KdjStepImpl( KdjStream sp, double inHigh, double inLow, double inClose )
    {
       double cur_outK = 0.0;
       double cur_outD = 0.0;
@@ -806,11 +794,6 @@ public partial class Core
       if( outNBElement < 1 ) {
          return RetCode.InsufficientHistory;
       }
-      sp.optInFastK_Period = optInFastK_Period;
-      sp.optInSlowK_Period = optInSlowK_Period;
-      sp.optInSlowK_MAType = optInSlowK_MAType;
-      sp.optInSlowD_Period = optInSlowD_Period;
-      sp.optInSlowD_MAType = optInSlowD_MAType;
       sp.sub0 = sub0;
       sp.cur_outK = sc_outK[outNBElement - 1];
       sp.cur_outD = sc_outD[outNBElement - 1];
@@ -821,7 +804,7 @@ public partial class Core
    /* KdjOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal KdjStream KdjOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInFastK_Period, int optInSlowK_Period, MAType optInSlowK_MAType, int optInSlowD_Period, MAType optInSlowD_MAType, out int outBegIdx, out int outNBElement, Span<double> outK, Span<double> outD, Span<double> outJ )
    {
-      KdjStream sp = new KdjStream(this);
+      KdjStream sp = new KdjStream();
       RetCode retCode = KdjOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, out outBegIdx, out outNBElement, outK, outD, outJ, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -837,7 +820,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind KdjOpen (composition seam). */
    internal KdjStream KdjOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInFastK_Period, int optInSlowK_Period, MAType optInSlowK_MAType, int optInSlowD_Period, MAType optInSlowD_MAType )
    {
-      KdjStream sp = new KdjStream(this);
+      KdjStream sp = new KdjStream();
       double[] sink_outK = new double[1];
       double[] sink_outD = new double[1];
       double[] sink_outJ = new double[1];

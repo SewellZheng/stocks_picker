@@ -198,10 +198,10 @@ public partial class Core
        *    DS_t   = EMA(S1, s)_t
        *    DOSC_t = DS_t - SMA(DS, g)_t
        *
-       * The output must stay bit-identical to
-       * TA_RSI -> TA_EMA -> TA_EMA -> TA_SMA -> TA_SUB, so every stage keeps its
-       * callee's operation order, and every stage boundary is the callee's
-       * LOOKBACK, not (period-1): a warm unstable period then folds in.
+       * That is TA_RSI -> TA_EMA -> TA_EMA -> TA_SMA -> TA_SUB, equal bit for bit
+       * but for the EMA stages, which take one bar a step where TA_EMA pairs
+       * them. Every stage boundary is the callee's LOOKBACK, not (period-1): a
+       * warm unstable period then folds in.
        *
        * Compare the counters BEFORE subtracting them: the Rust backend renders
        * them usize, where `n = nRsi - skipRSI; if( n >= 0 )` underflows.
@@ -855,7 +855,7 @@ public partial class Core
    /// <see href="https://ta-lib.org/functions/dosc">ta-lib.org/functions/dosc</see>.
    /// </para>
    /// <list type="bullet">
-   /// <item><description>Every stage is a function TA-Lib already ships, and the output is identical, bit for bit, to <c>TA_RSI</c> followed by two <c>TA_EMA</c> calls, a <c>TA_SMA</c> and a <c>TA_SUB</c>. That chain takes five calls and their intermediate buffers; this computes it in one pass without materialising them.</description></item>
+   /// <item><description>Every stage is a function TA-Lib already ships, and the output is <c>TA_RSI</c> followed by two <c>TA_EMA</c> calls, a <c>TA_SMA</c> and a <c>TA_SUB</c>, up to rounding. That chain takes five calls and their intermediate buffers; this computes it in one pass without materialising them.</description></item>
    /// <item><description>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, and the second seeds on what the first publishes. <c>TA_SetUnstablePeriod</c> on either <c>TA_FUNC_UNST_RSI</c> or <c>TA_FUNC_UNST_EMA</c> discards more of that warm-up, and the EMA setting counts twice because there are two exponential stages. Implementations seeding each stage from a single first sample differ over the transient and agree once it decays. Under the <see href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</see> <c>FIRST_BAR_SEED</c>, each is seeded with the first value it is fed instead.</description></item>
    /// <item><description>The degenerate reading is whatever <c>TA_RSI</c> answers when neither a gain nor a loss has been seen since the seed. Some other implementations answer 100 there and will disagree over that stretch.</description></item>
    /// <item><description>The periods are independent: no ordering between the two smoothing periods is required or checked. Swapping them changes the outputs, most at the start: each average is seeded on its own inputs, and that difference decays to rounding level. A signal period of 1 would make the output identically zero, so the minimum is 2.</description></item>
@@ -950,7 +950,7 @@ public partial class Core
    /// <see href="https://ta-lib.org/functions/dosc">ta-lib.org/functions/dosc</see>.
    /// </para>
    /// <list type="bullet">
-   /// <item><description>Every stage is a function TA-Lib already ships, and the output is identical, bit for bit, to <c>TA_RSI</c> followed by two <c>TA_EMA</c> calls, a <c>TA_SMA</c> and a <c>TA_SUB</c>. That chain takes five calls and their intermediate buffers; this computes it in one pass without materialising them.</description></item>
+   /// <item><description>Every stage is a function TA-Lib already ships, and the output is <c>TA_RSI</c> followed by two <c>TA_EMA</c> calls, a <c>TA_SMA</c> and a <c>TA_SUB</c>, up to rounding. That chain takes five calls and their intermediate buffers; this computes it in one pass without materialising them.</description></item>
    /// <item><description>Each exponential average is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, and the second seeds on what the first publishes. <c>TA_SetUnstablePeriod</c> on either <c>TA_FUNC_UNST_RSI</c> or <c>TA_FUNC_UNST_EMA</c> discards more of that warm-up, and the EMA setting counts twice because there are two exponential stages. Implementations seeding each stage from a single first sample differ over the transient and agree once it decays. Under the <see href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</see> <c>FIRST_BAR_SEED</c>, each is seeded with the first value it is fed instead.</description></item>
    /// <item><description>The degenerate reading is whatever <c>TA_RSI</c> answers when neither a gain nor a loss has been seen since the seed. Some other implementations answer 100 there and will disagree over that stretch.</description></item>
    /// <item><description>The periods are independent: no ordering between the two smoothing periods is required or checked. Swapping them changes the outputs, most at the start: each average is seeded on its own inputs, and that difference decays to rounding level. A signal period of 1 would make the output identically zero, so the minimum is 2.</description></item>
@@ -1059,10 +1059,7 @@ public partial class Core
    /// </remarks>
    public sealed class DoscStream
    {
-      internal Core core;
       internal int optInTimePeriod;
-      internal int optInFirstPeriod;
-      internal int optInSecondPeriod;
       internal int optInSignalPeriod;
       internal double k1;
       internal double beta1;
@@ -1088,7 +1085,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal DoscStream( Core core ) { this.core = core; }
+      internal DoscStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -1128,10 +1125,7 @@ public partial class Core
 
       internal DoscStream( DoscStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
-         this.optInFirstPeriod = other.optInFirstPeriod;
-         this.optInSecondPeriod = other.optInSecondPeriod;
          this.optInSignalPeriod = other.optInSignalPeriod;
          this.k1 = other.k1;
          this.beta1 = other.beta1;
@@ -1180,7 +1174,7 @@ public partial class Core
          if( outRangeCount >= nextEvent )
             return UpdateEvent(inReal);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("DOSC", "update", nameof(inReal));
-         core.DoscStepImpl(this, inReal);
+         Core.DoscStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -1203,7 +1197,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("DOSC", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("DOSC", "update", nameof(inReal));
-         core.DoscStepImpl(this, inReal);
+         Core.DoscStepImpl(this, inReal);
          outRangeCount++;
          RunEvents();
          return cur_outReal;
@@ -1340,7 +1334,7 @@ public partial class Core
       return t0 + t1 + (t2 + t3);
    }
 
-   private void DoscStepImpl( DoscStream sp, double inReal )
+   private static void DoscStepImpl( DoscStream sp, double inReal )
    {
       double gainDelta;
       double tempValue1;
@@ -1710,8 +1704,6 @@ public partial class Core
          return RetCode.InternalError;
       }
       sp.optInTimePeriod = optInTimePeriod;
-      sp.optInFirstPeriod = optInFirstPeriod;
-      sp.optInSecondPeriod = optInSecondPeriod;
       sp.optInSignalPeriod = optInSignalPeriod;
       sp.k1 = k1;
       sp.beta1 = beta1;
@@ -1737,7 +1729,7 @@ public partial class Core
    /* DoscOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal DoscStream DoscOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, int optInFirstPeriod, int optInSecondPeriod, int optInSignalPeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      DoscStream sp = new DoscStream(this);
+      DoscStream sp = new DoscStream();
       RetCode retCode = DoscOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1754,7 +1746,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind DoscOpen (composition seam). */
    internal DoscStream DoscOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, int optInFirstPeriod, int optInSecondPeriod, int optInSignalPeriod )
    {
-      DoscStream sp = new DoscStream(this);
+      DoscStream sp = new DoscStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = DoscOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

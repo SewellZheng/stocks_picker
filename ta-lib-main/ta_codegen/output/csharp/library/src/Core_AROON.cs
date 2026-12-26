@@ -17,6 +17,7 @@ public partial class Core
     *  -------------------------------------------------------------------
     *  MF       Mario Fortier
     *  AM       Adrian Michel <michel@pacbell.net>
+    *  CC       Claude Code (AI assistant)
     *
     * Change history:
     *
@@ -25,6 +26,7 @@ public partial class Core
     *  120802 MF   Template creation.
     *  052603 MF   Adapt code to compile with .NET Managed C++
     *  050703 MF   Fix algorithm base on Adrian Michel bug report #748163
+    *  122326 MF,CC C and Rust batch run a block scan that carries the index
     */
    /// <summary>
    /// Number of leading input bars <c>Aroon</c> consumes before it can produce
@@ -507,7 +509,6 @@ public partial class Core
    /// </remarks>
    public sealed class AroonStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal double lowest;
       internal double highest;
@@ -525,7 +526,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal AroonStream( Core core ) { this.core = core; }
+      internal AroonStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -562,7 +563,6 @@ public partial class Core
 
       internal AroonStream( AroonStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.lowest = other.lowest;
          this.highest = other.highest;
@@ -607,7 +607,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("AROON", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("AROON", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
-         core.AroonStepImpl(this, inHigh, inLow);
+         Core.AroonStepImpl(this, inHigh, inLow);
          outRangeCount++;
          return new AroonValue(cur_outAroonDown, cur_outAroonUp);
       }
@@ -700,7 +700,7 @@ public partial class Core
       }
    }
 
-   private void AroonStepImpl( AroonStream sp, double inHigh, double inLow )
+   private static void AroonStepImpl( AroonStream sp, double inHigh, double inLow )
    {
       double tmp;
       sp.x_inHigh[sp.today & sp.xMask] = inHigh;
@@ -894,7 +894,7 @@ public partial class Core
    /* AroonOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal AroonStream AroonOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outAroonDown, Span<double> outAroonUp )
    {
-      AroonStream sp = new AroonStream(this);
+      AroonStream sp = new AroonStream();
       RetCode retCode = AroonOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outAroonDown, outAroonUp, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -910,7 +910,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind AroonOpen (composition seam). */
    internal AroonStream AroonOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInTimePeriod )
    {
-      AroonStream sp = new AroonStream(this);
+      AroonStream sp = new AroonStream();
       double[] sink_outAroonDown = new double[1];
       double[] sink_outAroonUp = new double[1];
       RetCode retCode = AroonOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outAroonDown, sink_outAroonUp, 0);

@@ -41,6 +41,7 @@
  *  120926 MF,CC #691. Block-scan the batch Fast-K window extremes (Van Herk /
  *               Gil-Werman); the stream, and the Go and TS batch, keep the
  *               rescan as stoch_ALT1.
+ *  122426 MF,CC #763. A flat window answers the neutral 50, not 0.
  */
 
 // Import types from parent module
@@ -395,7 +396,7 @@ impl Core {
                 tempBuffer[outIdx] = (inClose[today] - lowest) / (highest - lowest) * 100.0;
                 outIdx += 1;
             } else {
-                tempBuffer[outIdx] = 0.0;
+                tempBuffer[outIdx] = 50.0;
                 outIdx += 1;
             }
             today += 1;
@@ -438,7 +439,7 @@ impl Core {
                         tempBuffer[outIdx] = (inClose[today + m - 1] - lowest) / (highest - lowest) * 100.0;
                         outIdx += 1;
                     } else {
-                        tempBuffer[outIdx] = 0.0;
+                        tempBuffer[outIdx] = 50.0;
                         outIdx += 1;
                     }
                     m += 1;
@@ -666,12 +667,12 @@ pub struct StochStream {
 #[derive(Debug, Clone)]
 struct StochStreamState {
     lowest: f64,
-    x_inHigh: Vec<f64>,
+    x_inHigh: Box<[f64]>,
     highest: f64,
-    x_inLow: Vec<f64>,
+    x_inLow: Box<[f64]>,
     cur_outSlowK: f64,
     cur_outSlowD: f64,
-    x_inClose: Vec<f64>,
+    x_inClose: Box<[f64]>,
     sub0: MaStream,
     sub1: MaStream,
     lowestIdx: i32,
@@ -693,9 +694,9 @@ struct StochStreamState {
     i: i32,
     today: i32,
     xMask: i32,
-    x_inHigh: Vec<f64>,
-    x_inLow: Vec<f64>,
-    x_inClose: Vec<f64>,
+    x_inHigh: Box<[f64]>,
+    x_inLow: Box<[f64]>,
+    x_inClose: Box<[f64]>,
     sub0: MaStream,
     sub1: MaStream,
     cur_outSlowK: f64,
@@ -761,7 +762,7 @@ impl Core {
         if !((sp.highest - sp.lowest).abs() <= 1e-14 * (sp.highest.abs() + sp.lowest.abs())) {
             cur_tempBuffer = (sp.x_inClose[(sp.today & sp.xMask) as usize] - sp.lowest) / (sp.highest - sp.lowest) * 100.0;
         } else {
-            cur_tempBuffer = 0.0;
+            cur_tempBuffer = 50.0;
         }
         sp.trailingIdx += 1;
         sp.today += 1;
@@ -948,7 +949,7 @@ impl Core {
                 tempBuffer[outIdx] = (inClose[today] - lowest) / (highest - lowest) * 100.0;
                 outIdx += 1;
             } else {
-                tempBuffer[outIdx] = 0.0;
+                tempBuffer[outIdx] = 50.0;
                 outIdx += 1;
             }
             trailingIdx += 1;
@@ -1026,9 +1027,9 @@ impl Core {
             cur_outSlowK: sc_outSlowK[*outNBElement - 1],
             cur_outSlowD: sc_outSlowD[*outNBElement - 1],
             xMask: (physX - 1) as i32,
-            x_inHigh,
-            x_inLow,
-            x_inClose,
+            x_inHigh: x_inHigh.into_boxed_slice(),
+            x_inLow: x_inLow.into_boxed_slice(),
+            x_inClose: x_inClose.into_boxed_slice(),
             sub0,
             sub1,
         };
@@ -1290,7 +1291,7 @@ impl StochStream {
             if !((highest - lowest).abs() <= 1e-14 * (highest.abs() + lowest.abs())) {
                 cur_tempBuffer = ((if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inClose[(sp.today & sp.xMask) as usize] } else { pkVal2 }) - lowest) / (highest - lowest) * 100.0;
             } else {
-                cur_tempBuffer = 0.0;
+                cur_tempBuffer = 50.0;
             }
 
             // Pipeline the new bar through the sub-streams (batch tail order).

@@ -18,7 +18,7 @@
 # Written by `ta_codegen generate`. Do not renumber by hand -- the number is
 # the only thing a bug report carries, and it has to mean the same guard in the
 # next release as it did in the last.
-next: 590
+next: 609
 sites:
   AC.cbsize.oscBuffer: 184
   AC.circbuf.oscBuffer: 181
@@ -31,8 +31,6 @@ sites:
   ADR.ringcap.trailingIdx: 407
   ADR.winring.j: 583
   ADXR.lagdepth.adx.1.t0: 518
-  ALLIGATOR.lagzero.outJaw.1.ret.outJaw: 519
-  ALLIGATOR.lagzero.outTeeth.1.ret.outTeeth: 520
   ALMA.cbsize.weights: 461
   ALMA.circbuf.weights: 459
   ALMA.wincap.j: 460
@@ -40,10 +38,13 @@ sites:
   AO.ringcap.trailingSlowIdx: 187
   AO.winring.j: 585
   AO.winring.k: 586
+  AROON.circbuf.sufHighestIdx: 597
+  AROON.circbuf.sufLowestIdx: 598
   AROON.extrema: 188
+  AROONOSC.circbuf.sufHighestIdx: 599
+  AROONOSC.circbuf.sufLowestIdx: 600
   AROONOSC.extrema: 189
   AVGDEV.wincap.i: 190
-  BBANDS.lagzero.tempBuffer1.1.copy0: 521
   BETA.extrema: 191
   CCI.cbsize.circBuffer: 193
   CCI.circbuf.circBuffer: 192
@@ -194,6 +195,10 @@ sites:
   CTI.extrema: 429
   CVI.cbsize.emaRing: 417
   CVI.circbuf.emaRing: 416
+  DONCHIAN.circbuf.preHighest: 602
+  DONCHIAN.circbuf.preLowest: 604
+  DONCHIAN.circbuf.sufHighest: 601
+  DONCHIAN.circbuf.sufLowest: 603
   DONCHIAN.extrema: 403
   DOSC.cbsize.dsBuffer: 496
   DOSC.circbuf.dsBuffer: 495
@@ -214,10 +219,8 @@ sites:
   FRACTAL.wincap.i: 427
   FRAMA.cbsize.slot: 439
   FRAMA.circbuf.slot: 438
-  GATOR.lagdepth.tempA.1.t0: 522
-  GATOR.lagdepth.tempA.2.t0: 524
-  GATOR.lagdepth.tempB.1.t0: 523
-  GATOR.lagdepth.tempB.2.t0: 525
+  GATOR.ringcap.lateLowerIdx: 590
+  GATOR.ringcap.lateUpperIdx: 591
   HMA.cbsize.dRing: 324
   HMA.circbuf.dRing: 319
   HMA.dualmode: 325
@@ -227,16 +230,20 @@ sites:
   HMA.wincap.jHalf: 323
   HT_DCPERIOD.ringcap.trailingWMAIdx: 326
   HT_DCPHASE.cbsize.smoothPrice: 328
+  HT_DCPHASE.circbuf.sinCos: 594
   HT_DCPHASE.ringcap.trailingWMAIdx: 327
   HT_PHASOR.ringcap.trailingWMAIdx: 329
   HT_SINE.cbsize.smoothPrice: 331
+  HT_SINE.circbuf.sinCos: 595
   HT_SINE.ringcap.trailingWMAIdx: 330
   HT_TRENDLINE.ringcap.trailingWMAIdx: 332
   HT_TRENDLINE.wincap.i: 333
   HT_TRENDMODE.cbsize.smoothPrice: 336
+  HT_TRENDMODE.circbuf.sinCos: 596
   HT_TRENDMODE.ringcap.trailingWMAIdx: 334
   HT_TRENDMODE.wincap.j: 335
-  HV.extrema: 566
+  HV.cbsize.retRing: 593
+  HV.circbuf.retRing: 592
   ICHIMOKU.lagzero.outSenkouSpanB.1.ret.outSenkouSpanB: 530
   ICHIMOKU.lagzero.tempK.1.map0.r0: 529
   ICHIMOKU.lagzero.tempK.1.sub3: 527
@@ -244,7 +251,9 @@ sites:
   ICHIMOKU.lagzero.tempT.1.sub3: 526
   IMI.wincap.i: 337
   KAMA.ringcap.trailingIdx: 338
+  KC.lagzero.inClose.1.map1.r0: 608
   KC.lagzero.tempATR.1.map0.r0: 532
+  KC.lagzero.tempATR.1.map1.r0: 607
   KC.lagzero.tempTP.1.sub2: 531
   KST.cbsize.ring1: 451
   KST.cbsize.ring2: 452
@@ -315,6 +324,8 @@ sites:
   MINMAX.circbuf.sufHighest: 367
   MINMAX.circbuf.sufLowest: 369
   MINMAX.extrema: 371
+  MINMAXINDEX.circbuf.sufHighestIdx: 605
+  MINMAXINDEX.circbuf.sufLowestIdx: 606
   MINMAXINDEX.extrema: 372
   MINUS_DI.dualmode: 373
   MINUS_DM.dualmode: 374

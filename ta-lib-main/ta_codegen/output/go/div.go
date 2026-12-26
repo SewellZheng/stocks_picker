@@ -95,6 +95,9 @@ func (c *Core) DIVDisplayShift(outputIdx int) (int, error) {
 // [OutRange], and BegIdx is at least [Core.DIVLookback]: a range that ends
 // before it returns NBElement 0.
 //
+// Some inputs have no finite result: an output can then be NaN or ±Inf. The
+// function's page says when.
+//
 // A real output may be one of the inputs, the same slice, to compute in place;
 // outputs may not otherwise share memory with an input or with each other.
 //
@@ -138,9 +141,11 @@ func (c *Core) DIV(startIdx, endIdx int, inReal0, inReal1, outReal []float64) (O
 // new closed bar and returns the value [Core.DIV] computes at that bar over the
 // same series. Open one with [Core.DIVOpen] or [Core.DIVOpenAndFill].
 //
+// A bar that is accepted can still have no finite result: the value is then NaN
+// or ±Inf, as in [Core.DIV].
+//
 // A stream belongs to one goroutine; [DIVStream.Clone] forks it.
 type DIVStream struct {
-	core           *Core
 	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -230,7 +235,7 @@ func (c *Core) divOpenImpl(sp *DIVStream, inReal0, inReal1 []float64, startIdx i
 }
 
 func (c *Core) divOpenAndFillInternal(inReal0, inReal1 []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*DIVStream, error) {
-	sp := &DIVStream{core: c}
+	sp := &DIVStream{}
 	if retCode := c.divOpenImpl(sp, inReal0, inReal1, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -240,7 +245,7 @@ func (c *Core) divOpenAndFillInternal(inReal0, inReal1 []float64, startIdx int32
 }
 
 func (c *Core) divOpenInternal(inReal0, inReal1 []float64, startIdx int32) (*DIVStream, error) {
-	sp := &DIVStream{core: c}
+	sp := &DIVStream{}
 	anchor := startIdx
 	if n := len(inReal0); n <= IndexMax+1 && int(startIdx)+1 < n {
 		anchor = int32(n - 1)

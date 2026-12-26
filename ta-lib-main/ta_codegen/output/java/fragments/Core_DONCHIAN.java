@@ -4,6 +4,7 @@
  *  -------------------------------------------------------------------
  *  KL       Kevin Lin
  *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
  *
  * Change history:
  *
@@ -11,6 +12,8 @@
  *  -------------------------------------------------------------------
  *  090526 KL     First version (issue #342).
  *  090326 MF     Drop optInLag; the window ends at the current bar.
+ *  122326 MF,CC  Batch runs the block scan of MIDPRICE, except in Go and
+ *                TypeScript.
  */
 
    /**
@@ -67,17 +70,31 @@
                          double outRealMiddleBand[],
                          double outRealLowerBand[] )
    {
+      double[] sufHighest;
+      int sufHighest_Idx = 0;
+      int maxIdx_sufHighest;
+      double[] preHighest;
+      int preHighest_Idx = 0;
+      int maxIdx_preHighest;
+      double[] sufLowest;
+      int sufLowest_Idx = 0;
+      int maxIdx_sufLowest;
+      double[] preLowest;
+      int preLowest_Idx = 0;
+      int maxIdx_preLowest;
       double lowest;
       double highest;
       double tmpLow;
       double tmpHigh;
       int outIdx;
       int nbInitialElementNeeded;
-      int trailingIdx;
-      int lowestIdx;
-      int highestIdx;
       int today;
       int i;
+      int blockStart;
+      int nAvail;
+      int nbSuffix;
+      int m;
+      int blockNext;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -123,64 +140,313 @@
          return RetCode.SUCCESS ;
       }
       /* Proceed with the calculation for the requested range.
-       * Note that this algorithm allows the input and
-       * output to be the same buffer: every position written (outIdx) sits
-       * at or below trailingIdx, the oldest position any later bar reads.
-       *
-       * The highest high and lowest low of the window are cached with their
-       * indices; the window is rescanned only when a cached extremum drops
-       * out of it (same approach as MIN/MAX/WILLR and MIDPRICE).
+       * Same block scan as MIDPRICE: every scratch array holds copies, so input
+       * and output may alias.
        */
       outIdx = 0;
       today = startIdx;
-      trailingIdx = startIdx - nbInitialElementNeeded;
-      highestIdx = -1;
-      highest = 0.0;
-      lowestIdx = -1;
-      lowest = 0.0;
-      while( today <= endIdx ) {
-         tmpHigh = inHigh[today];
-         tmpLow = inLow[today];
-         if( highestIdx < trailingIdx ) {
-            highestIdx = trailingIdx;
-            highest = inHigh[highestIdx];
-            i = highestIdx;
-            while( ++i <= today ) {
+      /* A short window, or one bar, costs less rescanned. */
+      if( optInTimePeriod < 5 || startIdx == endIdx ) {
+         while( today <= endIdx ) {
+            i = today;
+            highest = inHigh[i];
+            lowest = inLow[i];
+            while( i > today - nbInitialElementNeeded ) {
+               i -= 1;
                tmpHigh = inHigh[i];
                if( tmpHigh > highest ) {
-                  highestIdx = i;
                   highest = tmpHigh;
                }
-            }
-         } else if( tmpHigh >= highest ) {
-            highestIdx = today;
-            highest = tmpHigh;
-         }
-         if( lowestIdx < trailingIdx ) {
-            lowestIdx = trailingIdx;
-            lowest = inLow[lowestIdx];
-            i = lowestIdx;
-            while( ++i <= today ) {
                tmpLow = inLow[i];
                if( tmpLow < lowest ) {
-                  lowestIdx = i;
                   lowest = tmpLow;
                }
             }
-         } else if( tmpLow <= lowest ) {
-            lowestIdx = today;
-            lowest = tmpLow;
+            outRealUpperBand[outIdx] = highest;
+            outRealLowerBand[outIdx] = lowest;
+            outRealMiddleBand[outIdx] = (highest + lowest) / 2.0;
+            outIdx += 1;
+            today += 1;
+         }
+         outBegIdx.value = startIdx;
+         outNBElement.value = outIdx;
+         return RetCode.SUCCESS ;
+      }
+      /* A suffix is read by a later bar of the block only: a call of few bars
+       * needs few, and no allocation.
+       */
+      nbSuffix = endIdx - startIdx;
+      if( nbSuffix > nbInitialElementNeeded ) {
+         nbSuffix = nbInitialElementNeeded;
+      }
+      if( keyable(inHigh, startIdx - donchianLookback(optInTimePeriod), endIdx) && keyable(inLow, startIdx - donchianLookback(optInTimePeriod), endIdx) ) {
+         return donchianKeyedImpl(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+      }
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      sufHighest = new double[nbSuffix + 1];
+      maxIdx_sufHighest = (nbSuffix + 1)-1;
+      sufHighest_Idx = 0;
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      preHighest = new double[nbSuffix + 1];
+      maxIdx_preHighest = (nbSuffix + 1)-1;
+      preHighest_Idx = 0;
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      sufLowest = new double[nbSuffix + 1];
+      maxIdx_sufLowest = (nbSuffix + 1)-1;
+      sufLowest_Idx = 0;
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      preLowest = new double[nbSuffix + 1];
+      maxIdx_preLowest = (nbSuffix + 1)-1;
+      preLowest_Idx = 0;
+      blockStart = startIdx - nbInitialElementNeeded;
+      while( today <= endIdx ) {
+         i = blockStart + optInTimePeriod - 1;
+         highest = inHigh[i];
+         lowest = inLow[i];
+         nbSuffix = endIdx - today;
+         if( nbSuffix > nbInitialElementNeeded ) {
+            nbSuffix = nbInitialElementNeeded;
+         }
+         while( i > blockStart + nbSuffix ) {
+            i -= 1;
+            tmpHigh = inHigh[i];
+            if( tmpHigh > highest ) {
+               highest = tmpHigh;
+            }
+            tmpLow = inLow[i];
+            if( tmpLow < lowest ) {
+               lowest = tmpLow;
+            }
+         }
+         sufHighest[nbSuffix] = highest;
+         sufLowest[nbSuffix] = lowest;
+         while( i > blockStart ) {
+            i -= 1;
+            tmpHigh = inHigh[i];
+            if( tmpHigh > highest ) {
+               highest = tmpHigh;
+            }
+            tmpLow = inLow[i];
+            if( tmpLow < lowest ) {
+               lowest = tmpLow;
+            }
+            sufHighest[i - blockStart] = highest;
+            sufLowest[i - blockStart] = lowest;
          }
          outRealUpperBand[outIdx] = highest;
          outRealLowerBand[outIdx] = lowest;
          outRealMiddleBand[outIdx] = (highest + lowest) / 2.0;
          outIdx += 1;
-         trailingIdx += 1;
          today += 1;
+         if( today <= endIdx ) {
+            blockNext = blockStart + optInTimePeriod;
+            nAvail = endIdx - blockNext + 1;
+            if( nAvail > optInTimePeriod - 1 ) {
+               nAvail = optInTimePeriod - 1;
+            }
+            highest = inHigh[blockNext];
+            lowest = inLow[blockNext];
+            preHighest[0] = highest;
+            preLowest[0] = lowest;
+            i = 1;
+            while( i < nAvail ) {
+               tmpHigh = inHigh[blockNext + i];
+               if( tmpHigh > highest ) {
+                  highest = tmpHigh;
+               }
+               tmpLow = inLow[blockNext + i];
+               if( tmpLow < lowest ) {
+                  lowest = tmpLow;
+               }
+               preHighest[i] = highest;
+               preLowest[i] = lowest;
+               i += 1;
+            }
+            m = 1;
+            while( m <= nAvail ) {
+               highest = sufHighest[m];
+               if( preHighest[m - 1] > highest ) {
+                  highest = preHighest[m - 1];
+               }
+               lowest = sufLowest[m];
+               if( preLowest[m - 1] < lowest ) {
+                  lowest = preLowest[m - 1];
+               }
+               outRealUpperBand[outIdx] = highest;
+               outRealLowerBand[outIdx] = lowest;
+               outRealMiddleBand[outIdx] = (highest + lowest) / 2.0;
+               outIdx += 1;
+               m += 1;
+            }
+            today = today + nAvail;
+         }
+         blockStart = blockStart + optInTimePeriod;
       }
       /* Keep the outBegIdx relative to the
        * caller input before returning.
        */
+      outBegIdx.value = startIdx;
+      outNBElement.value = outIdx;
+      return RetCode.SUCCESS ;
+   }
+   /* Exact only where keyable() held for every scanned input over [startIdx - lookback, endIdx]. */
+   RetCode donchianKeyedImpl( int startIdx,
+                              int endIdx,
+                              double inHigh[],
+                              double inLow[],
+                              int optInTimePeriod,
+                              MInteger outBegIdx,
+                              MInteger outNBElement,
+                              double outRealUpperBand[],
+                              double outRealMiddleBand[],
+                              double outRealLowerBand[] )
+   {
+      long[] sufHighest;
+      int sufHighest_Idx = 0;
+      int maxIdx_sufHighest;
+      long[] preHighest;
+      int preHighest_Idx = 0;
+      int maxIdx_preHighest;
+      long[] sufLowest;
+      int sufLowest_Idx = 0;
+      int maxIdx_sufLowest;
+      long[] preLowest;
+      int preLowest_Idx = 0;
+      int maxIdx_preLowest;
+      long lowest;
+      long highest;
+      long tmpLow;
+      long tmpHigh;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int nbSuffix;
+      int m;
+      int blockNext;
+      nbInitialElementNeeded = optInTimePeriod - 1;
+      if( startIdx < nbInitialElementNeeded ) {
+         startIdx = nbInitialElementNeeded;
+      }
+      if( startIdx > endIdx ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.SUCCESS ;
+      }
+      outIdx = 0;
+      today = startIdx;
+      if( optInTimePeriod < 5 || startIdx == endIdx ) {
+         while( today <= endIdx ) {
+            i = today;
+            highest = Double.doubleToRawLongBits(inHigh[i]);
+            lowest = Double.doubleToRawLongBits(inLow[i]);
+            while( i > today - nbInitialElementNeeded ) {
+               i -= 1;
+               tmpHigh = Double.doubleToRawLongBits(inHigh[i]);
+               highest = keyMax(highest, tmpHigh);
+               tmpLow = Double.doubleToRawLongBits(inLow[i]);
+               lowest = keyMin(lowest, tmpLow);
+            }
+            outRealUpperBand[outIdx] = Double.longBitsToDouble(highest);
+            outRealLowerBand[outIdx] = Double.longBitsToDouble(lowest);
+            outRealMiddleBand[outIdx] = (Double.longBitsToDouble(highest) + Double.longBitsToDouble(lowest)) / 2.0;
+            outIdx += 1;
+            today += 1;
+         }
+         outBegIdx.value = startIdx;
+         outNBElement.value = outIdx;
+         return RetCode.SUCCESS ;
+      }
+      nbSuffix = endIdx - startIdx;
+      if( nbSuffix > nbInitialElementNeeded ) {
+         nbSuffix = nbInitialElementNeeded;
+      }
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      sufHighest = new long[nbSuffix + 1];
+      maxIdx_sufHighest = (nbSuffix + 1)-1;
+      sufHighest_Idx = 0;
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      preHighest = new long[nbSuffix + 1];
+      maxIdx_preHighest = (nbSuffix + 1)-1;
+      preHighest_Idx = 0;
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      sufLowest = new long[nbSuffix + 1];
+      maxIdx_sufLowest = (nbSuffix + 1)-1;
+      sufLowest_Idx = 0;
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      preLowest = new long[nbSuffix + 1];
+      maxIdx_preLowest = (nbSuffix + 1)-1;
+      preLowest_Idx = 0;
+      blockStart = startIdx - nbInitialElementNeeded;
+      while( today <= endIdx ) {
+         i = blockStart + optInTimePeriod - 1;
+         highest = Double.doubleToRawLongBits(inHigh[i]);
+         lowest = Double.doubleToRawLongBits(inLow[i]);
+         nbSuffix = endIdx - today;
+         if( nbSuffix > nbInitialElementNeeded ) {
+            nbSuffix = nbInitialElementNeeded;
+         }
+         while( i > blockStart + nbSuffix ) {
+            i -= 1;
+            tmpHigh = Double.doubleToRawLongBits(inHigh[i]);
+            highest = keyMax(highest, tmpHigh);
+            tmpLow = Double.doubleToRawLongBits(inLow[i]);
+            lowest = keyMin(lowest, tmpLow);
+         }
+         sufHighest[nbSuffix] = highest;
+         sufLowest[nbSuffix] = lowest;
+         while( i > blockStart ) {
+            i -= 1;
+            tmpHigh = Double.doubleToRawLongBits(inHigh[i]);
+            highest = keyMax(highest, tmpHigh);
+            tmpLow = Double.doubleToRawLongBits(inLow[i]);
+            lowest = keyMin(lowest, tmpLow);
+            sufHighest[i - blockStart] = highest;
+            sufLowest[i - blockStart] = lowest;
+         }
+         outRealUpperBand[outIdx] = Double.longBitsToDouble(highest);
+         outRealLowerBand[outIdx] = Double.longBitsToDouble(lowest);
+         outRealMiddleBand[outIdx] = (Double.longBitsToDouble(highest) + Double.longBitsToDouble(lowest)) / 2.0;
+         outIdx += 1;
+         today += 1;
+         if( today <= endIdx ) {
+            blockNext = blockStart + optInTimePeriod;
+            nAvail = endIdx - blockNext + 1;
+            if( nAvail > optInTimePeriod - 1 ) {
+               nAvail = optInTimePeriod - 1;
+            }
+            highest = Double.doubleToRawLongBits(inHigh[blockNext]);
+            lowest = Double.doubleToRawLongBits(inLow[blockNext]);
+            preHighest[0] = highest;
+            preLowest[0] = lowest;
+            i = 1;
+            while( i < nAvail ) {
+               tmpHigh = Double.doubleToRawLongBits(inHigh[blockNext + i]);
+               highest = keyMax(highest, tmpHigh);
+               tmpLow = Double.doubleToRawLongBits(inLow[blockNext + i]);
+               lowest = keyMin(lowest, tmpLow);
+               preHighest[i] = highest;
+               preLowest[i] = lowest;
+               i += 1;
+            }
+            m = 1;
+            while( m <= nAvail ) {
+               highest = sufHighest[m];
+               highest = keyMax(highest, preHighest[m - 1]);
+               lowest = sufLowest[m];
+               lowest = keyMin(lowest, preLowest[m - 1]);
+               outRealUpperBand[outIdx] = Double.longBitsToDouble(highest);
+               outRealLowerBand[outIdx] = Double.longBitsToDouble(lowest);
+               outRealMiddleBand[outIdx] = (Double.longBitsToDouble(highest) + Double.longBitsToDouble(lowest)) / 2.0;
+               outIdx += 1;
+               m += 1;
+            }
+            today = today + nAvail;
+         }
+         blockStart = blockStart + optInTimePeriod;
+      }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
       return RetCode.SUCCESS ;
@@ -196,17 +462,31 @@
                          double outRealMiddleBand[],
                          double outRealLowerBand[] )
    {
+      double[] sufHighest;
+      int sufHighest_Idx = 0;
+      int maxIdx_sufHighest;
+      double[] preHighest;
+      int preHighest_Idx = 0;
+      int maxIdx_preHighest;
+      double[] sufLowest;
+      int sufLowest_Idx = 0;
+      int maxIdx_sufLowest;
+      double[] preLowest;
+      int preLowest_Idx = 0;
+      int maxIdx_preLowest;
       double lowest;
       double highest;
       double tmpLow;
       double tmpHigh;
       int outIdx;
       int nbInitialElementNeeded;
-      int trailingIdx;
-      int lowestIdx;
-      int highestIdx;
       int today;
       int i;
+      int blockStart;
+      int nAvail;
+      int nbSuffix;
+      int m;
+      int blockNext;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -232,50 +512,300 @@
       }
       outIdx = 0;
       today = startIdx;
-      trailingIdx = startIdx - nbInitialElementNeeded;
-      highestIdx = -1;
-      highest = 0.0;
-      lowestIdx = -1;
-      lowest = 0.0;
-      while( today <= endIdx ) {
-         tmpHigh = (double)inHigh[today];
-         tmpLow = (double)inLow[today];
-         if( highestIdx < trailingIdx ) {
-            highestIdx = trailingIdx;
-            highest = (double)inHigh[highestIdx];
-            i = highestIdx;
-            while( ++i <= today ) {
+      if( optInTimePeriod < 5 || startIdx == endIdx ) {
+         while( today <= endIdx ) {
+            i = today;
+            highest = (double)inHigh[i];
+            lowest = (double)inLow[i];
+            while( i > today - nbInitialElementNeeded ) {
+               i -= 1;
                tmpHigh = (double)inHigh[i];
                if( tmpHigh > highest ) {
-                  highestIdx = i;
                   highest = tmpHigh;
                }
-            }
-         } else if( tmpHigh >= highest ) {
-            highestIdx = today;
-            highest = tmpHigh;
-         }
-         if( lowestIdx < trailingIdx ) {
-            lowestIdx = trailingIdx;
-            lowest = (double)inLow[lowestIdx];
-            i = lowestIdx;
-            while( ++i <= today ) {
                tmpLow = (double)inLow[i];
                if( tmpLow < lowest ) {
-                  lowestIdx = i;
                   lowest = tmpLow;
                }
             }
-         } else if( tmpLow <= lowest ) {
-            lowestIdx = today;
-            lowest = tmpLow;
+            outRealUpperBand[outIdx] = highest;
+            outRealLowerBand[outIdx] = lowest;
+            outRealMiddleBand[outIdx] = (highest + lowest) / 2.0;
+            outIdx += 1;
+            today += 1;
+         }
+         outBegIdx.value = startIdx;
+         outNBElement.value = outIdx;
+         return RetCode.SUCCESS ;
+      }
+      nbSuffix = endIdx - startIdx;
+      if( nbSuffix > nbInitialElementNeeded ) {
+         nbSuffix = nbInitialElementNeeded;
+      }
+      if( keyable(inHigh, startIdx - donchianLookback(optInTimePeriod), endIdx) && keyable(inLow, startIdx - donchianLookback(optInTimePeriod), endIdx) ) {
+         return donchianKeyedImpl(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+      }
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      sufHighest = new double[nbSuffix + 1];
+      maxIdx_sufHighest = (nbSuffix + 1)-1;
+      sufHighest_Idx = 0;
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      preHighest = new double[nbSuffix + 1];
+      maxIdx_preHighest = (nbSuffix + 1)-1;
+      preHighest_Idx = 0;
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      sufLowest = new double[nbSuffix + 1];
+      maxIdx_sufLowest = (nbSuffix + 1)-1;
+      sufLowest_Idx = 0;
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      preLowest = new double[nbSuffix + 1];
+      maxIdx_preLowest = (nbSuffix + 1)-1;
+      preLowest_Idx = 0;
+      blockStart = startIdx - nbInitialElementNeeded;
+      while( today <= endIdx ) {
+         i = blockStart + optInTimePeriod - 1;
+         highest = (double)inHigh[i];
+         lowest = (double)inLow[i];
+         nbSuffix = endIdx - today;
+         if( nbSuffix > nbInitialElementNeeded ) {
+            nbSuffix = nbInitialElementNeeded;
+         }
+         while( i > blockStart + nbSuffix ) {
+            i -= 1;
+            tmpHigh = (double)inHigh[i];
+            if( tmpHigh > highest ) {
+               highest = tmpHigh;
+            }
+            tmpLow = (double)inLow[i];
+            if( tmpLow < lowest ) {
+               lowest = tmpLow;
+            }
+         }
+         sufHighest[nbSuffix] = highest;
+         sufLowest[nbSuffix] = lowest;
+         while( i > blockStart ) {
+            i -= 1;
+            tmpHigh = (double)inHigh[i];
+            if( tmpHigh > highest ) {
+               highest = tmpHigh;
+            }
+            tmpLow = (double)inLow[i];
+            if( tmpLow < lowest ) {
+               lowest = tmpLow;
+            }
+            sufHighest[i - blockStart] = highest;
+            sufLowest[i - blockStart] = lowest;
          }
          outRealUpperBand[outIdx] = highest;
          outRealLowerBand[outIdx] = lowest;
          outRealMiddleBand[outIdx] = (highest + lowest) / 2.0;
          outIdx += 1;
-         trailingIdx += 1;
          today += 1;
+         if( today <= endIdx ) {
+            blockNext = blockStart + optInTimePeriod;
+            nAvail = endIdx - blockNext + 1;
+            if( nAvail > optInTimePeriod - 1 ) {
+               nAvail = optInTimePeriod - 1;
+            }
+            highest = (double)inHigh[blockNext];
+            lowest = (double)inLow[blockNext];
+            preHighest[0] = highest;
+            preLowest[0] = lowest;
+            i = 1;
+            while( i < nAvail ) {
+               tmpHigh = (double)inHigh[blockNext + i];
+               if( tmpHigh > highest ) {
+                  highest = tmpHigh;
+               }
+               tmpLow = (double)inLow[blockNext + i];
+               if( tmpLow < lowest ) {
+                  lowest = tmpLow;
+               }
+               preHighest[i] = highest;
+               preLowest[i] = lowest;
+               i += 1;
+            }
+            m = 1;
+            while( m <= nAvail ) {
+               highest = sufHighest[m];
+               if( preHighest[m - 1] > highest ) {
+                  highest = preHighest[m - 1];
+               }
+               lowest = sufLowest[m];
+               if( preLowest[m - 1] < lowest ) {
+                  lowest = preLowest[m - 1];
+               }
+               outRealUpperBand[outIdx] = highest;
+               outRealLowerBand[outIdx] = lowest;
+               outRealMiddleBand[outIdx] = (highest + lowest) / 2.0;
+               outIdx += 1;
+               m += 1;
+            }
+            today = today + nAvail;
+         }
+         blockStart = blockStart + optInTimePeriod;
+      }
+      outBegIdx.value = startIdx;
+      outNBElement.value = outIdx;
+      return RetCode.SUCCESS ;
+   }
+   /* Exact only where keyable() held for every scanned input over [startIdx - lookback, endIdx]. */
+   RetCode donchianKeyedImpl( int startIdx,
+                              int endIdx,
+                              float inHigh[],
+                              float inLow[],
+                              int optInTimePeriod,
+                              MInteger outBegIdx,
+                              MInteger outNBElement,
+                              double outRealUpperBand[],
+                              double outRealMiddleBand[],
+                              double outRealLowerBand[] )
+   {
+      long[] sufHighest;
+      int sufHighest_Idx = 0;
+      int maxIdx_sufHighest;
+      long[] preHighest;
+      int preHighest_Idx = 0;
+      int maxIdx_preHighest;
+      long[] sufLowest;
+      int sufLowest_Idx = 0;
+      int maxIdx_sufLowest;
+      long[] preLowest;
+      int preLowest_Idx = 0;
+      int maxIdx_preLowest;
+      long lowest;
+      long highest;
+      long tmpLow;
+      long tmpHigh;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int nbSuffix;
+      int m;
+      int blockNext;
+      nbInitialElementNeeded = optInTimePeriod - 1;
+      if( startIdx < nbInitialElementNeeded ) {
+         startIdx = nbInitialElementNeeded;
+      }
+      if( startIdx > endIdx ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.SUCCESS ;
+      }
+      outIdx = 0;
+      today = startIdx;
+      if( optInTimePeriod < 5 || startIdx == endIdx ) {
+         while( today <= endIdx ) {
+            i = today;
+            highest = Double.doubleToRawLongBits((double)inHigh[i]);
+            lowest = Double.doubleToRawLongBits((double)inLow[i]);
+            while( i > today - nbInitialElementNeeded ) {
+               i -= 1;
+               tmpHigh = Double.doubleToRawLongBits((double)inHigh[i]);
+               highest = keyMax(highest, tmpHigh);
+               tmpLow = Double.doubleToRawLongBits((double)inLow[i]);
+               lowest = keyMin(lowest, tmpLow);
+            }
+            outRealUpperBand[outIdx] = Double.longBitsToDouble(highest);
+            outRealLowerBand[outIdx] = Double.longBitsToDouble(lowest);
+            outRealMiddleBand[outIdx] = (Double.longBitsToDouble(highest) + Double.longBitsToDouble(lowest)) / 2.0;
+            outIdx += 1;
+            today += 1;
+         }
+         outBegIdx.value = startIdx;
+         outNBElement.value = outIdx;
+         return RetCode.SUCCESS ;
+      }
+      nbSuffix = endIdx - startIdx;
+      if( nbSuffix > nbInitialElementNeeded ) {
+         nbSuffix = nbInitialElementNeeded;
+      }
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      sufHighest = new long[nbSuffix + 1];
+      maxIdx_sufHighest = (nbSuffix + 1)-1;
+      sufHighest_Idx = 0;
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      preHighest = new long[nbSuffix + 1];
+      maxIdx_preHighest = (nbSuffix + 1)-1;
+      preHighest_Idx = 0;
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      sufLowest = new long[nbSuffix + 1];
+      maxIdx_sufLowest = (nbSuffix + 1)-1;
+      sufLowest_Idx = 0;
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      preLowest = new long[nbSuffix + 1];
+      maxIdx_preLowest = (nbSuffix + 1)-1;
+      preLowest_Idx = 0;
+      blockStart = startIdx - nbInitialElementNeeded;
+      while( today <= endIdx ) {
+         i = blockStart + optInTimePeriod - 1;
+         highest = Double.doubleToRawLongBits((double)inHigh[i]);
+         lowest = Double.doubleToRawLongBits((double)inLow[i]);
+         nbSuffix = endIdx - today;
+         if( nbSuffix > nbInitialElementNeeded ) {
+            nbSuffix = nbInitialElementNeeded;
+         }
+         while( i > blockStart + nbSuffix ) {
+            i -= 1;
+            tmpHigh = Double.doubleToRawLongBits((double)inHigh[i]);
+            highest = keyMax(highest, tmpHigh);
+            tmpLow = Double.doubleToRawLongBits((double)inLow[i]);
+            lowest = keyMin(lowest, tmpLow);
+         }
+         sufHighest[nbSuffix] = highest;
+         sufLowest[nbSuffix] = lowest;
+         while( i > blockStart ) {
+            i -= 1;
+            tmpHigh = Double.doubleToRawLongBits((double)inHigh[i]);
+            highest = keyMax(highest, tmpHigh);
+            tmpLow = Double.doubleToRawLongBits((double)inLow[i]);
+            lowest = keyMin(lowest, tmpLow);
+            sufHighest[i - blockStart] = highest;
+            sufLowest[i - blockStart] = lowest;
+         }
+         outRealUpperBand[outIdx] = Double.longBitsToDouble(highest);
+         outRealLowerBand[outIdx] = Double.longBitsToDouble(lowest);
+         outRealMiddleBand[outIdx] = (Double.longBitsToDouble(highest) + Double.longBitsToDouble(lowest)) / 2.0;
+         outIdx += 1;
+         today += 1;
+         if( today <= endIdx ) {
+            blockNext = blockStart + optInTimePeriod;
+            nAvail = endIdx - blockNext + 1;
+            if( nAvail > optInTimePeriod - 1 ) {
+               nAvail = optInTimePeriod - 1;
+            }
+            highest = Double.doubleToRawLongBits((double)inHigh[blockNext]);
+            lowest = Double.doubleToRawLongBits((double)inLow[blockNext]);
+            preHighest[0] = highest;
+            preLowest[0] = lowest;
+            i = 1;
+            while( i < nAvail ) {
+               tmpHigh = Double.doubleToRawLongBits((double)inHigh[blockNext + i]);
+               highest = keyMax(highest, tmpHigh);
+               tmpLow = Double.doubleToRawLongBits((double)inLow[blockNext + i]);
+               lowest = keyMin(lowest, tmpLow);
+               preHighest[i] = highest;
+               preLowest[i] = lowest;
+               i += 1;
+            }
+            m = 1;
+            while( m <= nAvail ) {
+               highest = sufHighest[m];
+               highest = keyMax(highest, preHighest[m - 1]);
+               lowest = sufLowest[m];
+               lowest = keyMin(lowest, preLowest[m - 1]);
+               outRealUpperBand[outIdx] = Double.longBitsToDouble(highest);
+               outRealLowerBand[outIdx] = Double.longBitsToDouble(lowest);
+               outRealMiddleBand[outIdx] = (Double.longBitsToDouble(highest) + Double.longBitsToDouble(lowest)) / 2.0;
+               outIdx += 1;
+               m += 1;
+            }
+            today = today + nAvail;
+         }
+         blockStart = blockStart + optInTimePeriod;
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
@@ -450,6 +980,8 @@
    }
 /**** Streaming API *****/
 
+/* Using donchian_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
    /**
     * A live DONCHIAN stream (unrelated to {@code java.util.stream}): one value per
     * closed bar, bit-identical to {@link Core#donchian} over the same series.
@@ -465,8 +997,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class DonchianStream {
-      private Core core;
-      private int optInTimePeriod;
       private double lowest;
       private double highest;
       private int trailingIdx;
@@ -483,7 +1013,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private DonchianStream( Core core ) { this.core = core; }
+      private DonchianStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -520,8 +1050,6 @@
       }
 
       private DonchianStream( DonchianStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.lowest = other.lowest;
          this.highest = other.highest;
          this.trailingIdx = other.trailingIdx;
@@ -563,7 +1091,7 @@
          requireArgument("DONCHIAN update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("DONCHIAN update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.donchianStepImpl(this, inHigh, inLow);
+         Core.donchianStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          out.realUpperBand = this.cur_outRealUpperBand;
          out.realMiddleBand = this.cur_outRealMiddleBand;
@@ -652,9 +1180,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -690,7 +1216,7 @@
       /** Lowest low of the window. */
       public double realLowerBand;
    }
-   private void donchianStepImpl( DonchianStream sp, double inHigh, double inLow )
+   private static void donchianStepImpl( DonchianStream sp, double inHigh, double inLow )
    {
       double tmpLow;
       double tmpHigh;
@@ -765,45 +1291,15 @@
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      /* Donchian Channels over the optInTimePeriod bars ending at the current
-       * bar:
-       *
-       *    Upper  = Highest High of the window
-       *    Lower  = Lowest  Low  of the window
-       *    Middle = (Upper + Lower) / 2
-       *
-       * The window includes the current bar, matching every other library and
-       * charting platform. A breakout rule compares the current bar against the
-       * PREVIOUS bar's band, which is where the one-bar offset belongs.
-       *
-       * Upper/Middle/Lower are bit-identical to MAX(high,N)/MIDPRICE(N)/MIN(low,N).
-       */
-      /* Identify the minimum number of price bar needed
-       * to identify at least one output over the specified
-       * period.
-       */
       nbInitialElementNeeded = optInTimePeriod - 1;
-      /* Move up the start index if there is not
-       * enough initial data.
-       */
       if( startIdx < nbInitialElementNeeded ) {
          startIdx = nbInitialElementNeeded;
       }
-      /* Make sure there is still something to evaluate. */
       if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
       }
-      /* Proceed with the calculation for the requested range.
-       * Note that this algorithm allows the input and
-       * output to be the same buffer: every position written (outIdx) sits
-       * at or below trailingIdx, the oldest position any later bar reads.
-       *
-       * The highest high and lowest low of the window are cached with their
-       * indices; the window is rescanned only when a cached extremum drops
-       * out of it (same approach as MIN/MAX/WILLR and MIDPRICE).
-       */
       outIdx = 0;
       today = startIdx;
       trailingIdx = startIdx - nbInitialElementNeeded;
@@ -851,9 +1347,6 @@
          trailingIdx += 1;
          today += 1;
       }
-      /* Keep the outBegIdx relative to the
-       * caller input before returning.
-       */
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
@@ -871,7 +1364,6 @@
          capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lowest = lowest;
       sp.highest = highest;
       sp.trailingIdx = trailingIdx;
@@ -890,7 +1382,7 @@
    /* donchianOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    DonchianStream donchianOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
    {
-      DonchianStream sp = new DonchianStream(this);
+      DonchianStream sp = new DonchianStream();
       RetCode retCode = donchianOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -905,7 +1397,7 @@
    /* Internal startIdx-anchored open behind donchianOpen (composition seam). */
    DonchianStream donchianOpenInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod )
    {
-      DonchianStream sp = new DonchianStream(this);
+      DonchianStream sp = new DonchianStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outRealUpperBand = new double[1];

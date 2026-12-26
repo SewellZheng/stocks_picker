@@ -26,6 +26,8 @@
  *  -------------------------------------------------------------------
  *  092926 MF,CC  First version (issue #474).
  *  102326 MF,CC  #554 TA_CMOU's branch-free split and zero run, rare reset.
+ *  122326 MF,CC  Cap the smoothing factor at alpha: past it the recursion
+ *                diverges.
  */
 
 TA_NOINLINE TA_LIB_API int TA_VIDYA_Lookback( int optInTimePeriod, int optInCMOPeriod )
@@ -142,10 +144,14 @@ TA_LIB_API TA_RetCode TA_VIDYA( int    startIdx,
    }
    alpha = 2.0 / (double)(optInTimePeriod + 1);
    /* The CMO below is TA_CMOU's loop, spelling and nullRun reset included, so
-    * that from the first full window on VIDYA equals the composite of TA_CMOU
-    * bit for bit. The recursion is seeded on the window's first price and
-    * steps through the warm-up with the CMO of the changes seen so far. The
+    * that from the first full window on VIDYA equals the composite of TA_CMOU,
+    * capped at 100, bit for bit. The recursion is seeded on the window's first
+    * price and steps through the warm-up with the CMO of the changes seen so far. The
     * unstable period enters it that many bars before startIdx.
+    *
+    * |CMO| cannot exceed 100 in exact arithmetic, but the sums drift once the
+    * changes shrink below their rounding, so the ratio is capped at 1. While
+    * sum > |up - down| it needs no cap, and the hot arm pays no extra test.
     */
    today = startIdx - lookbackTotal;
    trailingIdx = today + 1;
@@ -207,9 +213,18 @@ TA_LIB_API TA_RetCode TA_VIDYA( int    startIdx,
       } else 
       {
          sum = upSum + downSum;
-         if( sum > 0.0 )
+         diff = fabs(upSum - downSum);
+         if( sum > diff )
          {
-            k = alpha * (fabs(100.0 * (upSum - downSum) / sum) / 100.0);
+            k = alpha * (100.0 * diff / sum / 100.0);
+         } else if( sum > 0.0 )
+         {
+            k = 100.0 * diff / sum / 100.0;
+            if( k > 1.0 )
+            {
+               k = 1.0;
+            }
+            k = alpha * k;
          } else 
          {
             k = 0.0;
@@ -246,9 +261,18 @@ TA_LIB_API TA_RetCode TA_VIDYA( int    startIdx,
       } else 
       {
          sum = upSum + downSum;
-         if( sum > 0.0 )
+         diff = fabs(upSum - downSum);
+         if( sum > diff )
          {
-            k = alpha * (fabs(100.0 * (upSum - downSum) / sum) / 100.0);
+            k = alpha * (100.0 * diff / sum / 100.0);
+         } else if( sum > 0.0 )
+         {
+            k = 100.0 * diff / sum / 100.0;
+            if( k > 1.0 )
+            {
+               k = 1.0;
+            }
+            k = alpha * k;
          } else 
          {
             k = 0.0;
@@ -408,9 +432,18 @@ TA_RetCode TA_S_VIDYA( int    startIdx,
       } else 
       {
          sum = upSum + downSum;
-         if( sum > 0.0 )
+         diff = fabs(upSum - downSum);
+         if( sum > diff )
          {
-            k = alpha * (fabs(100.0 * (upSum - downSum) / sum) / 100.0);
+            k = alpha * (100.0 * diff / sum / 100.0);
+         } else if( sum > 0.0 )
+         {
+            k = 100.0 * diff / sum / 100.0;
+            if( k > 1.0 )
+            {
+               k = 1.0;
+            }
+            k = alpha * k;
          } else 
          {
             k = 0.0;
@@ -447,9 +480,18 @@ TA_RetCode TA_S_VIDYA( int    startIdx,
       } else 
       {
          sum = upSum + downSum;
-         if( sum > 0.0 )
+         diff = fabs(upSum - downSum);
+         if( sum > diff )
          {
-            k = alpha * (fabs(100.0 * (upSum - downSum) / sum) / 100.0);
+            k = alpha * (100.0 * diff / sum / 100.0);
+         } else if( sum > 0.0 )
+         {
+            k = 100.0 * diff / sum / 100.0;
+            if( k > 1.0 )
+            {
+               k = 1.0;
+            }
+            k = alpha * k;
          } else 
          {
             k = 0.0;
@@ -474,9 +516,11 @@ TA_RetCode TA_S_VIDYA( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_VIDYA_Stream {
-   /* The bars this handle has an output for (see TA_VIDYA_OutRange). */
+   /* The bars before the range ends at TA_INDEX_MAX (see TA_VIDYA_OutRange)
+      in the low 31 bits, below 0 at a period of 1: Update's fast path tests this
+      alone. */
+   int left;
    int outRangeBegIdx;
-   int outRangeCount;
    /* The value(s) at the last bar the stream counted (see TA_VIDYA_Value). */
    double cur_outReal;
    int optInTimePeriod;
@@ -519,14 +563,6 @@ static TA_FMA_STEP_INLINE void TA_VIDYA_StepImpl( struct TA_VIDYA_Stream *sp, do
 
    upSum = sp->upSum;
    downSum = sp->downSum;
-   if( sp->optInTimePeriod == 1 )
-   {
-      *outReal= inReal;
-      sp->cur_outReal = *outReal;
-      sp->upSum = upSum;
-      sp->downSum = downSum;
-      return;
-   }
    tempReal = inReal;
    diff = tempReal - sp->prevValue;
    sp->prevValue = tempReal;
@@ -544,9 +580,18 @@ static TA_FMA_STEP_INLINE void TA_VIDYA_StepImpl( struct TA_VIDYA_Stream *sp, do
    } else 
    {
       sum = upSum + downSum;
-      if( sum > 0.0 )
+      diff = fabs(upSum - downSum);
+      if( sum > diff )
       {
-         k = sp->alpha * (fabs(100.0 * (upSum - downSum) / sum) / 100.0);
+         k = sp->alpha * (100.0 * diff / sum / 100.0);
+      } else if( sum > 0.0 )
+      {
+         k = 100.0 * diff / sum / 100.0;
+         if( k > 1.0 )
+         {
+            k = 1.0;
+         }
+         k = sp->alpha * k;
       } else 
       {
          k = 0.0;
@@ -639,7 +684,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_VIDYA_OpenImpl( struct TA_VIDYA_Stream *
          }
       }
       sp->outRangeBegIdx = *outBegIdx;
-      sp->outRangeCount = *outNBElement;
+      sp->left = (optInTimePeriod == 1 ? INT_MIN : 0) + TA_INDEX_MAX + 1 - *outBegIdx - *outNBElement;
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
       *stream = sp;
       return TA_SUCCESS;
@@ -677,10 +722,14 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_VIDYA_OpenImpl( struct TA_VIDYA_Stream *
       }
       alpha = 2.0 / (double)(optInTimePeriod + 1);
       /* The CMO below is TA_CMOU's loop, spelling and nullRun reset included, so
-       * that from the first full window on VIDYA equals the composite of TA_CMOU
-       * bit for bit. The recursion is seeded on the window's first price and
-       * steps through the warm-up with the CMO of the changes seen so far. The
+       * that from the first full window on VIDYA equals the composite of TA_CMOU,
+       * capped at 100, bit for bit. The recursion is seeded on the window's first
+       * price and steps through the warm-up with the CMO of the changes seen so far. The
        * unstable period enters it that many bars before startIdx.
+       *
+       * |CMO| cannot exceed 100 in exact arithmetic, but the sums drift once the
+       * changes shrink below their rounding, so the ratio is capped at 1. While
+       * sum > |up - down| it needs no cap, and the hot arm pays no extra test.
        */
       today = startIdx - lookbackTotal;
       trailingIdx = today + 1;
@@ -742,9 +791,18 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_VIDYA_OpenImpl( struct TA_VIDYA_Stream *
          } else 
          {
             sum = upSum + downSum;
-            if( sum > 0.0 )
+            diff = fabs(upSum - downSum);
+            if( sum > diff )
             {
-               k = alpha * (fabs(100.0 * (upSum - downSum) / sum) / 100.0);
+               k = alpha * (100.0 * diff / sum / 100.0);
+            } else if( sum > 0.0 )
+            {
+               k = 100.0 * diff / sum / 100.0;
+               if( k > 1.0 )
+               {
+                  k = 1.0;
+               }
+               k = alpha * k;
             } else 
             {
                k = 0.0;
@@ -781,9 +839,18 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_VIDYA_OpenImpl( struct TA_VIDYA_Stream *
          } else 
          {
             sum = upSum + downSum;
-            if( sum > 0.0 )
+            diff = fabs(upSum - downSum);
+            if( sum > diff )
             {
-               k = alpha * (fabs(100.0 * (upSum - downSum) / sum) / 100.0);
+               k = alpha * (100.0 * diff / sum / 100.0);
+            } else if( sum > 0.0 )
+            {
+               k = 100.0 * diff / sum / 100.0;
+               if( k > 1.0 )
+               {
+                  k = 1.0;
+               }
+               k = alpha * k;
             } else 
             {
                k = 0.0;
@@ -825,7 +892,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_VIDYA_OpenImpl( struct TA_VIDYA_Stream *
       }
       sp->ringPos_trailingIdx = 0;
       sp->outRangeBegIdx = *outBegIdx;
-      sp->outRangeCount = *outNBElement;
+      sp->left = (optInTimePeriod == 1 ? INT_MIN : 0) + TA_INDEX_MAX + 1 - *outBegIdx - *outNBElement;
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
       *stream = sp;
       return TA_SUCCESS;
@@ -896,16 +963,29 @@ TA_RetCode TA_VIDYA_OpenAndFillInternal( struct TA_VIDYA_Stream **stream, const 
    return TA_FMA_AVAILABLE ? TA_VIDYA_OpenImplFma( stream, inReal, startIdx, historyLen, optInTimePeriod, optInCMOPeriod, outBegIdx, outNBElement, outReal, 1 ) : TA_VIDYA_OpenImplPlain( stream, inReal, startIdx, historyLen, optInTimePeriod, optInCMOPeriod, outBegIdx, outNBElement, outReal, 1 );
 }
 
+/* Private function, not in public API. */
+static TA_COLD TA_RetCode TA_VIDYA_UpdateEvent( struct TA_VIDYA_Stream *sp, double inReal, double *outReal )
+{
+   if( (sp->left & 0x7FFFFFFF) == 0 )
+      return TA_OUT_OF_RANGE_END_INDEX;
+   if( !outReal ) return TA_BAD_PARAM;
+   if( !TA_BAR_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   *outReal= inReal;
+   sp->cur_outReal = *outReal;
+   sp->left--;
+   return TA_SUCCESS;
+}
+
 TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_VIDYA_Update( TA_VIDYA_Stream *stream, double inReal, double *outReal )
 {
    if( !stream ) return TA_BAD_PARAM;
-   if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-      return TA_OUT_OF_RANGE_END_INDEX;
+   if( TA_UNLIKELY(stream->left <= 0) )
+      return TA_VIDYA_UpdateEvent( stream, inReal, outReal );
    if( !outReal ) return TA_BAD_PARAM;
-   if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   if( !TA_BAR_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
    TA_VIDYA_StepImpl( stream, inReal, outReal );
-   stream->outRangeCount++;
+   stream->left--;
    return TA_SUCCESS;
 }
 
@@ -954,9 +1034,18 @@ TA_LIB_API TA_RetCode TA_VIDYA_Peek( const TA_VIDYA_Stream *stream, double inRea
    } else 
    {
       sum = upSum + downSum;
-      if( sum > 0.0 )
+      diff = fabs(upSum - downSum);
+      if( sum > diff )
       {
-         k = sp->alpha * (fabs(100.0 * (upSum - downSum) / sum) / 100.0);
+         k = sp->alpha * (100.0 * diff / sum / 100.0);
+      } else if( sum > 0.0 )
+      {
+         k = 100.0 * diff / sum / 100.0;
+         if( k > 1.0 )
+         {
+            k = 1.0;
+         }
+         k = sp->alpha * k;
       } else 
       {
          k = 0.0;
@@ -1004,9 +1093,18 @@ void TA_VIDYA_StepTape( struct TA_VIDYA_Stream *sp, const double tape[], int tap
    } else 
    {
       sum = upSum + downSum;
-      if( sum > 0.0 )
+      diff = fabs(upSum - downSum);
+      if( sum > diff )
       {
-         k = sp->alpha * (fabs(100.0 * (upSum - downSum) / sum) / 100.0);
+         k = sp->alpha * (100.0 * diff / sum / 100.0);
+      } else if( sum > 0.0 )
+      {
+         k = 100.0 * diff / sum / 100.0;
+         if( k > 1.0 )
+         {
+            k = 1.0;
+         }
+         k = sp->alpha * k;
       } else 
       {
          k = 0.0;
@@ -1023,7 +1121,7 @@ void TA_VIDYA_StepTape( struct TA_VIDYA_Stream *sp, const double tape[], int tap
    sp->cur_outReal = *outReal;
    sp->upSum = upSum;
    sp->downSum = downSum;
-   sp->outRangeCount++;
+   sp->left--;
 }
 
 /* Private function, not in public API. */
@@ -1063,9 +1161,18 @@ void TA_VIDYA_PeekTape( const struct TA_VIDYA_Stream *sp, const double tape[], i
    } else 
    {
       sum = upSum + downSum;
-      if( sum > 0.0 )
+      diff = fabs(upSum - downSum);
+      if( sum > diff )
       {
-         k = sp->alpha * (fabs(100.0 * (upSum - downSum) / sum) / 100.0);
+         k = sp->alpha * (100.0 * diff / sum / 100.0);
+      } else if( sum > 0.0 )
+      {
+         k = 100.0 * diff / sum / 100.0;
+         if( k > 1.0 )
+         {
+            k = 1.0;
+         }
+         k = sp->alpha * k;
       } else 
       {
          k = 0.0;
@@ -1095,16 +1202,16 @@ TA_LIB_API TA_RetCode TA_VIDYA_OutRange( const TA_VIDYA_Stream *stream, int *out
 {
    if( !stream || !outBegIdx || !outNBElement ) return TA_BAD_PARAM;
    *outBegIdx = stream->outRangeBegIdx;
-   *outNBElement = stream->outRangeCount;
+   *outNBElement = TA_INDEX_MAX + 1 - stream->outRangeBegIdx - (stream->left & 0x7FFFFFFF);
    return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_VIDYA_Advance( TA_VIDYA_Stream *stream )
 {
    if( !stream ) return TA_BAD_PARAM;
-   if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
+   if( (stream->left & 0x7FFFFFFF) == 0 )
       return TA_OUT_OF_RANGE_END_INDEX;
-   stream->outRangeCount++;
+   stream->left--;
    return TA_SUCCESS;
 }
 

@@ -78,11 +78,8 @@ export function cviImpl(
    * an EMA of the high-low spread. The spread is never materialised and the
    * EMA is anchored optInROCPeriod bars behind startIdx.
    *
-   * The arithmetic below is TA_EMA's and TA_ROCP's verbatim -- seed sum
-   * accumulated from 0.0 in ascending bar order, k*x + beta*prev, and
-   * 100*((a-b)/b) under an exact zero test. That is what makes this fused pass
-   * bit-identical to composing TA_SUB, TA_EMA and TA_ROCP, which test_cvi.c
-   * holds it to memcmp-exact; reshaping any of it breaks that silently. The
+   * The seed and the unstable period are TA_EMA's, so this agrees, to
+   * rounding, with composing TA_SUB, TA_EMA and TA_ROCP. The
    * guard stays an exact `!= 0.0` and never TA_IS_ZERO -- an epsilon band
    * carries the quote unit and would zero the indicator for anything priced
    * under it (issue #253).
@@ -283,9 +280,11 @@ export function cviPositional(
  *   are the special case where both are set to the same value.
  * - Some vendors default the rate-of-change length to 12 rather than to Achelis's
  *   recommendation, which is the same for both lengths.
- * - A window whose bars are all exactly flat, high equal to low, leaves the lagged
- *   average at zero. CVI reports 0 there. Tulip Indicators and pandas-ta-classic
- *   leave the division unguarded and emit NaN; trading-signals returns 0, as here.
+ * - When every bar so far is exactly flat, high equal to low, the lagged average
+ *   is zero and CVI reports 0. After any movement, a flat stretch only makes the
+ *   average decay, and CVI holds a constant negative value. Tulip Indicators and
+ *   pandas-ta-classic leave the division unguarded and emit NaN; trading-signals
+ *   returns 0, as here.
  * - Implementations disagree on how the inner EMA is seeded. TA-Lib uses its own
  *   EMA convention, the simple average of the first `timePeriod` spreads, where
  *   Tulip Indicators and trading-signals seed from a single raw spread and

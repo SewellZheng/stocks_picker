@@ -31,7 +31,7 @@ typedef struct
    double      maxFraction; /* ceiling on the share of one function's cases */
 } TaRefWaiver;
 
-/* One fuzz case, as the waiver hook sees it. The series are the seed-generated
+/* One fuzz case, as the member's hooks see it. The series are the seed-generated
  * ones, before any real input is mapped onto them; lookback is the frozen
  * library's, taken after the case's unstable periods are set, or -1 when it
  * cannot be computed. */
@@ -46,12 +46,33 @@ typedef struct
    const double *optValue;
 } TaRefCase;
 
+/* A class of frozen outputs the current library is agreed to answer
+ * otherwise. adapt runs on every seeded case the release answers with
+ * TA_SUCCESS, before its outputs are hashed: it rewrites in place the frozen
+ * elements it agrees to, in outReal (the real outputs in logical order), and
+ * returns how many. Every other element is compared as it is. The case's
+ * unstable period and compatibility are still set while it runs, so it may call
+ * the frozen library. */
+typedef struct
+{
+   const char *id;
+   const char *why;
+   int       (*adapt)( const TaRefCase *c, int outBegIdx, int outNBElement,
+                       double *const *outReal );
+} TaRefAdapter;
+
 /* Opt param `name` of the case, or `dflt` when the function has none. */
 double ta_ref_opt( const TaRefCase *c, const char *name, double dflt );
 
 /* Whether MAXINDEX, MININDEX or MINMAXINDEX (c->func) has, somewhere in the
  * case's range, a window holding the extreme it indexes on more than one bar. */
 int ta_ref_index_tie( const TaRefCase *c );
+
+/* Adapter for STOCH, STOCHF, KDJ, STOCHRSI and WILLR over a window with no
+ * price range, where a release up to 0.8.4 answers 0 and the current library
+ * the neutral 50, or -50 for WILLR (#763). */
+int ta_ref_flat_range( const TaRefCase *c, int outBegIdx, int outNBElement,
+                       double *const *outReal );
 
 typedef struct
 {
@@ -64,6 +85,8 @@ typedef struct
    const TaRefWaiver *waivers;
    int                nbWaivers;
    int              (*waive)( const TaRefCase *c ); /* index into waivers, or -1 */
+   const TaRefAdapter *adapters;
+   int                nbAdapters;
    int                metastock;   /* 1: TA_SetCompatibility(TA_COMPATIBILITY_METASTOCK)
                                     * selects the release's MetaStock variant */
 } TaRefMember;

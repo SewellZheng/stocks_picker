@@ -195,7 +195,7 @@ impl Core {
         // wAlpha is derived FROM wBeta, never the reverse (rma.c): only that order
         // makes the pair sum to exactly 1, and TA_RMA over this function's two legs
         // has to be bit for bit what the fused step below computes.
-        wBeta = ((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64);
+        wBeta = settled!(((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64));
         wAlpha = 1.0 - wBeta;
         // The per-bar sigma is var.c's step transcribed unchanged -- shifted running
         // sums against a near-window anchor, the reseed trigger, its floor, and the
@@ -203,7 +203,7 @@ impl Core {
         // different double, and the reference this is differenced against is
         // TA_STDDEV anchored at this call's own start.
         nbInitialElementNeeded = (optInStdDevPeriod - 1) as usize;
-        invPeriod = 1.0 / (optInStdDevPeriod as f64);
+        invPeriod = settled!(1.0 / (optInStdDevPeriod as f64));
         anchorIdx = startIdx - lookbackTotal;
         trailingIdx = anchorIdx;
         shift = inReal[anchorIdx];
@@ -597,7 +597,7 @@ struct RviStreamState {
     wBeta: f64,
     nbInitialElementNeeded: usize,
     shift: f64,
-    x_inReal: Vec<f64>,
+    x_inReal: Box<[f64]>,
     periodTotal1: f64,
     _pad0: u64,
     periodTotal2: f64,
@@ -638,7 +638,7 @@ struct RviStreamState {
     today: i32,
     lag1_inReal: f64,
     xMask: i32,
-    x_inReal: Vec<f64>,
+    x_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -1117,7 +1117,7 @@ impl Core {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             lag1_inReal: inReal[historyLen - 1],
             xMask: (physX - 1) as i32,
-            x_inReal,
+            x_inReal: x_inReal.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]

@@ -16,6 +16,7 @@
  *               hoisted `(highest-lowest)/-100.0` underflowed to 0.0 on a
  *               denormal range that the guard still called "not flat", and
  *               the pre-scaled divisor left the documented [-100,0] bound.
+ *  122426 MF,CC #763. A flat window answers the neutral -50, not 0.
  */
 
    /**
@@ -216,7 +217,7 @@
             }
             outReal[outIdx++] = tempReal;
          } else {
-            outReal[outIdx++] = 0.0;
+            outReal[outIdx++] = -50.0;
          }
          trailingIdx += 1;
          today += 1;
@@ -273,7 +274,7 @@
                   }
                   outReal[outIdx++] = tempReal;
                } else {
-                  outReal[outIdx++] = 0.0;
+                  outReal[outIdx++] = -50.0;
                }
                m += 1;
             }
@@ -380,7 +381,7 @@
             }
             outReal[outIdx++] = tempReal;
          } else {
-            outReal[outIdx++] = 0.0;
+            outReal[outIdx++] = -50.0;
          }
          trailingIdx += 1;
          today += 1;
@@ -421,7 +422,7 @@
                   }
                   outReal[outIdx++] = tempReal;
                } else {
-                  outReal[outIdx++] = 0.0;
+                  outReal[outIdx++] = -50.0;
                }
                m += 1;
             }
@@ -542,7 +543,7 @@
             }
             outReal[outIdx++] = tempReal;
          } else {
-            outReal[outIdx++] = 0.0;
+            outReal[outIdx++] = -50.0;
          }
          trailingIdx += 1;
          today += 1;
@@ -591,7 +592,7 @@
                   }
                   outReal[outIdx++] = tempReal;
                } else {
-                  outReal[outIdx++] = 0.0;
+                  outReal[outIdx++] = -50.0;
                }
                m += 1;
             }
@@ -695,7 +696,7 @@
             }
             outReal[outIdx++] = tempReal;
          } else {
-            outReal[outIdx++] = 0.0;
+            outReal[outIdx++] = -50.0;
          }
          trailingIdx += 1;
          today += 1;
@@ -736,7 +737,7 @@
                   }
                   outReal[outIdx++] = tempReal;
                } else {
-                  outReal[outIdx++] = 0.0;
+                  outReal[outIdx++] = -50.0;
                }
                m += 1;
             }
@@ -756,6 +757,10 @@
     * = close at period low (oversold).
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/willr">ta-lib.org/functions/willr</a>.
+    * <p><b>Notes</b>
+    * <ul>
+    * <li>When the high-low range over the window is zero, %R is 0/0 and takes the neutral -50. Up to 0.8.4 it was 0, which was wrongly read as overbought.</li>
+    * </ul>
     * <p>Values are written only where the indicator is defined. The returned
     * {@link OutRange} says where they start and how many there are, and the
     * library never pads with NaN. A valid range that ends before
@@ -820,6 +825,10 @@
     * = close at period low (oversold).
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/willr">ta-lib.org/functions/willr</a>.
+    * <p><b>Notes</b>
+    * <ul>
+    * <li>When the high-low range over the window is zero, %R is 0/0 and takes the neutral -50. Up to 0.8.4 it was 0, which was wrongly read as overbought.</li>
+    * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
     * {@code double} before being written to the {@code double[]} output, so a
     * result beyond {@code float} range is still representable.
@@ -899,8 +908,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class WillrStream {
-      private Core core;
-      private int optInTimePeriod;
       private double lowest;
       private double highest;
       private int trailingIdx;
@@ -916,7 +923,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private WillrStream( Core core ) { this.core = core; }
+      private WillrStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -953,8 +960,6 @@
       }
 
       private WillrStream( WillrStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.lowest = other.lowest;
          this.highest = other.highest;
          this.trailingIdx = other.trailingIdx;
@@ -994,7 +999,7 @@
             throw failure("WILLR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("WILLR update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.willrStepImpl(this, inHigh, inLow, inClose);
+         Core.willrStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -1069,7 +1074,7 @@
             }
             cur_outReal = tempReal;
          } else {
-            cur_outReal = 0.0;
+            cur_outReal = -50.0;
          }
          return cur_outReal;
       }
@@ -1086,9 +1091,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1100,7 +1103,7 @@
          return new WillrStream(this);
       }
    }
-   private void willrStepImpl( WillrStream sp, double inHigh, double inLow, double inClose )
+   private static void willrStepImpl( WillrStream sp, double inHigh, double inLow, double inClose )
    {
       double tmp;
       double tempReal;
@@ -1151,7 +1154,7 @@
          }
          sp.cur_outReal = tempReal;
       } else {
-         sp.cur_outReal = 0.0;
+         sp.cur_outReal = -50.0;
       }
       sp.trailingIdx += 1;
       sp.today += 1;
@@ -1277,7 +1280,7 @@
             }
             outReal[outIdx++ * outStride] = tempReal;
          } else {
-            outReal[outIdx++ * outStride] = 0.0;
+            outReal[outIdx++ * outStride] = -50.0;
          }
          trailingIdx += 1;
          today += 1;
@@ -1304,7 +1307,6 @@
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
          capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lowest = lowest;
       sp.highest = highest;
       sp.trailingIdx = trailingIdx;
@@ -1322,7 +1324,7 @@
    /* willrOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    WillrStream willrOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      WillrStream sp = new WillrStream(this);
+      WillrStream sp = new WillrStream();
       RetCode retCode = willrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1337,7 +1339,7 @@
    /* Internal startIdx-anchored open behind willrOpen (composition seam). */
    WillrStream willrOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod )
    {
-      WillrStream sp = new WillrStream(this);
+      WillrStream sp = new WillrStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

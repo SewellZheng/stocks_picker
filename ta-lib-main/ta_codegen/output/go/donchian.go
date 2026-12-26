@@ -6,6 +6,8 @@
 
 package talib
 
+// Using donchian_ALT1 for TA_ALT={BATCH,GO}
+
 func (c *Core) donchianLookback(optInTimePeriod int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 20
@@ -236,6 +238,8 @@ func (c *Core) DONCHIAN(startIdx, endIdx int, inHigh, inLow []float64, optInTime
 	return OutRange{BegIdx: int(outBegIdx), NBElement: int(outNBElement)}, nil
 }
 
+// Using donchian_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES}
+
 // DONCHIANStream is a live DONCHIAN over a growing series:
 // [DONCHIANStream.Update] takes each new closed bar and returns the values
 // [Core.DONCHIAN] computes at that bar over the same series. Open one with
@@ -243,8 +247,6 @@ func (c *Core) DONCHIAN(startIdx, endIdx int, inHigh, inLow []float64, optInTime
 //
 // A stream belongs to one goroutine; [DONCHIANStream.Clone] forks it.
 type DONCHIANStream struct {
-	core                  *Core
-	optInTimePeriod       int32
 	lowest                float64
 	highest               float64
 	trailingIdx           int32
@@ -620,7 +622,6 @@ func (c *Core) donchianOpenImpl(sp *DONCHIANStream, inHigh, inLow []float64, sta
 		capX_inHigh[fillJ&(physX-1)] = inHigh[fillJ]
 		capX_inLow[fillJ&(physX-1)] = inLow[fillJ]
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.lowest = lowest
 	sp.highest = highest
 	sp.trailingIdx = trailingIdx
@@ -638,7 +639,7 @@ func (c *Core) donchianOpenImpl(sp *DONCHIANStream, inHigh, inLow []float64, sta
 }
 
 func (c *Core) donchianOpenAndFillInternal(inHigh, inLow []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outRealUpperBand, outRealMiddleBand, outRealLowerBand []float64) (*DONCHIANStream, error) {
-	sp := &DONCHIANStream{core: c}
+	sp := &DONCHIANStream{}
 	if retCode := c.donchianOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -648,7 +649,7 @@ func (c *Core) donchianOpenAndFillInternal(inHigh, inLow []float64, startIdx, op
 }
 
 func (c *Core) donchianOpenInternal(inHigh, inLow []float64, startIdx, optInTimePeriod int32) (*DONCHIANStream, error) {
-	sp := &DONCHIANStream{core: c}
+	sp := &DONCHIANStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outRealUpperBand [1]float64
 	var sink_outRealMiddleBand [1]float64

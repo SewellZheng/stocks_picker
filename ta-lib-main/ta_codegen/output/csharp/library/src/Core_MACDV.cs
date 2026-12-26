@@ -196,7 +196,7 @@ public partial class Core
          optInSlowPeriod = optInFastPeriod;
          optInFastPeriod = tempInteger;
       }
-      /* ema.c's k and beta for the three EMA, macd.c's spelling. */
+      /* macd.c's k and beta for the three EMA. */
       slowBeta = (double)(optInSlowPeriod - 1) / (double)(optInSlowPeriod + 1);
       slowK = 1.0 - slowBeta;
       if( slowBeta < 0.5 ) {
@@ -207,10 +207,10 @@ public partial class Core
       if( fastBeta < 0.5 ) {
          fastBeta = 1.0 - fastK;
       }
-      /* A signal period of 1 disables signal-line smoothing: the signal IS the
-       * MACD-V line and the histogram is exactly zero. The recursion below, at a
-       * k of 1.0 and a beta of 0.0, does not keep the sign of a -0.0 line value;
-       * hence the explicit arm at each step.
+      /* At a signal period of 1 the recursion, with a beta of 0.0 and a k of 1.0,
+       * returns its input: the signal IS the MACD-V line and the histogram is
+       * exactly zero. It would lose the sign of a -0.0, which macd.c guards
+       * against; here the line is one only when the division underflows.
        */
       signalBeta = (double)(optInSignalPeriod - 1) / (double)(optInSignalPeriod + 1);
       signalK = 1.0 - signalBeta;
@@ -248,9 +248,10 @@ public partial class Core
        * is the MACD-V line, and each line value is immediately fed into the
        * signal EMA. No temporary buffers.
        *
-       * The arithmetic order below is the bit-exactness contract with TA_EMA,
+       * The arithmetic order below is the bit-exactness contract with
        * TA_MACD and TA_ATR (do not reorder or fuse operations):
-       *  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
+       *  - EMA recursion: k*x + beta*prev. Each pair must sum to
+       *    exactly 1.0, or a flat input drifts off its level.
        *  - True Range: start from high-low, then compare/replace with the two
        *    previous-close distances, in that order; Wilder smoothing in ONE
        *    statement.
@@ -419,11 +420,7 @@ public partial class Core
          if( !(Math.Abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.Abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308 ) {
             lineValue = spread / prevATR * 100.0;
          }
-         if( optInSignalPeriod == 1 ) {
-            prevSignal = lineValue;
-         } else {
-            prevSignal = Math.FusedMultiplyAdd(signalBeta, prevSignal, signalK * lineValue);
-         }
+         prevSignal = Math.FusedMultiplyAdd(signalBeta, prevSignal, signalK * lineValue);
          today += 1;
       }
       /* Stable zone: keep advancing in lockstep and write the three outputs. */
@@ -453,11 +450,7 @@ public partial class Core
          if( !(Math.Abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.Abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308 ) {
             lineValue = spread / prevATR * 100.0;
          }
-         if( optInSignalPeriod == 1 ) {
-            prevSignal = lineValue;
-         } else {
-            prevSignal = Math.FusedMultiplyAdd(signalBeta, prevSignal, signalK * lineValue);
-         }
+         prevSignal = Math.FusedMultiplyAdd(signalBeta, prevSignal, signalK * lineValue);
          outMACDV[outIdx] = lineValue;
          outMACDVSignal[outIdx] = prevSignal;
          outMACDVHist[outIdx] = lineValue - prevSignal;
@@ -705,11 +698,7 @@ public partial class Core
          if( !(Math.Abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.Abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308 ) {
             lineValue = spread / prevATR * 100.0;
          }
-         if( optInSignalPeriod == 1 ) {
-            prevSignal = lineValue;
-         } else {
-            prevSignal = Math.FusedMultiplyAdd(signalBeta, prevSignal, signalK * lineValue);
-         }
+         prevSignal = Math.FusedMultiplyAdd(signalBeta, prevSignal, signalK * lineValue);
          today += 1;
       }
       outMACDV[0] = lineValue;
@@ -737,11 +726,7 @@ public partial class Core
          if( !(Math.Abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.Abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308 ) {
             lineValue = spread / prevATR * 100.0;
          }
-         if( optInSignalPeriod == 1 ) {
-            prevSignal = lineValue;
-         } else {
-            prevSignal = Math.FusedMultiplyAdd(signalBeta, prevSignal, signalK * lineValue);
-         }
+         prevSignal = Math.FusedMultiplyAdd(signalBeta, prevSignal, signalK * lineValue);
          outMACDV[outIdx] = lineValue;
          outMACDVSignal[outIdx] = prevSignal;
          outMACDVHist[outIdx] = lineValue - prevSignal;
@@ -1020,10 +1005,6 @@ public partial class Core
    /// </remarks>
    public sealed class MacdvStream
    {
-      internal Core core;
-      internal int optInFastPeriod;
-      internal int optInSlowPeriod;
-      internal int optInSignalPeriod;
       internal double prevFast;
       internal double prevSlow;
       internal double prevATR;
@@ -1044,7 +1025,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal MacdvStream( Core core ) { this.core = core; }
+      internal MacdvStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -1081,10 +1062,6 @@ public partial class Core
 
       internal MacdvStream( MacdvStream other )
       {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInSignalPeriod = other.optInSignalPeriod;
          this.prevFast = other.prevFast;
          this.prevSlow = other.prevSlow;
          this.prevATR = other.prevATR;
@@ -1131,7 +1108,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("MACDV", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("MACDV", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.MacdvStepImpl(this, inHigh, inLow, inClose);
+         Core.MacdvStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return new MacdvValue(cur_outMACDV, cur_outMACDVSignal, cur_outMACDVHist);
       }
@@ -1192,11 +1169,7 @@ public partial class Core
          if( !(Math.Abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.Abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308 ) {
             lineValue = spread / prevATR * 100.0;
          }
-         if( sp.optInSignalPeriod == 1 ) {
-            prevSignal = lineValue;
-         } else {
-            prevSignal = Math.FusedMultiplyAdd(sp.signalBeta, prevSignal, sp.signalK * lineValue);
-         }
+         prevSignal = Math.FusedMultiplyAdd(sp.signalBeta, prevSignal, sp.signalK * lineValue);
          cur_outMACDV = lineValue;
          cur_outMACDVSignal = prevSignal;
          cur_outMACDVHist = lineValue - prevSignal;
@@ -1220,7 +1193,7 @@ public partial class Core
       }
    }
 
-   private void MacdvStepImpl( MacdvStream sp, double inHigh, double inLow, double inClose )
+   private static void MacdvStepImpl( MacdvStream sp, double inHigh, double inLow, double inClose )
    {
       double lineValue;
       double tempReal;
@@ -1253,11 +1226,7 @@ public partial class Core
       if( !(Math.Abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.Abs(sp.prevATR) <= 0.00000000000001 * (bandScale)) && sp.prevATR >= 2.2250738585072014e-308 ) {
          lineValue = spread / sp.prevATR * 100.0;
       }
-      if( sp.optInSignalPeriod == 1 ) {
-         sp.prevSignal = lineValue;
-      } else {
-         sp.prevSignal = Math.FusedMultiplyAdd(sp.signalBeta, sp.prevSignal, sp.signalK * lineValue);
-      }
+      sp.prevSignal = Math.FusedMultiplyAdd(sp.signalBeta, sp.prevSignal, sp.signalK * lineValue);
       sp.cur_outMACDV = lineValue;
       sp.cur_outMACDVSignal = sp.prevSignal;
       sp.cur_outMACDVHist = lineValue - sp.prevSignal;
@@ -1339,7 +1308,7 @@ public partial class Core
          optInSlowPeriod = optInFastPeriod;
          optInFastPeriod = tempInteger;
       }
-      /* ema.c's k and beta for the three EMA, macd.c's spelling. */
+      /* macd.c's k and beta for the three EMA. */
       slowBeta = (double)(optInSlowPeriod - 1) / (double)(optInSlowPeriod + 1);
       slowK = 1.0 - slowBeta;
       if( slowBeta < 0.5 ) {
@@ -1350,10 +1319,10 @@ public partial class Core
       if( fastBeta < 0.5 ) {
          fastBeta = 1.0 - fastK;
       }
-      /* A signal period of 1 disables signal-line smoothing: the signal IS the
-       * MACD-V line and the histogram is exactly zero. The recursion below, at a
-       * k of 1.0 and a beta of 0.0, does not keep the sign of a -0.0 line value;
-       * hence the explicit arm at each step.
+      /* At a signal period of 1 the recursion, with a beta of 0.0 and a k of 1.0,
+       * returns its input: the signal IS the MACD-V line and the histogram is
+       * exactly zero. It would lose the sign of a -0.0, which macd.c guards
+       * against; here the line is one only when the division underflows.
        */
       signalBeta = (double)(optInSignalPeriod - 1) / (double)(optInSignalPeriod + 1);
       signalK = 1.0 - signalBeta;
@@ -1391,9 +1360,10 @@ public partial class Core
        * is the MACD-V line, and each line value is immediately fed into the
        * signal EMA. No temporary buffers.
        *
-       * The arithmetic order below is the bit-exactness contract with TA_EMA,
+       * The arithmetic order below is the bit-exactness contract with
        * TA_MACD and TA_ATR (do not reorder or fuse operations):
-       *  - EMA recursion: k*x + beta*prev, with ema.c's k and beta.
+       *  - EMA recursion: k*x + beta*prev. Each pair must sum to
+       *    exactly 1.0, or a flat input drifts off its level.
        *  - True Range: start from high-low, then compare/replace with the two
        *    previous-close distances, in that order; Wilder smoothing in ONE
        *    statement.
@@ -1562,11 +1532,7 @@ public partial class Core
          if( !(Math.Abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.Abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308 ) {
             lineValue = spread / prevATR * 100.0;
          }
-         if( optInSignalPeriod == 1 ) {
-            prevSignal = lineValue;
-         } else {
-            prevSignal = Math.FusedMultiplyAdd(signalBeta, prevSignal, signalK * lineValue);
-         }
+         prevSignal = Math.FusedMultiplyAdd(signalBeta, prevSignal, signalK * lineValue);
          today += 1;
       }
       /* Stable zone: keep advancing in lockstep and write the three outputs. */
@@ -1596,11 +1562,7 @@ public partial class Core
          if( !(Math.Abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.Abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308 ) {
             lineValue = spread / prevATR * 100.0;
          }
-         if( optInSignalPeriod == 1 ) {
-            prevSignal = lineValue;
-         } else {
-            prevSignal = Math.FusedMultiplyAdd(signalBeta, prevSignal, signalK * lineValue);
-         }
+         prevSignal = Math.FusedMultiplyAdd(signalBeta, prevSignal, signalK * lineValue);
          outMACDV[outIdx * outStride] = lineValue;
          outMACDVSignal[outIdx * outStride] = prevSignal;
          outMACDVHist[outIdx * outStride] = lineValue - prevSignal;
@@ -1611,9 +1573,6 @@ public partial class Core
       outBegIdx = startIdx;
       outNBElement = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInSignalPeriod = optInSignalPeriod;
       sp.prevFast = prevFast;
       sp.prevSlow = prevSlow;
       sp.prevATR = prevATR;
@@ -1637,7 +1596,7 @@ public partial class Core
    /* MacdvOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal MacdvStream MacdvOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, out int outBegIdx, out int outNBElement, Span<double> outMACDV, Span<double> outMACDVSignal, Span<double> outMACDVHist )
    {
-      MacdvStream sp = new MacdvStream(this);
+      MacdvStream sp = new MacdvStream();
       RetCode retCode = MacdvOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, out outBegIdx, out outNBElement, outMACDV, outMACDVSignal, outMACDVHist, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1653,7 +1612,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind MacdvOpen (composition seam). */
    internal MacdvStream MacdvOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod )
    {
-      MacdvStream sp = new MacdvStream(this);
+      MacdvStream sp = new MacdvStream();
       double[] sink_outMACDV = new double[1];
       double[] sink_outMACDVSignal = new double[1];
       double[] sink_outMACDVHist = new double[1];

@@ -26,7 +26,7 @@
  *   this library, so none of them can catch a wrong formula. Two things do.
  *
  *   The COMPOSITE leg is the primary one: TA_PSO must land on the same BITS
- *   as TA_STOCHF followed by two TA_EMA calls, entered 2*TA_EMA_Lookback(m)
+ *   as TA_STOCHF followed by two refEmaOneBar, entered 2*TA_EMA_Lookback(m)
  *   bars early. That offset is the point -- a gate indexing STOCHF at [k]
  *   instead of [k + 2*LE] fails a correct implementation -- and so is the
  *   affine-before-smoothing order, which moves the output by at most 6.0e-16
@@ -568,11 +568,10 @@ static ErrorNumber test_pso_oracles( const TA_History *history )
                          PSO_SERIES_TOL, 200, sh, sl, sc, &g_psoTsCmp );
 }
 
-/* (3) COMPOSITE, bit-exact: TA_STOCHF then TA_EMA then TA_EMA, entered
+/* (3) COMPOSITE, bit-exact: TA_STOCHF then refEmaOneBar twice, entered
  * 2*TA_EMA_Lookback(m) bars early.
  *
- * On this corpus no Fast-K window is flat, so the K = 50 substitution of Q4
- * never fires here; test_pso_flat covers it with a window that is flat.
+ * No Fast-K window of this corpus is flat; test_pso_flat covers one that is.
  */
 static ErrorNumber test_pso_composite( const TA_History *history )
 {
@@ -651,7 +650,7 @@ static ErrorNumber test_pso_composite( const TA_History *history )
             for( j = 0; j < (int)nK; j++ )
                nsk[j] = 0.1 * (fastK[j] - 50.0);
 
-            rc = TA_EMA( 0, (int)nK - 1, nsk, m, &b1, &n1, e1 );
+            rc = refEmaOneBar( 0, (int)nK - 1, nsk, m, &b1, &n1, e1 );
             if( rc != TA_SUCCESS ) goto badrc;
             if( b1 != LE )
             {
@@ -661,7 +660,7 @@ static ErrorNumber test_pso_composite( const TA_History *history )
                return TA_TESTUTIL_TFRR_BAD_PARAM;
             }
 
-            rc = TA_EMA( 0, (int)n1 - 1, e1, m, &b2, &n2, e2 );
+            rc = refEmaOneBar( 0, (int)n1 - 1, e1, m, &b2, &n2, e2 );
             if( rc != TA_SUCCESS ) goto badrc;
             if( b2 != LE || (int)n2 != (int)nP )
             {
@@ -784,7 +783,7 @@ static ErrorNumber test_pso_flat( const TA_History *history )
    /* Deep inside the flat run every Fast-K window is flat, so every reading
     * the warm-up sees is the midpoint 50, every normalised value is exactly
     * zero, and both passes seed and run on zeros: the output is EXACTLY zero,
-    * not nearly zero. Under the Fast-K convention of 0 it would be
+    * not nearly zero. With Fast-K at 0 it would be
     * -tanh(2.5) = -0.9866 instead, a near-extreme oversold reading. A
     * tolerance here would accept both.
     */

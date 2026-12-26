@@ -17,6 +17,7 @@ public partial class Core
     *  -------------------------------------------------------------------
     *  MF       Mario Fortier
     *  AM       Adrian Michel <michel@pacbell.net>
+    *  CC       Claude Code (AI assistant)
     *
     *
     * Change history:
@@ -26,6 +27,7 @@ public partial class Core
     *  120802 MF   Template creation.
     *  052603 MF   Adapt code to compile with .NET Managed C++
     *  050703 MF   Fix algorithm base on Adrian Michel bug report #748163
+    *  122326 MF,CC C and Rust batch run a block scan that carries the index
     */
    /// <summary>
    /// Number of leading input bars <c>Aroonosc</c> consumes before it can
@@ -483,8 +485,6 @@ public partial class Core
    /// </remarks>
    public sealed class AroonoscStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double lowest;
       internal double highest;
       internal double factor;
@@ -500,7 +500,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal AroonoscStream( Core core ) { this.core = core; }
+      internal AroonoscStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -537,8 +537,6 @@ public partial class Core
 
       internal AroonoscStream( AroonoscStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.lowest = other.lowest;
          this.highest = other.highest;
          this.factor = other.factor;
@@ -581,7 +579,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("AROONOSC", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("AROONOSC", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
-         core.AroonoscStepImpl(this, inHigh, inLow);
+         Core.AroonoscStepImpl(this, inHigh, inLow);
          outRangeCount++;
          return cur_outReal;
       }
@@ -682,7 +680,7 @@ public partial class Core
       }
    }
 
-   private void AroonoscStepImpl( AroonoscStream sp, double inHigh, double inLow )
+   private static void AroonoscStepImpl( AroonoscStream sp, double inHigh, double inLow )
    {
       double tmp;
       double aroon;
@@ -880,7 +878,6 @@ public partial class Core
          capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lowest = lowest;
       sp.highest = highest;
       sp.factor = factor;
@@ -899,7 +896,7 @@ public partial class Core
    /* AroonoscOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal AroonoscStream AroonoscOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      AroonoscStream sp = new AroonoscStream(this);
+      AroonoscStream sp = new AroonoscStream();
       RetCode retCode = AroonoscOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -915,7 +912,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind AroonoscOpen (composition seam). */
    internal AroonoscStream AroonoscOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInTimePeriod )
    {
-      AroonoscStream sp = new AroonoscStream(this);
+      AroonoscStream sp = new AroonoscStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = AroonoscOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

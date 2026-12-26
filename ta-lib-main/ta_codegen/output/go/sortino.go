@@ -284,6 +284,9 @@ func (c *Core) SORTINODisplayShift(optInTimePeriod int, optInMAR, optInAnnualiza
 // [OutRange], and BegIdx is at least [Core.SORTINOLookback]: a range that ends
 // before it returns NBElement 0.
 //
+// Some inputs have no finite result: an output can then be NaN or ±Inf. The
+// function's page says when.
+//
 // A real output may be one of the inputs, the same slice, to compute in place;
 // outputs may not otherwise share memory with an input or with each other.
 //
@@ -328,32 +331,33 @@ func (c *Core) SORTINO(startIdx, endIdx int, inReal []float64, optInTimePeriod i
 // that bar over the same series. Open one with [Core.SORTINOOpen] or
 // [Core.SORTINOOpenAndFill].
 //
+// A bar that is accepted can still have no finite result: the value is then NaN
+// or ±Inf, as in [Core.SORTINO].
+//
 // A stream belongs to one goroutine; [SORTINOStream.Clone] forks it.
 type SORTINOStream struct {
-	core               *Core
-	optInTimePeriod    int32
-	optInMAR           float64
-	optInAnnualization float64
-	periodTotal        float64
-	downTotal          float64
-	absTotal           float64
-	peakDown           float64
-	peakAbs            float64
-	prevPrice          float64
-	invPeriod          float64
-	sqrtAnnual         float64
-	trailingIdx        int32
-	barsSinceReseed    int32
-	nbBelow            int32
-	nbAbove            int32
-	j                  int32
-	windowStart        int32
-	i                  int32
-	xMask              int32
-	x_inReal           []float64
-	cur_outReal        float64
-	outRangeBegIdx     int
-	outRangeCount      int
+	optInTimePeriod int32
+	optInMAR        float64
+	periodTotal     float64
+	downTotal       float64
+	absTotal        float64
+	peakDown        float64
+	peakAbs         float64
+	prevPrice       float64
+	invPeriod       float64
+	sqrtAnnual      float64
+	trailingIdx     int32
+	barsSinceReseed int32
+	nbBelow         int32
+	nbAbove         int32
+	j               int32
+	windowStart     int32
+	i               int32
+	xMask           int32
+	x_inReal        []float64
+	cur_outReal     float64
+	outRangeBegIdx  int
+	outRangeCount   int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.SORTINO]
@@ -885,7 +889,6 @@ func (c *Core) sortinoOpenImpl(sp *SORTINOStream, inReal []float64, startIdx, op
 	}
 	sp.optInTimePeriod = optInTimePeriod
 	sp.optInMAR = optInMAR
-	sp.optInAnnualization = optInAnnualization
 	sp.periodTotal = periodTotal
 	sp.downTotal = downTotal
 	sp.absTotal = absTotal
@@ -1209,7 +1212,6 @@ func (c *Core) sortinoOpenSinkFrame(sp *SORTINOStream, inReal []float64, startId
 	}
 	sp.optInTimePeriod = optInTimePeriod
 	sp.optInMAR = optInMAR
-	sp.optInAnnualization = optInAnnualization
 	sp.periodTotal = periodTotal
 	sp.downTotal = downTotal
 	sp.absTotal = absTotal
@@ -1232,7 +1234,7 @@ func (c *Core) sortinoOpenSinkFrame(sp *SORTINOStream, inReal []float64, startId
 }
 
 func (c *Core) sortinoOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, optInMAR, optInAnnualization float64, outBegIdx, outNBElement *int32, outReal []float64) (*SORTINOStream, error) {
-	sp := &SORTINOStream{core: c}
+	sp := &SORTINOStream{}
 	if retCode := c.sortinoOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAR, optInAnnualization, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1242,7 +1244,7 @@ func (c *Core) sortinoOpenAndFillInternal(inReal []float64, startIdx, optInTimeP
 }
 
 func (c *Core) sortinoOpenInternal(inReal []float64, startIdx, optInTimePeriod int32, optInMAR, optInAnnualization float64) (*SORTINOStream, error) {
-	sp := &SORTINOStream{core: c}
+	sp := &SORTINOStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.sortinoOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInMAR, optInAnnualization, &outBegIdx, &outNBElement, sink_outReal[:]); retCode != Success {

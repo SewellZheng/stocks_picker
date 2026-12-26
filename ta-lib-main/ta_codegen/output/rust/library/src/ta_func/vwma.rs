@@ -350,6 +350,9 @@ impl Core {
     /// series' coordinates, and `count` is how many were written. A range that ends before the
     /// lookback succeeds with `count == 0`.
     ///
+    /// Some inputs have no finite result: an output can then be NaN or ±Inf. The [function's
+    /// page](https://ta-lib.org/functions/vwma) says when.
+    ///
     /// # Errors
     ///
     /// Returns [`Err`] carrying [`RetCode::OutOfRangeStartIndex`] when `startIdx` exceeds
@@ -454,6 +457,9 @@ impl Core {
 /// over the same series. Open with [`Core::vwma_open`]; dropping the handle
 /// closes the stream. Cloning it forks an independent stream.
 ///
+/// A bar that is accepted can still have no finite result: the value is then NaN
+/// or ±Inf, as in [`Core::vwma`].
+///
 /// [`Self::out_range`] reports the bars this handle has an output for.
 #[must_use = "a stream does nothing unless updated; dropping it closes the stream"]
 #[derive(Debug, Clone)]
@@ -480,8 +486,8 @@ struct VwmaStreamState {
     advancedCount: usize,
     ringPos_trailingIdx: usize,
     ringCap_trailingIdx: usize,
-    ring_trailingIdx_inReal: Vec<f64>,
-    ring_trailingIdx_inVolume: Vec<f64>,
+    ring_trailingIdx_inReal: Box<[f64]>,
+    ring_trailingIdx_inVolume: Box<[f64]>,
     optInTimePeriod: i32,
 }
 
@@ -497,8 +503,8 @@ struct VwmaStreamState {
     advancedCount: usize,
     ringPos_trailingIdx: usize,
     ringCap_trailingIdx: usize,
-    ring_trailingIdx_inReal: Vec<f64>,
-    ring_trailingIdx_inVolume: Vec<f64>,
+    ring_trailingIdx_inReal: Box<[f64]>,
+    ring_trailingIdx_inVolume: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -679,8 +685,8 @@ impl Core {
                 advancedCount: 0_usize,
                 ringPos_trailingIdx: 0_usize,
                 ringCap_trailingIdx: 0_usize,
-                ring_trailingIdx_inReal: vec![0.0_f64; 1],
-                ring_trailingIdx_inVolume: vec![0.0_f64; 1],
+                ring_trailingIdx_inReal: vec![0.0_f64; 1].into_boxed_slice(),
+                ring_trailingIdx_inVolume: vec![0.0_f64; 1].into_boxed_slice(),
             };
             *outBegIdx = fillLb;
             *outNBElement = historyLen - fillLb;
@@ -838,8 +844,8 @@ impl Core {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             ringPos_trailingIdx: 0_usize,
             ringCap_trailingIdx: cap_trailingIdx as usize,
-            ring_trailingIdx_inReal,
-            ring_trailingIdx_inVolume,
+            ring_trailingIdx_inReal: ring_trailingIdx_inReal.into_boxed_slice(),
+            ring_trailingIdx_inVolume: ring_trailingIdx_inVolume.into_boxed_slice(),
         };
         Ok(VwmaStream::with_next_event(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }

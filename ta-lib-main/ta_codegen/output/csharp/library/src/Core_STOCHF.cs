@@ -40,6 +40,7 @@ public partial class Core
     *               `(highest-lowest)/100.0` underflowed to 0.0 on a denormal
     *               range that the guard still called "not flat".
     *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+    *  122426 MF,CC #763. A flat window answers the neutral 50, not 0.
     */
    /// <summary>
    /// Number of leading input bars <c>Stochf</c> consumes before it can produce
@@ -323,7 +324,7 @@ public partial class Core
          if( !(Math.Abs(highest - lowest) <= 0.00000000000001 * (Math.Abs(highest) + Math.Abs(lowest))) ) {
             tempBuffer[outIdx++] = (inClose[today] - lowest) / (highest - lowest) * 100.0;
          } else {
-            tempBuffer[outIdx++] = 0.0;
+            tempBuffer[outIdx++] = 50.0;
          }
          trailingIdx += 1;
          today += 1;
@@ -488,7 +489,7 @@ public partial class Core
          if( !(Math.Abs(highest - lowest) <= 0.00000000000001 * (Math.Abs(highest) + Math.Abs(lowest))) ) {
             tempBuffer[outIdx++] = ((double)inClose[today] - lowest) / (highest - lowest) * 100.0;
          } else {
-            tempBuffer[outIdx++] = 0.0;
+            tempBuffer[outIdx++] = 50.0;
          }
          trailingIdx += 1;
          today += 1;
@@ -524,7 +525,7 @@ public partial class Core
    /// <see href="https://ta-lib.org/functions/stochf">ta-lib.org/functions/stochf</see>.
    /// </para>
    /// <list type="bullet">
-   /// <item><description>When the high-low range over the window is zero, %K is set to 0 instead of being undefined.</description></item>
+   /// <item><description>When the high-low range over the window is zero, %K is 0/0 and takes the neutral 50. Up to 0.8.4 it was 0, which was wrongly read as oversold.</description></item>
    /// </list>
    /// <para>
    /// Values are written only where the indicator is defined. The returned
@@ -623,7 +624,7 @@ public partial class Core
    /// <see href="https://ta-lib.org/functions/stochf">ta-lib.org/functions/stochf</see>.
    /// </para>
    /// <list type="bullet">
-   /// <item><description>When the high-low range over the window is zero, %K is set to 0 instead of being undefined.</description></item>
+   /// <item><description>When the high-low range over the window is zero, %K is 0/0 and takes the neutral 50. Up to 0.8.4 it was 0, which was wrongly read as oversold.</description></item>
    /// </list>
    /// <para>
    /// This is the <c>float[]</c> overload: input elements are widened to
@@ -751,10 +752,6 @@ public partial class Core
    /// </remarks>
    public sealed class StochfStream
    {
-      internal Core core;
-      internal int optInFastK_Period;
-      internal int optInFastD_Period;
-      internal MAType optInFastD_MAType;
       internal double lowest;
       internal double highest;
       internal int lowestIdx;
@@ -772,7 +769,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal StochfStream( Core core ) { this.core = core; }
+      internal StochfStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -809,10 +806,6 @@ public partial class Core
 
       internal StochfStream( StochfStream other )
       {
-         this.core = other.core;
-         this.optInFastK_Period = other.optInFastK_Period;
-         this.optInFastD_Period = other.optInFastD_Period;
-         this.optInFastD_MAType = other.optInFastD_MAType;
          this.lowest = other.lowest;
          this.highest = other.highest;
          this.lowestIdx = other.lowestIdx;
@@ -859,7 +852,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("STOCHF", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("STOCHF", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.StochfStepImpl(this, inHigh, inLow, inClose);
+         Core.StochfStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return new StochfValue(cur_outFastK, cur_outFastD);
       }
@@ -944,7 +937,7 @@ public partial class Core
          if( !(Math.Abs(highest - lowest) <= 0.00000000000001 * (Math.Abs(highest) + Math.Abs(lowest))) ) {
             cur_tempBuffer = ((((sp.today & sp.xMask) != pkSlot0) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2) - lowest) / (highest - lowest) * 100.0;
          } else {
-            cur_tempBuffer = 0.0;
+            cur_tempBuffer = 50.0;
          }
          /* Pipeline the new bar through the sub-streams (batch tail order). */
          cur_outFastD = sp.sub0.Peek(cur_tempBuffer);
@@ -969,7 +962,7 @@ public partial class Core
       }
    }
 
-   private void StochfStepImpl( StochfStream sp, double inHigh, double inLow, double inClose )
+   private static void StochfStepImpl( StochfStream sp, double inHigh, double inLow, double inClose )
    {
       double tmp = 0.0;
       double cur_tempBuffer = 0.0;
@@ -1024,7 +1017,7 @@ public partial class Core
       if( !(Math.Abs(sp.highest - sp.lowest) <= 0.00000000000001 * (Math.Abs(sp.highest) + Math.Abs(sp.lowest))) ) {
          cur_tempBuffer = (sp.x_inClose[sp.today & sp.xMask] - sp.lowest) / (sp.highest - sp.lowest) * 100.0;
       } else {
-         cur_tempBuffer = 0.0;
+         cur_tempBuffer = 50.0;
       }
       sp.trailingIdx += 1;
       sp.today += 1;
@@ -1230,7 +1223,7 @@ public partial class Core
          if( !(Math.Abs(highest - lowest) <= 0.00000000000001 * (Math.Abs(highest) + Math.Abs(lowest))) ) {
             tempBuffer[outIdx++] = (inClose[today] - lowest) / (highest - lowest) * 100.0;
          } else {
-            tempBuffer[outIdx++] = 0.0;
+            tempBuffer[outIdx++] = 50.0;
          }
          trailingIdx += 1;
          today += 1;
@@ -1284,9 +1277,6 @@ public partial class Core
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
          capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
       }
-      sp.optInFastK_Period = optInFastK_Period;
-      sp.optInFastD_Period = optInFastD_Period;
-      sp.optInFastD_MAType = optInFastD_MAType;
       sp.lowest = lowest;
       sp.highest = highest;
       sp.lowestIdx = lowestIdx;
@@ -1307,7 +1297,7 @@ public partial class Core
    /* StochfOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal StochfStream StochfOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInFastK_Period, int optInFastD_Period, MAType optInFastD_MAType, out int outBegIdx, out int outNBElement, Span<double> outFastK, Span<double> outFastD )
    {
-      StochfStream sp = new StochfStream(this);
+      StochfStream sp = new StochfStream();
       RetCode retCode = StochfOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInFastD_Period, optInFastD_MAType, out outBegIdx, out outNBElement, outFastK, outFastD, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1323,7 +1313,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind StochfOpen (composition seam). */
    internal StochfStream StochfOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInFastK_Period, int optInFastD_Period, MAType optInFastD_MAType )
    {
-      StochfStream sp = new StochfStream(this);
+      StochfStream sp = new StochfStream();
       double[] sink_outFastK = new double[1];
       double[] sink_outFastD = new double[1];
       RetCode retCode = StochfOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInFastD_Period, optInFastD_MAType, out int outBegIdx, out int outNBElement, sink_outFastK, sink_outFastD, 0);

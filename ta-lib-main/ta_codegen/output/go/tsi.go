@@ -77,14 +77,8 @@ func (c *Core) tsiImpl(startIdx, endIdx int32, inReal []float64, optInFirstPerio
 	*outBegIdx = startIdx
 	betaFirst = float64(optInFirstPeriod-1) / float64(optInFirstPeriod+1)
 	kFirst = 1.0 - betaFirst
-	if betaFirst < 0.5 {
-		betaFirst = 1.0 - kFirst
-	}
 	betaSecond = float64(optInSecondPeriod-1) / float64(optInSecondPeriod+1)
 	kSecond = 1.0 - betaSecond
-	if betaSecond < 0.5 {
-		betaSecond = 1.0 - kSecond
-	}
 	lookbackFirst = c.emaLookback(optInFirstPeriod)
 	emaFirstNum = 0.0
 	emaFirstDen = 0.0
@@ -105,19 +99,19 @@ func (c *Core) tsiImpl(startIdx, endIdx int32, inReal []float64, optInFirstPerio
 				prevClose = _r2[_k1]
 				absMom = math.Abs(mom)
 				if nBar+int32(_k1) == 0 {
-					emaFirstNum = mom
-					emaFirstDen = absMom
+					emaFirstNum = mom / kFirst
+					emaFirstDen = absMom / kFirst
 				} else {
-					emaFirstNum = math.FMA(betaFirst, emaFirstNum, float64(kFirst*mom))
-					emaFirstDen = math.FMA(betaFirst, emaFirstDen, float64(kFirst*absMom))
+					emaFirstNum = math.FMA(betaFirst, emaFirstNum, mom)
+					emaFirstDen = math.FMA(betaFirst, emaFirstDen, absMom)
 				}
 				if nBar+int32(_k1) >= startIdx-lookbackTotal+lookbackFirst {
 					if nBar+int32(_k1) == startIdx-lookbackTotal+lookbackFirst {
-						emaSecondNum = emaFirstNum
-						emaSecondDen = emaFirstDen
+						emaSecondNum = emaFirstNum / kSecond
+						emaSecondDen = emaFirstDen / kSecond
 					} else {
-						emaSecondNum = math.FMA(betaSecond, emaSecondNum, float64(kSecond*emaFirstNum))
-						emaSecondDen = math.FMA(betaSecond, emaSecondDen, float64(kSecond*emaFirstDen))
+						emaSecondNum = math.FMA(betaSecond, emaSecondNum, emaFirstNum)
+						emaSecondDen = math.FMA(betaSecond, emaSecondDen, emaFirstDen)
 					}
 				}
 			}
@@ -137,12 +131,12 @@ func (c *Core) tsiImpl(startIdx, endIdx int32, inReal []float64, optInFirstPerio
 					sumFirstNum = sumFirstNum + mom
 					sumFirstDen = sumFirstDen + absMom
 					if nBar+int32(_k4) == optInFirstPeriod-1 {
-						emaFirstNum = sumFirstNum / float64(optInFirstPeriod)
-						emaFirstDen = sumFirstDen / float64(optInFirstPeriod)
+						emaFirstNum = sumFirstNum / float64(optInFirstPeriod) / kFirst
+						emaFirstDen = sumFirstDen / float64(optInFirstPeriod) / kFirst
 					}
 				} else {
-					emaFirstNum = math.FMA(betaFirst, emaFirstNum, float64(kFirst*mom))
-					emaFirstDen = math.FMA(betaFirst, emaFirstDen, float64(kFirst*absMom))
+					emaFirstNum = math.FMA(betaFirst, emaFirstNum, mom)
+					emaFirstDen = math.FMA(betaFirst, emaFirstDen, absMom)
 				}
 				if nBar+int32(_k4) >= lookbackFirst {
 					nSecond = nBar + int32(_k4) - lookbackFirst
@@ -150,12 +144,12 @@ func (c *Core) tsiImpl(startIdx, endIdx int32, inReal []float64, optInFirstPerio
 						sumSecondNum = sumSecondNum + emaFirstNum
 						sumSecondDen = sumSecondDen + emaFirstDen
 						if nSecond == optInSecondPeriod-1 {
-							emaSecondNum = sumSecondNum / float64(optInSecondPeriod)
-							emaSecondDen = sumSecondDen / float64(optInSecondPeriod)
+							emaSecondNum = sumSecondNum / float64(optInSecondPeriod) / kSecond
+							emaSecondDen = sumSecondDen / float64(optInSecondPeriod) / kSecond
 						}
 					} else {
-						emaSecondNum = math.FMA(betaSecond, emaSecondNum, float64(kSecond*emaFirstNum))
-						emaSecondDen = math.FMA(betaSecond, emaSecondDen, float64(kSecond*emaFirstDen))
+						emaSecondNum = math.FMA(betaSecond, emaSecondNum, emaFirstNum)
+						emaSecondDen = math.FMA(betaSecond, emaSecondDen, emaFirstDen)
 					}
 				}
 			}
@@ -163,7 +157,7 @@ func (c *Core) tsiImpl(startIdx, endIdx int32, inReal []float64, optInFirstPerio
 		}
 	}
 	if emaSecondDen >= 2.2250738585072014e-308 {
-		tsiValue = float64(100.0*emaSecondNum) / emaSecondDen
+		tsiValue = float64(100.0 * (emaSecondNum / emaSecondDen))
 	} else {
 		tsiValue = 0.0
 	}
@@ -176,12 +170,12 @@ func (c *Core) tsiImpl(startIdx, endIdx int32, inReal []float64, optInFirstPerio
 			mom = _r8[_k7] - prevClose
 			prevClose = _r8[_k7]
 			absMom = math.Abs(mom)
-			emaFirstNum = math.FMA(betaFirst, emaFirstNum, float64(kFirst*mom))
-			emaFirstDen = math.FMA(betaFirst, emaFirstDen, float64(kFirst*absMom))
-			emaSecondNum = math.FMA(betaSecond, emaSecondNum, float64(kSecond*emaFirstNum))
-			emaSecondDen = math.FMA(betaSecond, emaSecondDen, float64(kSecond*emaFirstDen))
+			emaFirstDen = math.FMA(betaFirst, emaFirstDen, absMom)
+			emaFirstNum = math.FMA(betaFirst, emaFirstNum, mom)
+			emaSecondNum = math.FMA(betaSecond, emaSecondNum, emaFirstNum)
+			emaSecondDen = math.FMA(betaSecond, emaSecondDen, emaFirstDen)
 			if emaSecondDen >= 2.2250738585072014e-308 {
-				tsiValue = float64(100.0*emaSecondNum) / emaSecondDen
+				tsiValue = float64(100.0 * (emaSecondNum / emaSecondDen))
 			} else {
 				tsiValue = 0.0
 			}
@@ -311,21 +305,16 @@ func (c *Core) TSI(startIdx, endIdx int, inReal []float64, optInFirstPeriod, opt
 //
 // A stream belongs to one goroutine; [TSIStream.Clone] forks it.
 type TSIStream struct {
-	core              *Core
-	prevClose         float64
-	outRangeBegIdx    int
-	outRangeCount     int
-	optInFirstPeriod  int32
-	optInSecondPeriod int32
-	kFirst            float64
-	kSecond           float64
-	betaFirst         float64
-	betaSecond        float64
-	emaFirstNum       float64
-	emaFirstDen       float64
-	emaSecondNum      float64
-	emaSecondDen      float64
-	cur_outReal       float64
+	prevClose      float64
+	outRangeBegIdx int
+	outRangeCount  int
+	betaFirst      float64
+	betaSecond     float64
+	emaFirstNum    float64
+	emaFirstDen    float64
+	emaSecondNum   float64
+	emaSecondDen   float64
+	cur_outReal    float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.TSI] reports
@@ -362,12 +351,12 @@ func (sp *TSIStream) Update(inReal float64) (float64, error) {
 	mom = inReal - sp.prevClose
 	sp.prevClose = inReal
 	absMom = math.Abs(mom)
-	sp.emaFirstNum = math.FMA(sp.betaFirst, sp.emaFirstNum, float64(sp.kFirst*mom))
-	sp.emaFirstDen = math.FMA(sp.betaFirst, sp.emaFirstDen, float64(sp.kFirst*absMom))
-	sp.emaSecondNum = math.FMA(sp.betaSecond, sp.emaSecondNum, float64(sp.kSecond*sp.emaFirstNum))
-	sp.emaSecondDen = math.FMA(sp.betaSecond, sp.emaSecondDen, float64(sp.kSecond*sp.emaFirstDen))
+	sp.emaFirstDen = math.FMA(sp.betaFirst, sp.emaFirstDen, absMom)
+	sp.emaFirstNum = math.FMA(sp.betaFirst, sp.emaFirstNum, mom)
+	sp.emaSecondNum = math.FMA(sp.betaSecond, sp.emaSecondNum, sp.emaFirstNum)
+	sp.emaSecondDen = math.FMA(sp.betaSecond, sp.emaSecondDen, sp.emaFirstDen)
 	if sp.emaSecondDen >= 2.2250738585072014e-308 {
-		tsiValue = float64(100.0*sp.emaSecondNum) / sp.emaSecondDen
+		tsiValue = float64(100.0 * (sp.emaSecondNum / sp.emaSecondDen))
 	} else {
 		tsiValue = 0.0
 	}
@@ -392,12 +381,12 @@ func (sp *TSIStream) Peek(inReal float64) (float64, error) {
 	prevClose := sp.prevClose
 	mom = inReal - prevClose
 	absMom = math.Abs(mom)
-	emaFirstNum = math.FMA(sp.betaFirst, emaFirstNum, float64(sp.kFirst*mom))
-	emaFirstDen = math.FMA(sp.betaFirst, emaFirstDen, float64(sp.kFirst*absMom))
-	emaSecondNum = math.FMA(sp.betaSecond, emaSecondNum, float64(sp.kSecond*emaFirstNum))
-	emaSecondDen = math.FMA(sp.betaSecond, emaSecondDen, float64(sp.kSecond*emaFirstDen))
+	emaFirstDen = math.FMA(sp.betaFirst, emaFirstDen, absMom)
+	emaFirstNum = math.FMA(sp.betaFirst, emaFirstNum, mom)
+	emaSecondNum = math.FMA(sp.betaSecond, emaSecondNum, emaFirstNum)
+	emaSecondDen = math.FMA(sp.betaSecond, emaSecondDen, emaFirstDen)
 	if emaSecondDen >= 2.2250738585072014e-308 {
-		tsiValue = float64(100.0*emaSecondNum) / emaSecondDen
+		tsiValue = float64(100.0 * (emaSecondNum / emaSecondDen))
 	} else {
 		tsiValue = 0.0
 	}
@@ -472,14 +461,8 @@ func (c *Core) tsiOpenImpl(sp *TSIStream, inReal []float64, startIdx, optInFirst
 	*outBegIdx = startIdx
 	betaFirst = float64(optInFirstPeriod-1) / float64(optInFirstPeriod+1)
 	kFirst = 1.0 - betaFirst
-	if betaFirst < 0.5 {
-		betaFirst = 1.0 - kFirst
-	}
 	betaSecond = float64(optInSecondPeriod-1) / float64(optInSecondPeriod+1)
 	kSecond = 1.0 - betaSecond
-	if betaSecond < 0.5 {
-		betaSecond = 1.0 - kSecond
-	}
 	lookbackFirst = c.emaLookback(optInFirstPeriod)
 	emaFirstNum = 0.0
 	emaFirstDen = 0.0
@@ -498,19 +481,19 @@ func (c *Core) tsiOpenImpl(sp *TSIStream, inReal []float64, startIdx, optInFirst
 			prevClose = inReal[today]
 			absMom = math.Abs(mom)
 			if nBar == 0 {
-				emaFirstNum = mom
-				emaFirstDen = absMom
+				emaFirstNum = mom / kFirst
+				emaFirstDen = absMom / kFirst
 			} else {
-				emaFirstNum = math.FMA(betaFirst, emaFirstNum, float64(kFirst*mom))
-				emaFirstDen = math.FMA(betaFirst, emaFirstDen, float64(kFirst*absMom))
+				emaFirstNum = math.FMA(betaFirst, emaFirstNum, mom)
+				emaFirstDen = math.FMA(betaFirst, emaFirstDen, absMom)
 			}
 			if nBar >= startIdx-lookbackTotal+lookbackFirst {
 				if nBar == startIdx-lookbackTotal+lookbackFirst {
-					emaSecondNum = emaFirstNum
-					emaSecondDen = emaFirstDen
+					emaSecondNum = emaFirstNum / kSecond
+					emaSecondDen = emaFirstDen / kSecond
 				} else {
-					emaSecondNum = math.FMA(betaSecond, emaSecondNum, float64(kSecond*emaFirstNum))
-					emaSecondDen = math.FMA(betaSecond, emaSecondDen, float64(kSecond*emaFirstDen))
+					emaSecondNum = math.FMA(betaSecond, emaSecondNum, emaFirstNum)
+					emaSecondDen = math.FMA(betaSecond, emaSecondDen, emaFirstDen)
 				}
 			}
 			nBar = nBar + 1
@@ -528,12 +511,12 @@ func (c *Core) tsiOpenImpl(sp *TSIStream, inReal []float64, startIdx, optInFirst
 				sumFirstNum = sumFirstNum + mom
 				sumFirstDen = sumFirstDen + absMom
 				if nBar == optInFirstPeriod-1 {
-					emaFirstNum = sumFirstNum / float64(optInFirstPeriod)
-					emaFirstDen = sumFirstDen / float64(optInFirstPeriod)
+					emaFirstNum = sumFirstNum / float64(optInFirstPeriod) / kFirst
+					emaFirstDen = sumFirstDen / float64(optInFirstPeriod) / kFirst
 				}
 			} else {
-				emaFirstNum = math.FMA(betaFirst, emaFirstNum, float64(kFirst*mom))
-				emaFirstDen = math.FMA(betaFirst, emaFirstDen, float64(kFirst*absMom))
+				emaFirstNum = math.FMA(betaFirst, emaFirstNum, mom)
+				emaFirstDen = math.FMA(betaFirst, emaFirstDen, absMom)
 			}
 			if nBar >= lookbackFirst {
 				nSecond = nBar - lookbackFirst
@@ -541,12 +524,12 @@ func (c *Core) tsiOpenImpl(sp *TSIStream, inReal []float64, startIdx, optInFirst
 					sumSecondNum = sumSecondNum + emaFirstNum
 					sumSecondDen = sumSecondDen + emaFirstDen
 					if nSecond == optInSecondPeriod-1 {
-						emaSecondNum = sumSecondNum / float64(optInSecondPeriod)
-						emaSecondDen = sumSecondDen / float64(optInSecondPeriod)
+						emaSecondNum = sumSecondNum / float64(optInSecondPeriod) / kSecond
+						emaSecondDen = sumSecondDen / float64(optInSecondPeriod) / kSecond
 					}
 				} else {
-					emaSecondNum = math.FMA(betaSecond, emaSecondNum, float64(kSecond*emaFirstNum))
-					emaSecondDen = math.FMA(betaSecond, emaSecondDen, float64(kSecond*emaFirstDen))
+					emaSecondNum = math.FMA(betaSecond, emaSecondNum, emaFirstNum)
+					emaSecondDen = math.FMA(betaSecond, emaSecondDen, emaFirstDen)
 				}
 			}
 			nBar = nBar + 1
@@ -554,7 +537,7 @@ func (c *Core) tsiOpenImpl(sp *TSIStream, inReal []float64, startIdx, optInFirst
 		}
 	}
 	if emaSecondDen >= 2.2250738585072014e-308 {
-		tsiValue = float64(100.0*emaSecondNum) / emaSecondDen
+		tsiValue = float64(100.0 * (emaSecondNum / emaSecondDen))
 	} else {
 		tsiValue = 0.0
 	}
@@ -564,12 +547,12 @@ func (c *Core) tsiOpenImpl(sp *TSIStream, inReal []float64, startIdx, optInFirst
 		mom = inReal[today] - prevClose
 		prevClose = inReal[today]
 		absMom = math.Abs(mom)
-		emaFirstNum = math.FMA(betaFirst, emaFirstNum, float64(kFirst*mom))
-		emaFirstDen = math.FMA(betaFirst, emaFirstDen, float64(kFirst*absMom))
-		emaSecondNum = math.FMA(betaSecond, emaSecondNum, float64(kSecond*emaFirstNum))
-		emaSecondDen = math.FMA(betaSecond, emaSecondDen, float64(kSecond*emaFirstDen))
+		emaFirstDen = math.FMA(betaFirst, emaFirstDen, absMom)
+		emaFirstNum = math.FMA(betaFirst, emaFirstNum, mom)
+		emaSecondNum = math.FMA(betaSecond, emaSecondNum, emaFirstNum)
+		emaSecondDen = math.FMA(betaSecond, emaSecondDen, emaFirstDen)
 		if emaSecondDen >= 2.2250738585072014e-308 {
-			tsiValue = float64(100.0*emaSecondNum) / emaSecondDen
+			tsiValue = float64(100.0 * (emaSecondNum / emaSecondDen))
 		} else {
 			tsiValue = 0.0
 		}
@@ -578,10 +561,6 @@ func (c *Core) tsiOpenImpl(sp *TSIStream, inReal []float64, startIdx, optInFirst
 		today = today + 1
 	}
 	*outNBElement = outIdx
-	sp.optInFirstPeriod = optInFirstPeriod
-	sp.optInSecondPeriod = optInSecondPeriod
-	sp.kFirst = kFirst
-	sp.kSecond = kSecond
 	sp.betaFirst = betaFirst
 	sp.betaSecond = betaSecond
 	sp.emaFirstNum = emaFirstNum
@@ -594,7 +573,7 @@ func (c *Core) tsiOpenImpl(sp *TSIStream, inReal []float64, startIdx, optInFirst
 }
 
 func (c *Core) tsiOpenAndFillInternal(inReal []float64, startIdx, optInFirstPeriod, optInSecondPeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*TSIStream, error) {
-	sp := &TSIStream{core: c}
+	sp := &TSIStream{}
 	if retCode := c.tsiOpenImpl(sp, inReal, startIdx, optInFirstPeriod, optInSecondPeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -604,7 +583,7 @@ func (c *Core) tsiOpenAndFillInternal(inReal []float64, startIdx, optInFirstPeri
 }
 
 func (c *Core) tsiOpenInternal(inReal []float64, startIdx, optInFirstPeriod, optInSecondPeriod int32) (*TSIStream, error) {
-	sp := &TSIStream{core: c}
+	sp := &TSIStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.tsiOpenImpl(sp, inReal, startIdx, optInFirstPeriod, optInSecondPeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

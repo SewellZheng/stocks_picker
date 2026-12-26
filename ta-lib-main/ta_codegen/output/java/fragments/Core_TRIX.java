@@ -17,6 +17,7 @@
  *                for startIdx <= lookback). Fix #98: partial-range
  *                output was mislabeled by up to one EMA lookback.
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  122226 MF,CC  Fix #690. Faster: the averages carried unscaled.
  */
 
    /**
@@ -75,11 +76,11 @@
                      double outReal[] )
    {
       double prevEMA1;
+      double emaBeta;
       double prevEMA2;
       double prevEMA3;
       double tempReal;
       double optInK_1;
-      double emaBeta;
       int i;
       int today;
       int outIdx;
@@ -120,19 +121,16 @@
        */
       emaBeta = (double)(optInTimePeriod - 1) / (double)(optInTimePeriod + 1);
       optInK_1 = 1.0 - emaBeta;
-      if( emaBeta < 0.5 ) {
-         emaBeta = 1.0 - optInK_1;
-      }
       /* The first-bar seed does not move with startIdx: EMA1 starts on
        * inReal[0], each later EMA on the first value of the one feeding it.
        */
       if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
-         prevEMA1 = inReal[0];
+         prevEMA1 = inReal[0] / optInK_1;
          today = 1;
          while( today <= startIdx - (lookbackEMA * 2 + 1) ) {
-            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, inReal[today++]);
          }
-         prevEMA2 = prevEMA1;
+         prevEMA2 = prevEMA1 / optInK_1;
       } else {
          /* Seed EMA1 with a simple average of the first
           * 'period' price bars.
@@ -143,12 +141,12 @@
          while( i-- > 0 ) {
             tempReal += inReal[today++];
          }
-         prevEMA1 = tempReal / optInTimePeriod;
+         prevEMA1 = tempReal / optInTimePeriod / optInK_1;
          /* Advance EMA1 alone through its unstable period, up to
           * the bar where EMA2 seeding begins.
           */
          while( today <= startIdx - (lookbackEMA * 2 + 1) ) {
-            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, inReal[today++]);
          }
          /* Seed EMA2 with a simple average of the first 'period'
           * EMA1 values, accumulated as EMA1 produces them.
@@ -157,20 +155,20 @@
          tempReal += prevEMA1;
          i = optInTimePeriod - 1;
          while( i-- > 0 ) {
-            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, inReal[today++]);
             tempReal += prevEMA1;
          }
-         prevEMA2 = tempReal / optInTimePeriod;
+         prevEMA2 = tempReal / optInTimePeriod / optInK_1;
       }
       /* Advance EMA1 and EMA2 in lockstep through the unstable
        * period of EMA2, up to the bar where EMA3 seeding begins.
        */
       while( today <= startIdx - (lookbackEMA + 1) ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-         prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+         prevEMA1 = Math.fma(emaBeta, prevEMA1, inReal[today++]);
+         prevEMA2 = Math.fma(emaBeta, prevEMA2, prevEMA1);
       }
       if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
-         prevEMA3 = prevEMA2;
+         prevEMA3 = prevEMA2 / optInK_1;
       } else {
          /* Seed EMA3 with a simple average of the first 'period'
           * EMA2 values, accumulated as EMA2 produces them.
@@ -179,19 +177,19 @@
          tempReal += prevEMA2;
          i = optInTimePeriod - 1;
          while( i-- > 0 ) {
-            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-            prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, inReal[today++]);
+            prevEMA2 = Math.fma(emaBeta, prevEMA2, prevEMA1);
             tempReal += prevEMA2;
          }
-         prevEMA3 = tempReal / optInTimePeriod;
+         prevEMA3 = tempReal / optInTimePeriod / optInK_1;
       }
       /* Advance all three EMA in lockstep through the unstable
        * period of EMA3, up to the bar before the first output.
        */
       while( today <= startIdx - 1 ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-         prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
-         prevEMA3 = Math.fma(emaBeta, prevEMA3, optInK_1 * prevEMA2);
+         prevEMA1 = Math.fma(emaBeta, prevEMA1, inReal[today++]);
+         prevEMA2 = Math.fma(emaBeta, prevEMA2, prevEMA1);
+         prevEMA3 = Math.fma(emaBeta, prevEMA3, prevEMA2);
       }
       /* Stable zone: keep advancing the three EMA in lockstep and
        * write the 1-day rate-of-change of EMA3 into the output.
@@ -199,9 +197,9 @@
       outIdx = 0;
       while( today <= endIdx ) {
          tempReal = prevEMA3;
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-         prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
-         prevEMA3 = Math.fma(emaBeta, prevEMA3, optInK_1 * prevEMA2);
+         prevEMA1 = Math.fma(emaBeta, prevEMA1, inReal[today++]);
+         prevEMA2 = Math.fma(emaBeta, prevEMA2, prevEMA1);
+         prevEMA3 = Math.fma(emaBeta, prevEMA3, prevEMA2);
          if( tempReal != 0.0 ) {
             outReal[outIdx++] = (prevEMA3 / tempReal - 1.0) * 100.0;
          } else {
@@ -224,11 +222,11 @@
                      double outReal[] )
    {
       double prevEMA1;
+      double emaBeta;
       double prevEMA2;
       double prevEMA3;
       double tempReal;
       double optInK_1;
-      double emaBeta;
       int i;
       int today;
       int outIdx;
@@ -257,16 +255,13 @@
       }
       emaBeta = (double)(optInTimePeriod - 1) / (double)(optInTimePeriod + 1);
       optInK_1 = 1.0 - emaBeta;
-      if( emaBeta < 0.5 ) {
-         emaBeta = 1.0 - optInK_1;
-      }
       if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
-         prevEMA1 = (double)inReal[0];
+         prevEMA1 = (double)inReal[0] / optInK_1;
          today = 1;
          while( today <= startIdx - (lookbackEMA * 2 + 1) ) {
-            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, (double)inReal[today++]);
          }
-         prevEMA2 = prevEMA1;
+         prevEMA2 = prevEMA1 / optInK_1;
       } else {
          today = startIdx - lookbackTotal;
          i = optInTimePeriod;
@@ -274,47 +269,47 @@
          while( i-- > 0 ) {
             tempReal += (double)inReal[today++];
          }
-         prevEMA1 = tempReal / optInTimePeriod;
+         prevEMA1 = tempReal / optInTimePeriod / optInK_1;
          while( today <= startIdx - (lookbackEMA * 2 + 1) ) {
-            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, (double)inReal[today++]);
          }
          tempReal = 0.0;
          tempReal += prevEMA1;
          i = optInTimePeriod - 1;
          while( i-- > 0 ) {
-            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, (double)inReal[today++]);
             tempReal += prevEMA1;
          }
-         prevEMA2 = tempReal / optInTimePeriod;
+         prevEMA2 = tempReal / optInTimePeriod / optInK_1;
       }
       while( today <= startIdx - (lookbackEMA + 1) ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
-         prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+         prevEMA1 = Math.fma(emaBeta, prevEMA1, (double)inReal[today++]);
+         prevEMA2 = Math.fma(emaBeta, prevEMA2, prevEMA1);
       }
       if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
-         prevEMA3 = prevEMA2;
+         prevEMA3 = prevEMA2 / optInK_1;
       } else {
          tempReal = 0.0;
          tempReal += prevEMA2;
          i = optInTimePeriod - 1;
          while( i-- > 0 ) {
-            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
-            prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, (double)inReal[today++]);
+            prevEMA2 = Math.fma(emaBeta, prevEMA2, prevEMA1);
             tempReal += prevEMA2;
          }
-         prevEMA3 = tempReal / optInTimePeriod;
+         prevEMA3 = tempReal / optInTimePeriod / optInK_1;
       }
       while( today <= startIdx - 1 ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
-         prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
-         prevEMA3 = Math.fma(emaBeta, prevEMA3, optInK_1 * prevEMA2);
+         prevEMA1 = Math.fma(emaBeta, prevEMA1, (double)inReal[today++]);
+         prevEMA2 = Math.fma(emaBeta, prevEMA2, prevEMA1);
+         prevEMA3 = Math.fma(emaBeta, prevEMA3, prevEMA2);
       }
       outIdx = 0;
       while( today <= endIdx ) {
          tempReal = prevEMA3;
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
-         prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
-         prevEMA3 = Math.fma(emaBeta, prevEMA3, optInK_1 * prevEMA2);
+         prevEMA1 = Math.fma(emaBeta, prevEMA1, (double)inReal[today++]);
+         prevEMA2 = Math.fma(emaBeta, prevEMA2, prevEMA1);
+         prevEMA3 = Math.fma(emaBeta, prevEMA3, prevEMA2);
          if( tempReal != 0.0 ) {
             outReal[outIdx++] = (prevEMA3 / tempReal - 1.0) * 100.0;
          } else {
@@ -475,18 +470,15 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class TrixStream {
-      private Core core;
-      private int optInTimePeriod;
       private double prevEMA1;
+      private double emaBeta;
       private double prevEMA2;
       private double prevEMA3;
-      private double optInK_1;
-      private double emaBeta;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private TrixStream( Core core ) { this.core = core; }
+      private TrixStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -523,13 +515,10 @@
       }
 
       private TrixStream( TrixStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.prevEMA1 = other.prevEMA1;
+         this.emaBeta = other.emaBeta;
          this.prevEMA2 = other.prevEMA2;
          this.prevEMA3 = other.prevEMA3;
-         this.optInK_1 = other.optInK_1;
-         this.emaBeta = other.emaBeta;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -558,7 +547,7 @@
             throw failure("TRIX update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("TRIX update", "inReal");
-         core.trixStepImpl(this, inReal);
+         Core.trixStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -581,9 +570,9 @@
          double prevEMA2 = sp.prevEMA2;
          double prevEMA3 = sp.prevEMA3;
          tempReal = prevEMA3;
-         prevEMA1 = Math.fma(sp.emaBeta, prevEMA1, sp.optInK_1 * inReal);
-         prevEMA2 = Math.fma(sp.emaBeta, prevEMA2, sp.optInK_1 * prevEMA1);
-         prevEMA3 = Math.fma(sp.emaBeta, prevEMA3, sp.optInK_1 * prevEMA2);
+         prevEMA1 = Math.fma(sp.emaBeta, prevEMA1, inReal);
+         prevEMA2 = Math.fma(sp.emaBeta, prevEMA2, prevEMA1);
+         prevEMA3 = Math.fma(sp.emaBeta, prevEMA3, prevEMA2);
          if( tempReal != 0.0 ) {
             cur_outReal = (prevEMA3 / tempReal - 1.0) * 100.0;
          } else {
@@ -604,9 +593,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -618,13 +605,13 @@
          return new TrixStream(this);
       }
    }
-   private void trixStepImpl( TrixStream sp, double inReal )
+   private static void trixStepImpl( TrixStream sp, double inReal )
    {
       double tempReal;
       tempReal = sp.prevEMA3;
-      sp.prevEMA1 = Math.fma(sp.emaBeta, sp.prevEMA1, sp.optInK_1 * inReal);
-      sp.prevEMA2 = Math.fma(sp.emaBeta, sp.prevEMA2, sp.optInK_1 * sp.prevEMA1);
-      sp.prevEMA3 = Math.fma(sp.emaBeta, sp.prevEMA3, sp.optInK_1 * sp.prevEMA2);
+      sp.prevEMA1 = Math.fma(sp.emaBeta, sp.prevEMA1, inReal);
+      sp.prevEMA2 = Math.fma(sp.emaBeta, sp.prevEMA2, sp.prevEMA1);
+      sp.prevEMA3 = Math.fma(sp.emaBeta, sp.prevEMA3, sp.prevEMA2);
       if( tempReal != 0.0 ) {
          sp.cur_outReal = (sp.prevEMA3 / tempReal - 1.0) * 100.0;
       } else {
@@ -634,11 +621,11 @@
    private RetCode trixOpenImpl( TrixStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
       double prevEMA1;
+      double emaBeta;
       double prevEMA2;
       double prevEMA3;
       double tempReal = 0;
       double optInK_1;
-      double emaBeta;
       int i = 0;
       int today;
       int outIdx;
@@ -683,19 +670,16 @@
        */
       emaBeta = (double)(optInTimePeriod - 1) / (double)(optInTimePeriod + 1);
       optInK_1 = 1.0 - emaBeta;
-      if( emaBeta < 0.5 ) {
-         emaBeta = 1.0 - optInK_1;
-      }
       /* The first-bar seed does not move with startIdx: EMA1 starts on
        * inReal[0], each later EMA on the first value of the one feeding it.
        */
       if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
-         prevEMA1 = inReal[0];
+         prevEMA1 = inReal[0] / optInK_1;
          today = 1;
          while( today <= startIdx - (lookbackEMA * 2 + 1) ) {
-            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, inReal[today++]);
          }
-         prevEMA2 = prevEMA1;
+         prevEMA2 = prevEMA1 / optInK_1;
       } else {
          /* Seed EMA1 with a simple average of the first
           * 'period' price bars.
@@ -706,12 +690,12 @@
          while( i-- > 0 ) {
             tempReal += inReal[today++];
          }
-         prevEMA1 = tempReal / optInTimePeriod;
+         prevEMA1 = tempReal / optInTimePeriod / optInK_1;
          /* Advance EMA1 alone through its unstable period, up to
           * the bar where EMA2 seeding begins.
           */
          while( today <= startIdx - (lookbackEMA * 2 + 1) ) {
-            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, inReal[today++]);
          }
          /* Seed EMA2 with a simple average of the first 'period'
           * EMA1 values, accumulated as EMA1 produces them.
@@ -720,20 +704,20 @@
          tempReal += prevEMA1;
          i = optInTimePeriod - 1;
          while( i-- > 0 ) {
-            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, inReal[today++]);
             tempReal += prevEMA1;
          }
-         prevEMA2 = tempReal / optInTimePeriod;
+         prevEMA2 = tempReal / optInTimePeriod / optInK_1;
       }
       /* Advance EMA1 and EMA2 in lockstep through the unstable
        * period of EMA2, up to the bar where EMA3 seeding begins.
        */
       while( today <= startIdx - (lookbackEMA + 1) ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-         prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+         prevEMA1 = Math.fma(emaBeta, prevEMA1, inReal[today++]);
+         prevEMA2 = Math.fma(emaBeta, prevEMA2, prevEMA1);
       }
       if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
-         prevEMA3 = prevEMA2;
+         prevEMA3 = prevEMA2 / optInK_1;
       } else {
          /* Seed EMA3 with a simple average of the first 'period'
           * EMA2 values, accumulated as EMA2 produces them.
@@ -742,19 +726,19 @@
          tempReal += prevEMA2;
          i = optInTimePeriod - 1;
          while( i-- > 0 ) {
-            prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-            prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+            prevEMA1 = Math.fma(emaBeta, prevEMA1, inReal[today++]);
+            prevEMA2 = Math.fma(emaBeta, prevEMA2, prevEMA1);
             tempReal += prevEMA2;
          }
-         prevEMA3 = tempReal / optInTimePeriod;
+         prevEMA3 = tempReal / optInTimePeriod / optInK_1;
       }
       /* Advance all three EMA in lockstep through the unstable
        * period of EMA3, up to the bar before the first output.
        */
       while( today <= startIdx - 1 ) {
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-         prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
-         prevEMA3 = Math.fma(emaBeta, prevEMA3, optInK_1 * prevEMA2);
+         prevEMA1 = Math.fma(emaBeta, prevEMA1, inReal[today++]);
+         prevEMA2 = Math.fma(emaBeta, prevEMA2, prevEMA1);
+         prevEMA3 = Math.fma(emaBeta, prevEMA3, prevEMA2);
       }
       /* Stable zone: keep advancing the three EMA in lockstep and
        * write the 1-day rate-of-change of EMA3 into the output.
@@ -762,9 +746,9 @@
       outIdx = 0;
       while( today <= endIdx ) {
          tempReal = prevEMA3;
-         prevEMA1 = Math.fma(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-         prevEMA2 = Math.fma(emaBeta, prevEMA2, optInK_1 * prevEMA1);
-         prevEMA3 = Math.fma(emaBeta, prevEMA3, optInK_1 * prevEMA2);
+         prevEMA1 = Math.fma(emaBeta, prevEMA1, inReal[today++]);
+         prevEMA2 = Math.fma(emaBeta, prevEMA2, prevEMA1);
+         prevEMA3 = Math.fma(emaBeta, prevEMA3, prevEMA2);
          if( tempReal != 0.0 ) {
             outReal[outIdx++ * outStride] = (prevEMA3 / tempReal - 1.0) * 100.0;
          } else {
@@ -777,19 +761,17 @@
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.prevEMA1 = prevEMA1;
+      sp.emaBeta = emaBeta;
       sp.prevEMA2 = prevEMA2;
       sp.prevEMA3 = prevEMA3;
-      sp.optInK_1 = optInK_1;
-      sp.emaBeta = emaBeta;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
    }
    /* trixOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    TrixStream trixOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      TrixStream sp = new TrixStream(this);
+      TrixStream sp = new TrixStream();
       RetCode retCode = trixOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -804,7 +786,7 @@
    /* Internal startIdx-anchored open behind trixOpen (composition seam). */
    TrixStream trixOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      TrixStream sp = new TrixStream(this);
+      TrixStream sp = new TrixStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

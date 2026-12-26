@@ -173,8 +173,8 @@ impl Core {
         // M3. The n-2 is why the range starts at 3, and the n-1 lookback hands the
         // estimator a full window at the first emitted bar.
         dPeriod = optInTimePeriod as f64;
-        coef = dPeriod * (dPeriod - 1.0).sqrt() / (dPeriod - 2.0);
-        invPeriod = 1.0 / dPeriod;
+        coef = settled!(dPeriod * (dPeriod - 1.0).sqrt() / (dPeriod - 2.0));
+        invPeriod = settled!(1.0 / dPeriod);
         // Deviations are measured against a shift near the window, and the
         // central sums are recovered from them below. The periodic rebuild bounds
         // the rounding the slide accumulates, and is the only way out of a NaN or
@@ -431,7 +431,7 @@ struct SkewStreamState {
     total1: f64,
     reseedPeriod: usize,
     total2: f64,
-    x_inReal: Vec<f64>,
+    x_inReal: Box<[f64]>,
     total3: f64,
     _pad0: u64,
     peak2: f64,
@@ -461,7 +461,7 @@ struct SkewStreamState {
     j: i32,
     i: i32,
     xMask: i32,
-    x_inReal: Vec<f64>,
+    x_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -889,7 +889,7 @@ impl Core {
             i: i as i32,
             cur_outReal: outReal[0],
             xMask: (physX - 1) as i32,
-            x_inReal,
+            x_inReal: x_inReal.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]
@@ -1111,7 +1111,7 @@ impl Core {
             i: i as i32,
             cur_outReal: outReal[*outNBElement - 1],
             xMask: (physX - 1) as i32,
-            x_inReal,
+            x_inReal: x_inReal.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]

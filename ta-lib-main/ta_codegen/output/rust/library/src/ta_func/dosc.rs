@@ -243,10 +243,10 @@ impl Core {
         //    DS_t   = EMA(S1, s)_t
         //    DOSC_t = DS_t - SMA(DS, g)_t
         //
-        // The output must stay bit-identical to
-        // TA_RSI -> TA_EMA -> TA_EMA -> TA_SMA -> TA_SUB, so every stage keeps its
-        // callee's operation order, and every stage boundary is the callee's
-        // LOOKBACK, not (period-1): a warm unstable period then folds in.
+        // That is TA_RSI -> TA_EMA -> TA_EMA -> TA_SMA -> TA_SUB, equal bit for bit
+        // but for the EMA stages, which take one bar a step where TA_EMA pairs
+        // them. Every stage boundary is the callee's LOOKBACK, not (period-1): a
+        // warm unstable period then folds in.
         //
         // Compare the counters BEFORE subtracting them: the Rust backend renders
         // them usize, where `n = nRsi - skipRSI; if( n >= 0 )` underflows.
@@ -303,7 +303,7 @@ impl Core {
         sum2 = 0.0;
         sumSignal = 0.0;
         nRsi = 0;
-        invPeriod = 1.0 / (optInTimePeriod as f64);
+        invPeriod = settled!(1.0 / (optInTimePeriod as f64));
         today = startIdx - lookbackTotal;
         rsiBar = today + (optInTimePeriod as usize);
         prevValue = inReal[today];
@@ -733,7 +733,7 @@ struct DoscStreamState {
     prevValue: f64,
     advancedCount: usize,
     ema1: f64,
-    cb_dsBuffer: Vec<f64>,
+    cb_dsBuffer: Box<[f64]>,
     ema2: f64,
     _pad0: u64,
     sumSignal: f64,
@@ -766,7 +766,7 @@ struct DoscStreamState {
     maxIdx_dsBuffer: usize,
     resumIntervalMask: usize,
     advancedCount: usize,
-    cb_dsBuffer: Vec<f64>,
+    cb_dsBuffer: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -1282,7 +1282,7 @@ impl Core {
             resumIntervalMask: resumInterval - 1,
             advancedCount: 0,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            cb_dsBuffer: dsBuffer,
+            cb_dsBuffer: dsBuffer.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]

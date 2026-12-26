@@ -182,7 +182,7 @@ func (c *Core) stochImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float6
 			if !isZeroScaled(highest-lowest, math.Abs(highest)+math.Abs(lowest)) {
 				tempBuffer[_i7] = float64((_x0[_t4] - lowest) / (highest - lowest) * 100.0)
 			} else {
-				tempBuffer[_i7] = 0.0
+				tempBuffer[_i7] = 50.0
 			}
 			_i7++
 			_i8++
@@ -352,29 +352,23 @@ func (c *Core) STOCH(startIdx, endIdx int, inHigh, inLow, inClose []float64, opt
 //
 // A stream belongs to one goroutine; [STOCHStream.Clone] forks it.
 type STOCHStream struct {
-	core              *Core
-	optInFastK_Period int32
-	optInSlowK_Period int32
-	optInSlowK_MAType int32
-	optInSlowD_Period int32
-	optInSlowD_MAType int32
-	lowest            float64
-	highest           float64
-	lowestIdx         int32
-	highestIdx        int32
-	trailingIdx       int32
-	i                 int32
-	today             int32
-	xMask             int32
-	x_inHigh          []float64
-	x_inLow           []float64
-	x_inClose         []float64
-	cur_outSlowK      float64
-	cur_outSlowD      float64
-	sub0              *MAStream
-	sub1              *MAStream
-	outRangeBegIdx    int
-	outRangeCount     int
+	lowest         float64
+	highest        float64
+	lowestIdx      int32
+	highestIdx     int32
+	trailingIdx    int32
+	i              int32
+	today          int32
+	xMask          int32
+	x_inHigh       []float64
+	x_inLow        []float64
+	x_inClose      []float64
+	cur_outSlowK   float64
+	cur_outSlowD   float64
+	sub0           *MAStream
+	sub1           *MAStream
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.STOCH] reports
@@ -486,7 +480,7 @@ func (sp *STOCHStream) Update(inHigh, inLow, inClose float64) (float64, float64,
 	if !isZeroScaled(sp.highest-sp.lowest, math.Abs(sp.highest)+math.Abs(sp.lowest)) {
 		cur_tempBuffer = float64((sp.x_inClose[sp.today&sp.xMask] - sp.lowest) / (sp.highest - sp.lowest) * 100.0)
 	} else {
-		cur_tempBuffer = 0.0
+		cur_tempBuffer = 50.0
 	}
 	sp.trailingIdx += 1
 	sp.today += 1
@@ -626,7 +620,7 @@ func (sp *STOCHStream) Peek(inHigh, inLow, inClose float64) (float64, float64, e
 		}
 		cur_tempBuffer = float64((_T6 - lowest) / (highest - lowest) * 100.0)
 	} else {
-		cur_tempBuffer = 0.0
+		cur_tempBuffer = 50.0
 	}
 	cur_tempBuffer, subErr = sp.sub0.Peek(cur_tempBuffer)
 	if subErr != nil {
@@ -807,7 +801,7 @@ func (c *Core) stochOpenImpl(sp *STOCHStream, inHigh, inLow, inClose []float64, 
 			tempBuffer[outIdx] = float64((inClose[today] - lowest) / (highest - lowest) * 100.0)
 			outIdx++
 		} else {
-			tempBuffer[outIdx] = 0.0
+			tempBuffer[outIdx] = 50.0
 			outIdx++
 		}
 		trailingIdx += 1
@@ -853,11 +847,6 @@ func (c *Core) stochOpenImpl(sp *STOCHStream, inHigh, inLow, inClose []float64, 
 		capX_inLow[fillJ&(physX-1)] = inLow[fillJ]
 		capX_inClose[fillJ&(physX-1)] = inClose[fillJ]
 	}
-	sp.optInFastK_Period = optInFastK_Period
-	sp.optInSlowK_Period = optInSlowK_Period
-	sp.optInSlowK_MAType = optInSlowK_MAType
-	sp.optInSlowD_Period = optInSlowD_Period
-	sp.optInSlowD_MAType = optInSlowD_MAType
 	sp.lowest = lowest
 	sp.highest = highest
 	sp.lowestIdx = lowestIdx
@@ -877,7 +866,7 @@ func (c *Core) stochOpenImpl(sp *STOCHStream, inHigh, inLow, inClose []float64, 
 }
 
 func (c *Core) stochOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType int32, outBegIdx, outNBElement *int32, outSlowK, outSlowD []float64) (*STOCHStream, error) {
-	sp := &STOCHStream{core: c}
+	sp := &STOCHStream{}
 	if retCode := c.stochOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, outSlowK, outSlowD, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -887,7 +876,7 @@ func (c *Core) stochOpenAndFillInternal(inHigh, inLow, inClose []float64, startI
 }
 
 func (c *Core) stochOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType int32) (*STOCHStream, error) {
-	sp := &STOCHStream{core: c}
+	sp := &STOCHStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outSlowK [1]float64
 	var sink_outSlowD [1]float64

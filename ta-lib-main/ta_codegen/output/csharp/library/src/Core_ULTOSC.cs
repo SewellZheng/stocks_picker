@@ -39,6 +39,7 @@ public partial class Core
     *               skip the rebuild while a close below its low keeps it so.
     *  111126 MF,CC #588 test after the retiring subtraction, past the output;
     *               skip all work on a fully flat window.
+    *  122426 MF,CC #763. An empty window counts as the neutral 0.5, not 0.
     */
    /// <summary>
    /// Number of leading input bars <c>Ultosc</c> consumes before it can produce
@@ -341,7 +342,7 @@ public partial class Core
             b2Total = 0.0;
             a3Total = 0.0;
             b3Total = 0.0;
-            output = 0.0;
+            output = 3.5;
          } else {
             a1Total += closeMinusTrueLow;
             a2Total += closeMinusTrueLow;
@@ -357,18 +358,24 @@ public partial class Core
                   b2Total = 0.0;
                }
             }
-            /* Calculate the oscillator value for today. Each window contributes only
-             * when it holds a true range; the totals are sums of non-negative terms
-             * and the reseed above removes their residue, so the test is exact.
+            /* Calculate the oscillator value for today. A window with no true range
+             * is 0/0 and counts as the neutral 0.5; the reseed above makes its total
+             * exactly zero.
              */
             output = 0.0;
-            if( b1Total > 0.0 ) {
+            if( b1Total <= 0.0 ) {
+               output += 2.0;
+            } else {
                output += 4.0 * (a1Total / b1Total);
             }
-            if( b2Total > 0.0 ) {
+            if( b2Total <= 0.0 ) {
+               output += 1.0;
+            } else {
                output += 2.0 * (a2Total / b2Total);
             }
-            if( b3Total > 0.0 ) {
+            if( b3Total <= 0.0 ) {
+               output += 0.5;
+            } else {
                output += a3Total / b3Total;
             }
             a1Total -= term_closeMinusTrueLow[trailingPos1];
@@ -632,7 +639,7 @@ public partial class Core
             b2Total = 0.0;
             a3Total = 0.0;
             b3Total = 0.0;
-            output = 0.0;
+            output = 3.5;
          } else {
             a1Total += closeMinusTrueLow;
             a2Total += closeMinusTrueLow;
@@ -649,13 +656,19 @@ public partial class Core
                }
             }
             output = 0.0;
-            if( b1Total > 0.0 ) {
+            if( b1Total <= 0.0 ) {
+               output += 2.0;
+            } else {
                output += 4.0 * (a1Total / b1Total);
             }
-            if( b2Total > 0.0 ) {
+            if( b2Total <= 0.0 ) {
+               output += 1.0;
+            } else {
                output += 2.0 * (a2Total / b2Total);
             }
-            if( b3Total > 0.0 ) {
+            if( b3Total <= 0.0 ) {
+               output += 0.5;
+            } else {
                output += a3Total / b3Total;
             }
             a1Total -= term_closeMinusTrueLow[trailingPos1];
@@ -729,6 +742,7 @@ public partial class Core
    /// </para>
    /// <list type="bullet">
    /// <item><description>The three periods are sorted internally, so the 4/2/1 weighting always applies to the shortest, middle, and longest period regardless of the order in which you pass them.</description></item>
+   /// <item><description>A period whose bars all have a zero true range makes its average 0/0; it counts as the neutral 0.5, with its usual weight. When the price stops moving, the oscillator therefore reaches 50 once the longest period holds only such bars. Up to 0.8.4 an empty period counted as 0, which pulled the result toward oversold.</description></item>
    /// </list>
    /// <para>
    /// Values are written only where the indicator is defined. The returned
@@ -820,6 +834,7 @@ public partial class Core
    /// </para>
    /// <list type="bullet">
    /// <item><description>The three periods are sorted internally, so the 4/2/1 weighting always applies to the shortest, middle, and longest period regardless of the order in which you pass them.</description></item>
+   /// <item><description>A period whose bars all have a zero true range makes its average 0/0; it counts as the neutral 0.5, with its usual weight. When the price stops moving, the oscillator therefore reaches 50 once the longest period holds only such bars. Up to 0.8.4 an empty period counted as 0, which pulled the result toward oversold.</description></item>
    /// </list>
    /// <para>
    /// This is the <c>float[]</c> overload: input elements are widened to
@@ -925,7 +940,6 @@ public partial class Core
    /// </remarks>
    public sealed class UltoscStream
    {
-      internal Core core;
       internal int optInTimePeriod1;
       internal int optInTimePeriod2;
       internal int optInTimePeriod3;
@@ -941,7 +955,6 @@ public partial class Core
       internal int trailingPos3;
       internal int nullRun;
       internal int term_Idx;
-      internal int maxIdx_term;
       internal double lag1_inClose;
       internal double[] cb_term_closeMinusTrueLow = [];
       internal double[] cb_term_trueRange = [];
@@ -949,7 +962,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal UltoscStream( Core core ) { this.core = core; }
+      internal UltoscStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -986,7 +999,6 @@ public partial class Core
 
       internal UltoscStream( UltoscStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod1 = other.optInTimePeriod1;
          this.optInTimePeriod2 = other.optInTimePeriod2;
          this.optInTimePeriod3 = other.optInTimePeriod3;
@@ -1002,7 +1014,6 @@ public partial class Core
          this.trailingPos3 = other.trailingPos3;
          this.nullRun = other.nullRun;
          this.term_Idx = other.term_Idx;
-         this.maxIdx_term = other.maxIdx_term;
          this.lag1_inClose = other.lag1_inClose;
          this.cb_term_closeMinusTrueLow = new double[other.cb_term_closeMinusTrueLow.Length];
          Array.Copy( other.cb_term_closeMinusTrueLow, this.cb_term_closeMinusTrueLow, other.cb_term_closeMinusTrueLow.Length );
@@ -1038,7 +1049,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("ULTOSC", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("ULTOSC", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.UltoscStepImpl(this, inHigh, inLow, inClose);
+         Core.UltoscStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outReal;
       }
@@ -1110,7 +1121,7 @@ public partial class Core
           * take this path on most bars.
           */
          if( nullRun >= sp.optInTimePeriod3 ) {
-            output = 0.0;
+            output = 3.5;
          } else {
             a1Total += closeMinusTrueLow;
             a2Total += closeMinusTrueLow;
@@ -1126,18 +1137,24 @@ public partial class Core
                   b2Total = 0.0;
                }
             }
-            /* Calculate the oscillator value for today. Each window contributes only
-             * when it holds a true range; the totals are sums of non-negative terms
-             * and the reseed above removes their residue, so the test is exact.
+            /* Calculate the oscillator value for today. A window with no true range
+             * is 0/0 and counts as the neutral 0.5; the reseed above makes its total
+             * exactly zero.
              */
             output = 0.0;
-            if( b1Total > 0.0 ) {
+            if( b1Total <= 0.0 ) {
+               output += 2.0;
+            } else {
                output += 4.0 * (a1Total / b1Total);
             }
-            if( b2Total > 0.0 ) {
+            if( b2Total <= 0.0 ) {
+               output += 1.0;
+            } else {
                output += 2.0 * (a2Total / b2Total);
             }
-            if( b3Total > 0.0 ) {
+            if( b3Total <= 0.0 ) {
+               output += 0.5;
+            } else {
                output += a3Total / b3Total;
             }
             a1Total -= (trailingPos1 != pkSlot0) ? sp.cb_term_closeMinusTrueLow[trailingPos1] : pkVal0;
@@ -1174,7 +1191,7 @@ public partial class Core
       }
    }
 
-   private void UltoscStepImpl( UltoscStream sp, double inHigh, double inLow, double inClose )
+   private static void UltoscStepImpl( UltoscStream sp, double inHigh, double inLow, double inClose )
    {
       double trueLow;
       double trueRange;
@@ -1219,7 +1236,7 @@ public partial class Core
          sp.b2Total = 0.0;
          sp.a3Total = 0.0;
          sp.b3Total = 0.0;
-         output = 0.0;
+         output = 3.5;
       } else {
          sp.a1Total += closeMinusTrueLow;
          sp.a2Total += closeMinusTrueLow;
@@ -1235,18 +1252,24 @@ public partial class Core
                sp.b2Total = 0.0;
             }
          }
-         /* Calculate the oscillator value for today. Each window contributes only
-          * when it holds a true range; the totals are sums of non-negative terms
-          * and the reseed above removes their residue, so the test is exact.
+         /* Calculate the oscillator value for today. A window with no true range
+          * is 0/0 and counts as the neutral 0.5; the reseed above makes its total
+          * exactly zero.
           */
          output = 0.0;
-         if( sp.b1Total > 0.0 ) {
+         if( sp.b1Total <= 0.0 ) {
+            output += 2.0;
+         } else {
             output += 4.0 * (sp.a1Total / sp.b1Total);
          }
-         if( sp.b2Total > 0.0 ) {
+         if( sp.b2Total <= 0.0 ) {
+            output += 1.0;
+         } else {
             output += 2.0 * (sp.a2Total / sp.b2Total);
          }
-         if( sp.b3Total > 0.0 ) {
+         if( sp.b3Total <= 0.0 ) {
+            output += 0.5;
+         } else {
             output += sp.a3Total / sp.b3Total;
          }
          sp.a1Total -= sp.cb_term_closeMinusTrueLow[sp.trailingPos1];
@@ -1552,7 +1575,7 @@ public partial class Core
             b2Total = 0.0;
             a3Total = 0.0;
             b3Total = 0.0;
-            output = 0.0;
+            output = 3.5;
          } else {
             a1Total += closeMinusTrueLow;
             a2Total += closeMinusTrueLow;
@@ -1568,18 +1591,24 @@ public partial class Core
                   b2Total = 0.0;
                }
             }
-            /* Calculate the oscillator value for today. Each window contributes only
-             * when it holds a true range; the totals are sums of non-negative terms
-             * and the reseed above removes their residue, so the test is exact.
+            /* Calculate the oscillator value for today. A window with no true range
+             * is 0/0 and counts as the neutral 0.5; the reseed above makes its total
+             * exactly zero.
              */
             output = 0.0;
-            if( b1Total > 0.0 ) {
+            if( b1Total <= 0.0 ) {
+               output += 2.0;
+            } else {
                output += 4.0 * (a1Total / b1Total);
             }
-            if( b2Total > 0.0 ) {
+            if( b2Total <= 0.0 ) {
+               output += 1.0;
+            } else {
                output += 2.0 * (a2Total / b2Total);
             }
-            if( b3Total > 0.0 ) {
+            if( b3Total <= 0.0 ) {
+               output += 0.5;
+            } else {
                output += a3Total / b3Total;
             }
             a1Total -= term_closeMinusTrueLow[trailingPos1];
@@ -1680,7 +1709,6 @@ public partial class Core
       sp.trailingPos3 = trailingPos3;
       sp.nullRun = nullRun;
       sp.term_Idx = term_Idx;
-      sp.maxIdx_term = maxIdx_term;
       sp.lag1_inClose = inClose[historyLen - 1];
       sp.cb_term_closeMinusTrueLow = term_closeMinusTrueLow;
       sp.cb_term_trueRange = term_trueRange;
@@ -1691,7 +1719,7 @@ public partial class Core
    /* UltoscOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal UltoscStream UltoscOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod1, int optInTimePeriod2, int optInTimePeriod3, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      UltoscStream sp = new UltoscStream(this);
+      UltoscStream sp = new UltoscStream();
       RetCode retCode = UltoscOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1707,7 +1735,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind UltoscOpen (composition seam). */
    internal UltoscStream UltoscOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod1, int optInTimePeriod2, int optInTimePeriod3 )
    {
-      UltoscStream sp = new UltoscStream(this);
+      UltoscStream sp = new UltoscStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = UltoscOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

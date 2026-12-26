@@ -606,11 +606,11 @@ pub struct PsoStream {
 struct PsoStreamState {
     emaK: f64,
     emaBeta: f64,
-    x_inHigh: Vec<f64>,
+    x_inHigh: Box<[f64]>,
     highest: f64,
-    x_inLow: Vec<f64>,
+    x_inLow: Box<[f64]>,
     lowest: f64,
-    x_inClose: Vec<f64>,
+    x_inClose: Box<[f64]>,
     ema1: f64,
     _pad0: u64,
     ema2: f64,
@@ -639,9 +639,9 @@ struct PsoStreamState {
     i: i32,
     today: i32,
     xMask: i32,
-    x_inHigh: Vec<f64>,
-    x_inLow: Vec<f64>,
-    x_inClose: Vec<f64>,
+    x_inHigh: Box<[f64]>,
+    x_inLow: Box<[f64]>,
+    x_inClose: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -791,11 +791,11 @@ impl Core {
         // The affine step comes BEFORE the smoothing, as the article's listing
         // spells it. Moving it after is equal in real arithmetic and differs by up
         // to 6.0e-16 absolute in doubles, which no golden at a sane tolerance can
-        // see; only the composite gate against TA_STOCHF + TA_EMA + TA_EMA can.
+        // see; only the bit compare with TA_STOCHF and two one-bar EMAs can.
         //
         // Each pass seeds the way ema.c does -- by default a simple average of that
         // pass's first optInEMAPeriod inputs, summed from 0.0 in production order --
-        // so the result is bit-identical to that composed chain. The stage boundary
+        // so the result is that composed chain to rounding. The stage boundary
         // below is the callee LOOKBACK, not (period-1), so that a warm
         // TA_SetUnstablePeriod(TA_FUNC_UNST_EMA) folds in: the second pass then
         // seeds from the values the first would have published, exactly as the
@@ -934,11 +934,6 @@ impl Core {
                 // scale by 100.0 after, guarded by the very expression the division
                 // uses, against ITS OWN two extremes rather than a fixed constant
                 // (issue #253).
-                //
-                // Where STOCHF answers 0.0 on a flat window, PSO answers 50.0, the
-                // Fast-K midpoint, so that a flat market reads PSO 0 instead of
-                // -tanh(2.5) = -0.9866, a near-extreme oversold reading that nothing in
-                // the window supports (#473 Q4, the neutral-point rule of #112).
                 if !((highest - lowest).abs() <= 1e-14 * (highest.abs() + lowest.abs())) {
                     fastK = (inClose[today] - lowest) / (highest - lowest) * 100.0;
                 } else {
@@ -1070,9 +1065,9 @@ impl Core {
             today: today as i32,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             xMask: (physX - 1) as i32,
-            x_inHigh,
-            x_inLow,
-            x_inClose,
+            x_inHigh: x_inHigh.into_boxed_slice(),
+            x_inLow: x_inLow.into_boxed_slice(),
+            x_inClose: x_inClose.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]

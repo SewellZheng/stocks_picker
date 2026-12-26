@@ -89,6 +89,13 @@ pub fn guarded_docs(
          in the input series' coordinates, and `count` is how many were written. A range \
          that ends before the lookback succeeds with `count == 0`.",
     );
+    if super::examples::may_be_non_finite(func) {
+        d.blank();
+        d.paragraph(&format!(
+            "Some inputs have no finite result: an output can then be NaN or ±Inf. The \
+             [function's page]({url}) says when."
+        ));
+    }
 
     d.blank();
     d.paragraph("# Errors");
@@ -607,7 +614,7 @@ pub(crate) fn example(func: &FuncDef, enums: &HashMap<String, EnumDef>) -> Optio
         .zip(&out_vars)
         .find(|(o, _)| o.param_type != ParamType::Integer)
     {
-        let check = if examples::allows_infinity(func) { "!v.is_nan()" } else { "v.is_finite()" };
+        let check = if examples::may_be_non_finite(func) { "!v.is_nan()" } else { "v.is_finite()" };
         body.push(hidden(format!("assert!({var}[..range.count].iter().all(|v| {check}));")));
     }
     // An integer output has no finiteness to check, which is why the 61
@@ -1172,6 +1179,7 @@ mod tests {
             private_param_init: vec![],
             has_explicit_private: false,
             opt_outs: vec![],
+            stream_arm: None,
             header_comments: vec![],
             doc: None,
             streaming: false,

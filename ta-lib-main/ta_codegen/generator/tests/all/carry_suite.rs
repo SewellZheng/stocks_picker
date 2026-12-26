@@ -31,7 +31,7 @@ fn uncarried(src: &str) -> String {
 fn carry_marks_are_the_only_difference_from_the_uncarried_rust() {
     let registry = make_registry();
     let helpers = make_helpers();
-    let (mut lets, mut marks, mut syncs) = (0, 0, 0);
+    let (mut lets, mut marks, mut syncs, mut addends) = (0, 0, 0, 0);
     let mut fired = Vec::new();
     for name in discover_indicators() {
         let (func, enums) = load_indicator(&name);
@@ -41,6 +41,7 @@ fn carry_marks_are_the_only_difference_from_the_uncarried_rust() {
         assert!(uncarried(&on) == off, "{name}: carrying changes more than its marks");
         let l = on.matches("carry!(let ").count();
         let m = on.matches(" @ ").count();
+        addends += on.split("fmadd!(").skip(1).filter(|c| c.split_once(';').is_some_and(|(c, _)| c.matches(" @ ").count() == 2)).count();
         lets += l;
         marks += m;
         syncs += on.matches("carry!(").count() - l;
@@ -52,13 +53,10 @@ fn carry_marks_are_the_only_difference_from_the_uncarried_rust() {
         for name in ["ema", "t3", "macd"] {
             assert!(fired.iter().any(|f| f == name), "{name} carries nothing");
         }
-        assert!(lets > 0 && marks > 0 && syncs > 0, "lets {lets}, marks {marks}, syncs {syncs}");
-        let (macd, enums) = load_indicator("macd");
-        let src = rust_lang::generate(&macd, &enums, registry, helpers);
-        assert!(
-            src.contains("prevSignal = macdValue;\n") && src.contains("carry!(prevSignal_c = prevSignal);"),
-            "MACD's seeded signal is not re-synced"
-        );
+        assert!(lets > 0 && marks > 0 && syncs > 0 && addends > 0, "lets {lets}, marks {marks}, syncs {syncs}, addends {addends}");
+        let (frama, enums) = load_indicator("frama");
+        let src = rust_lang::generate(&frama, &enums, registry, helpers);
+        assert!(src.contains("carry!(prevFRAMA_c = prevFRAMA);"), "a carried value stored outside a fused step is not re-synced");
     }
 }
 
@@ -89,11 +87,27 @@ fn native_carry_expands_to_the_unmarked_tokens() {
     for (pat, body) in &fmadd[..fmadd.len() - 1] {
         let at = pat.iter().position(|p| p == "$v:ident@$vc:ident").expect("an arm before the plain one marks an operand");
         let stand_in = plain_pat[at].trim_end_matches(":expr");
+        let addend = &pat[2];
+        assert!(addend == "$c:expr" || addend == "$c:ident@$cc:ident", "{addend}");
         assert_eq!(body.replace("$v", stand_in), plain_body, "the arm marking operand {at} expands differently");
         marked += 1;
     }
-    assert_eq!(marked, 2);
+    assert_eq!(marked, 4);
     let carry = arms(&src, native, "carry");
     assert_eq!(carry.len(), 2);
     assert!(carry.iter().all(|(_, body)| body.is_empty()), "native carry! expands to something");
+    let settled = arms(&src, native, "settled");
+    assert_eq!(settled, [(vec!["$v:expr".to_string()], "$v".to_string())], "native settled! is not its argument");
+}
+
+/// Lost or out of order, the nested arm costs time on ARM64 and no value.
+#[test]
+fn wasm_fmadd_takes_a_nested_one_before_any_other() {
+    let src = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("templates/rust/c_math.rs")).unwrap();
+    let wasm = "#[cfg(all(target_arch = \"wasm32\", target_feature = \"relaxed-simd\"))]";
+    let at = src.find(&format!("{wasm}\nmacro_rules! fmadd {{")).expect("the WASM fmadd!");
+    let body = &src[at..at + src[at..].find("\n}\n").unwrap()];
+    let nested = body.find("($a:expr, $b:expr, fmadd!($($inner:tt)+)) =>").expect("the nested arm");
+    let plain = body.find("($a:expr, $b:expr, $c:expr) =>").expect("the plain arm");
+    assert!(nested < plain && body[nested..plain].contains("fmadd_wide!("), "{body}");
 }

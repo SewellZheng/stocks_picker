@@ -145,7 +145,7 @@ impl Core {
         // One reciprocal instead of three divisions per bar, as TA_VAR does. The
         // extra rounding it costs is invisible next to what the shift recovers, and
         // it is what keeps this form cheaper than the one it replaces.
-        invPeriod = 1.0 / (optInTimePeriod as f64);
+        invPeriod = settled!(1.0 / (optInTimePeriod as f64));
         lookbackTotal = (optInTimePeriod - 1) as usize;
         if startIdx < lookbackTotal {
             startIdx = lookbackTotal;
@@ -510,9 +510,9 @@ struct CorrelStreamState {
     sumXY: f64,
     barsSinceReseed: usize,
     sumX: f64,
-    x_inReal0: Vec<f64>,
+    x_inReal0: Box<[f64]>,
     sumY: f64,
-    x_inReal1: Vec<f64>,
+    x_inReal1: Box<[f64]>,
     sumX2: f64,
     _pad0: u64,
     sumY2: f64,
@@ -553,8 +553,8 @@ struct CorrelStreamState {
     j: i32,
     today: i32,
     xMask: i32,
-    x_inReal0: Vec<f64>,
-    x_inReal1: Vec<f64>,
+    x_inReal0: Box<[f64]>,
+    x_inReal1: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -1063,8 +1063,8 @@ impl Core {
             today: today as i32,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             xMask: (physX - 1) as i32,
-            x_inReal0,
-            x_inReal1,
+            x_inReal0: x_inReal0.into_boxed_slice(),
+            x_inReal1: x_inReal1.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]

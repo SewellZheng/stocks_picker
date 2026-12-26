@@ -80,6 +80,9 @@ func (c *Core) EXPDisplayShift(outputIdx int) (int, error) {
 // [OutRange], and BegIdx is at least [Core.EXPLookback]: a range that ends
 // before it returns NBElement 0.
 //
+// Some inputs have no finite result: an output can then be NaN or ±Inf. The
+// function's page says when.
+//
 // A real output may be one of the inputs, the same slice, to compute in place;
 // outputs may not otherwise share memory with an input or with each other.
 //
@@ -120,9 +123,11 @@ func (c *Core) EXP(startIdx, endIdx int, inReal, outReal []float64) (OutRange, e
 // new closed bar and returns the value [Core.EXP] computes at that bar over the
 // same series. Open one with [Core.EXPOpen] or [Core.EXPOpenAndFill].
 //
+// A bar that is accepted can still have no finite result: the value is then NaN
+// or ±Inf, as in [Core.EXP].
+//
 // A stream belongs to one goroutine; [EXPStream.Clone] forks it.
 type EXPStream struct {
-	core           *Core
 	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -208,7 +213,7 @@ func (c *Core) expOpenImpl(sp *EXPStream, inReal []float64, startIdx int32, outB
 }
 
 func (c *Core) expOpenAndFillInternal(inReal []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*EXPStream, error) {
-	sp := &EXPStream{core: c}
+	sp := &EXPStream{}
 	if retCode := c.expOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -218,7 +223,7 @@ func (c *Core) expOpenAndFillInternal(inReal []float64, startIdx int32, outBegId
 }
 
 func (c *Core) expOpenInternal(inReal []float64, startIdx int32) (*EXPStream, error) {
-	sp := &EXPStream{core: c}
+	sp := &EXPStream{}
 	anchor := startIdx
 	if n := len(inReal); n <= IndexMax+1 && int(startIdx)+1 < n {
 		anchor = int32(n - 1)

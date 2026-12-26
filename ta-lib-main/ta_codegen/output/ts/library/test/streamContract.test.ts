@@ -41,7 +41,7 @@ const SPECS = namedSpecs();
 const inputsOf = (s: Named): Param[] => s.params.filter((p) => p.kind === 'input');
 const dflt = (s: Named): number[] => optsOf(s).map((p) => (p.kind === 'real' ? Core.REAL_DEFAULT : Core.INTEGER_DEFAULT));
 
-/** The parameter vectors the fill bound is checked at: the defaults, and MA's identity arm and a sub-stream arm. */
+/** The parameter vectors the fill bound and a refused bar are checked at: the defaults, and MA's identity arm and a sub-stream arm. */
 function variants(s: Named): number[][] {
   return s.fn === 'MA' ? [dflt(s), [1, MAType.EMA], [30, MAType.EMA]] : [dflt(s)];
 }
@@ -340,8 +340,8 @@ test('a non-finite bar is refused naming its input and moves nothing; the next g
   const h = N >> 1;
   let refused = 0;
   let resumed = 0;
-  for (const s of SPECS) {
-    const opts = dflt(s);
+  const cases = SPECS.flatMap((s) => variants(s).map((opts) => ({ s, opts })));
+  for (const { s, opts } of cases) {
     const ins = inputsOf(s);
     const handle = s.open(...history(s, data, h), ...opts) as Stream;
     const control = handle.clone();
@@ -372,8 +372,8 @@ test('a non-finite bar is refused naming its input and moves nothing; the next g
     assert.ok(sameBits(read(s, handle, 'value', []), got), `${s.fn}: advance moved value()`);
     resumed++;
   }
-  assert.equal(refused, 6 * SPECS.reduce((n, s) => n + inputsOf(s).length, 0));
-  assert.equal(resumed, SPECS.length);
+  assert.equal(refused, 6 * cases.reduce((n, { s }) => n + inputsOf(s).length, 0));
+  assert.equal(resumed, cases.length);
 });
 
 test('the last bar a stream counts is INDEX_MAX: past it advance and update refuse with the end-index code, and peek still answers', () => {
@@ -383,18 +383,23 @@ test('the last bar a stream counts is INDEX_MAX: past it advance and update refu
   const periods = data.inPeriods.subarray(0, h);
   const cases: [string, Stream, number[]][] = [
     ['SMA', lib.smaOpen(close, { timePeriod: 14 }) as unknown as Stream, [data.inClose[h]]],
+    ['EMA', lib.emaOpen(close, { timePeriod: 1 }) as unknown as Stream, [data.inClose[h]]],
+    ['EMA', lib.emaOpen(close, { timePeriod: 14 }) as unknown as Stream, [data.inClose[h]]],
     ['MA', lib.maOpen(close, { timePeriod: 1, maType: MAType.SMA }) as unknown as Stream, [data.inClose[h]]],
     ['MAVP', lib.mavpOpen(close, periods, { minPeriod: 2, maxPeriod: 30, maType: MAType.SMA }) as unknown as Stream, [data.inClose[h], data.inPeriods[h]]],
   ];
   for (const [fn, s, bar] of cases) {
     const at = s.outRange();
-    for (let i = at.begIdx + at.count; i <= Core.INDEX_MAX; i++) s.advance();
+    for (let i = at.begIdx + at.count; i < Core.INDEX_MAX; i++) s.advance();
+    s.clone().advance();
+    assert.ok(Object.is(s.peek(...bar), s.update(...bar)), `${fn}: the update that counts the last bar`);
     const full = s.outRange();
     assert.equal(full.begIdx, at.begIdx, fn);
     assert.equal(full.begIdx + full.count, Core.INDEX_MAX + 1, `${fn}: the last bar counted`);
     const held = s.value();
     rejects(() => s.advance(), 'TA_OUT_OF_RANGE_END_INDEX', `${fn} advance`, `${fn} advance: outRange() has reached Core.INDEX_MAX`);
-    rejects(() => s.update(...bar), 'TA_OUT_OF_RANGE_END_INDEX', `${fn} update`, `${fn} update: outRange() has reached Core.INDEX_MAX`);
+    // Another bar: at a period of 1 the value is the bar.
+    rejects(() => s.update(...bar.map((x) => x + 1)), 'TA_OUT_OF_RANGE_END_INDEX', `${fn} update`, `${fn} update: outRange() has reached Core.INDEX_MAX`);
     rejects(() => s.advance(), 'TA_OUT_OF_RANGE_END_INDEX', `${fn} advance again`, `${fn} advance: outRange() has reached Core.INDEX_MAX`);
     assert.ok(Number.isFinite(s.peek(...bar)), `${fn}: peek counts no bar`);
     assert.deepEqual(s.outRange(), full, `${fn}: a refused call moved the range`);

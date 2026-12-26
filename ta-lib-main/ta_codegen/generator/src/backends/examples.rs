@@ -336,9 +336,9 @@ pub fn opt_literal(
     }
 }
 
-/// Whether the function's real outputs may hold infinity on ordinary data, so a
-/// sample may only assert them NaN-free.
-pub fn allows_infinity(func: &FuncDef) -> bool {
+/// Whether a successful call may output NaN or ±Inf. A sample asserts such an
+/// output NaN-free, not finite: infinity occurs on ordinary data.
+pub fn may_be_non_finite(func: &FuncDef) -> bool {
     func.flags.iter().any(|fl| fl == "nan_inf_output")
 }
 
@@ -410,6 +410,7 @@ mod tests {
             private_param_init: vec![],
             has_explicit_private: false,
             opt_outs: vec![],
+            stream_arm: None,
             header_comments: vec![],
             doc: None,
             streaming: false,

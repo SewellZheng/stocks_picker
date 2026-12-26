@@ -222,13 +222,6 @@ public partial class Core
           * to its single-pass implementation. Period 1 stays on the generic
           * path: ma() copies the input for it instead of running an EMA
           * recursion.
-          *
-          * This block is a batch-only specialization: the generator strips it
-          * from the streaming tier, which composes the general three-MA path for
-          * every parameter value. The two agreeing bit for bit is not assumed --
-          * stream_verify's multi-enum diagonal selects all-EMA and holds this
-          * block to the composed path (issue #181). Keep the comment INSIDE the
-          * block: above it, the stream inherits it and reads as if it delegated.
           */
          OutRange _xr0 = Macd(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outMACD, outMACDSignal, outMACDHist);
          outBegIdx = _xr0.BegIdx;
@@ -793,23 +786,17 @@ public partial class Core
    /// </remarks>
    public sealed class MacdextStream
    {
-      internal Core core;
-      internal int optInFastPeriod;
-      internal MAType optInFastMAType;
-      internal int optInSlowPeriod;
-      internal MAType optInSlowMAType;
-      internal int optInSignalPeriod;
-      internal MAType optInSignalMAType;
       internal double cur_outMACD;
       internal double cur_outMACDSignal;
       internal double cur_outMACDHist;
       internal MaStream sub0 = null!;
       internal MaStream sub1 = null!;
       internal MaStream sub2 = null!;
+      internal MacdStream? arm;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal MacdextStream( Core core ) { this.core = core; }
+      internal MacdextStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -846,19 +833,16 @@ public partial class Core
 
       internal MacdextStream( MacdextStream other )
       {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInFastMAType = other.optInFastMAType;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInSlowMAType = other.optInSlowMAType;
-         this.optInSignalPeriod = other.optInSignalPeriod;
-         this.optInSignalMAType = other.optInSignalMAType;
          this.cur_outMACD = other.cur_outMACD;
          this.cur_outMACDSignal = other.cur_outMACDSignal;
          this.cur_outMACDHist = other.cur_outMACDHist;
-         this.sub0 = new MaStream(other.sub0);
-         this.sub1 = new MaStream(other.sub1);
-         this.sub2 = new MaStream(other.sub2);
+         if( other.arm != null ) {
+            this.arm = new MacdStream(other.arm);
+         } else {
+            this.sub0 = new MaStream(other.sub0);
+            this.sub1 = new MaStream(other.sub1);
+            this.sub2 = new MaStream(other.sub2);
+         }
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -886,7 +870,14 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("MACDEXT", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("MACDEXT", "update", nameof(inReal));
-         core.MacdextStepImpl(this, inReal);
+         if( arm != null ) {
+            MacdValue armOut = arm.Update(inReal);
+            cur_outMACD = armOut.MACD;
+            cur_outMACDSignal = armOut.MACDSignal;
+            cur_outMACDHist = armOut.MACDHist;
+         } else {
+            Core.MacdextStepImpl(this, inReal);
+         }
          outRangeCount++;
          return new MacdextValue(cur_outMACD, cur_outMACDSignal, cur_outMACDHist);
       }
@@ -907,6 +898,10 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("MACDEXT", "peek", nameof(inReal));
          MacdextStream sp = this;
+         if( sp.arm != null ) {
+            MacdValue armOut = sp.arm.Peek(inReal);
+            return new MacdextValue(armOut.MACD, armOut.MACDSignal, armOut.MACDHist);
+         }
          double cur_slowMABuffer = 0.0;
          double cur_fastMABuffer = 0.0;
          double cur_outMACDSignal = 0.0;
@@ -941,7 +936,7 @@ public partial class Core
       }
    }
 
-   private void MacdextStepImpl( MacdextStream sp, double inReal )
+   private static void MacdextStepImpl( MacdextStream sp, double inReal )
    {
       double cur_slowMABuffer = 0.0;
       double cur_fastMABuffer = 0.0;
@@ -1018,6 +1013,18 @@ public partial class Core
       }
       if( historyLen < MacdextLookback(optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType) + 1 ) {
          return RetCode.InsufficientHistory;
+      }
+      if( optInFastMAType == MAType.EMA && optInSlowMAType == MAType.EMA && optInSignalMAType == MAType.EMA && optInFastPeriod >= 2 && optInSlowPeriod >= 2 && optInSignalPeriod >= 2 ) {
+         MacdStream arm = outStride == 1
+            ? MacdOpenAndFillInternal(inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, out outBegIdx, out outNBElement, outMACD, outMACDSignal, outMACDHist)
+            : MacdOpenInternal(inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
+         outBegIdx = arm.OutRange.BegIdx;
+         outNBElement = arm.OutRange.Count;
+         sp.arm = arm;
+         sp.cur_outMACD = arm.cur_outMACD;
+         sp.cur_outMACDSignal = arm.cur_outMACDSignal;
+         sp.cur_outMACDHist = arm.cur_outMACDHist;
+         return RetCode.Success;
       }
       Span<double> sc_outMACD = outStride == 1 ? outMACD : new double[historyLen];
       Span<double> sc_outMACDSignal = outStride == 1 ? outMACDSignal : new double[historyLen];
@@ -1133,12 +1140,6 @@ public partial class Core
       if( lagNb2 - outNBElement != 0 ) {
          return RetCode.InternalError;
       }
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInFastMAType = optInFastMAType;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInSlowMAType = optInSlowMAType;
-      sp.optInSignalPeriod = optInSignalPeriod;
-      sp.optInSignalMAType = optInSignalMAType;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.sub2 = sub2;
@@ -1151,7 +1152,7 @@ public partial class Core
    /* MacdextOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal MacdextStream MacdextOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInFastPeriod, MAType optInFastMAType, int optInSlowPeriod, MAType optInSlowMAType, int optInSignalPeriod, MAType optInSignalMAType, out int outBegIdx, out int outNBElement, Span<double> outMACD, Span<double> outMACDSignal, Span<double> outMACDHist )
    {
-      MacdextStream sp = new MacdextStream(this);
+      MacdextStream sp = new MacdextStream();
       RetCode retCode = MacdextOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, out outBegIdx, out outNBElement, outMACD, outMACDSignal, outMACDHist, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1167,7 +1168,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind MacdextOpen (composition seam). */
    internal MacdextStream MacdextOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInFastPeriod, MAType optInFastMAType, int optInSlowPeriod, MAType optInSlowMAType, int optInSignalPeriod, MAType optInSignalMAType )
    {
-      MacdextStream sp = new MacdextStream(this);
+      MacdextStream sp = new MacdextStream();
       double[] sink_outMACD = new double[1];
       double[] sink_outMACDSignal = new double[1];
       double[] sink_outMACDHist = new double[1];

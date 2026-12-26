@@ -80,6 +80,9 @@ func (c *Core) LNDisplayShift(outputIdx int) (int, error) {
 // [OutRange], and BegIdx is at least [Core.LNLookback]: a range that ends
 // before it returns NBElement 0.
 //
+// Some inputs have no finite result: an output can then be NaN or ±Inf. The
+// function's page says when.
+//
 // A real output may be one of the inputs, the same slice, to compute in place;
 // outputs may not otherwise share memory with an input or with each other.
 //
@@ -120,9 +123,11 @@ func (c *Core) LN(startIdx, endIdx int, inReal, outReal []float64) (OutRange, er
 // closed bar and returns the value [Core.LN] computes at that bar over the same
 // series. Open one with [Core.LNOpen] or [Core.LNOpenAndFill].
 //
+// A bar that is accepted can still have no finite result: the value is then NaN
+// or ±Inf, as in [Core.LN].
+//
 // A stream belongs to one goroutine; [LNStream.Clone] forks it.
 type LNStream struct {
-	core           *Core
 	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -208,7 +213,7 @@ func (c *Core) lnOpenImpl(sp *LNStream, inReal []float64, startIdx int32, outBeg
 }
 
 func (c *Core) lnOpenAndFillInternal(inReal []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*LNStream, error) {
-	sp := &LNStream{core: c}
+	sp := &LNStream{}
 	if retCode := c.lnOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -218,7 +223,7 @@ func (c *Core) lnOpenAndFillInternal(inReal []float64, startIdx int32, outBegIdx
 }
 
 func (c *Core) lnOpenInternal(inReal []float64, startIdx int32) (*LNStream, error) {
-	sp := &LNStream{core: c}
+	sp := &LNStream{}
 	anchor := startIdx
 	if n := len(inReal); n <= IndexMax+1 && int(startIdx)+1 < n {
 		anchor = int32(n - 1)

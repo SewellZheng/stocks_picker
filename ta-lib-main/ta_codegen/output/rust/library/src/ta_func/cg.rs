@@ -184,7 +184,7 @@ impl Core {
         while weightTotal < periodDouble * (periodDouble + 1.0) * 0.5 {
             weightTotal *= 2.0;
         }
-        width2 = 9.007199254740992e15 / weightTotal;
+        width2 = settled!(9.007199254740992e15 / weightTotal);
         ylim2 = 0.25 * width2 * width2;
         width3 = width2;
         if width3 > 67108864.0 {
@@ -657,13 +657,13 @@ struct CgStreamState {
     scale: f64,
     ringCap_trailingIdx: usize,
     invWidth: f64,
-    ring_trailingIdx_inReal: Vec<f64>,
+    ring_trailingIdx_inReal: Box<[f64]>,
     widthSq: f64,
     winPos_j: usize,
     invWidthSq: f64,
     winCap_j: usize,
     half: f64,
-    win_j_inReal: Vec<f64>,
+    win_j_inReal: Box<[f64]>,
     denA: f64,
     _pad0: u64,
     denB: f64,
@@ -710,10 +710,10 @@ struct CgStreamState {
     numC: f64,
     ringPos_trailingIdx: usize,
     ringCap_trailingIdx: usize,
-    ring_trailingIdx_inReal: Vec<f64>,
+    ring_trailingIdx_inReal: Box<[f64]>,
     winPos_j: usize,
     winCap_j: usize,
-    win_j_inReal: Vec<f64>,
+    win_j_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -1523,10 +1523,10 @@ impl Core {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             ringPos_trailingIdx: 0_usize,
             ringCap_trailingIdx: cap_trailingIdx as usize,
-            ring_trailingIdx_inReal,
+            ring_trailingIdx_inReal: ring_trailingIdx_inReal.into_boxed_slice(),
             winPos_j: 0_usize,
             winCap_j: cap_j as usize,
-            win_j_inReal,
+            win_j_inReal: win_j_inReal.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]

@@ -264,8 +264,8 @@ impl Core {
         // which must be smoothed separately before they are divided.
         //
         // Each of the three stages seeds the way ema.c does -- by default a simple
-        // average of that stage's first 'period' inputs -- so the result is
-        // bit-identical to TA_MAX + TA_MIN followed by four TA_EMA calls. The stage
+        // average of that stage's first 'period' inputs -- so the result
+        // agrees, to rounding, with TA_MAX + TA_MIN then four TA_EMA calls. The stage
         // boundaries below are the callee LOOKBACKS, not (period-1), so that a warm
         // TA_SetUnstablePeriod(TA_FUNC_UNST_EMA) folds in: each stage then seeds
         // from the values its predecessor would have published, exactly as the
@@ -760,11 +760,11 @@ struct SmiStreamState {
     betaSlow: f64,
     betaFast: f64,
     betaSignal: f64,
-    x_inHigh: Vec<f64>,
+    x_inHigh: Box<[f64]>,
     highest: f64,
-    x_inLow: Vec<f64>,
+    x_inLow: Box<[f64]>,
     lowest: f64,
-    x_inClose: Vec<f64>,
+    x_inClose: Box<[f64]>,
     emaSlowNum: f64,
     _pad0: u64,
     emaFastNum: f64,
@@ -807,9 +807,9 @@ struct SmiStreamState {
     i: i32,
     today: i32,
     xMask: i32,
-    x_inHigh: Vec<f64>,
-    x_inLow: Vec<f64>,
-    x_inClose: Vec<f64>,
+    x_inHigh: Box<[f64]>,
+    x_inLow: Box<[f64]>,
+    x_inClose: Box<[f64]>,
     cur_outSMI: f64,
     cur_outSMISignal: f64,
 }
@@ -1002,8 +1002,8 @@ impl Core {
         // which must be smoothed separately before they are divided.
         //
         // Each of the three stages seeds the way ema.c does -- by default a simple
-        // average of that stage's first 'period' inputs -- so the result is
-        // bit-identical to TA_MAX + TA_MIN followed by four TA_EMA calls. The stage
+        // average of that stage's first 'period' inputs -- so the result
+        // agrees, to rounding, with TA_MAX + TA_MIN then four TA_EMA calls. The stage
         // boundaries below are the callee LOOKBACKS, not (period-1), so that a warm
         // TA_SetUnstablePeriod(TA_FUNC_UNST_EMA) folds in: each stage then seeds
         // from the values its predecessor would have published, exactly as the
@@ -1360,9 +1360,9 @@ impl Core {
             cur_outSMI: outSMI[(*outNBElement - 1) * outStride],
             cur_outSMISignal: outSMISignal[(*outNBElement - 1) * outStride],
             xMask: (physX - 1) as i32,
-            x_inHigh,
-            x_inLow,
-            x_inClose,
+            x_inHigh: x_inHigh.into_boxed_slice(),
+            x_inLow: x_inLow.into_boxed_slice(),
+            x_inClose: x_inClose.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]

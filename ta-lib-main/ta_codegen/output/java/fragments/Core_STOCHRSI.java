@@ -295,7 +295,7 @@
     * <p><b>Notes</b>
     * <ul>
     * <li>To reproduce the original article's unsmoothed Stochastic RSI, set the RSI period equal to the %K period and read the raw %K output.</li>
-    * <li>When the RSI's recent range is zero, %K is set to 0 instead of being undefined.</li>
+    * <li>When the RSI's recent range is zero, %K is 0/0 and takes the neutral 50, whatever the level of the RSI: a price that rises on every bar holds the RSI at 100 and %K at 50. Up to 0.8.4 it was 0, which was wrongly read as oversold.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
     * {@link OutRange} says where they start and how many there are, and the
@@ -377,7 +377,7 @@
     * <p><b>Notes</b>
     * <ul>
     * <li>To reproduce the original article's unsmoothed Stochastic RSI, set the RSI period equal to the %K period and read the raw %K output.</li>
-    * <li>When the RSI's recent range is zero, %K is set to 0 instead of being undefined.</li>
+    * <li>When the RSI's recent range is zero, %K is 0/0 and takes the neutral 50, whatever the level of the RSI: a price that rises on every bar holds the RSI at 100 and %K at 50. Up to 0.8.4 it was 0, which was wrongly read as oversold.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
     * {@code double} before being written to the {@code double[]} output, so a
@@ -469,11 +469,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class StochrsiStream {
-      private Core core;
-      private int optInTimePeriod;
-      private int optInFastK_Period;
-      private int optInFastD_Period;
-      private MAType optInFastD_MAType;
       private double cur_outFastK;
       private double cur_outFastD;
       private RsiStream sub0;
@@ -481,7 +476,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private StochrsiStream( Core core ) { this.core = core; }
+      private StochrsiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -518,11 +513,6 @@
       }
 
       private StochrsiStream( StochrsiStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInFastK_Period = other.optInFastK_Period;
-         this.optInFastD_Period = other.optInFastD_Period;
-         this.optInFastD_MAType = other.optInFastD_MAType;
          this.cur_outFastK = other.cur_outFastK;
          this.cur_outFastD = other.cur_outFastD;
          this.sub0 = new RsiStream(other.sub0);
@@ -555,7 +545,7 @@
          requireArgument("STOCHRSI update", "out", out);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("STOCHRSI update", "inReal");
-         core.stochrsiStepImpl(this, inReal);
+         Core.stochrsiStepImpl(this, inReal);
          this.outRangeCount++;
          out.fastK = this.cur_outFastK;
          out.fastD = this.cur_outFastD;
@@ -603,9 +593,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -639,7 +627,7 @@
       /** %K smoothed over FastD_Period (signal line) */
       public double fastD;
    }
-   private void stochrsiStepImpl( StochrsiStream sp, double inReal )
+   private static void stochrsiStepImpl( StochrsiStream sp, double inReal )
    {
       double cur_tempRSIBuffer = 0.0;
       double cur_outFastK = 0.0;
@@ -761,10 +749,6 @@
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInFastK_Period = optInFastK_Period;
-      sp.optInFastD_Period = optInFastD_Period;
-      sp.optInFastD_MAType = optInFastD_MAType;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.cur_outFastK = sc_outFastK[outNBElement.value - 1];
@@ -774,7 +758,7 @@
    /* stochrsiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    StochrsiStream stochrsiOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, int optInFastK_Period, int optInFastD_Period, MAType optInFastD_MAType, MInteger outBegIdx, MInteger outNBElement, double outFastK[], double outFastD[] )
    {
-      StochrsiStream sp = new StochrsiStream(this);
+      StochrsiStream sp = new StochrsiStream();
       RetCode retCode = stochrsiOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -789,7 +773,7 @@
    /* Internal startIdx-anchored open behind stochrsiOpen (composition seam). */
    StochrsiStream stochrsiOpenInternal( double inReal[], int startIdx, int optInTimePeriod, int optInFastK_Period, int optInFastD_Period, MAType optInFastD_MAType )
    {
-      StochrsiStream sp = new StochrsiStream(this);
+      StochrsiStream sp = new StochrsiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outFastK = new double[1];

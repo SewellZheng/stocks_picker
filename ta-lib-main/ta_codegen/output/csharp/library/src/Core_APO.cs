@@ -359,11 +359,10 @@ public partial class Core
          return RetCode.Success ;
       }
       if( optInMAType == MAType.EMA ) {
-         /* EMA fast path: both recursions in one loop, no buffer. Bit-identical to
-          * the general path only while each EMA is seeded on the bar TA_EMA seeds
-          * it and keeps ema.c's recursion spelling: under SMA_SEED the fast EMA
-          * starts earlier than the slow one, and a shared seed bar would change
-          * every output.
+         /* EMA fast path: both recursions in one loop, no buffer. Agrees
+          * with the general path, to rounding, only while each EMA is seeded on
+          * the bar TA_EMA seeds it: under SMA_SEED the fast EMA starts earlier
+          * than the slow one, and a shared seed bar would change every output.
           */
          double _eFastK;
          double _eSlowK;
@@ -404,7 +403,7 @@ public partial class Core
          }
          _eSlowToday = _eSlowStart - EmaLookback(optInSlowPeriod);
          /* The first-bar seed: both EMA start on inReal[0], as each does in
-          * the general path, so the two stay bit-identical.
+          * the general path.
           */
          if( this._emaVariation == EMAVariation.FirstBarSeed ) {
             _eFast = inReal[0];
@@ -976,6 +975,243 @@ public partial class Core
    }
    /**** Streaming API *****/
 
+   internal sealed class ApoArmStream
+   {
+      internal double _eFastK;
+      internal double _eSlowK;
+      internal double _eFast;
+      internal double _eSlow;
+      internal double _eFastBeta;
+      internal double _eSlowBeta;
+      internal double cur_outReal;
+      internal int outRangeBegIdx;
+      internal int outRangeCount;
+
+      internal ApoArmStream() { }
+
+      internal ApoArmStream( ApoArmStream other )
+      {
+         this._eFastK = other._eFastK;
+         this._eSlowK = other._eSlowK;
+         this._eFast = other._eFast;
+         this._eSlow = other._eSlow;
+         this._eFastBeta = other._eFastBeta;
+         this._eSlowBeta = other._eSlowBeta;
+         this.cur_outReal = other.cur_outReal;
+         this.outRangeBegIdx = other.outRangeBegIdx;
+         this.outRangeCount = other.outRangeCount;
+      }
+
+      internal double Update( double inReal )
+      {
+         if( outRangeBegIdx + outRangeCount > Core.IndexMax )
+            throw Core.StreamFailure("APO", "update", RetCode.OutOfRangeEndIndex);
+         if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("APO", "update", nameof(inReal));
+         Core.ApoArmStepImpl(this, inReal);
+         outRangeCount++;
+         return cur_outReal;
+      }
+
+      internal double Peek( double inReal )
+      {
+         if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("APO", "peek", nameof(inReal));
+         ApoArmStream sp = this;
+         double _eX;
+         double _eFast = sp._eFast;
+         double _eSlow = sp._eSlow;
+         double cur_outReal;
+         _eX = inReal;
+         _eFast = Math.FusedMultiplyAdd(sp._eFastBeta, _eFast, sp._eFastK * _eX);
+         _eSlow = Math.FusedMultiplyAdd(sp._eSlowBeta, _eSlow, sp._eSlowK * _eX);
+         cur_outReal = _eFast - _eSlow;
+         return cur_outReal;
+      }
+   }
+
+   private static void ApoArmStepImpl( ApoArmStream sp, double inReal )
+   {
+      double _eX;
+      _eX = inReal;
+      sp._eFast = Math.FusedMultiplyAdd(sp._eFastBeta, sp._eFast, sp._eFastK * _eX);
+      sp._eSlow = Math.FusedMultiplyAdd(sp._eSlowBeta, sp._eSlow, sp._eSlowK * _eX);
+      sp.cur_outReal = sp._eFast - sp._eSlow;
+   }
+
+   private RetCode ApoArmOpenImpl( ApoArmStream sp, ReadOnlySpan<double> inReal, int startIdx, int optInFastPeriod, int optInSlowPeriod, MAType optInMAType, out int outBegIdx, out int outNBElement, Span<double> outReal, int outStride )
+   {
+      outBegIdx = 0;
+      outNBElement = 0;
+      int tempInteger = 0;
+      double _eFastK;
+      double _eSlowK;
+      double _eFast;
+      double _eSlow;
+      double _eX = 0;
+      double _eFastBeta;
+      double _eSlowBeta;
+      int _eN = 0;
+      int _eToday;
+      int _eFastToday;
+      int _eSlowToday;
+      int _eSlowStart;
+      int _eOutIdx;
+      int historyLen = inReal.Length;
+      int endIdx = historyLen - 1;
+      if( historyLen > IndexMax + 1 ) {
+         return RetCode.OutOfRangeEndIndex;
+      }
+      if( optInFastPeriod == int.MinValue ) {
+         optInFastPeriod = 12;
+      } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
+         return RetCode.BadParam;
+      }
+      if( optInSlowPeriod == int.MinValue ) {
+         optInSlowPeriod = 26;
+      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
+         return RetCode.BadParam;
+      }
+      if( (int)optInMAType == int.MinValue || optInMAType == MAType.DEFAULT ) {
+         optInMAType = MAType.EMA;
+      } else if( (int)optInMAType < MATypes.Min || (int)optInMAType > MATypes.Max ) {
+         return RetCode.BadParam;
+      }
+      if( startIdx >= historyLen ) {
+         outBegIdx = 0;
+         outNBElement = 0;
+         return RetCode.InsufficientHistory;
+      }
+      /* Nothing to produce: the range ends before the lookback. Return before
+       * touching anything.
+       *
+       * Without this the fast MA below runs first, and its lookback is SMALLER
+       * than apo's own — so it reads the whole range and computes a result the
+       * empty slow MA then discards. Observably identical (the slow MA's own early
+       * return already yields 0,0 here), but it is the difference between "a range
+       * that ends before the lookback reads nothing" being true of this function and
+       * being false: with a caller-supplied inReal that stops short of endIdx, that
+       * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
+       * probe over every guarded core.
+       */
+      if( MaLookback(MaxGt(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
+         outBegIdx = 0;
+         outNBElement = 0;
+         return RetCode.InsufficientHistory ;
+      }
+      /* EMA fast path: both recursions in one loop, no buffer. Agrees
+       * with the general path, to rounding, only while each EMA is seeded on
+       * the bar TA_EMA seeds it: under SMA_SEED the fast EMA starts earlier
+       * than the slow one, and a shared seed bar would change every output.
+       */
+      if( optInSlowPeriod < optInFastPeriod ) {
+         tempInteger = optInSlowPeriod;
+         optInSlowPeriod = optInFastPeriod;
+         optInFastPeriod = tempInteger;
+      }
+      _eFastBeta = (double)(optInFastPeriod - 1) / (double)(optInFastPeriod + 1);
+      _eFastK = 1.0 - _eFastBeta;
+      if( _eFastBeta < 0.5 ) {
+         _eFastBeta = 1.0 - _eFastK;
+      }
+      _eSlowBeta = (double)(optInSlowPeriod - 1) / (double)(optInSlowPeriod + 1);
+      _eSlowK = 1.0 - _eSlowBeta;
+      if( _eSlowBeta < 0.5 ) {
+         _eSlowBeta = 1.0 - _eSlowK;
+      }
+      _eFastToday = EmaLookback(optInFastPeriod);
+      if( _eFastToday < startIdx ) {
+         _eFastToday = startIdx;
+      }
+      _eFastToday -= EmaLookback(optInFastPeriod);
+      _eSlowStart = EmaLookback(optInSlowPeriod);
+      if( _eSlowStart < startIdx ) {
+         _eSlowStart = startIdx;
+      }
+      _eSlowToday = _eSlowStart - EmaLookback(optInSlowPeriod);
+      /* The first-bar seed: both EMA start on inReal[0], as each does in
+       * the general path.
+       */
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
+         _eFast = inReal[0];
+         _eSlow = inReal[0];
+         _eToday = 1;
+         while( _eToday <= _eSlowStart ) {
+            _eX = inReal[_eToday++];
+            _eFast = Math.FusedMultiplyAdd(_eFastBeta, _eFast, _eFastK * _eX);
+            _eSlow = Math.FusedMultiplyAdd(_eSlowBeta, _eSlow, _eSlowK * _eX);
+         }
+      } else {
+         _eFast = 0.0;
+         for( _eN = 0; _eN < optInFastPeriod; _eN += 1 ) {
+            _eFast += inReal[_eFastToday++];
+         }
+         _eFast = _eFast / optInFastPeriod;
+         while( _eFastToday <= _eSlowStart ) {
+            _eFast = Math.FusedMultiplyAdd(_eFastBeta, _eFast, _eFastK * inReal[_eFastToday++]);
+         }
+         _eSlow = 0.0;
+         for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 ) {
+            _eSlow += inReal[_eSlowToday++];
+         }
+         _eSlow = _eSlow / optInSlowPeriod;
+         while( _eSlowToday <= _eSlowStart ) {
+            _eSlow = Math.FusedMultiplyAdd(_eSlowBeta, _eSlow, _eSlowK * inReal[_eSlowToday++]);
+         }
+      }
+      _eOutIdx = 0;
+      outReal[_eOutIdx * outStride] = _eFast - _eSlow;
+      _eOutIdx += 1;
+      _eToday = _eSlowStart + 1;
+      while( _eToday <= endIdx ) {
+         _eX = inReal[_eToday++];
+         _eFast = Math.FusedMultiplyAdd(_eFastBeta, _eFast, _eFastK * _eX);
+         _eSlow = Math.FusedMultiplyAdd(_eSlowBeta, _eSlow, _eSlowK * _eX);
+         outReal[_eOutIdx * outStride] = _eFast - _eSlow;
+         _eOutIdx += 1;
+      }
+      outBegIdx = _eSlowStart;
+      outNBElement = _eOutIdx;
+      /* Capture the live batch state into the handle. */
+      sp._eFastK = _eFastK;
+      sp._eSlowK = _eSlowK;
+      sp._eFast = _eFast;
+      sp._eSlow = _eSlow;
+      sp._eFastBeta = _eFastBeta;
+      sp._eSlowBeta = _eSlowBeta;
+      sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
+      return RetCode.Success;
+   }
+
+   internal ApoArmStream ApoArmOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInFastPeriod, int optInSlowPeriod, MAType optInMAType, out int outBegIdx, out int outNBElement, Span<double> outReal )
+   {
+      ApoArmStream sp = new ApoArmStream();
+      RetCode retCode = ApoArmOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, out outBegIdx, out outNBElement, outReal, 1);
+      sp.outRangeBegIdx = outBegIdx;
+      sp.outRangeCount = outNBElement;
+      if( retCode == RetCode.Success ) {
+         return sp;
+      }
+      if( retCode == RetCode.InsufficientHistory ) {
+         throw InsufficientHistory("APO", "openAndFill", nameof(inReal), inReal.Length, startIdx, ApoLookback(optInFastPeriod, optInSlowPeriod, optInMAType));
+      }
+      throw StreamFailure("APO", "openAndFill", retCode);
+   }
+
+   internal ApoArmStream ApoArmOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInFastPeriod, int optInSlowPeriod, MAType optInMAType )
+   {
+      ApoArmStream sp = new ApoArmStream();
+      double[] sink_outReal = new double[1];
+      RetCode retCode = ApoArmOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, out int outBegIdx, out int outNBElement, sink_outReal, 0);
+      sp.outRangeBegIdx = outBegIdx;
+      sp.outRangeCount = outNBElement;
+      if( retCode == RetCode.Success ) {
+         return sp;
+      }
+      if( retCode == RetCode.InsufficientHistory ) {
+         throw InsufficientHistory("APO", "open", nameof(inReal), inReal.Length, startIdx, ApoLookback(optInFastPeriod, optInSlowPeriod, optInMAType));
+      }
+      throw StreamFailure("APO", "open", retCode);
+   }
+
    /// <summary>A live <c>APO</c> stream: one value per closed bar, bit-identical to
    /// <c>APO</c> over the same series.</summary>
    /// <remarks>
@@ -994,17 +1230,14 @@ public partial class Core
    /// </remarks>
    public sealed class ApoStream
    {
-      internal Core core;
-      internal int optInFastPeriod;
-      internal int optInSlowPeriod;
-      internal MAType optInMAType;
       internal double cur_outReal;
       internal MaStream sub0 = null!;
       internal MaStream sub1 = null!;
+      internal ApoArmStream? arm;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal ApoStream( Core core ) { this.core = core; }
+      internal ApoStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -1041,13 +1274,13 @@ public partial class Core
 
       internal ApoStream( ApoStream other )
       {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInMAType = other.optInMAType;
          this.cur_outReal = other.cur_outReal;
-         this.sub0 = new MaStream(other.sub0);
-         this.sub1 = new MaStream(other.sub1);
+         if( other.arm != null ) {
+            this.arm = new ApoArmStream(other.arm);
+         } else {
+            this.sub0 = new MaStream(other.sub0);
+            this.sub1 = new MaStream(other.sub1);
+         }
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -1075,7 +1308,11 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("APO", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("APO", "update", nameof(inReal));
-         core.ApoStepImpl(this, inReal);
+         if( arm != null ) {
+            cur_outReal = arm.Update(inReal);
+         } else {
+            Core.ApoStepImpl(this, inReal);
+         }
          outRangeCount++;
          return cur_outReal;
       }
@@ -1096,6 +1333,9 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("APO", "peek", nameof(inReal));
          ApoStream sp = this;
+         if( sp.arm != null ) {
+            return sp.arm.Peek(inReal);
+         }
          double cur_tempBuffer = 0.0;
          double cur_outReal = 0.0;
          /* Pipeline the new bar through the sub-streams (batch tail order). */
@@ -1123,7 +1363,7 @@ public partial class Core
       }
    }
 
-   private void ApoStepImpl( ApoStream sp, double inReal )
+   private static void ApoStepImpl( ApoStream sp, double inReal )
    {
       double cur_tempBuffer = 0.0;
       double cur_outReal = 0.0;
@@ -1172,6 +1412,16 @@ public partial class Core
       }
       if( historyLen < ApoLookback(optInFastPeriod, optInSlowPeriod, optInMAType) + 1 ) {
          return RetCode.InsufficientHistory;
+      }
+      if( optInMAType == MAType.EMA ) {
+         ApoArmStream arm = outStride == 1
+            ? ApoArmOpenAndFillInternal(inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, out outBegIdx, out outNBElement, outReal)
+            : ApoArmOpenInternal(inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType);
+         outBegIdx = arm.outRangeBegIdx;
+         outNBElement = arm.outRangeCount;
+         sp.arm = arm;
+         sp.cur_outReal = arm.cur_outReal;
+         return RetCode.Success;
       }
       Span<double> sc_outReal = outStride == 1 ? outReal : new double[historyLen];
       /* Nothing to produce: the range ends before the lookback. Return before
@@ -1223,9 +1473,6 @@ public partial class Core
       if( outNBElement < 1 ) {
          return RetCode.InsufficientHistory;
       }
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInMAType = optInMAType;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.cur_outReal = sc_outReal[outNBElement - 1];
@@ -1235,7 +1482,7 @@ public partial class Core
    /* ApoOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal ApoStream ApoOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInFastPeriod, int optInSlowPeriod, MAType optInMAType, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      ApoStream sp = new ApoStream(this);
+      ApoStream sp = new ApoStream();
       RetCode retCode = ApoOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1251,7 +1498,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind ApoOpen (composition seam). */
    internal ApoStream ApoOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInFastPeriod, int optInSlowPeriod, MAType optInMAType )
    {
-      ApoStream sp = new ApoStream(this);
+      ApoStream sp = new ApoStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = ApoOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

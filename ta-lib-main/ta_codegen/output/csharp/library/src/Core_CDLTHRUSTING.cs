@@ -135,7 +135,7 @@ public partial class Core
          /* Proceed with the calculation for the requested range.
           * Must have:
           * - first candle: long black candle
-          * - second candle: white candle with open below previous day low and close into previous day body under the midpoint;
+          * - second candle: white candle with open below previous day low and close into previous day body at or under the midpoint;
           * to differentiate it from in-neck the close should not be equal to the black candle's close
           * The meaning of "equal" is specified with TA_SetCandleSettings
           */
@@ -146,7 +146,7 @@ public partial class Core
                 inOpen[i] < inLow[i - 1] &&                           /* open below prior low */
                 Math.Abs(inClose[i - 1] - inOpen[i - 1]) > ((BodyLong_factor * (((BodyLong_avgPeriod != 0) ? (BodyLongPeriodTotal / BodyLong_avgPeriod) : (Math.Abs(inClose[i - 1] - inOpen[i - 1]))) / 1.0))) && /* long */
                 inClose[i] > inClose[i - 1] + ((Equal_factor * (((Equal_avgPeriod != 0) ? (EqualPeriodTotal / Equal_avgPeriod) : (inHigh[i - 1] - inLow[i - 1])) / 1.0))) && /* close into prior body */
-                inClose[i] <= Math.FusedMultiplyAdd(Math.Abs(inClose[i - 1] - inOpen[i - 1]), 0.5, inClose[i - 1]) ) /* under the midpoint */
+                inClose[i] <= Math.FusedMultiplyAdd(Math.Abs(inClose[i - 1] - inOpen[i - 1]), 0.5, inClose[i - 1]) ) /* at or under the midpoint */
             {
                outInteger[outIdx++] = -100;
             } else {
@@ -186,7 +186,7 @@ public partial class Core
          /* Proceed with the calculation for the requested range.
           * Must have:
           * - first candle: long black candle
-          * - second candle: white candle with open below previous day low and close into previous day body under the midpoint;
+          * - second candle: white candle with open below previous day low and close into previous day body at or under the midpoint;
           * to differentiate it from in-neck the close should not be equal to the black candle's close
           * The meaning of "equal" is specified with TA_SetCandleSettings
           */
@@ -197,7 +197,7 @@ public partial class Core
                 inOpen[i] < inLow[i - 1] &&                           /* open below prior low */
                 Math.Abs(inClose[i - 1] - inOpen[i - 1]) > ((BodyLong_factor * (((BodyLong_avgPeriod != 0) ? (BodyLongPeriodTotal / BodyLong_avgPeriod) : ((BodyLong_rangeType == 0) ? (Math.Abs(inClose[i - 1] - inOpen[i - 1])) : ((BodyLong_rangeType == 1) ? (inHigh[i - 1] - inLow[i - 1]) : ((BodyLong_rangeType == 2) ? ((inHigh[i - 1] - (((inClose[i - 1]) >= (inOpen[i - 1])) ? (inClose[i - 1]) : (inOpen[i - 1]))) + ((((inClose[i - 1]) >= (inOpen[i - 1])) ? (inOpen[i - 1]) : (inClose[i - 1])) - inLow[i - 1])) : 0.0)))) / ((BodyLong_rangeType == 2) ? 2.0 : 1.0)))) && /* long */
                 inClose[i] > inClose[i - 1] + ((Equal_factor * (((Equal_avgPeriod != 0) ? (EqualPeriodTotal / Equal_avgPeriod) : ((Equal_rangeType == 0) ? (Math.Abs(inClose[i - 1] - inOpen[i - 1])) : ((Equal_rangeType == 1) ? (inHigh[i - 1] - inLow[i - 1]) : ((Equal_rangeType == 2) ? ((inHigh[i - 1] - (((inClose[i - 1]) >= (inOpen[i - 1])) ? (inClose[i - 1]) : (inOpen[i - 1]))) + ((((inClose[i - 1]) >= (inOpen[i - 1])) ? (inOpen[i - 1]) : (inClose[i - 1])) - inLow[i - 1])) : 0.0)))) / ((Equal_rangeType == 2) ? 2.0 : 1.0)))) && /* close into prior body */
-                inClose[i] <= Math.FusedMultiplyAdd(Math.Abs(inClose[i - 1] - inOpen[i - 1]), 0.5, inClose[i - 1]) ) /* under the midpoint */
+                inClose[i] <= Math.FusedMultiplyAdd(Math.Abs(inClose[i - 1] - inOpen[i - 1]), 0.5, inClose[i - 1]) ) /* at or under the midpoint */
             {
                outInteger[outIdx++] = -100;
             } else {
@@ -329,7 +329,7 @@ public partial class Core
    }
    /// <summary>
    /// A two-candle pattern: a long black candle followed by a white candle that
-   /// opens below the prior low and closes back into the prior body but below
+   /// opens below the prior low and closes back into the prior body, at or below
    /// its midpoint. It is a bearish continuation signal. A hit is bearish: the
    /// failed white push back into the black body signals continuation of the
    /// down move.
@@ -418,7 +418,7 @@ public partial class Core
    }
    /// <summary>
    /// A two-candle pattern: a long black candle followed by a white candle that
-   /// opens below the prior low and closes back into the prior body but below
+   /// opens below the prior low and closes back into the prior body, at or below
    /// its midpoint. It is a bearish continuation signal. A hit is bearish: the
    /// failed white push back into the black body signals continuation of the
    /// down move.
@@ -533,7 +533,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdlthrustingStream
    {
-      internal Core core;
       internal double EqualPeriodTotal;
       internal double BodyLongPeriodTotal;
       internal double lag1_inOpen;
@@ -558,7 +557,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CdlthrustingStream( Core core ) { this.core = core; }
+      internal CdlthrustingStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -595,7 +594,6 @@ public partial class Core
 
       internal CdlthrustingStream( CdlthrustingStream other )
       {
-         this.core = other.core;
          this.EqualPeriodTotal = other.EqualPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
@@ -649,7 +647,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLTHRUSTING", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLTHRUSTING", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CdlthrustingStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.CdlthrustingStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -685,7 +683,7 @@ public partial class Core
              inOpen < sp.lag1_inLow &&                               /* open below prior low */
              Math.Abs(sp.lag1_inClose - sp.lag1_inOpen) > ((BodyLong_factor * (((BodyLong_avgPeriod != 0) ? (sp.BodyLongPeriodTotal / BodyLong_avgPeriod) : ((BodyLong_rangeType == 0) ? (Math.Abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((BodyLong_rangeType == 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((BodyLong_rangeType == 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((BodyLong_rangeType == 2) ? 2.0 : 1.0)))) && /* long */
              inClose > sp.lag1_inClose + ((Equal_factor * (((Equal_avgPeriod != 0) ? (sp.EqualPeriodTotal / Equal_avgPeriod) : ((Equal_rangeType == 0) ? (Math.Abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((Equal_rangeType == 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((Equal_rangeType == 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((Equal_rangeType == 2) ? 2.0 : 1.0)))) && /* close into prior body */
-             inClose <= Math.FusedMultiplyAdd(Math.Abs(sp.lag1_inClose - sp.lag1_inOpen), 0.5, sp.lag1_inClose) ) /* under the midpoint */
+             inClose <= Math.FusedMultiplyAdd(Math.Abs(sp.lag1_inClose - sp.lag1_inOpen), 0.5, sp.lag1_inClose) ) /* at or under the midpoint */
          {
             cur_outInteger = -100;
          } else {
@@ -711,7 +709,7 @@ public partial class Core
       }
    }
 
-   private void CdlthrustingStepImpl( CdlthrustingStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void CdlthrustingStepImpl( CdlthrustingStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int ringPosL_EqualTrailingIdx;
@@ -728,7 +726,7 @@ public partial class Core
           inOpen < sp.lag1_inLow &&                               /* open below prior low */
           Math.Abs(sp.lag1_inClose - sp.lag1_inOpen) > ((BodyLong_factor * (((BodyLong_avgPeriod != 0) ? (sp.BodyLongPeriodTotal / BodyLong_avgPeriod) : ((BodyLong_rangeType == 0) ? (Math.Abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((BodyLong_rangeType == 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((BodyLong_rangeType == 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((BodyLong_rangeType == 2) ? 2.0 : 1.0)))) && /* long */
           inClose > sp.lag1_inClose + ((Equal_factor * (((Equal_avgPeriod != 0) ? (sp.EqualPeriodTotal / Equal_avgPeriod) : ((Equal_rangeType == 0) ? (Math.Abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((Equal_rangeType == 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((Equal_rangeType == 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((Equal_rangeType == 2) ? 2.0 : 1.0)))) && /* close into prior body */
-          inClose <= Math.FusedMultiplyAdd(Math.Abs(sp.lag1_inClose - sp.lag1_inOpen), 0.5, sp.lag1_inClose) ) /* under the midpoint */
+          inClose <= Math.FusedMultiplyAdd(Math.Abs(sp.lag1_inClose - sp.lag1_inOpen), 0.5, sp.lag1_inClose) ) /* at or under the midpoint */
       {
          sp.cur_outInteger = -100;
       } else {
@@ -824,7 +822,7 @@ public partial class Core
          /* Proceed with the calculation for the requested range.
           * Must have:
           * - first candle: long black candle
-          * - second candle: white candle with open below previous day low and close into previous day body under the midpoint;
+          * - second candle: white candle with open below previous day low and close into previous day body at or under the midpoint;
           * to differentiate it from in-neck the close should not be equal to the black candle's close
           * The meaning of "equal" is specified with TA_SetCandleSettings
           */
@@ -835,7 +833,7 @@ public partial class Core
                 inOpen[i] < inLow[i - 1] &&                           /* open below prior low */
                 Math.Abs(inClose[i - 1] - inOpen[i - 1]) > ((BodyLong_factor * (((BodyLong_avgPeriod != 0) ? (BodyLongPeriodTotal / BodyLong_avgPeriod) : (Math.Abs(inClose[i - 1] - inOpen[i - 1]))) / 1.0))) && /* long */
                 inClose[i] > inClose[i - 1] + ((Equal_factor * (((Equal_avgPeriod != 0) ? (EqualPeriodTotal / Equal_avgPeriod) : (inHigh[i - 1] - inLow[i - 1])) / 1.0))) && /* close into prior body */
-                inClose[i] <= Math.FusedMultiplyAdd(Math.Abs(inClose[i - 1] - inOpen[i - 1]), 0.5, inClose[i - 1]) ) /* under the midpoint */
+                inClose[i] <= Math.FusedMultiplyAdd(Math.Abs(inClose[i - 1] - inOpen[i - 1]), 0.5, inClose[i - 1]) ) /* at or under the midpoint */
             {
                outInteger[outIdx++ * outStride] = -100;
             } else {
@@ -916,7 +914,7 @@ public partial class Core
          /* Proceed with the calculation for the requested range.
           * Must have:
           * - first candle: long black candle
-          * - second candle: white candle with open below previous day low and close into previous day body under the midpoint;
+          * - second candle: white candle with open below previous day low and close into previous day body at or under the midpoint;
           * to differentiate it from in-neck the close should not be equal to the black candle's close
           * The meaning of "equal" is specified with TA_SetCandleSettings
           */
@@ -927,7 +925,7 @@ public partial class Core
                 inOpen[i] < inLow[i - 1] &&                           /* open below prior low */
                 Math.Abs(inClose[i - 1] - inOpen[i - 1]) > ((BodyLong_factor * (((BodyLong_avgPeriod != 0) ? (BodyLongPeriodTotal / BodyLong_avgPeriod) : ((BodyLong_rangeType == 0) ? (Math.Abs(inClose[i - 1] - inOpen[i - 1])) : ((BodyLong_rangeType == 1) ? (inHigh[i - 1] - inLow[i - 1]) : ((BodyLong_rangeType == 2) ? ((inHigh[i - 1] - (((inClose[i - 1]) >= (inOpen[i - 1])) ? (inClose[i - 1]) : (inOpen[i - 1]))) + ((((inClose[i - 1]) >= (inOpen[i - 1])) ? (inOpen[i - 1]) : (inClose[i - 1])) - inLow[i - 1])) : 0.0)))) / ((BodyLong_rangeType == 2) ? 2.0 : 1.0)))) && /* long */
                 inClose[i] > inClose[i - 1] + ((Equal_factor * (((Equal_avgPeriod != 0) ? (EqualPeriodTotal / Equal_avgPeriod) : ((Equal_rangeType == 0) ? (Math.Abs(inClose[i - 1] - inOpen[i - 1])) : ((Equal_rangeType == 1) ? (inHigh[i - 1] - inLow[i - 1]) : ((Equal_rangeType == 2) ? ((inHigh[i - 1] - (((inClose[i - 1]) >= (inOpen[i - 1])) ? (inClose[i - 1]) : (inOpen[i - 1]))) + ((((inClose[i - 1]) >= (inOpen[i - 1])) ? (inOpen[i - 1]) : (inClose[i - 1])) - inLow[i - 1])) : 0.0)))) / ((Equal_rangeType == 2) ? 2.0 : 1.0)))) && /* close into prior body */
-                inClose[i] <= Math.FusedMultiplyAdd(Math.Abs(inClose[i - 1] - inOpen[i - 1]), 0.5, inClose[i - 1]) ) /* under the midpoint */
+                inClose[i] <= Math.FusedMultiplyAdd(Math.Abs(inClose[i - 1] - inOpen[i - 1]), 0.5, inClose[i - 1]) ) /* at or under the midpoint */
             {
                outInteger[outIdx++ * outStride] = -100;
             } else {
@@ -1058,7 +1056,7 @@ public partial class Core
          /* Proceed with the calculation for the requested range.
           * Must have:
           * - first candle: long black candle
-          * - second candle: white candle with open below previous day low and close into previous day body under the midpoint;
+          * - second candle: white candle with open below previous day low and close into previous day body at or under the midpoint;
           * to differentiate it from in-neck the close should not be equal to the black candle's close
           * The meaning of "equal" is specified with TA_SetCandleSettings
           */
@@ -1079,7 +1077,7 @@ public partial class Core
              inOpen[i] < inLow[i - 1] &&                           /* open below prior low */
              Math.Abs(inClose[i - 1] - inOpen[i - 1]) > ((BodyLong_factor * (((BodyLong_avgPeriod != 0) ? (BodyLongPeriodTotal / BodyLong_avgPeriod) : (Math.Abs(inClose[i - 1] - inOpen[i - 1]))) / 1.0))) && /* long */
              inClose[i] > inClose[i - 1] + ((Equal_factor * (((Equal_avgPeriod != 0) ? (EqualPeriodTotal / Equal_avgPeriod) : (inHigh[i - 1] - inLow[i - 1])) / 1.0))) && /* close into prior body */
-             inClose[i] <= Math.FusedMultiplyAdd(Math.Abs(inClose[i - 1] - inOpen[i - 1]), 0.5, inClose[i - 1]) ) /* under the midpoint */
+             inClose[i] <= Math.FusedMultiplyAdd(Math.Abs(inClose[i - 1] - inOpen[i - 1]), 0.5, inClose[i - 1]) ) /* at or under the midpoint */
          {
             outInteger[0] = -100;
             outIdx += 1;
@@ -1161,7 +1159,7 @@ public partial class Core
          /* Proceed with the calculation for the requested range.
           * Must have:
           * - first candle: long black candle
-          * - second candle: white candle with open below previous day low and close into previous day body under the midpoint;
+          * - second candle: white candle with open below previous day low and close into previous day body at or under the midpoint;
           * to differentiate it from in-neck the close should not be equal to the black candle's close
           * The meaning of "equal" is specified with TA_SetCandleSettings
           */
@@ -1182,7 +1180,7 @@ public partial class Core
              inOpen[i] < inLow[i - 1] &&                           /* open below prior low */
              Math.Abs(inClose[i - 1] - inOpen[i - 1]) > ((BodyLong_factor * (((BodyLong_avgPeriod != 0) ? (BodyLongPeriodTotal / BodyLong_avgPeriod) : ((BodyLong_rangeType == 0) ? (Math.Abs(inClose[i - 1] - inOpen[i - 1])) : ((BodyLong_rangeType == 1) ? (inHigh[i - 1] - inLow[i - 1]) : ((BodyLong_rangeType == 2) ? ((inHigh[i - 1] - (((inClose[i - 1]) >= (inOpen[i - 1])) ? (inClose[i - 1]) : (inOpen[i - 1]))) + ((((inClose[i - 1]) >= (inOpen[i - 1])) ? (inOpen[i - 1]) : (inClose[i - 1])) - inLow[i - 1])) : 0.0)))) / ((BodyLong_rangeType == 2) ? 2.0 : 1.0)))) && /* long */
              inClose[i] > inClose[i - 1] + ((Equal_factor * (((Equal_avgPeriod != 0) ? (EqualPeriodTotal / Equal_avgPeriod) : ((Equal_rangeType == 0) ? (Math.Abs(inClose[i - 1] - inOpen[i - 1])) : ((Equal_rangeType == 1) ? (inHigh[i - 1] - inLow[i - 1]) : ((Equal_rangeType == 2) ? ((inHigh[i - 1] - (((inClose[i - 1]) >= (inOpen[i - 1])) ? (inClose[i - 1]) : (inOpen[i - 1]))) + ((((inClose[i - 1]) >= (inOpen[i - 1])) ? (inOpen[i - 1]) : (inClose[i - 1])) - inLow[i - 1])) : 0.0)))) / ((Equal_rangeType == 2) ? 2.0 : 1.0)))) && /* close into prior body */
-             inClose[i] <= Math.FusedMultiplyAdd(Math.Abs(inClose[i - 1] - inOpen[i - 1]), 0.5, inClose[i - 1]) ) /* under the midpoint */
+             inClose[i] <= Math.FusedMultiplyAdd(Math.Abs(inClose[i - 1] - inOpen[i - 1]), 0.5, inClose[i - 1]) ) /* at or under the midpoint */
          {
             outInteger[0] = -100;
             outIdx += 1;
@@ -1250,7 +1248,7 @@ public partial class Core
    /* CdlthrustingOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CdlthrustingStream CdlthrustingOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      CdlthrustingStream sp = new CdlthrustingStream(this);
+      CdlthrustingStream sp = new CdlthrustingStream();
       RetCode retCode = CdlthrustingOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1266,7 +1264,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CdlthrustingOpen (composition seam). */
    internal CdlthrustingStream CdlthrustingOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      CdlthrustingStream sp = new CdlthrustingStream(this);
+      CdlthrustingStream sp = new CdlthrustingStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = CdlthrustingOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

@@ -26,6 +26,7 @@ public partial class Core
     *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
     *  120226 MF,CC  0 once the denominator decays below the smallest normal double
     *                (#633).
+    *  122226 MF,CC  Fix #690. Faster: the averages carried unscaled.
     */
    /// <summary>
    /// Number of leading input bars <c>Tsi</c> consumes before it can produce its
@@ -151,15 +152,14 @@ public partial class Core
        * magnitude are carried through the same two EMA stages, then divided.
        *
        * Each stage seeds the way ema.c does -- by default a simple average of that
-       * stage's first 'period' inputs -- so the result is bit-identical to
-       * TA_MOM(1) followed by two TA_EMA calls on each chain. The stage boundary below is
+       * stage's first 'period' inputs -- so the result agrees, to rounding, with
+       * TA_MOM(1) then two TA_EMA calls on each chain. The stage boundary below is
        * the callee LOOKBACK, not (period-1), so that a warm
        * TA_SetUnstablePeriod(TA_FUNC_UNST_EMA) folds in: the second stage then
        * seeds from the values the first would have published. The seed sums
-       * accumulate from 0.0 in production order and the recurrence is
-       * k*x + beta*prev with ema.c's k and beta; do
-       * not reorder or fuse them (0.0+x is not x for x=-0.0). That order IS the
-       * bit-exactness contract against the composed reference.
+       * accumulate from 0.0 in production order; do not reorder them (0.0+x is not
+       * x for x=-0.0). The recurrence is beta*sum + x, a sum 1/k times the EMA:
+       * the scale cancels in the quotient.
        *
        * prevClose is carried in a scalar rather than re-read from inReal[t-1]
        * because outReal may alias inReal: the slot holding close[t-1] may already
@@ -167,14 +167,8 @@ public partial class Core
        */
       betaFirst = (double)(optInFirstPeriod - 1) / (double)(optInFirstPeriod + 1);
       kFirst = 1.0 - betaFirst;
-      if( betaFirst < 0.5 ) {
-         betaFirst = 1.0 - kFirst;
-      }
       betaSecond = (double)(optInSecondPeriod - 1) / (double)(optInSecondPeriod + 1);
       kSecond = 1.0 - betaSecond;
-      if( betaSecond < 0.5 ) {
-         betaSecond = 1.0 - kSecond;
-      }
       lookbackFirst = EmaLookback(optInFirstPeriod);
       emaFirstNum = 0.0;
       emaFirstDen = 0.0;
@@ -196,19 +190,19 @@ public partial class Core
             prevClose = inReal[today];
             absMom = Math.Abs(mom);
             if( nBar == 0 ) {
-               emaFirstNum = mom;
-               emaFirstDen = absMom;
+               emaFirstNum = mom / kFirst;
+               emaFirstDen = absMom / kFirst;
             } else {
-               emaFirstNum = Math.FusedMultiplyAdd(betaFirst, emaFirstNum, kFirst * mom);
-               emaFirstDen = Math.FusedMultiplyAdd(betaFirst, emaFirstDen, kFirst * absMom);
+               emaFirstNum = Math.FusedMultiplyAdd(betaFirst, emaFirstNum, mom);
+               emaFirstDen = Math.FusedMultiplyAdd(betaFirst, emaFirstDen, absMom);
             }
             if( nBar >= startIdx - lookbackTotal + lookbackFirst ) {
                if( nBar == startIdx - lookbackTotal + lookbackFirst ) {
-                  emaSecondNum = emaFirstNum;
-                  emaSecondDen = emaFirstDen;
+                  emaSecondNum = emaFirstNum / kSecond;
+                  emaSecondDen = emaFirstDen / kSecond;
                } else {
-                  emaSecondNum = Math.FusedMultiplyAdd(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-                  emaSecondDen = Math.FusedMultiplyAdd(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+                  emaSecondNum = Math.FusedMultiplyAdd(betaSecond, emaSecondNum, emaFirstNum);
+                  emaSecondDen = Math.FusedMultiplyAdd(betaSecond, emaSecondDen, emaFirstDen);
                }
             }
             nBar = nBar + 1;
@@ -231,12 +225,12 @@ public partial class Core
                sumFirstNum = sumFirstNum + mom;
                sumFirstDen = sumFirstDen + absMom;
                if( nBar == optInFirstPeriod - 1 ) {
-                  emaFirstNum = sumFirstNum / optInFirstPeriod;
-                  emaFirstDen = sumFirstDen / optInFirstPeriod;
+                  emaFirstNum = sumFirstNum / optInFirstPeriod / kFirst;
+                  emaFirstDen = sumFirstDen / optInFirstPeriod / kFirst;
                }
             } else {
-               emaFirstNum = Math.FusedMultiplyAdd(betaFirst, emaFirstNum, kFirst * mom);
-               emaFirstDen = Math.FusedMultiplyAdd(betaFirst, emaFirstDen, kFirst * absMom);
+               emaFirstNum = Math.FusedMultiplyAdd(betaFirst, emaFirstNum, mom);
+               emaFirstDen = Math.FusedMultiplyAdd(betaFirst, emaFirstDen, absMom);
             }
             /* Stage 2: the second EMA, over what stage 1 publishes.
              *
@@ -256,12 +250,12 @@ public partial class Core
                   sumSecondNum = sumSecondNum + emaFirstNum;
                   sumSecondDen = sumSecondDen + emaFirstDen;
                   if( nSecond == optInSecondPeriod - 1 ) {
-                     emaSecondNum = sumSecondNum / optInSecondPeriod;
-                     emaSecondDen = sumSecondDen / optInSecondPeriod;
+                     emaSecondNum = sumSecondNum / optInSecondPeriod / kSecond;
+                     emaSecondDen = sumSecondDen / optInSecondPeriod / kSecond;
                   }
                } else {
-                  emaSecondNum = Math.FusedMultiplyAdd(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-                  emaSecondDen = Math.FusedMultiplyAdd(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+                  emaSecondNum = Math.FusedMultiplyAdd(betaSecond, emaSecondNum, emaFirstNum);
+                  emaSecondDen = Math.FusedMultiplyAdd(betaSecond, emaSecondDen, emaFirstDen);
                }
             }
             nBar = nBar + 1;
@@ -277,7 +271,7 @@ public partial class Core
        * subnormal floor the quotient is rounding noise.
        */
       if( emaSecondDen >= 2.2250738585072014e-308 ) {
-         tsiValue = 100.0 * emaSecondNum / emaSecondDen;
+         tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
       } else {
          tsiValue = 0.0;
       }
@@ -288,12 +282,13 @@ public partial class Core
          mom = inReal[today] - prevClose;
          prevClose = inReal[today];
          absMom = Math.Abs(mom);
-         emaFirstNum = Math.FusedMultiplyAdd(betaFirst, emaFirstNum, kFirst * mom);
-         emaFirstDen = Math.FusedMultiplyAdd(betaFirst, emaFirstDen, kFirst * absMom);
-         emaSecondNum = Math.FusedMultiplyAdd(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-         emaSecondDen = Math.FusedMultiplyAdd(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+         /* In any other order Go 1.27 reloads one of these sums every bar. */
+         emaFirstDen = Math.FusedMultiplyAdd(betaFirst, emaFirstDen, absMom);
+         emaFirstNum = Math.FusedMultiplyAdd(betaFirst, emaFirstNum, mom);
+         emaSecondNum = Math.FusedMultiplyAdd(betaSecond, emaSecondNum, emaFirstNum);
+         emaSecondDen = Math.FusedMultiplyAdd(betaSecond, emaSecondDen, emaFirstDen);
          if( emaSecondDen >= 2.2250738585072014e-308 ) {
-            tsiValue = 100.0 * emaSecondNum / emaSecondDen;
+            tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
          } else {
             tsiValue = 0.0;
          }
@@ -368,14 +363,8 @@ public partial class Core
       outBegIdx = startIdx;
       betaFirst = (double)(optInFirstPeriod - 1) / (double)(optInFirstPeriod + 1);
       kFirst = 1.0 - betaFirst;
-      if( betaFirst < 0.5 ) {
-         betaFirst = 1.0 - kFirst;
-      }
       betaSecond = (double)(optInSecondPeriod - 1) / (double)(optInSecondPeriod + 1);
       kSecond = 1.0 - betaSecond;
-      if( betaSecond < 0.5 ) {
-         betaSecond = 1.0 - kSecond;
-      }
       lookbackFirst = EmaLookback(optInFirstPeriod);
       emaFirstNum = 0.0;
       emaFirstDen = 0.0;
@@ -394,19 +383,19 @@ public partial class Core
             prevClose = (double)inReal[today];
             absMom = Math.Abs(mom);
             if( nBar == 0 ) {
-               emaFirstNum = mom;
-               emaFirstDen = absMom;
+               emaFirstNum = mom / kFirst;
+               emaFirstDen = absMom / kFirst;
             } else {
-               emaFirstNum = Math.FusedMultiplyAdd(betaFirst, emaFirstNum, kFirst * mom);
-               emaFirstDen = Math.FusedMultiplyAdd(betaFirst, emaFirstDen, kFirst * absMom);
+               emaFirstNum = Math.FusedMultiplyAdd(betaFirst, emaFirstNum, mom);
+               emaFirstDen = Math.FusedMultiplyAdd(betaFirst, emaFirstDen, absMom);
             }
             if( nBar >= startIdx - lookbackTotal + lookbackFirst ) {
                if( nBar == startIdx - lookbackTotal + lookbackFirst ) {
-                  emaSecondNum = emaFirstNum;
-                  emaSecondDen = emaFirstDen;
+                  emaSecondNum = emaFirstNum / kSecond;
+                  emaSecondDen = emaFirstDen / kSecond;
                } else {
-                  emaSecondNum = Math.FusedMultiplyAdd(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-                  emaSecondDen = Math.FusedMultiplyAdd(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+                  emaSecondNum = Math.FusedMultiplyAdd(betaSecond, emaSecondNum, emaFirstNum);
+                  emaSecondDen = Math.FusedMultiplyAdd(betaSecond, emaSecondDen, emaFirstDen);
                }
             }
             nBar = nBar + 1;
@@ -424,12 +413,12 @@ public partial class Core
                sumFirstNum = sumFirstNum + mom;
                sumFirstDen = sumFirstDen + absMom;
                if( nBar == optInFirstPeriod - 1 ) {
-                  emaFirstNum = sumFirstNum / optInFirstPeriod;
-                  emaFirstDen = sumFirstDen / optInFirstPeriod;
+                  emaFirstNum = sumFirstNum / optInFirstPeriod / kFirst;
+                  emaFirstDen = sumFirstDen / optInFirstPeriod / kFirst;
                }
             } else {
-               emaFirstNum = Math.FusedMultiplyAdd(betaFirst, emaFirstNum, kFirst * mom);
-               emaFirstDen = Math.FusedMultiplyAdd(betaFirst, emaFirstDen, kFirst * absMom);
+               emaFirstNum = Math.FusedMultiplyAdd(betaFirst, emaFirstNum, mom);
+               emaFirstDen = Math.FusedMultiplyAdd(betaFirst, emaFirstDen, absMom);
             }
             if( nBar >= lookbackFirst ) {
                nSecond = nBar - lookbackFirst;
@@ -437,12 +426,12 @@ public partial class Core
                   sumSecondNum = sumSecondNum + emaFirstNum;
                   sumSecondDen = sumSecondDen + emaFirstDen;
                   if( nSecond == optInSecondPeriod - 1 ) {
-                     emaSecondNum = sumSecondNum / optInSecondPeriod;
-                     emaSecondDen = sumSecondDen / optInSecondPeriod;
+                     emaSecondNum = sumSecondNum / optInSecondPeriod / kSecond;
+                     emaSecondDen = sumSecondDen / optInSecondPeriod / kSecond;
                   }
                } else {
-                  emaSecondNum = Math.FusedMultiplyAdd(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-                  emaSecondDen = Math.FusedMultiplyAdd(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+                  emaSecondNum = Math.FusedMultiplyAdd(betaSecond, emaSecondNum, emaFirstNum);
+                  emaSecondDen = Math.FusedMultiplyAdd(betaSecond, emaSecondDen, emaFirstDen);
                }
             }
             nBar = nBar + 1;
@@ -450,7 +439,7 @@ public partial class Core
          }
       }
       if( emaSecondDen >= 2.2250738585072014e-308 ) {
-         tsiValue = 100.0 * emaSecondNum / emaSecondDen;
+         tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
       } else {
          tsiValue = 0.0;
       }
@@ -460,12 +449,12 @@ public partial class Core
          mom = (double)inReal[today] - prevClose;
          prevClose = (double)inReal[today];
          absMom = Math.Abs(mom);
-         emaFirstNum = Math.FusedMultiplyAdd(betaFirst, emaFirstNum, kFirst * mom);
-         emaFirstDen = Math.FusedMultiplyAdd(betaFirst, emaFirstDen, kFirst * absMom);
-         emaSecondNum = Math.FusedMultiplyAdd(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-         emaSecondDen = Math.FusedMultiplyAdd(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+         emaFirstDen = Math.FusedMultiplyAdd(betaFirst, emaFirstDen, absMom);
+         emaFirstNum = Math.FusedMultiplyAdd(betaFirst, emaFirstNum, mom);
+         emaSecondNum = Math.FusedMultiplyAdd(betaSecond, emaSecondNum, emaFirstNum);
+         emaSecondDen = Math.FusedMultiplyAdd(betaSecond, emaSecondDen, emaFirstDen);
          if( emaSecondDen >= 2.2250738585072014e-308 ) {
-            tsiValue = 100.0 * emaSecondNum / emaSecondDen;
+            tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
          } else {
             tsiValue = 0.0;
          }
@@ -692,11 +681,6 @@ public partial class Core
    /// </remarks>
    public sealed class TsiStream
    {
-      internal Core core;
-      internal int optInFirstPeriod;
-      internal int optInSecondPeriod;
-      internal double kFirst;
-      internal double kSecond;
       internal double betaFirst;
       internal double betaSecond;
       internal double emaFirstNum;
@@ -708,7 +692,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal TsiStream( Core core ) { this.core = core; }
+      internal TsiStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -745,11 +729,6 @@ public partial class Core
 
       internal TsiStream( TsiStream other )
       {
-         this.core = other.core;
-         this.optInFirstPeriod = other.optInFirstPeriod;
-         this.optInSecondPeriod = other.optInSecondPeriod;
-         this.kFirst = other.kFirst;
-         this.kSecond = other.kSecond;
          this.betaFirst = other.betaFirst;
          this.betaSecond = other.betaSecond;
          this.emaFirstNum = other.emaFirstNum;
@@ -785,7 +764,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("TSI", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("TSI", "update", nameof(inReal));
-         core.TsiStepImpl(this, inReal);
+         Core.TsiStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -817,12 +796,13 @@ public partial class Core
          double prevClose = sp.prevClose;
          mom = inReal - prevClose;
          absMom = Math.Abs(mom);
-         emaFirstNum = Math.FusedMultiplyAdd(sp.betaFirst, emaFirstNum, sp.kFirst * mom);
-         emaFirstDen = Math.FusedMultiplyAdd(sp.betaFirst, emaFirstDen, sp.kFirst * absMom);
-         emaSecondNum = Math.FusedMultiplyAdd(sp.betaSecond, emaSecondNum, sp.kSecond * emaFirstNum);
-         emaSecondDen = Math.FusedMultiplyAdd(sp.betaSecond, emaSecondDen, sp.kSecond * emaFirstDen);
+         /* In any other order Go 1.27 reloads one of these sums every bar. */
+         emaFirstDen = Math.FusedMultiplyAdd(sp.betaFirst, emaFirstDen, absMom);
+         emaFirstNum = Math.FusedMultiplyAdd(sp.betaFirst, emaFirstNum, mom);
+         emaSecondNum = Math.FusedMultiplyAdd(sp.betaSecond, emaSecondNum, emaFirstNum);
+         emaSecondDen = Math.FusedMultiplyAdd(sp.betaSecond, emaSecondDen, emaFirstDen);
          if( emaSecondDen >= 2.2250738585072014e-308 ) {
-            tsiValue = 100.0 * emaSecondNum / emaSecondDen;
+            tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
          } else {
             tsiValue = 0.0;
          }
@@ -847,7 +827,7 @@ public partial class Core
       }
    }
 
-   private void TsiStepImpl( TsiStream sp, double inReal )
+   private static void TsiStepImpl( TsiStream sp, double inReal )
    {
       double mom;
       double absMom;
@@ -855,12 +835,13 @@ public partial class Core
       mom = inReal - sp.prevClose;
       sp.prevClose = inReal;
       absMom = Math.Abs(mom);
-      sp.emaFirstNum = Math.FusedMultiplyAdd(sp.betaFirst, sp.emaFirstNum, sp.kFirst * mom);
-      sp.emaFirstDen = Math.FusedMultiplyAdd(sp.betaFirst, sp.emaFirstDen, sp.kFirst * absMom);
-      sp.emaSecondNum = Math.FusedMultiplyAdd(sp.betaSecond, sp.emaSecondNum, sp.kSecond * sp.emaFirstNum);
-      sp.emaSecondDen = Math.FusedMultiplyAdd(sp.betaSecond, sp.emaSecondDen, sp.kSecond * sp.emaFirstDen);
+      /* In any other order Go 1.27 reloads one of these sums every bar. */
+      sp.emaFirstDen = Math.FusedMultiplyAdd(sp.betaFirst, sp.emaFirstDen, absMom);
+      sp.emaFirstNum = Math.FusedMultiplyAdd(sp.betaFirst, sp.emaFirstNum, mom);
+      sp.emaSecondNum = Math.FusedMultiplyAdd(sp.betaSecond, sp.emaSecondNum, sp.emaFirstNum);
+      sp.emaSecondDen = Math.FusedMultiplyAdd(sp.betaSecond, sp.emaSecondDen, sp.emaFirstDen);
       if( sp.emaSecondDen >= 2.2250738585072014e-308 ) {
-         tsiValue = 100.0 * sp.emaSecondNum / sp.emaSecondDen;
+         tsiValue = 100.0 * (sp.emaSecondNum / sp.emaSecondDen);
       } else {
          tsiValue = 0.0;
       }
@@ -927,15 +908,14 @@ public partial class Core
        * magnitude are carried through the same two EMA stages, then divided.
        *
        * Each stage seeds the way ema.c does -- by default a simple average of that
-       * stage's first 'period' inputs -- so the result is bit-identical to
-       * TA_MOM(1) followed by two TA_EMA calls on each chain. The stage boundary below is
+       * stage's first 'period' inputs -- so the result agrees, to rounding, with
+       * TA_MOM(1) then two TA_EMA calls on each chain. The stage boundary below is
        * the callee LOOKBACK, not (period-1), so that a warm
        * TA_SetUnstablePeriod(TA_FUNC_UNST_EMA) folds in: the second stage then
        * seeds from the values the first would have published. The seed sums
-       * accumulate from 0.0 in production order and the recurrence is
-       * k*x + beta*prev with ema.c's k and beta; do
-       * not reorder or fuse them (0.0+x is not x for x=-0.0). That order IS the
-       * bit-exactness contract against the composed reference.
+       * accumulate from 0.0 in production order; do not reorder them (0.0+x is not
+       * x for x=-0.0). The recurrence is beta*sum + x, a sum 1/k times the EMA:
+       * the scale cancels in the quotient.
        *
        * prevClose is carried in a scalar rather than re-read from inReal[t-1]
        * because outReal may alias inReal: the slot holding close[t-1] may already
@@ -943,14 +923,8 @@ public partial class Core
        */
       betaFirst = (double)(optInFirstPeriod - 1) / (double)(optInFirstPeriod + 1);
       kFirst = 1.0 - betaFirst;
-      if( betaFirst < 0.5 ) {
-         betaFirst = 1.0 - kFirst;
-      }
       betaSecond = (double)(optInSecondPeriod - 1) / (double)(optInSecondPeriod + 1);
       kSecond = 1.0 - betaSecond;
-      if( betaSecond < 0.5 ) {
-         betaSecond = 1.0 - kSecond;
-      }
       lookbackFirst = EmaLookback(optInFirstPeriod);
       emaFirstNum = 0.0;
       emaFirstDen = 0.0;
@@ -972,19 +946,19 @@ public partial class Core
             prevClose = inReal[today];
             absMom = Math.Abs(mom);
             if( nBar == 0 ) {
-               emaFirstNum = mom;
-               emaFirstDen = absMom;
+               emaFirstNum = mom / kFirst;
+               emaFirstDen = absMom / kFirst;
             } else {
-               emaFirstNum = Math.FusedMultiplyAdd(betaFirst, emaFirstNum, kFirst * mom);
-               emaFirstDen = Math.FusedMultiplyAdd(betaFirst, emaFirstDen, kFirst * absMom);
+               emaFirstNum = Math.FusedMultiplyAdd(betaFirst, emaFirstNum, mom);
+               emaFirstDen = Math.FusedMultiplyAdd(betaFirst, emaFirstDen, absMom);
             }
             if( nBar >= startIdx - lookbackTotal + lookbackFirst ) {
                if( nBar == startIdx - lookbackTotal + lookbackFirst ) {
-                  emaSecondNum = emaFirstNum;
-                  emaSecondDen = emaFirstDen;
+                  emaSecondNum = emaFirstNum / kSecond;
+                  emaSecondDen = emaFirstDen / kSecond;
                } else {
-                  emaSecondNum = Math.FusedMultiplyAdd(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-                  emaSecondDen = Math.FusedMultiplyAdd(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+                  emaSecondNum = Math.FusedMultiplyAdd(betaSecond, emaSecondNum, emaFirstNum);
+                  emaSecondDen = Math.FusedMultiplyAdd(betaSecond, emaSecondDen, emaFirstDen);
                }
             }
             nBar = nBar + 1;
@@ -1007,12 +981,12 @@ public partial class Core
                sumFirstNum = sumFirstNum + mom;
                sumFirstDen = sumFirstDen + absMom;
                if( nBar == optInFirstPeriod - 1 ) {
-                  emaFirstNum = sumFirstNum / optInFirstPeriod;
-                  emaFirstDen = sumFirstDen / optInFirstPeriod;
+                  emaFirstNum = sumFirstNum / optInFirstPeriod / kFirst;
+                  emaFirstDen = sumFirstDen / optInFirstPeriod / kFirst;
                }
             } else {
-               emaFirstNum = Math.FusedMultiplyAdd(betaFirst, emaFirstNum, kFirst * mom);
-               emaFirstDen = Math.FusedMultiplyAdd(betaFirst, emaFirstDen, kFirst * absMom);
+               emaFirstNum = Math.FusedMultiplyAdd(betaFirst, emaFirstNum, mom);
+               emaFirstDen = Math.FusedMultiplyAdd(betaFirst, emaFirstDen, absMom);
             }
             /* Stage 2: the second EMA, over what stage 1 publishes.
              *
@@ -1032,12 +1006,12 @@ public partial class Core
                   sumSecondNum = sumSecondNum + emaFirstNum;
                   sumSecondDen = sumSecondDen + emaFirstDen;
                   if( nSecond == optInSecondPeriod - 1 ) {
-                     emaSecondNum = sumSecondNum / optInSecondPeriod;
-                     emaSecondDen = sumSecondDen / optInSecondPeriod;
+                     emaSecondNum = sumSecondNum / optInSecondPeriod / kSecond;
+                     emaSecondDen = sumSecondDen / optInSecondPeriod / kSecond;
                   }
                } else {
-                  emaSecondNum = Math.FusedMultiplyAdd(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-                  emaSecondDen = Math.FusedMultiplyAdd(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+                  emaSecondNum = Math.FusedMultiplyAdd(betaSecond, emaSecondNum, emaFirstNum);
+                  emaSecondDen = Math.FusedMultiplyAdd(betaSecond, emaSecondDen, emaFirstDen);
                }
             }
             nBar = nBar + 1;
@@ -1053,7 +1027,7 @@ public partial class Core
        * subnormal floor the quotient is rounding noise.
        */
       if( emaSecondDen >= 2.2250738585072014e-308 ) {
-         tsiValue = 100.0 * emaSecondNum / emaSecondDen;
+         tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
       } else {
          tsiValue = 0.0;
       }
@@ -1064,12 +1038,13 @@ public partial class Core
          mom = inReal[today] - prevClose;
          prevClose = inReal[today];
          absMom = Math.Abs(mom);
-         emaFirstNum = Math.FusedMultiplyAdd(betaFirst, emaFirstNum, kFirst * mom);
-         emaFirstDen = Math.FusedMultiplyAdd(betaFirst, emaFirstDen, kFirst * absMom);
-         emaSecondNum = Math.FusedMultiplyAdd(betaSecond, emaSecondNum, kSecond * emaFirstNum);
-         emaSecondDen = Math.FusedMultiplyAdd(betaSecond, emaSecondDen, kSecond * emaFirstDen);
+         /* In any other order Go 1.27 reloads one of these sums every bar. */
+         emaFirstDen = Math.FusedMultiplyAdd(betaFirst, emaFirstDen, absMom);
+         emaFirstNum = Math.FusedMultiplyAdd(betaFirst, emaFirstNum, mom);
+         emaSecondNum = Math.FusedMultiplyAdd(betaSecond, emaSecondNum, emaFirstNum);
+         emaSecondDen = Math.FusedMultiplyAdd(betaSecond, emaSecondDen, emaFirstDen);
          if( emaSecondDen >= 2.2250738585072014e-308 ) {
-            tsiValue = 100.0 * emaSecondNum / emaSecondDen;
+            tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
          } else {
             tsiValue = 0.0;
          }
@@ -1079,10 +1054,6 @@ public partial class Core
       }
       outNBElement = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInFirstPeriod = optInFirstPeriod;
-      sp.optInSecondPeriod = optInSecondPeriod;
-      sp.kFirst = kFirst;
-      sp.kSecond = kSecond;
       sp.betaFirst = betaFirst;
       sp.betaSecond = betaSecond;
       sp.emaFirstNum = emaFirstNum;
@@ -1097,7 +1068,7 @@ public partial class Core
    /* TsiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal TsiStream TsiOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInFirstPeriod, int optInSecondPeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      TsiStream sp = new TsiStream(this);
+      TsiStream sp = new TsiStream();
       RetCode retCode = TsiOpenImpl(sp, inReal, startIdx, optInFirstPeriod, optInSecondPeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1113,7 +1084,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind TsiOpen (composition seam). */
    internal TsiStream TsiOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInFirstPeriod, int optInSecondPeriod )
    {
-      TsiStream sp = new TsiStream(this);
+      TsiStream sp = new TsiStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = TsiOpenImpl(sp, inReal, startIdx, optInFirstPeriod, optInSecondPeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

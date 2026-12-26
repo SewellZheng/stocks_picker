@@ -37,6 +37,7 @@
  *                literal cap lets the streaming rescan-window machinery bound it.
  *  100726 MF,CC  #492. The Auto rule sized on when the integer cycle period
  *                of two starts stops disagreeing.
+ *  122326 MF,CC  The price sum stops at the cycle period.
  */
 
 // Import types from parent module
@@ -206,7 +207,7 @@ impl Core {
         iTrend1 = iTrend2;
         // Constant
         tempReal = (1_f64).atan();
-        rad2Deg = 45.0 / tempReal;
+        rad2Deg = settled!(45.0 / tempReal);
         // Identify the minimum number of price bar needed
         // to calculate at least one output.
         lookbackTotal = self.ht_trendline_lookback().unwrap_or(usize::MAX);
@@ -469,19 +470,12 @@ impl Core {
             // (Ehlers, "Rocket Science for Traders": the Instantaneous
             // Trendline sums Price — not SmoothPrice, which only feeds
             // the Hilbert detrender above). See issue #88.
-            // Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-            // loop with an inner guard is a streaming-friendly rewrite of the
-            // data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-            // (idx starting at today): identical terms in identical order, so
-            // bit-for-bit unchanged, but the constant cap lets the rescan-window
-            // machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
+            // DCPeriodInt never exceeds 50: that bound is what sizes the stream's window.
             tempReal = 0.0;
-            // for( i = 0; i < 50; i += 1 )
+            // for( i = 0; i < 50 && ((i) as i32) < DCPeriodInt; i += 1 )
             i = 0;
-            while i < 50 {
-                if (i as i32) < DCPeriodInt {
-                    tempReal += inReal[today - i];
-                }
+            while i < 50 && (i as i32) < DCPeriodInt {
+                tempReal += inReal[today - i];
                 i += 1;
             }
             if DCPeriodInt > 0 {
@@ -636,13 +630,13 @@ struct HtTrendlineStreamState {
     periodWMASub: f64,
     ringCap_trailingWMAIdx: usize,
     trailingWMAValue: f64,
-    ring_trailingWMAIdx_inReal: Vec<f64>,
+    ring_trailingWMAIdx_inReal: Box<[f64]>,
     iTrend1: f64,
     winPos_i: usize,
     iTrend2: f64,
     winCap_i: usize,
     iTrend3: f64,
-    win_i_inReal: Vec<f64>,
+    win_i_inReal: Box<[f64]>,
     detrender_Odd: [f64; 3 as usize],
     _pad0: u64,
     detrender_Even: [f64; 3 as usize],
@@ -762,10 +756,10 @@ struct HtTrendlineStreamState {
     streamParity: usize,
     ringPos_trailingWMAIdx: usize,
     ringCap_trailingWMAIdx: usize,
-    ring_trailingWMAIdx_inReal: Vec<f64>,
+    ring_trailingWMAIdx_inReal: Box<[f64]>,
     winPos_i: usize,
     winCap_i: usize,
-    win_i_inReal: Vec<f64>,
+    win_i_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -933,19 +927,12 @@ impl Core {
         // (Ehlers, "Rocket Science for Traders": the Instantaneous
         // Trendline sums Price — not SmoothPrice, which only feeds
         // the Hilbert detrender above). See issue #88.
-        // Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-        // loop with an inner guard is a streaming-friendly rewrite of the
-        // data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-        // (idx starting at today): identical terms in identical order, so
-        // bit-for-bit unchanged, but the constant cap lets the rescan-window
-        // machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
+        // DCPeriodInt never exceeds 50: that bound is what sizes the stream's window.
         tempReal = 0.0;
-        // for( i = 0; i < 50; i += 1 )
+        // for( i = 0; i < 50 && ((i) as i32) < DCPeriodInt; i += 1 )
         i = 0;
-        while i < 50 {
-            if (i as i32) < DCPeriodInt {
-                tempReal += sp.win_i_inReal[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize];
-            }
+        while i < 50 && (i as i32) < DCPeriodInt {
+            tempReal += sp.win_i_inReal[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize];
             i += 1;
         }
         if DCPeriodInt > 0 {
@@ -1347,19 +1334,12 @@ impl Core {
             // (Ehlers, "Rocket Science for Traders": the Instantaneous
             // Trendline sums Price — not SmoothPrice, which only feeds
             // the Hilbert detrender above). See issue #88.
-            // Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-            // loop with an inner guard is a streaming-friendly rewrite of the
-            // data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-            // (idx starting at today): identical terms in identical order, so
-            // bit-for-bit unchanged, but the constant cap lets the rescan-window
-            // machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
+            // DCPeriodInt never exceeds 50: that bound is what sizes the stream's window.
             tempReal = 0.0;
-            // for( i = 0; i < 50; i += 1 )
+            // for( i = 0; i < 50 && ((i) as i32) < DCPeriodInt; i += 1 )
             i = 0;
-            while i < 50 {
-                if (i as i32) < DCPeriodInt {
-                    tempReal += inReal[today - i];
-                }
+            while i < 50 && (i as i32) < DCPeriodInt {
+                tempReal += inReal[today - i];
                 i += 1;
             }
             if DCPeriodInt > 0 {
@@ -1443,10 +1423,10 @@ impl Core {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             ringPos_trailingWMAIdx: 0_usize,
             ringCap_trailingWMAIdx: cap_trailingWMAIdx as usize,
-            ring_trailingWMAIdx_inReal,
+            ring_trailingWMAIdx_inReal: ring_trailingWMAIdx_inReal.into_boxed_slice(),
             winPos_i: 0_usize,
             winCap_i: cap_i as usize,
-            win_i_inReal,
+            win_i_inReal: win_i_inReal.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]
@@ -1833,19 +1813,12 @@ impl HtTrendlineStream {
             // (Ehlers, "Rocket Science for Traders": the Instantaneous
             // Trendline sums Price — not SmoothPrice, which only feeds
             // the Hilbert detrender above). See issue #88.
-            // Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-            // loop with an inner guard is a streaming-friendly rewrite of the
-            // data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-            // (idx starting at today): identical terms in identical order, so
-            // bit-for-bit unchanged, but the constant cap lets the rescan-window
-            // machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
+            // DCPeriodInt never exceeds 50: that bound is what sizes the stream's window.
             tempReal = 0.0;
-            // for( i = 0; i < 50; i += 1 )
+            // for( i = 0; i < 50 && ((i) as i32) < DCPeriodInt; i += 1 )
             i = 0;
-            while i < 50 {
-                if (i as i32) < DCPeriodInt {
-                    tempReal += if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot0 { sp.win_i_inReal[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal0 };
-                }
+            while i < 50 && (i as i32) < DCPeriodInt {
+                tempReal += if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot0 { sp.win_i_inReal[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal0 };
                 i += 1;
             }
             if DCPeriodInt > 0 {

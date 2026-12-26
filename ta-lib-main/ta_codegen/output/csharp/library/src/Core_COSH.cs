@@ -136,7 +136,7 @@ public partial class Core
    /// <see href="https://ta-lib.org/functions/cosh">ta-lib.org/functions/cosh</see>.
    /// </para>
    /// <list type="bullet">
-   /// <item><description>An input beyond about 710.48 in magnitude has a result too large for a double, so those elements come out positive infinity.</description></item>
+   /// <item><description>An input beyond about 709 in magnitude can overflow a double and come out positive infinity.</description></item>
    /// </list>
    /// <para>
    /// Values are written only where the indicator is defined. The returned
@@ -208,7 +208,7 @@ public partial class Core
    /// <see href="https://ta-lib.org/functions/cosh">ta-lib.org/functions/cosh</see>.
    /// </para>
    /// <list type="bullet">
-   /// <item><description>An input beyond about 710.48 in magnitude has a result too large for a double, so those elements come out positive infinity.</description></item>
+   /// <item><description>An input beyond about 709 in magnitude can overflow a double and come out positive infinity.</description></item>
    /// </list>
    /// <para>
    /// This is the <c>float[]</c> overload: input elements are widened to
@@ -299,12 +299,11 @@ public partial class Core
    /// </remarks>
    public sealed class CoshStream
    {
-      internal Core core;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CoshStream( Core core ) { this.core = core; }
+      internal CoshStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -341,7 +340,6 @@ public partial class Core
 
       internal CoshStream( CoshStream other )
       {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -370,7 +368,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("COSH", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("COSH", "update", nameof(inReal));
-         core.CoshStepImpl(this, inReal);
+         Core.CoshStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -412,7 +410,7 @@ public partial class Core
       }
    }
 
-   private void CoshStepImpl( CoshStream sp, double inReal )
+   private static void CoshStepImpl( CoshStream sp, double inReal )
    {
       sp.cur_outReal = Math.Cosh(inReal);
    }
@@ -446,7 +444,7 @@ public partial class Core
    /* CoshOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CoshStream CoshOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      CoshStream sp = new CoshStream(this);
+      CoshStream sp = new CoshStream();
       RetCode retCode = CoshOpenImpl(sp, inReal, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -462,7 +460,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CoshOpen (composition seam). */
    internal CoshStream CoshOpenInternal( ReadOnlySpan<double> inReal, int startIdx )
    {
-      CoshStream sp = new CoshStream(this);
+      CoshStream sp = new CoshStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = CoshOpenImpl(sp, inReal, startIdx + 1 < inReal.Length ? inReal.Length - 1 : startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       if( retCode == RetCode.Success ) {

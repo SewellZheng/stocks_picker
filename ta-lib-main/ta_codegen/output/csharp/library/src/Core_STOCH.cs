@@ -41,6 +41,7 @@ public partial class Core
     *  120926 MF,CC #691. Block-scan the batch Fast-K window extremes (Van Herk /
     *               Gil-Werman); the stream, and the Go and TS batch, keep the
     *               rescan as stoch_ALT1.
+    *  122426 MF,CC #763. A flat window answers the neutral 50, not 0.
     */
    /// <summary>
    /// Number of leading input bars <c>Stoch</c> consumes before it can produce
@@ -368,7 +369,7 @@ public partial class Core
          if( !(Math.Abs(highest - lowest) <= 0.00000000000001 * (Math.Abs(highest) + Math.Abs(lowest))) ) {
             tempBuffer[outIdx++] = (inClose[today] - lowest) / (highest - lowest) * 100.0;
          } else {
-            tempBuffer[outIdx++] = 0.0;
+            tempBuffer[outIdx++] = 50.0;
          }
          today += 1;
          if( today <= endIdx ) {
@@ -402,7 +403,7 @@ public partial class Core
                if( !(Math.Abs(highest - lowest) <= 0.00000000000001 * (Math.Abs(highest) + Math.Abs(lowest))) ) {
                   tempBuffer[outIdx++] = (inClose[today + m - 1] - lowest) / (highest - lowest) * 100.0;
                } else {
-                  tempBuffer[outIdx++] = 0.0;
+                  tempBuffer[outIdx++] = 50.0;
                }
                m += 1;
             }
@@ -585,7 +586,7 @@ public partial class Core
          if( !(Math.Abs(highest - lowest) <= 0.00000000000001 * (Math.Abs(highest) + Math.Abs(lowest))) ) {
             tempBuffer[outIdx++] = ((double)inClose[today] - lowest) / (highest - lowest) * 100.0;
          } else {
-            tempBuffer[outIdx++] = 0.0;
+            tempBuffer[outIdx++] = 50.0;
          }
          today += 1;
          if( today <= endIdx ) {
@@ -617,7 +618,7 @@ public partial class Core
                if( !(Math.Abs(highest - lowest) <= 0.00000000000001 * (Math.Abs(highest) + Math.Abs(lowest))) ) {
                   tempBuffer[outIdx++] = ((double)inClose[today + m - 1] - lowest) / (highest - lowest) * 100.0;
                } else {
-                  tempBuffer[outIdx++] = 0.0;
+                  tempBuffer[outIdx++] = 50.0;
                }
                m += 1;
             }
@@ -660,7 +661,7 @@ public partial class Core
    /// <see href="https://ta-lib.org/functions/stoch">ta-lib.org/functions/stoch</see>.
    /// </para>
    /// <list type="bullet">
-   /// <item><description>When the high-low range over the window is zero, the raw stochastic is set to 0 instead of being undefined.</description></item>
+   /// <item><description>When the high-low range over the window is zero, the raw stochastic is 0/0 and takes the neutral 50. Up to 0.8.4 it was 0, which was wrongly read as oversold.</description></item>
    /// </list>
    /// <para>
    /// Values are written only where the indicator is defined. The returned
@@ -768,7 +769,7 @@ public partial class Core
    /// <see href="https://ta-lib.org/functions/stoch">ta-lib.org/functions/stoch</see>.
    /// </para>
    /// <list type="bullet">
-   /// <item><description>When the high-low range over the window is zero, the raw stochastic is set to 0 instead of being undefined.</description></item>
+   /// <item><description>When the high-low range over the window is zero, the raw stochastic is 0/0 and takes the neutral 50. Up to 0.8.4 it was 0, which was wrongly read as oversold.</description></item>
    /// </list>
    /// <para>
    /// This is the <c>float[]</c> overload: input elements are widened to
@@ -907,12 +908,6 @@ public partial class Core
    /// </remarks>
    public sealed class StochStream
    {
-      internal Core core;
-      internal int optInFastK_Period;
-      internal int optInSlowK_Period;
-      internal MAType optInSlowK_MAType;
-      internal int optInSlowD_Period;
-      internal MAType optInSlowD_MAType;
       internal double lowest;
       internal double highest;
       internal int lowestIdx;
@@ -931,7 +926,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal StochStream( Core core ) { this.core = core; }
+      internal StochStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -968,12 +963,6 @@ public partial class Core
 
       internal StochStream( StochStream other )
       {
-         this.core = other.core;
-         this.optInFastK_Period = other.optInFastK_Period;
-         this.optInSlowK_Period = other.optInSlowK_Period;
-         this.optInSlowK_MAType = other.optInSlowK_MAType;
-         this.optInSlowD_Period = other.optInSlowD_Period;
-         this.optInSlowD_MAType = other.optInSlowD_MAType;
          this.lowest = other.lowest;
          this.highest = other.highest;
          this.lowestIdx = other.lowestIdx;
@@ -1021,7 +1010,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("STOCH", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("STOCH", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.StochStepImpl(this, inHigh, inLow, inClose);
+         Core.StochStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return new StochValue(cur_outSlowK, cur_outSlowD);
       }
@@ -1106,7 +1095,7 @@ public partial class Core
          if( !(Math.Abs(highest - lowest) <= 0.00000000000001 * (Math.Abs(highest) + Math.Abs(lowest))) ) {
             cur_tempBuffer = ((((sp.today & sp.xMask) != pkSlot0) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2) - lowest) / (highest - lowest) * 100.0;
          } else {
-            cur_tempBuffer = 0.0;
+            cur_tempBuffer = 50.0;
          }
          /* Pipeline the new bar through the sub-streams (batch tail order). */
          cur_tempBuffer = sp.sub0.Peek(cur_tempBuffer);
@@ -1132,7 +1121,7 @@ public partial class Core
       }
    }
 
-   private void StochStepImpl( StochStream sp, double inHigh, double inLow, double inClose )
+   private static void StochStepImpl( StochStream sp, double inHigh, double inLow, double inClose )
    {
       double tmp = 0.0;
       double cur_tempBuffer = 0.0;
@@ -1187,7 +1176,7 @@ public partial class Core
       if( !(Math.Abs(sp.highest - sp.lowest) <= 0.00000000000001 * (Math.Abs(sp.highest) + Math.Abs(sp.lowest))) ) {
          cur_tempBuffer = (sp.x_inClose[sp.today & sp.xMask] - sp.lowest) / (sp.highest - sp.lowest) * 100.0;
       } else {
-         cur_tempBuffer = 0.0;
+         cur_tempBuffer = 50.0;
       }
       sp.trailingIdx += 1;
       sp.today += 1;
@@ -1378,7 +1367,7 @@ public partial class Core
          if( !(Math.Abs(highest - lowest) <= 0.00000000000001 * (Math.Abs(highest) + Math.Abs(lowest))) ) {
             tempBuffer[outIdx++] = (inClose[today] - lowest) / (highest - lowest) * 100.0;
          } else {
-            tempBuffer[outIdx++] = 0.0;
+            tempBuffer[outIdx++] = 50.0;
          }
          trailingIdx += 1;
          today += 1;
@@ -1446,11 +1435,6 @@ public partial class Core
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
          capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
       }
-      sp.optInFastK_Period = optInFastK_Period;
-      sp.optInSlowK_Period = optInSlowK_Period;
-      sp.optInSlowK_MAType = optInSlowK_MAType;
-      sp.optInSlowD_Period = optInSlowD_Period;
-      sp.optInSlowD_MAType = optInSlowD_MAType;
       sp.lowest = lowest;
       sp.highest = highest;
       sp.lowestIdx = lowestIdx;
@@ -1472,7 +1456,7 @@ public partial class Core
    /* StochOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal StochStream StochOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInFastK_Period, int optInSlowK_Period, MAType optInSlowK_MAType, int optInSlowD_Period, MAType optInSlowD_MAType, out int outBegIdx, out int outNBElement, Span<double> outSlowK, Span<double> outSlowD )
    {
-      StochStream sp = new StochStream(this);
+      StochStream sp = new StochStream();
       RetCode retCode = StochOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, out outBegIdx, out outNBElement, outSlowK, outSlowD, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1488,7 +1472,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind StochOpen (composition seam). */
    internal StochStream StochOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInFastK_Period, int optInSlowK_Period, MAType optInSlowK_MAType, int optInSlowD_Period, MAType optInSlowD_MAType )
    {
-      StochStream sp = new StochStream(this);
+      StochStream sp = new StochStream();
       double[] sink_outSlowK = new double[1];
       double[] sink_outSlowD = new double[1];
       RetCode retCode = StochOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, out int outBegIdx, out int outNBElement, sink_outSlowK, sink_outSlowD, 0);

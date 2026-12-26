@@ -518,7 +518,7 @@ of floors: every streaming function must report a non-zero `peek_reps`, and
 refusals outnumbering completed probes on one request is a failure of its own.
 
 | **state equivalence** | the whole handle after `Open(P)` + `n-P` updates vs the handle after `Open(n)` | a defect present in BOTH tiers |
-| **fork** | a handle opened by `OpenAndFill` on the shortest history, updated to mid, forked; the fork calls `Advance` twice, then both are fed to the end. Every update of the original and of the fork vs batch, and the two against each other bit for bit | what the fill opener captures at any history but the shortest, and an `Advance` anywhere but right after the fork. The only leg that updates a handle `OpenAndFill` returned, or feeds a handle after it counted a bar, and the only one that counts a second bar |
+| **fork** | a handle opened by `OpenAndFill` on the shortest history, updated to mid, forked; the fork calls `Advance` two or three times, then both are fed to the end. Every update of the original and of the fork vs batch, and the two against each other bit for bit | what the fill opener captures at any history but the shortest, and an `Advance` anywhere but right after the fork. The only leg that updates a handle `OpenAndFill` returned, or feeds a handle after it counted a bar, and the only one that counts more than one bar |
 | **range** | the handle's `OutRange` against the batch range, at five sites: the `OpenAndFill` handle, `Open(P)` + updates, the anchored `OpenInternal`, the fork and its original, and the same prefix handle after one `Advance` (which must succeed and report exactly one more; rule rU4's ceiling is 100 000 000 bars away at these sizes). | an anchor the history does not reach — every site keeps `lb < Sidx < svN - 1`, so the post-clamp history re-check is pinned in the generator instead |
 
 Of the six value families, two delegate to the batch transcription — the
@@ -725,8 +725,8 @@ member (`--versions=` narrows); the nightly runs them all, and
 
 - **Member:** `ta_ref/ta_ref_<X_Y_Z>.c`, one file per release, carrying
   everything specific to it with its reason: the pinned commit, the release's
-  function count, the integer floor, exclusions, tolerance rows and waivers.
-  `ta_ref/ta_ref.h` is the contract. Deleting the file removes the member
+  function count, the integer floor, exclusions, tolerance rows, waivers and
+  adapters. `ta_ref/ta_ref.h` is the contract. Deleting the file removes the member
   everywhere; `ta_regtest` refuses a version whose file is gone even when `bin/`
   still holds its serve. Which releases are members, and when one is pruned, is
   a human decision.
@@ -765,8 +765,8 @@ Asserted:
   produce output;
 - at least half the functions with an integer period produce output at
   default+50;
-- on an unfiltered run every row and every waiver absorbs something; a dead one
-  is deleted.
+- on an unfiltered run every row, waiver and adapter absorbs something; a dead
+  one is deleted.
 
 ## `--xlang-hash` — cross-language BITWISE parity gate
 
