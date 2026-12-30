@@ -25,14 +25,6 @@ import type { stc } from '../batch/stc.ts';
  */
 export class StcStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInFastPeriod: number = 0;
-  /** @internal */
-  optInSlowPeriod: number = 0;
-  /** @internal */
-  optInCyclePeriod: number = 0;
-  /** @internal */
   prevFast: number = 0;
   /** @internal */
   prevSlow: number = 0;
@@ -69,23 +61,7 @@ export class StcStream {
   /** @internal */
   maxIdx_lineRing: number = 0;
   /** @internal */
-  lineSufHi_Idx: number = 0;
-  /** @internal */
-  maxIdx_lineSufHi: number = 0;
-  /** @internal */
-  lineSufLo_Idx: number = 0;
-  /** @internal */
-  maxIdx_lineSufLo: number = 0;
-  /** @internal */
   maxIdx_pfRing: number = 0;
-  /** @internal */
-  pfSufHi_Idx: number = 0;
-  /** @internal */
-  maxIdx_pfSufHi: number = 0;
-  /** @internal */
-  pfSufLo_Idx: number = 0;
-  /** @internal */
-  maxIdx_pfSufLo: number = 0;
   /** @internal */
   cb_lineRing: Float64Array = new Float64Array(1);
   /** @internal */
@@ -105,13 +81,11 @@ export class StcStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): StcStream {
-    return new StcStream(core);
+  static of(): StcStream {
+    return new StcStream();
   }
 
   /**
@@ -171,66 +145,52 @@ export class StcStream {
       throw nonFiniteBar('STC peek', 'real');
     }
     const sp = this;
-    const inReal = real;
-    let tempReal = 0;
-    let lineValue = 0;
-    let lowest = 0;
-    let highest = 0;
-    let range = 0;
-    let sufHi = 0;
-    let sufLo = 0;
-    let i = 0;
-    let cur_outReal = 0;
     let frac1 = sp.frac1;
     let frac2 = sp.frac2;
     let lineHi = sp.lineHi;
     let lineLo = sp.lineLo;
-    let lineRing_Idx = sp.lineRing_Idx;
-    let pf = sp.pf;
+    const lineRing_Idx = sp.lineRing_Idx;
+    const pf = sp.pf;
     let pfHi = sp.pfHi;
     let pfLo = sp.pfLo;
-    let pfRing_Idx = sp.pfRing_Idx;
-    let pff = sp.pff;
-    let prevFast = sp.prevFast;
-    let prevSlow = sp.prevSlow;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    let pkSlot1 = -1;
-    let pkVal1 = 0;
-    tempReal = inReal;
-    {
-      const _a: number = sp.fastBeta, _b: number = prevFast, _c: number = sp.fastK * tempReal;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevFast = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = sp.slowBeta, _b: number = prevSlow, _c: number = sp.slowK * tempReal;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevSlow = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    lineValue = prevFast - prevSlow;
-    pkSlot0 = lineRing_Idx;
-    pkVal0 = lineValue;
+    const pfRing_Idx = sp.pfRing_Idx;
+    const pff = sp.pff;
+    const prevFast = sp.prevFast;
+    const prevSlow = sp.prevSlow;
+    const _a: number = sp.fastBeta;
+    const _c: number = sp.fastK * real;
+    const _p = _a * prevFast;
+    const _t = 134217729 * _a;
+    const _ah = _t - (_t - _a);
+    const _al = _a - _ah;
+    const _t2 = 134217729 * prevFast;
+    const _bh = _t2 - (_t2 - prevFast);
+    const _bl = prevFast - _bh;
+    const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
+    const _th = _c + _p;
+    const _z = _th - _c;
+    const _tl = _c - (_th - _z) + (_p - _z);
+    const _v = _tl + _pl;
+    const _v2 = _v + _v;
+    const term = 2 ** 1000;
+    const _w = _a * _a + prevFast * prevFast + _c * _c < term && _p * _p > 2 ** -1000;
+    const _a2: number = sp.slowBeta;
+    const _c2: number = sp.slowK * real;
+    const _p2 = _a2 * prevSlow;
+    const _t3 = 134217729 * _a2;
+    const _ah2 = _t3 - (_t3 - _a2);
+    const _al2 = _a2 - _ah2;
+    const _t4 = 134217729 * prevSlow;
+    const _bh2 = _t4 - (_t4 - prevSlow);
+    const _bl2 = prevSlow - _bh2;
+    const _pl2 = _ah2 * _bh2 - _p2 + _ah2 * _bl2 + _al2 * _bh2 + _al2 * _bl2;
+    const _th2 = _c2 + _p2;
+    const _z2 = _th2 - _c2;
+    const _tl2 = _c2 - (_th2 - _z2) + (_p2 - _z2);
+    const _v3 = _tl2 + _pl2;
+    const _v2_2 = _v3 + _v3;
+    const _w2 = _a2 * _a2 + prevSlow * prevSlow + _c2 * _c2 < term && _p2 * _p2 > 2 ** -1000;
+    const lineValue = (_w && (_pl === 0 || _v === 0) ? _th : _w && _v2 !== _th + _v2 - _th ? _th + _v : _a === 0 || prevFast === 0 ? _p + _c : fmaSlow(_a, prevFast, _c, _th, _tl, _pl)) - (_w2 && (_pl2 === 0 || _v3 === 0) ? _th2 : _w2 && _v2_2 !== _th2 + _v2_2 - _th2 ? _th2 + _v3 : _a2 === 0 || prevSlow === 0 ? _p2 + _c2 : fmaSlow(_a2, prevSlow, _c2, _th2, _tl2, _pl2));
     if (lineRing_Idx === 0) {
       lineHi = lineValue;
       lineLo = lineValue;
@@ -242,29 +202,31 @@ export class StcStream {
         lineLo = lineValue;
       }
     }
-    highest = lineHi;
-    lowest = lineLo;
-    if (lineRing_Idx < sp.lastIdx) {
+    let highest = lineHi;
+    let lowest = lineLo;
+    const lastIdx = sp.lastIdx;
+    let tempReal = 0;
+    if (lineRing_Idx < lastIdx) {
       tempReal = sp.cb_lineSufHi[lineRing_Idx + 1];
-      if (tempReal > highest) {
+      if (tempReal > lineHi) {
         highest = tempReal;
       }
       tempReal = sp.cb_lineSufLo[lineRing_Idx + 1];
-      if (tempReal < lowest) {
+      if (tempReal < lineLo) {
         lowest = tempReal;
       }
     }
-    lineRing_Idx = lineRing_Idx + 1;
-    if (lineRing_Idx > sp.maxIdx_lineRing) {
-      lineRing_Idx = 0;
+    let lineRing_Idx2 = lineRing_Idx + 1;
+    if (lineRing_Idx2 > sp.maxIdx_lineRing) {
+      lineRing_Idx2 = 0;
     }
-    if (lineRing_Idx === 0) {
-      sufHi = (sp.lastIdx !== pkSlot0) ? sp.cb_lineRing[sp.lastIdx] : pkVal0;
-      sufLo = sufHi;
-      i = sp.lastIdx;
+    if (lineRing_Idx2 === 0) {
+      let sufHi = lastIdx !== lineRing_Idx ? sp.cb_lineRing[lastIdx] : lineValue;
+      let sufLo = sufHi;
+      let i = lastIdx;
       while (i > 0) {
         i -= 1;
-        tempReal = (i !== pkSlot0) ? sp.cb_lineRing[i] : pkVal0;
+        tempReal = i !== lineRing_Idx ? sp.cb_lineRing[i] : lineValue;
         if (tempReal > sufHi) {
           sufHi = tempReal;
         }
@@ -273,61 +235,61 @@ export class StcStream {
         }
       }
     }
-    range = highest - lowest;
+    const range = highest - lowest;
     if (range > 0.0) {
       frac1 = (lineValue - lowest) / range * 100.0;
     }
-    {
-      const _a: number = 0.5, _b: number = frac1 - pf, _c: number = pf;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      pf = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    pkSlot1 = pfRing_Idx;
-    pkVal1 = pf;
+    const _b: number = frac1 - pf;
+    const _p3 = 0.5 * _b;
+    const _t5 = 134217729 * 0.5;
+    const _ah3 = _t5 - (_t5 - 0.5);
+    const _al3 = 0.5 - _ah3;
+    const _t6 = 134217729 * _b;
+    const _bh3 = _t6 - (_t6 - _b);
+    const _bl3 = _b - _bh3;
+    const _pl3 = _ah3 * _bh3 - _p3 + _ah3 * _bl3 + _al3 * _bh3 + _al3 * _bl3;
+    const _th3 = pf + _p3;
+    const _z3 = _th3 - pf;
+    const _tl3 = pf - (_th3 - _z3) + (_p3 - _z3);
+    const _v4 = _tl3 + _pl3;
+    const _v2_3 = _v4 + _v4;
+    const term2 = 0.5 * 0.5;
+    const _w3 = term2 + _b * _b + pf * pf < term && _p3 * _p3 > 2 ** -1000;
+    const pf2 = _w3 && (_pl3 === 0 || _v4 === 0) ? _th3 : _w3 && _v2_3 !== _th3 + _v2_3 - _th3 ? _th3 + _v4 : _b === 0 ? _p3 + pf : fmaSlow(0.5, _b, pf, _th3, _tl3, _pl3);
     if (pfRing_Idx === 0) {
-      pfHi = pf;
-      pfLo = pf;
+      pfHi = pf2;
+      pfLo = pf2;
     } else {
-      if (pf > pfHi) {
-        pfHi = pf;
+      if (pf2 > pfHi) {
+        pfHi = pf2;
       }
-      if (pf < pfLo) {
-        pfLo = pf;
+      if (pf2 < pfLo) {
+        pfLo = pf2;
       }
     }
-    highest = pfHi;
-    lowest = pfLo;
-    if (pfRing_Idx < sp.lastIdx) {
+    let highest2 = pfHi;
+    let lowest2 = pfLo;
+    if (pfRing_Idx < lastIdx) {
       tempReal = sp.cb_pfSufHi[pfRing_Idx + 1];
-      if (tempReal > highest) {
-        highest = tempReal;
+      if (tempReal > pfHi) {
+        highest2 = tempReal;
       }
       tempReal = sp.cb_pfSufLo[pfRing_Idx + 1];
-      if (tempReal < lowest) {
-        lowest = tempReal;
+      if (tempReal < pfLo) {
+        lowest2 = tempReal;
       }
     }
-    pfRing_Idx = pfRing_Idx + 1;
-    if (pfRing_Idx > sp.maxIdx_pfRing) {
-      pfRing_Idx = 0;
+    let pfRing_Idx2 = pfRing_Idx + 1;
+    if (pfRing_Idx2 > sp.maxIdx_pfRing) {
+      pfRing_Idx2 = 0;
     }
-    if (pfRing_Idx === 0) {
-      sufHi = (sp.lastIdx !== pkSlot1) ? sp.cb_pfRing[sp.lastIdx] : pkVal1;
-      sufLo = sufHi;
-      i = sp.lastIdx;
+    if (pfRing_Idx2 === 0) {
+      let sufHi = lastIdx !== pfRing_Idx ? sp.cb_pfRing[lastIdx] : pf2;
+      let sufLo = sufHi;
+      let i = lastIdx;
       while (i > 0) {
         i -= 1;
-        tempReal = (i !== pkSlot1) ? sp.cb_pfRing[i] : pkVal1;
+        tempReal = i !== pfRing_Idx ? sp.cb_pfRing[i] : pf2;
         if (tempReal > sufHi) {
           sufHi = tempReal;
         }
@@ -336,27 +298,23 @@ export class StcStream {
         }
       }
     }
-    range = highest - lowest;
-    if (range > 0.0) {
-      frac2 = (pf - lowest) / range * 100.0;
+    const range2 = highest2 - lowest2;
+    if (range2 > 0.0) {
+      frac2 = (pf2 - lowest2) / range2 * 100.0;
     }
-    {
-      const _a: number = 0.5, _b: number = frac2 - pff, _c: number = pff;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      pff = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    cur_outReal = pff;
-    return cur_outReal;
+    const _b2: number = frac2 - pff;
+    const _p4 = 0.5 * _b2;
+    const _t7 = 134217729 * _b2;
+    const _bh4 = _t7 - (_t7 - _b2);
+    const _bl4 = _b2 - _bh4;
+    const _pl4 = _ah3 * _bh4 - _p4 + _ah3 * _bl4 + _al3 * _bh4 + _al3 * _bl4;
+    const _th4 = pff + _p4;
+    const _z4 = _th4 - pff;
+    const _tl4 = pff - (_th4 - _z4) + (_p4 - _z4);
+    const _v5 = _tl4 + _pl4;
+    const _v2_4 = _v5 + _v5;
+    const _w4 = term2 + _b2 * _b2 + pff * pff < term && _p4 * _p4 > 2 ** -1000;
+    return _w4 && (_pl4 === 0 || _v5 === 0) ? _th4 : _w4 && _v2_4 !== _th4 + _v2_4 - _th4 ? _th4 + _v5 : _b2 === 0 ? _p4 + pff : fmaSlow(0.5, _b2, pff, _th4, _tl4, _pl4);
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */
@@ -366,15 +324,12 @@ export class StcStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): StcStream {
-    const c = new StcStream(this.core);
-    c.optInFastPeriod = this.optInFastPeriod;
-    c.optInSlowPeriod = this.optInSlowPeriod;
-    c.optInCyclePeriod = this.optInCyclePeriod;
+    const c = new StcStream();
     c.prevFast = this.prevFast;
     c.prevSlow = this.prevSlow;
     c.fastK = this.fastK;
@@ -393,15 +348,7 @@ export class StcStream {
     c.lineRing_Idx = this.lineRing_Idx;
     c.pfRing_Idx = this.pfRing_Idx;
     c.maxIdx_lineRing = this.maxIdx_lineRing;
-    c.lineSufHi_Idx = this.lineSufHi_Idx;
-    c.maxIdx_lineSufHi = this.maxIdx_lineSufHi;
-    c.lineSufLo_Idx = this.lineSufLo_Idx;
-    c.maxIdx_lineSufLo = this.maxIdx_lineSufLo;
     c.maxIdx_pfRing = this.maxIdx_pfRing;
-    c.pfSufHi_Idx = this.pfSufHi_Idx;
-    c.maxIdx_pfSufHi = this.maxIdx_pfSufHi;
-    c.pfSufLo_Idx = this.pfSufLo_Idx;
-    c.maxIdx_pfSufLo = this.maxIdx_pfSufLo;
     c.cb_lineRing = this.cb_lineRing.slice();
     c.cb_lineSufHi = this.cb_lineSufHi.slice();
     c.cb_lineSufLo = this.cb_lineSufLo.slice();
@@ -593,6 +540,7 @@ function stcStepImpl(sp: StcStream, inReal: number): void {
 
 function stcOpenImpl(
   sp: StcStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInFastPeriod: number,
@@ -603,24 +551,19 @@ function stcOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let lineRing!: Float64Array;
   let lineRing_Idx = 0;
   let maxIdx_lineRing = 0;
   let lineSufHi!: Float64Array;
-  let lineSufHi_Idx = 0;
   let maxIdx_lineSufHi = 0;
   let lineSufLo!: Float64Array;
-  let lineSufLo_Idx = 0;
   let maxIdx_lineSufLo = 0;
   let pfRing!: Float64Array;
   let pfRing_Idx = 0;
   let maxIdx_pfRing = 0;
   let pfSufHi!: Float64Array;
-  let pfSufHi_Idx = 0;
   let maxIdx_pfSufHi = 0;
   let pfSufLo!: Float64Array;
-  let pfSufLo_Idx = 0;
   let maxIdx_pfSufLo = 0;
   let prevFast = 0;
   let prevSlow = 0;
@@ -720,13 +663,11 @@ function stcOpenImpl(
   }
   lineSufHi = new Float64Array(optInCyclePeriod);
   maxIdx_lineSufHi = optInCyclePeriod - 1;
-  lineSufHi_Idx = 0;
   if (optInCyclePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
   lineSufLo = new Float64Array(optInCyclePeriod);
   maxIdx_lineSufLo = optInCyclePeriod - 1;
-  lineSufLo_Idx = 0;
   if (optInCyclePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
@@ -738,13 +679,11 @@ function stcOpenImpl(
   }
   pfSufHi = new Float64Array(optInCyclePeriod);
   maxIdx_pfSufHi = optInCyclePeriod - 1;
-  pfSufHi_Idx = 0;
   if (optInCyclePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
   pfSufLo = new Float64Array(optInCyclePeriod);
   maxIdx_pfSufLo = optInCyclePeriod - 1;
-  pfSufLo_Idx = 0;
   lastIdx = optInCyclePeriod - 1;
   /* The line is TA_MACD's: each SMA seed placed by its own EMA lookback, then
    * both EMAs advanced to lineStart, so that from lineStart on it is
@@ -1230,9 +1169,6 @@ function stcOpenImpl(
   if (capCb_pfSufLo > historyLen + 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  sp.optInFastPeriod = optInFastPeriod;
-  sp.optInSlowPeriod = optInSlowPeriod;
-  sp.optInCyclePeriod = optInCyclePeriod;
   sp.prevFast = prevFast;
   sp.prevSlow = prevSlow;
   sp.fastK = fastK;
@@ -1251,15 +1187,7 @@ function stcOpenImpl(
   sp.lineRing_Idx = lineRing_Idx;
   sp.pfRing_Idx = pfRing_Idx;
   sp.maxIdx_lineRing = maxIdx_lineRing;
-  sp.lineSufHi_Idx = lineSufHi_Idx;
-  sp.maxIdx_lineSufHi = maxIdx_lineSufHi;
-  sp.lineSufLo_Idx = lineSufLo_Idx;
-  sp.maxIdx_lineSufLo = maxIdx_lineSufLo;
   sp.maxIdx_pfRing = maxIdx_pfRing;
-  sp.pfSufHi_Idx = pfSufHi_Idx;
-  sp.maxIdx_pfSufHi = maxIdx_pfSufHi;
-  sp.pfSufLo_Idx = pfSufLo_Idx;
-  sp.maxIdx_pfSufLo = maxIdx_pfSufLo;
   sp.cb_lineRing = lineRing;
   sp.cb_lineSufHi = lineSufHi;
   sp.cb_lineSufLo = lineSufLo;
@@ -1282,8 +1210,8 @@ export function stcOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): StcStream {
-  const sp = StcStream.of(core);
-  const retCode = stcOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = StcStream.of();
+  const retCode = stcOpenImpl(sp, core, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -1307,11 +1235,11 @@ export function stcOpenInternal(
   optInSlowPeriod: number,
   optInCyclePeriod: number,
 ): StcStream {
-  const sp = StcStream.of(core);
+  const sp = StcStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = stcOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = stcOpenImpl(sp, core, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

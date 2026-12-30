@@ -13,8 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/aroon.ts';
 export * from '../../func/batch/aroon.ts';
 
-const WASM_FROM_BARS = 1000;
-const WASM_TO_BARS = 10000;
+const WASM_FROM_BARS = 500;
 
 /** @internal */
 export function aroon(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: AroonOptions): AroonResult {
@@ -110,7 +109,7 @@ function aroonWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outAroonDown !== undefined || outAroonUp !== undefined) {
@@ -126,19 +125,21 @@ function aroonWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
-  const w = wasmFrame(len * 16 + outLen * 16);
+  const w = wasmFrame(inStride * 16 + outStride * 16);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const outAroonDownAt = at + len * 16;
-  const outAroonUpAt = at + len * 16 + outLen * 8;
+  const outAroonDownAt = at + inStride * 16;
+  const outAroonUpAt = at + inStride * 16 + outStride * 8;
   let count: number;
   try {
     count = w.x.aroon_batch(first - lo, last - lo, inHighAt, inLowAt, len, optInTimePeriod, outAroonDownAt, outAroonUpAt, outLen);
@@ -206,7 +207,7 @@ function aroonPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   const room = outputRoom(startIdx, endIdx, lookback, [inHigh, inLow], [outAroonDown, outAroonUp], [Float64Array, Float64Array]);
@@ -227,19 +228,21 @@ function aroonPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike
 function aroonInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, optInTimePeriod: number, outAroonDown: Float64Array, outAroonUp: Float64Array, room: number): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
-  const w = wasmFrame(len * 16 + outLen * 16);
+  const w = wasmFrame(inStride * 16 + outStride * 16);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const outAroonDownAt = at + len * 16;
-  const outAroonUpAt = at + len * 16 + outLen * 8;
+  const outAroonDownAt = at + inStride * 16;
+  const outAroonUpAt = at + inStride * 16 + outStride * 8;
   let count: number;
   try {
     count = w.x.aroon_batch(first - lo, last - lo, inHighAt, inLowAt, len, optInTimePeriod, outAroonDownAt, outAroonUpAt, outLen);

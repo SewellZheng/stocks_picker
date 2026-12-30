@@ -10,6 +10,8 @@ mod types;
 pub use types::*;
 mod c_math;
 pub(crate) use c_math::*;
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+mod lanes;
 
 /// Moving-average type selected by an `optInMAType` parameter.
 ///
@@ -354,6 +356,7 @@ mod sharpe;
 mod si;
 mod sin;
 mod sinh;
+mod sinwma;
 mod skew;
 mod sma;
 mod smi;
@@ -615,6 +618,7 @@ pub use sharpe::SharpeStream;
 pub use si::SiStream;
 pub use sin::SinStream;
 pub use sinh::SinhStream;
+pub use sinwma::SinwmaStream;
 pub use skew::SkewStream;
 pub use sma::SmaStream;
 pub use smi::SmiStream;

@@ -22,8 +22,6 @@ import type { cdltasukigap } from '../batch/cdltasukigap.ts';
  */
 export class CdltasukigapStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   NearPeriodTotal: number = 0;
   /** @internal */
   lag1_inOpen: number = 0;
@@ -58,13 +56,11 @@ export class CdltasukigapStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdltasukigapStream {
-    return new CdltasukigapStream(core);
+  static of(): CdltasukigapStream {
+    return new CdltasukigapStream();
   }
 
   /**
@@ -126,46 +122,27 @@ export class CdltasukigapStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLTASUKIGAP peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('CDLTASUKIGAP peek', !finite(open) ? 'open' : !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inOpen = open;
-    const inClose = close;
-    let cur_outInteger = 0;
     const Near_rangeType = sp.cs_Near_rangeType;
     const Near_avgPeriod = sp.cs_Near_avgPeriod;
     const Near_factor = sp.cs_Near_factor;
-    if (((sp.lag1_inOpen < sp.lag1_inClose ? sp.lag1_inOpen : sp.lag1_inClose) > (sp.lag2_inOpen > sp.lag2_inClose ? sp.lag2_inOpen : sp.lag2_inClose)) && /* upside gap */
-        ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === 1 && /* 1st: white */
-        ((inClose >= inOpen) ? 1 : -1) === -1)                  /* 2nd: black */
-    {
-      if (inOpen < sp.lag1_inClose &&
-          inOpen > sp.lag1_inOpen &&  /* that opens within the white rb */
-          inClose < sp.lag1_inOpen && /* and closes under the white rb */
-          inClose > (sp.lag2_inClose > sp.lag2_inOpen ? sp.lag2_inClose : sp.lag2_inOpen) && /* inside the gap */
-          Math.abs(Math.abs(sp.lag1_inClose - sp.lag1_inOpen) - Math.abs(inClose - inOpen)) < ((Near_factor * (((Near_avgPeriod !== 0) ? (sp.NearPeriodTotal / Near_avgPeriod) : ((Near_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((Near_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((Near_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((Near_rangeType === 2) ? 2.0 : 1.0))))) /* size of 2 rb near the same */
-      {
-        cur_outInteger = ((((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) * 100) | 0);
-      } else {
-        cur_outInteger = 0;
+    const lag1_inClose = sp.lag1_inClose;
+    const lag1_inOpen = sp.lag1_inOpen;
+    const lag2_inClose = sp.lag2_inClose;
+    const lag2_inOpen = sp.lag2_inOpen;
+    let cur_outInteger = 0;
+    if ((lag1_inOpen < lag1_inClose ? lag1_inOpen : lag1_inClose) > (lag2_inOpen > lag2_inClose ? lag2_inOpen : lag2_inClose) && (lag1_inClose >= lag1_inOpen ? 1 : -1) === 1 && (close >= open ? 1 : -1) === -1) {
+      if (open < lag1_inClose && open > lag1_inOpen && close < lag1_inOpen && close > (lag2_inClose > lag2_inOpen ? lag2_inClose : lag2_inOpen) && Math.abs(Math.abs(lag1_inClose - lag1_inOpen) - Math.abs(close - open)) < Near_factor * ((Near_avgPeriod !== 0 ? sp.NearPeriodTotal / Near_avgPeriod : Near_rangeType === 0 ? Math.abs(lag1_inClose - lag1_inOpen) : Near_rangeType === 1 ? sp.lag1_inHigh - sp.lag1_inLow : Near_rangeType === 2 ? sp.lag1_inHigh - (lag1_inClose >= lag1_inOpen ? lag1_inClose : lag1_inOpen) + ((lag1_inClose >= lag1_inOpen ? lag1_inOpen : lag1_inClose) - sp.lag1_inLow) : 0.0) / (Near_rangeType === 2 ? 2.0 : 1.0))) {
+        cur_outInteger = ((lag1_inClose >= lag1_inOpen ? 1 : -1) * 100) | 0;
       }
-    } else if (((sp.lag1_inOpen > sp.lag1_inClose ? sp.lag1_inOpen : sp.lag1_inClose) < (sp.lag2_inOpen < sp.lag2_inClose ? sp.lag2_inOpen : sp.lag2_inClose)) && /* downside gap */
-        ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === -1 && /* 1st: black */
-        ((inClose >= inOpen) ? 1 : -1) === 1)                    /* 2nd: white */
-    {
-      if (inOpen < sp.lag1_inOpen &&
-          inOpen > sp.lag1_inClose && /* that opens within the black rb */
-          inClose > sp.lag1_inOpen && /* and closes above the black rb */
-          inClose < (sp.lag2_inClose < sp.lag2_inOpen ? sp.lag2_inClose : sp.lag2_inOpen) && /* inside the gap */
-          Math.abs(Math.abs(sp.lag1_inClose - sp.lag1_inOpen) - Math.abs(inClose - inOpen)) < ((Near_factor * (((Near_avgPeriod !== 0) ? (sp.NearPeriodTotal / Near_avgPeriod) : ((Near_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((Near_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((Near_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((Near_rangeType === 2) ? 2.0 : 1.0))))) /* size of 2 rb near the same */
-      {
-        cur_outInteger = ((((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) * 100) | 0);
-      } else {
-        cur_outInteger = 0;
+    } else if ((lag1_inOpen > lag1_inClose ? lag1_inOpen : lag1_inClose) < (lag2_inOpen < lag2_inClose ? lag2_inOpen : lag2_inClose) && (lag1_inClose >= lag1_inOpen ? 1 : -1) === -1 && (close >= open ? 1 : -1) === 1) {
+      if (open < lag1_inOpen && open > lag1_inClose && close > lag1_inOpen && close < (lag2_inClose < lag2_inOpen ? lag2_inClose : lag2_inOpen) && Math.abs(Math.abs(lag1_inClose - lag1_inOpen) - Math.abs(close - open)) < Near_factor * ((Near_avgPeriod !== 0 ? sp.NearPeriodTotal / Near_avgPeriod : Near_rangeType === 0 ? Math.abs(lag1_inClose - lag1_inOpen) : Near_rangeType === 1 ? sp.lag1_inHigh - sp.lag1_inLow : Near_rangeType === 2 ? sp.lag1_inHigh - (lag1_inClose >= lag1_inOpen ? lag1_inClose : lag1_inOpen) + ((lag1_inClose >= lag1_inOpen ? lag1_inOpen : lag1_inClose) - sp.lag1_inLow) : 0.0) / (Near_rangeType === 2 ? 2.0 : 1.0))) {
+        cur_outInteger = ((lag1_inClose >= lag1_inOpen ? 1 : -1) * 100) | 0;
       }
-    } else {
-      cur_outInteger = 0;
     }
     return cur_outInteger;
   }
@@ -177,12 +154,12 @@ export class CdltasukigapStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdltasukigapStream {
-    const c = new CdltasukigapStream(this.core);
+    const c = new CdltasukigapStream();
     c.NearPeriodTotal = this.NearPeriodTotal;
     c.lag1_inOpen = this.lag1_inOpen;
     c.lag2_inOpen = this.lag2_inOpen;
@@ -259,6 +236,7 @@ function cdltasukigapStepImpl(sp: CdltasukigapStream, inOpen: number, inHigh: nu
 
 function cdltasukigapOpenImpl(
   sp: CdltasukigapStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -269,7 +247,6 @@ function cdltasukigapOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let NearPeriodTotal = 0;
   let i = 0;
   let outIdx = 0;
@@ -399,6 +376,7 @@ function cdltasukigapOpenImpl(
 
 function cdltasukigapOpenSinkFrame(
   sp: CdltasukigapStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -408,7 +386,6 @@ function cdltasukigapOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let NearPeriodTotal = 0;
   let i = 0;
   let outIdx = 0;
@@ -560,8 +537,8 @@ export function cdltasukigapOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdltasukigapStream {
-  const sp = CdltasukigapStream.of(core);
-  const retCode = cdltasukigapOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdltasukigapStream.of();
+  const retCode = cdltasukigapOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -582,11 +559,11 @@ export function cdltasukigapOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdltasukigapStream {
-  const sp = CdltasukigapStream.of(core);
+  const sp = CdltasukigapStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdltasukigapOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdltasukigapOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

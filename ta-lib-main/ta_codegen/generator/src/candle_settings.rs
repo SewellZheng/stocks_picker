@@ -26,6 +26,31 @@ pub const CANDLE_SETTINGS: &[&str] = &[
 /// The three properties each candle setting can reference.
 const CANDLE_PROPERTIES: &[&str] = &["rangeType", "avgPeriod", "factor"];
 
+/// The settings `func` reads, in enum order. Derived from its source, never
+/// declared: `ta_regtest` holds each against the lookback it moves.
+pub fn settings_read(func: &crate::ir::FuncDef) -> Vec<&'static str> {
+    let bodies = [&func.body, &func.private_body];
+    let found: BTreeSet<String> = bodies
+        .into_iter()
+        .chain(func.alternates.iter().map(|a| &a.body))
+        .flat_map(|b| detect_candle_settings(b))
+        .collect();
+    CANDLE_SETTINGS.iter().copied().filter(|s| found.contains(*s)).collect()
+}
+
+/// The `TA_CANDLE_FLG_*` bits of `settings` (`flag_sync` pins them to the header).
+pub fn flag_bits<S: AsRef<str>>(settings: &[S]) -> u32 {
+    settings.iter().fold(0, |bits, s| {
+        let at = CANDLE_SETTINGS.iter().position(|c| *c == s.as_ref());
+        bits | 1 << at.unwrap_or_else(|| panic!("`{}` is not a candle setting", s.as_ref()))
+    })
+}
+
+/// `BodyLong` as `BODY_LONG`, the member name in C, Rust, Java and TypeScript.
+pub fn flag_name(setting: &str) -> String {
+    pascal_to_snake_case(setting).to_uppercase()
+}
+
 /// Whether `name` is a setting's `avgPeriod`, which every backend's setter keeps
 /// non-negative.
 pub fn is_avg_period(name: &str) -> bool {
@@ -256,6 +281,11 @@ pub fn emit_rust_unpacking_from(
     out
 }
 
+/// The object holding `setting`, as a method of `Core` reads it.
+pub fn java_setting(setting: &str) -> String {
+    format!("this.candleSettings[CandleSettingType.{}.ordinal()]", pascal_to_snake_case(setting).to_uppercase())
+}
+
 /// Emit Java unpacking lines for the given candle settings.
 ///
 /// ```java
@@ -278,16 +308,10 @@ pub fn emit_java_unpacking(settings: &BTreeSet<String>, indent: usize) -> String
     let mut out = String::new();
     for setting in settings {
         // The local keeps the C spelling; only the enum member is Java-cased.
-        let member = pascal_to_snake_case(setting).to_uppercase();
-        out.push_str(&format!(
-            "{pad}int {setting}_rangeType = this.candleSettings[CandleSettingType.{member}.ordinal()].rangeType.ordinal();\n"
-        ));
-        out.push_str(&format!(
-            "{pad}int {setting}_avgPeriod = this.candleSettings[CandleSettingType.{member}.ordinal()].avgPeriod;\n"
-        ));
-        out.push_str(&format!(
-            "{pad}double {setting}_factor = this.candleSettings[CandleSettingType.{member}.ordinal()].factor;\n"
-        ));
+        let object = java_setting(setting);
+        out.push_str(&format!("{pad}int {setting}_rangeType = {object}.rangeType.ordinal();\n"));
+        out.push_str(&format!("{pad}int {setting}_avgPeriod = {object}.avgPeriod;\n"));
+        out.push_str(&format!("{pad}double {setting}_factor = {object}.factor;\n"));
     }
     out
 }

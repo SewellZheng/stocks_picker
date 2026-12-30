@@ -10,6 +10,7 @@
 #include <math.h>
 #include "ta_func.h"
 #include "ta_utility.h"
+#include "ta_lanes.h"
 #include "ta_memory.h"
 #include "ta_func_stream_private.h"
 
@@ -66,6 +67,322 @@ TA_LIB_API int TA_MINUS_DI_DisplayShift( int optInTimePeriod, int outputIdx )
    return 0;
 }
 
+#if TA_LANES
+TA_LANES_INLINE TA_V4 TA_MINUS_DI_LaneStep( TA_V4 c[2], const TA_V4 k[1], TA_V4 inHigh, TA_V4 inHigh_1, TA_V4 inLow, TA_V4 inLow_1, TA_V4 inClose, TA_V4 inClose_1 )
+{
+   const TA_V4 prevMinusDM = c[0];
+   const TA_V4 prevTR = c[1];
+   const TA_V4 v5 = ta_v4_sub( inLow_1, inLow );
+   const TA_V4 v13 = ta_v4_sub( prevMinusDM, ta_v4_mul( prevMinusDM, k[0] ) );
+   const TA_V4 v14 = ta_v4_add( v13, ta_v4_and( ta_v4_lt( ta_v4_all( 0.0 ), ta_v4_sub( v5, ta_v4_sub( inHigh, inHigh_1 ) ) ), v5 ) );
+   const TA_V4 v16 = ta_v4_max( v13, v14 );
+   const TA_V4 v17 = ta_v4_sub( inHigh, inLow );
+   const TA_V4 v20 = ta_v4_abs( ta_v4_sub( inHigh, inClose_1 ) );
+   const TA_V4 v22 = ta_v4_max( v20, v17 );
+   const TA_V4 v24 = ta_v4_abs( ta_v4_sub( inLow, inClose_1 ) );
+   const TA_V4 v30 = ta_v4_add( ta_v4_sub( prevTR, ta_v4_mul( prevTR, k[0] ) ), ta_v4_max( v24, v22 ) );
+   const TA_V4 v36 = ta_v4_and( ta_v4_le( ta_v4_all( 2.2250738585072014e-308 ), v30 ), ta_v4_mul( ta_v4_all( 100.0 ), ta_v4_div( v16, v30 ) ) );
+   c[0] = v16;
+   c[1] = v30;
+   return v36;
+}
+
+/* The last loop of TA_MINUS_DI, nbBar passes: four stretches side by side while they last.
+ * c<n>: what the pass before left. b<n>: the bars before the first.
+ */
+TA_LANES_TARGET static void TA_MINUS_DI_Lanes( int nbBar,
+                                               int warm,
+                                               const double *inHigh,
+                                               const double *inLow,
+                                               const double *inClose,
+                                               double *outReal,
+                                               double c0,
+                                               double c1,
+                                               double b0,
+                                               double b1,
+                                               double b2,
+                                               double k0 )
+{
+   const TA_V4 k[1] = { ta_v4_all( k0 ) };
+   const int least = ta_lanes_least( warm, 4 );
+   TA_V4 c[2];
+   int done = 0;
+
+   while( nbBar - done >= least )
+   {
+      /* Lane 0 goes on from the bar before; a later one starts warm bars early, from zero. */
+      const int len = ((nbBar - done - warm) / 4) & ~3;
+      double start[2][4], end[2][4];
+      TA_V4 inHigh4[4];
+      TA_V4 inHigh_1 = ta_v4_of( b0, inHigh[len-1], inHigh[2*len-1], inHigh[3*len-1] );
+      TA_V4 inLow4[4];
+      TA_V4 inLow_1 = ta_v4_of( b1, inLow[len-1], inLow[2*len-1], inLow[3*len-1] );
+      TA_V4 inClose4[4];
+      TA_V4 inClose_1 = ta_v4_of( b2, inClose[len-1], inClose[2*len-1], inClose[3*len-1] );
+      TA_V4 out4[4];
+      int i, lane;
+
+      c[0] = ta_v4_of( c0, 0.0, 0.0, 0.0 );
+      c[1] = ta_v4_of( c1, 0.0, 0.0, 0.0 );
+      for( i = 0; ; i += 4 )
+      {
+         if( i == warm )
+         {
+            ta_v4_store( start[0], c[0] );
+            ta_v4_store( start[1], c[1] );
+         }
+         if( i == warm + len )
+            break;
+         inHigh4[0] = ta_v4_load( inHigh + i );
+         inHigh4[1] = ta_v4_load( inHigh + len + i );
+         inHigh4[2] = ta_v4_load( inHigh + 2*len + i );
+         inHigh4[3] = ta_v4_load( inHigh + 3*len + i );
+         ta_v4_turn( inHigh4 );
+         inLow4[0] = ta_v4_load( inLow + i );
+         inLow4[1] = ta_v4_load( inLow + len + i );
+         inLow4[2] = ta_v4_load( inLow + 2*len + i );
+         inLow4[3] = ta_v4_load( inLow + 3*len + i );
+         ta_v4_turn( inLow4 );
+         inClose4[0] = ta_v4_load( inClose + i );
+         inClose4[1] = ta_v4_load( inClose + len + i );
+         inClose4[2] = ta_v4_load( inClose + 2*len + i );
+         inClose4[3] = ta_v4_load( inClose + 3*len + i );
+         ta_v4_turn( inClose4 );
+         out4[0] = TA_MINUS_DI_LaneStep( c, k, inHigh4[0], inHigh_1, inLow4[0], inLow_1, inClose4[0], inClose_1 );
+         out4[1] = TA_MINUS_DI_LaneStep( c, k, inHigh4[1], inHigh4[0], inLow4[1], inLow4[0], inClose4[1], inClose4[0] );
+         out4[2] = TA_MINUS_DI_LaneStep( c, k, inHigh4[2], inHigh4[1], inLow4[2], inLow4[1], inClose4[2], inClose4[1] );
+         out4[3] = TA_MINUS_DI_LaneStep( c, k, inHigh4[3], inHigh4[2], inLow4[3], inLow4[2], inClose4[3], inClose4[2] );
+         inHigh_1 = inHigh4[3];
+         inLow_1 = inLow4[3];
+         inClose_1 = inClose4[3];
+         ta_v4_turn( out4 );
+         /* What a lane writes while it warms up, the lane before it writes again later. */
+         ta_v4_store( outReal + i, out4[0] );
+         ta_v4_store( outReal + len + i, out4[1] );
+         ta_v4_store( outReal + 2*len + i, out4[2] );
+         ta_v4_store( outReal + 3*len + i, out4[3] );
+      }
+      ta_v4_store( end[0], c[0] );
+      ta_v4_store( end[1], c[1] );
+
+      lane = ta_lanes_joined( start, end, 2 );
+      c0 = end[0][lane-1];
+      c1 = end[1][lane-1];
+      i = warm + lane*len;
+      inHigh += i;
+      inLow += i;
+      inClose += i;
+      outReal += i;
+      b0 = inHigh[-1];
+      b1 = inLow[-1];
+      b2 = inClose[-1];
+      done += i;
+   }
+
+   /* The bars left over, the same in every lane. */
+   c[0] = ta_v4_all( c0 );
+   c[1] = ta_v4_all( c1 );
+   for( ; done < nbBar; done++ )
+   {
+      double out4[4];
+      ta_v4_store( out4, TA_MINUS_DI_LaneStep( c, k, ta_v4_all( *inHigh ), ta_v4_all( inHigh[-1] ), ta_v4_all( *inLow ), ta_v4_all( inLow[-1] ), ta_v4_all( *inClose ), ta_v4_all( inClose[-1] ) ) );
+      *outReal++ = out4[0];
+      inHigh++;
+      inLow++;
+      inClose++;
+   }
+}
+
+/* Whether TA_MINUS_DI_Long gives what TA_MINUS_DI does, and sooner. */
+TA_LANES_NOINLINE static int TA_MINUS_DI_IsLong( int startIdx, int endIdx, const double inHigh[], const double inLow[], const double inClose[], int optInTimePeriod, const double outReal[] )
+{
+   const int lookback = TA_MINUS_DI_Lookback( optInTimePeriod );
+   return endIdx - max( startIdx, lookback ) > ta_lanes_least( ta_lanes_warm( (optInTimePeriod > 1) ? 44 * optInTimePeriod : 0, 0 ), 4 ) &&
+          TA_LANES_AVAILABLE &&
+          ta_lanes_unfused() &&
+          ta_lanes_apart( inHigh, outReal, endIdx+1 ) &&
+          ta_lanes_apart( inLow, outReal, endIdx+1 ) &&
+          ta_lanes_apart( inClose, outReal, endIdx+1 );
+}
+
+TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_MINUS_DI_Long( int    startIdx,
+                                                                      int    endIdx,
+                                                                      const double inHigh[],
+                                                                      const double inLow[],
+                                                                      const double inClose[],
+                                                                      int optInTimePeriod,
+                                                                      int          *outBegIdx,
+                                                                      int          *outNBElement,
+                                                                      double        outReal[] )
+{
+   int today;
+   int lookbackTotal;
+   int outIdx;
+   double prevHigh;
+   double prevLow;
+   double prevClose;
+   double invPeriod;
+   double prevMinusDM;
+   double prevTR;
+   double tempReal;
+   double diffP;
+   double diffM;
+   double minusDM1;
+   int i;
+   int nbBar;
+
+   lookbackTotal = TA_MINUS_DI_Lookback(optInTimePeriod);
+   if( startIdx < lookbackTotal )
+   {
+      startIdx = lookbackTotal;
+   }
+   if( startIdx > endIdx )
+   {
+      *outBegIdx= 0;
+      *outNBElement= 0;
+      return TA_SUCCESS;
+   }
+   outIdx = 0;
+   if( optInTimePeriod <= 1 )
+   {
+      *outBegIdx= startIdx;
+      today = startIdx - 1;
+      prevHigh = inHigh[today];
+      prevLow = inLow[today];
+      prevClose = inClose[today];
+      while( today < endIdx )
+      {
+         today += 1;
+         tempReal = inHigh[today];
+         diffP = tempReal - prevHigh;
+         prevHigh = tempReal;
+         tempReal = inLow[today];
+         diffM = prevLow - tempReal;
+         prevLow = tempReal;
+         if( diffM > 0 && diffP < diffM )
+         {
+            double _true_range_0;
+            double range_0 = prevHigh - prevLow;
+            double tmp_0 = fabs(prevHigh - prevClose);
+            if( tmp_0 > range_0 )
+            {
+               range_0 = tmp_0;
+            }
+            tmp_0 = fabs(prevLow - prevClose);
+            if( tmp_0 > range_0 )
+            {
+               range_0 = tmp_0;
+            }
+            _true_range_0 = range_0;
+            tempReal = _true_range_0;
+            if( tempReal <= 0.0 )
+            {
+               outReal[outIdx++] = (double)0.0;
+            } else 
+            {
+               outReal[outIdx++] = 100.0 * (diffM / tempReal);
+            }
+         } else 
+         {
+            outReal[outIdx++] = (double)0.0;
+         }
+         prevClose = inClose[today];
+      }
+      *outNBElement= outIdx;
+      return TA_SUCCESS;
+   }
+   invPeriod = 1.0 / (double)optInTimePeriod;
+   today = startIdx;
+   *outBegIdx= today;
+   prevMinusDM = 0.0;
+   prevTR = 0.0;
+   today = startIdx - lookbackTotal;
+   prevHigh = inHigh[today];
+   prevLow = inLow[today];
+   prevClose = inClose[today];
+   i = optInTimePeriod - 1;
+   while( i-- > 0 )
+   {
+      today += 1;
+      tempReal = inHigh[today];
+      diffP = tempReal - prevHigh;
+      prevHigh = tempReal;
+      tempReal = inLow[today];
+      diffM = prevLow - tempReal;
+      prevLow = tempReal;
+      tempReal = diffM - diffP;
+      minusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffM);
+      tempReal = prevMinusDM + minusDM1;
+      prevMinusDM = TA_MAX_GT(prevMinusDM, tempReal);
+      double _true_range_1;
+      double range_1 = prevHigh - prevLow;
+      double tmp_1 = fabs(prevHigh - prevClose);
+      if( tmp_1 > range_1 )
+      {
+         range_1 = tmp_1;
+      }
+      tmp_1 = fabs(prevLow - prevClose);
+      if( tmp_1 > range_1 )
+      {
+         range_1 = tmp_1;
+      }
+      _true_range_1 = range_1;
+      tempReal = _true_range_1;
+      prevTR += tempReal;
+      prevClose = inClose[today];
+   }
+   i = lookbackTotal - (optInTimePeriod - 1);
+   while( i-- != 0 )
+   {
+      today += 1;
+      tempReal = inHigh[today];
+      diffP = tempReal - prevHigh;
+      prevHigh = tempReal;
+      tempReal = inLow[today];
+      diffM = prevLow - tempReal;
+      prevLow = tempReal;
+      tempReal = diffM - diffP;
+      minusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffM);
+      tempReal = prevMinusDM - prevMinusDM * invPeriod;
+      prevMinusDM = tempReal + minusDM1;
+      prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
+      double _true_range_2;
+      double range_2 = prevHigh - prevLow;
+      double tmp_2 = fabs(prevHigh - prevClose);
+      if( tmp_2 > range_2 )
+      {
+         range_2 = tmp_2;
+      }
+      tmp_2 = fabs(prevLow - prevClose);
+      if( tmp_2 > range_2 )
+      {
+         range_2 = tmp_2;
+      }
+      _true_range_2 = range_2;
+      tempReal = _true_range_2;
+      prevTR = prevTR - prevTR * invPeriod + tempReal;
+      prevClose = inClose[today];
+   }
+   if( prevTR >= 2.2250738585072014e-308 )
+   {
+      outReal[0] = (100.0 * (prevMinusDM / prevTR));
+   } else 
+   {
+      outReal[0] = 0.0;
+   }
+   outIdx = 1;
+   if( today < endIdx )
+   {
+      nbBar = (int)(endIdx - today);
+      TA_MINUS_DI_Lanes( nbBar, ta_lanes_warm( (optInTimePeriod > 1) ? 44 * optInTimePeriod : 0, 0 ), &inHigh[today+1], &inLow[today+1], &inClose[today+1], &outReal[outIdx], prevMinusDM, prevTR, prevHigh, prevLow, prevClose, invPeriod );
+      outIdx += nbBar;
+      today += nbBar;
+   }
+   *outNBElement= outIdx;
+   return TA_SUCCESS;
+}
+#endif
+
 TA_LIB_API TA_RetCode TA_MINUS_DI( int    startIdx,
                                    int    endIdx,
                                    const double inHigh[],
@@ -110,6 +427,11 @@ TA_LIB_API TA_RetCode TA_MINUS_DI( int    startIdx,
       return TA_BAD_PARAM;
    if( !outReal )
       return TA_BAD_PARAM;
+
+#if TA_LANES
+   if( endIdx - startIdx >= TA_LANES_LEAST && TA_MINUS_DI_IsLong( startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outReal ) )
+      return TA_MINUS_DI_Long( startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outReal );
+#endif
 
    /*
     * The DM1 (one period) is base on the largest part of

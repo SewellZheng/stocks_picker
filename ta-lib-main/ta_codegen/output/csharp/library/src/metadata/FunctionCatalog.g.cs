@@ -297,6 +297,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             MakeSi(),
             MakeSin(),
             MakeSinh(),
+            MakeSinwma(),
             MakeSkew(),
             MakeSma(),
             MakeSmi(),
@@ -410,6 +411,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Histogram | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.AcLookback(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2)),
         displayShift: static (core, c, outputIdx) => core.AcDisplayShift(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -437,6 +439,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outRealLowerBand", OutputFlags.LowerLimit),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.AccbandsLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.AccbandsDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -459,6 +462,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.AcosLookback(),
         displayShift: static (core, c, outputIdx) => core.AcosDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -481,6 +485,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.AdLookback(),
         displayShift: static (core, c, outputIdx) => core.AdDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -504,6 +509,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.AddLookback(),
         displayShift: static (core, c, outputIdx) => core.AddDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -530,6 +536,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.AdoscLookback(c.IntOpt(0), c.IntOpt(1)),
         displayShift: static (core, c, outputIdx) => core.AdoscDisplayShift(c.IntOpt(0), c.IntOpt(1), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -555,6 +562,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.AdrLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.AdrDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -580,6 +588,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{\"outputs\":{\"outReal\":{\"levels\":[25]}}}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.AdxLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.AdxDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -605,6 +614,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{\"outputs\":{\"outReal\":{\"levels\":[25]}}}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.AdxrLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.AdxrDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -637,6 +647,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outLips", OutputFlags.Line | OutputFlags.DisplayShift),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.AlligatorLookback(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), c.IntOpt(3), c.IntOpt(4), c.IntOpt(5)),
         displayShift: static (core, c, outputIdx) => core.AlligatorDisplayShift(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), c.IntOpt(3), c.IntOpt(4), c.IntOpt(5), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -664,6 +675,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.AlmaLookback(c.IntOpt(0), c.RealOpt(1), c.RealOpt(2)),
         displayShift: static (core, c, outputIdx) => core.AlmaDisplayShift(c.IntOpt(0), c.RealOpt(1), c.RealOpt(2), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -690,6 +702,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Histogram | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.AoLookback(c.IntOpt(0), c.IntOpt(1)),
         displayShift: static (core, c, outputIdx) => core.AoDisplayShift(c.IntOpt(0), c.IntOpt(1), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -717,6 +730,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.ApoLookback(c.IntOpt(0), c.IntOpt(1), (MAType)c.IntOpt(2)),
         displayShift: static (core, c, outputIdx) => core.ApoDisplayShift(c.IntOpt(0), c.IntOpt(1), (MAType)c.IntOpt(2), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -743,6 +757,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outAroonUp", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{\"outputs\":{\"outAroonUp\":{\"levels\":[30,70]}}}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.AroonLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.AroonDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -768,6 +783,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.AroonoscLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.AroonoscDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -793,6 +809,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.AsiLookback(c.RealOpt(0)),
         displayShift: static (core, c, outputIdx) => core.AsiDisplayShift(c.RealOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -815,6 +832,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.AsinLookback(),
         displayShift: static (core, c, outputIdx) => core.AsinDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -837,6 +855,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.AtanLookback(),
         displayShift: static (core, c, outputIdx) => core.AtanDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -862,6 +881,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.AtrLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.AtrDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -887,6 +907,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.AvgdevLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.AvgdevDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -909,6 +930,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.AvgpriceLookback(),
         displayShift: static (core, c, outputIdx) => core.AvgpriceDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -939,6 +961,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outRealLowerBand", OutputFlags.LowerLimit),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.BbandsLookback(c.IntOpt(0), c.RealOpt(1), c.RealOpt(2), (MAType)c.IntOpt(3)),
         displayShift: static (core, c, outputIdx) => core.BbandsDisplayShift(c.IntOpt(0), c.RealOpt(1), c.RealOpt(2), (MAType)c.IntOpt(3), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -967,6 +990,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.BbwLookback(c.IntOpt(0), c.RealOpt(1), c.RealOpt(2), (MAType)c.IntOpt(3)),
         displayShift: static (core, c, outputIdx) => core.BbwDisplayShift(c.IntOpt(0), c.RealOpt(1), c.RealOpt(2), (MAType)c.IntOpt(3), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -993,6 +1017,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.BetaLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.BetaDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1015,6 +1040,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.BopLookback(),
         displayShift: static (core, c, outputIdx) => core.BopDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1040,6 +1066,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{\"outputs\":{\"outReal\":{\"levels\":[-100,100]}}}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.CciLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.CciDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1062,6 +1089,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong,
         lookback: static (core, c) => core.Cdl2crowsLookback(),
         displayShift: static (core, c, outputIdx) => core.Cdl2crowsDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1084,6 +1112,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.ShadowVeryShort,
         lookback: static (core, c) => core.Cdl3blackcrowsLookback(),
         displayShift: static (core, c, outputIdx) => core.Cdl3blackcrowsDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1106,6 +1135,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.BodyShort,
         lookback: static (core, c) => core.Cdl3insideLookback(),
         displayShift: static (core, c, outputIdx) => core.Cdl3insideDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1128,6 +1158,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.Near,
         lookback: static (core, c) => core.Cdl3linestrikeLookback(),
         displayShift: static (core, c, outputIdx) => core.Cdl3linestrikeDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1150,6 +1181,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.Cdl3outsideLookback(),
         displayShift: static (core, c, outputIdx) => core.Cdl3outsideDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1172,6 +1204,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.BodyShort | CandleSettingFlags.ShadowLong | CandleSettingFlags.ShadowVeryShort,
         lookback: static (core, c) => core.Cdl3starsinsouthLookback(),
         displayShift: static (core, c, outputIdx) => core.Cdl3starsinsouthDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1194,6 +1227,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyShort | CandleSettingFlags.ShadowVeryShort | CandleSettingFlags.Near | CandleSettingFlags.Far,
         lookback: static (core, c) => core.Cdl3whitesoldiersLookback(),
         displayShift: static (core, c, outputIdx) => core.Cdl3whitesoldiersDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1219,6 +1253,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.BodyShort | CandleSettingFlags.BodyDoji,
         lookback: static (core, c) => core.CdlabandonedbabyLookback(c.RealOpt(0)),
         displayShift: static (core, c, outputIdx) => core.CdlabandonedbabyDisplayShift(c.RealOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1241,6 +1276,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.ShadowLong | CandleSettingFlags.ShadowShort | CandleSettingFlags.Near | CandleSettingFlags.Far,
         lookback: static (core, c) => core.CdladvanceblockLookback(),
         displayShift: static (core, c, outputIdx) => core.CdladvanceblockDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1263,6 +1299,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.ShadowVeryShort,
         lookback: static (core, c) => core.CdlbeltholdLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlbeltholdDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1285,6 +1322,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong,
         lookback: static (core, c) => core.CdlbreakawayLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlbreakawayDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1307,6 +1345,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.ShadowVeryShort,
         lookback: static (core, c) => core.CdlclosingmarubozuLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlclosingmarubozuDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1329,6 +1368,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.ShadowVeryShort,
         lookback: static (core, c) => core.CdlconcealbabyswallLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlconcealbabyswallDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1351,6 +1391,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.Equal,
         lookback: static (core, c) => core.CdlcounterattackLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlcounterattackDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1376,6 +1417,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong,
         lookback: static (core, c) => core.CdldarkcloudcoverLookback(c.RealOpt(0)),
         displayShift: static (core, c, outputIdx) => core.CdldarkcloudcoverDisplayShift(c.RealOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1398,6 +1440,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBool | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyDoji,
         lookback: static (core, c) => core.CdldojiLookback(),
         displayShift: static (core, c, outputIdx) => core.CdldojiDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1420,6 +1463,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.BodyDoji,
         lookback: static (core, c) => core.CdldojistarLookback(),
         displayShift: static (core, c, outputIdx) => core.CdldojistarDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1442,6 +1486,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBool | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyDoji | CandleSettingFlags.ShadowVeryShort,
         lookback: static (core, c) => core.CdldragonflydojiLookback(),
         displayShift: static (core, c, outputIdx) => core.CdldragonflydojiDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1464,6 +1509,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero | OutputFlags.PatternWeak),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.CdlengulfingLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlengulfingDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1489,6 +1535,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.BodyShort | CandleSettingFlags.BodyDoji,
         lookback: static (core, c) => core.CdleveningdojistarLookback(c.RealOpt(0)),
         displayShift: static (core, c, outputIdx) => core.CdleveningdojistarDisplayShift(c.RealOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1514,6 +1561,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.BodyShort,
         lookback: static (core, c) => core.CdleveningstarLookback(c.RealOpt(0)),
         displayShift: static (core, c, outputIdx) => core.CdleveningstarDisplayShift(c.RealOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1536,6 +1584,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.Near | CandleSettingFlags.Equal,
         lookback: static (core, c) => core.CdlgapsidesidewhiteLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlgapsidesidewhiteDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1558,6 +1607,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBool | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyDoji | CandleSettingFlags.ShadowVeryShort,
         lookback: static (core, c) => core.CdlgravestonedojiLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlgravestonedojiDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1580,6 +1630,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyShort | CandleSettingFlags.ShadowLong | CandleSettingFlags.ShadowVeryShort | CandleSettingFlags.Near,
         lookback: static (core, c) => core.CdlhammerLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlhammerDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1602,6 +1653,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyShort | CandleSettingFlags.ShadowLong | CandleSettingFlags.ShadowVeryShort | CandleSettingFlags.Near,
         lookback: static (core, c) => core.CdlhangingmanLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlhangingmanDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1624,6 +1676,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero | OutputFlags.PatternWeak),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.BodyShort,
         lookback: static (core, c) => core.CdlharamiLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlharamiDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1646,6 +1699,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero | OutputFlags.PatternWeak),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.BodyDoji,
         lookback: static (core, c) => core.CdlharamicrossLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlharamicrossDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1668,6 +1722,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero | OutputFlags.PatternColor),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyShort | CandleSettingFlags.ShadowVeryLong,
         lookback: static (core, c) => core.CdlhighwaveLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlhighwaveDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1690,6 +1745,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.PatternConfirm | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.CdlhikkakeLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlhikkakeDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1712,6 +1768,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.PatternConfirm | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.Near,
         lookback: static (core, c) => core.CdlhikkakemodLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlhikkakemodDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1734,6 +1791,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.BodyShort,
         lookback: static (core, c) => core.CdlhomingpigeonLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlhomingpigeonDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1756,6 +1814,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.ShadowVeryShort | CandleSettingFlags.Equal,
         lookback: static (core, c) => core.Cdlidentical3crowsLookback(),
         displayShift: static (core, c, outputIdx) => core.Cdlidentical3crowsDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1778,6 +1837,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.Equal,
         lookback: static (core, c) => core.CdlinneckLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlinneckDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1800,6 +1860,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyShort | CandleSettingFlags.ShadowLong | CandleSettingFlags.ShadowVeryShort,
         lookback: static (core, c) => core.CdlinvertedhammerLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlinvertedhammerDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1822,6 +1883,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.ShadowVeryShort,
         lookback: static (core, c) => core.CdlkickingLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlkickingDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1844,6 +1906,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.ShadowVeryShort,
         lookback: static (core, c) => core.CdlkickingbylengthLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlkickingbylengthDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1866,6 +1929,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.ShadowVeryShort,
         lookback: static (core, c) => core.CdlladderbottomLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlladderbottomDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1888,6 +1952,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBool | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyDoji | CandleSettingFlags.ShadowLong,
         lookback: static (core, c) => core.CdllongleggeddojiLookback(),
         displayShift: static (core, c, outputIdx) => core.CdllongleggeddojiDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1910,6 +1975,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.ShadowShort,
         lookback: static (core, c) => core.CdllonglineLookback(),
         displayShift: static (core, c, outputIdx) => core.CdllonglineDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1932,6 +1998,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.ShadowVeryShort,
         lookback: static (core, c) => core.CdlmarubozuLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlmarubozuDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1954,6 +2021,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.Equal,
         lookback: static (core, c) => core.CdlmatchinglowLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlmatchinglowDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -1979,6 +2047,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.BodyShort,
         lookback: static (core, c) => core.CdlmatholdLookback(c.RealOpt(0)),
         displayShift: static (core, c, outputIdx) => core.CdlmatholdDisplayShift(c.RealOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2004,6 +2073,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.BodyShort | CandleSettingFlags.BodyDoji,
         lookback: static (core, c) => core.CdlmorningdojistarLookback(c.RealOpt(0)),
         displayShift: static (core, c, outputIdx) => core.CdlmorningdojistarDisplayShift(c.RealOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2029,6 +2099,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.BodyShort,
         lookback: static (core, c) => core.CdlmorningstarLookback(c.RealOpt(0)),
         displayShift: static (core, c, outputIdx) => core.CdlmorningstarDisplayShift(c.RealOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2051,6 +2122,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.Equal,
         lookback: static (core, c) => core.CdlonneckLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlonneckDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2073,6 +2145,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong,
         lookback: static (core, c) => core.CdlpiercingLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlpiercingDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2095,6 +2168,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBool | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyDoji | CandleSettingFlags.ShadowLong | CandleSettingFlags.Near,
         lookback: static (core, c) => core.CdlrickshawmanLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlrickshawmanDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2117,6 +2191,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.BodyShort,
         lookback: static (core, c) => core.Cdlrisefall3methodsLookback(),
         displayShift: static (core, c, outputIdx) => core.Cdlrisefall3methodsDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2139,6 +2214,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.ShadowVeryShort | CandleSettingFlags.Equal,
         lookback: static (core, c) => core.CdlseparatinglinesLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlseparatinglinesDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2161,6 +2237,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyShort | CandleSettingFlags.ShadowLong | CandleSettingFlags.ShadowVeryShort,
         lookback: static (core, c) => core.CdlshootingstarLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlshootingstarDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2183,6 +2260,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero | OutputFlags.PatternColor),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyShort | CandleSettingFlags.ShadowShort,
         lookback: static (core, c) => core.CdlshortlineLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlshortlineDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2205,6 +2283,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero | OutputFlags.PatternColor),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyShort,
         lookback: static (core, c) => core.CdlspinningtopLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlspinningtopDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2227,6 +2306,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.BodyShort | CandleSettingFlags.ShadowVeryShort | CandleSettingFlags.Near,
         lookback: static (core, c) => core.CdlstalledpatternLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlstalledpatternDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2249,6 +2329,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.Equal,
         lookback: static (core, c) => core.CdlsticksandwichLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlsticksandwichDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2271,6 +2352,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBool | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyDoji | CandleSettingFlags.ShadowVeryLong | CandleSettingFlags.ShadowVeryShort,
         lookback: static (core, c) => core.CdltakuriLookback(),
         displayShift: static (core, c, outputIdx) => core.CdltakuriDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2293,6 +2375,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.Near,
         lookback: static (core, c) => core.CdltasukigapLookback(),
         displayShift: static (core, c, outputIdx) => core.CdltasukigapDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2315,6 +2398,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.Equal,
         lookback: static (core, c) => core.CdlthrustingLookback(),
         displayShift: static (core, c, outputIdx) => core.CdlthrustingDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2337,6 +2421,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyDoji,
         lookback: static (core, c) => core.CdltristarLookback(),
         displayShift: static (core, c, outputIdx) => core.CdltristarDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2359,6 +2444,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.BodyShort,
         lookback: static (core, c) => core.Cdlunique3riverLookback(),
         displayShift: static (core, c, outputIdx) => core.Cdlunique3riverDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2381,6 +2467,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.BodyLong | CandleSettingFlags.BodyShort,
         lookback: static (core, c) => core.Cdlupsidegap2crowsLookback(),
         displayShift: static (core, c, outputIdx) => core.Cdlupsidegap2crowsDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2403,6 +2490,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.PatternBullBear | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.Cdlxsidegap3methodsLookback(),
         displayShift: static (core, c, outputIdx) => core.Cdlxsidegap3methodsDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2430,6 +2518,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outRealShort", OutputFlags.UpperLimit),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.CeLookback(c.IntOpt(0), c.RealOpt(1)),
         displayShift: static (core, c, outputIdx) => core.CeDisplayShift(c.IntOpt(0), c.RealOpt(1), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2452,6 +2541,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.CeilLookback(),
         displayShift: static (core, c, outputIdx) => core.CeilDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2477,6 +2567,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Negative),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.CgLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.CgDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2502,6 +2593,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{\"outputs\":{\"outReal\":{\"levels\":[38.2,61.8]}}}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.ChopLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.ChopDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2527,6 +2619,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.ChoptrLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.ChoptrDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2555,6 +2648,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outLowStop", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.CkspLookback(c.IntOpt(0), c.RealOpt(1), c.IntOpt(2)),
         displayShift: static (core, c, outputIdx) => core.CkspDisplayShift(c.IntOpt(0), c.RealOpt(1), c.IntOpt(2), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2580,6 +2674,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.CmfLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.CmfDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2605,6 +2700,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{\"outputs\":{\"outReal\":{\"levels\":[-50,50]}}}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.CmoLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.CmoDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2630,6 +2726,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.CmouLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.CmouDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2657,6 +2754,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.CoppockLookback(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2)),
         displayShift: static (core, c, outputIdx) => core.CoppockDisplayShift(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2683,6 +2781,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.CorrelLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.CorrelDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2705,6 +2804,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.CosLookback(),
         displayShift: static (core, c, outputIdx) => core.CosDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2727,6 +2827,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.CoshLookback(),
         displayShift: static (core, c, outputIdx) => core.CoshDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2751,6 +2852,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outRealLowerBand", OutputFlags.LowerLimit),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.CprLookback(),
         displayShift: static (core, c, outputIdx) => core.CprDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2778,6 +2880,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{\"outputs\":{\"outReal\":{\"levels\":[10,90]}}}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.CrsiLookback(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2)),
         displayShift: static (core, c, outputIdx) => core.CrsiDisplayShift(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2803,6 +2906,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.CtiLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.CtiDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2825,6 +2929,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.CumsumLookback(),
         displayShift: static (core, c, outputIdx) => core.CumsumDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2851,6 +2956,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.CviLookback(c.IntOpt(0), c.IntOpt(1)),
         displayShift: static (core, c, outputIdx) => core.CviDisplayShift(c.IntOpt(0), c.IntOpt(1), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2876,6 +2982,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.DemaLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.DemaDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2902,6 +3009,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.DisparityLookback(c.IntOpt(0), (MAType)c.IntOpt(1)),
         displayShift: static (core, c, outputIdx) => core.DisparityDisplayShift(c.IntOpt(0), (MAType)c.IntOpt(1), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2925,6 +3033,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.DivLookback(),
         displayShift: static (core, c, outputIdx) => core.DivDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2952,6 +3061,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outRealLowerBand", OutputFlags.LowerLimit),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.DonchianLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.DonchianDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -2980,6 +3090,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Histogram | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.DoscLookback(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), c.IntOpt(3)),
         displayShift: static (core, c, outputIdx) => core.DoscDisplayShift(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), c.IntOpt(3), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3005,6 +3116,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero | OutputFlags.DisplayShift),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.DpoLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.DpoDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3030,6 +3142,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.DxLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.DxDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3055,6 +3168,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.EfiLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.EfiDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3080,6 +3194,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.EmaLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.EmaDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3106,6 +3221,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.EmvLookback(c.IntOpt(0), c.RealOpt(1)),
         displayShift: static (core, c, outputIdx) => core.EmvDisplayShift(c.IntOpt(0), c.RealOpt(1), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3131,6 +3247,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.ErLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.ErDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3157,6 +3274,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outBearPower", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.EriLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.EriDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3179,6 +3297,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.ExpLookback(),
         displayShift: static (core, c, outputIdx) => core.ExpDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3205,6 +3324,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outTrigger", OutputFlags.DashLine | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.FisherLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.FisherDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3227,6 +3347,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.FloorLookback(),
         displayShift: static (core, c, outputIdx) => core.FloorDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3252,6 +3373,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.FoscLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.FoscDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3279,6 +3401,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outSwingLow", OutputFlags.PatternBool | OutputFlags.Positive | OutputFlags.Zero | OutputFlags.DisplayShift),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.FractalLookback(c.IntOpt(0), c.IntOpt(1)),
         displayShift: static (core, c, outputIdx) => core.FractalDisplayShift(c.IntOpt(0), c.IntOpt(1), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3304,6 +3427,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.FramaLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.FramaDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3335,6 +3459,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outLower", OutputFlags.Histogram | OutputFlags.Negative | OutputFlags.Zero | OutputFlags.DisplayShift),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.GatorLookback(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), c.IntOpt(3), c.IntOpt(4), c.IntOpt(5)),
         displayShift: static (core, c, outputIdx) => core.GatorDisplayShift(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), c.IntOpt(3), c.IntOpt(4), c.IntOpt(5), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3360,6 +3485,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outHAClose", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.HaLookback(),
         displayShift: static (core, c, outputIdx) => core.HaDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3385,6 +3511,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.HmaLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.HmaDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3407,6 +3534,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.HtDcperiodLookback(),
         displayShift: static (core, c, outputIdx) => core.HtDcperiodDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3429,6 +3557,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.HtDcphaseLookback(),
         displayShift: static (core, c, outputIdx) => core.HtDcphaseDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3452,6 +3581,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outQuadrature", OutputFlags.DashLine | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.HtPhasorLookback(),
         displayShift: static (core, c, outputIdx) => core.HtPhasorDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3475,6 +3605,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outLeadSine", OutputFlags.DashLine | OutputFlags.Positive | OutputFlags.Negative),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.HtSineLookback(),
         displayShift: static (core, c, outputIdx) => core.HtSineDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3497,6 +3628,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.HtTrendlineLookback(),
         displayShift: static (core, c, outputIdx) => core.HtTrendlineDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3516,9 +3648,10 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         optInputs: [],
         outputs:
         [
-            new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.Line),
+            new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.HtTrendmodeLookback(),
         displayShift: static (core, c, outputIdx) => core.HtTrendmodeDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3545,6 +3678,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.HvLookback(c.IntOpt(0), c.RealOpt(1)),
         displayShift: static (core, c, outputIdx) => core.HvDisplayShift(c.IntOpt(0), c.RealOpt(1), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3567,6 +3701,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{\"outputs\":{\"outReal\":{\"levels\":[0.2,0.8]}}}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.IbsLookback(),
         displayShift: static (core, c, outputIdx) => core.IbsDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3597,6 +3732,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outSenkouSpanB", OutputFlags.Line | OutputFlags.DisplayShift),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.IchimokuLookback(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2)),
         displayShift: static (core, c, outputIdx) => core.IchimokuDisplayShift(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3622,6 +3758,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{\"outputs\":{\"outReal\":{\"levels\":[30,70]}}}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.ImiLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.ImiDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3647,6 +3784,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.KamaLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.KamaDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3676,6 +3814,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outRealLowerBand", OutputFlags.LowerLimit),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.KcLookback(c.IntOpt(0), c.IntOpt(1), c.RealOpt(2)),
         displayShift: static (core, c, outputIdx) => core.KcDisplayShift(c.IntOpt(0), c.IntOpt(1), c.RealOpt(2), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3707,6 +3846,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outJ", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{\"outputs\":{\"outK\":{\"levels\":[20,80]}}}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.KdjLookback(c.IntOpt(0), c.IntOpt(1), (MAType)c.IntOpt(2), c.IntOpt(3), (MAType)c.IntOpt(4)),
         displayShift: static (core, c, outputIdx) => core.KdjDisplayShift(c.IntOpt(0), c.IntOpt(1), (MAType)c.IntOpt(2), c.IntOpt(3), (MAType)c.IntOpt(4), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3741,6 +3881,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outKSTSignal", OutputFlags.DashLine | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.KstLookback(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), c.IntOpt(3), c.IntOpt(4), c.IntOpt(5), c.IntOpt(6), c.IntOpt(7), c.IntOpt(8)),
         displayShift: static (core, c, outputIdx) => core.KstDisplayShift(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), c.IntOpt(3), c.IntOpt(4), c.IntOpt(5), c.IntOpt(6), c.IntOpt(7), c.IntOpt(8), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3777,6 +3918,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outKSTSignal", OutputFlags.DashLine | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.KstextLookback(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), c.IntOpt(3), c.IntOpt(4), c.IntOpt(5), c.IntOpt(6), c.IntOpt(7), c.IntOpt(8), (MAType)c.IntOpt(9), (MAType)c.IntOpt(10)),
         displayShift: static (core, c, outputIdx) => core.KstextDisplayShift(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), c.IntOpt(3), c.IntOpt(4), c.IntOpt(5), c.IntOpt(6), c.IntOpt(7), c.IntOpt(8), (MAType)c.IntOpt(9), (MAType)c.IntOpt(10), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3802,6 +3944,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.KurtosisLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.KurtosisDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3830,6 +3973,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outKVOSignal", OutputFlags.DashLine | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.KvoLookback(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2)),
         displayShift: static (core, c, outputIdx) => core.KvoDisplayShift(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3855,6 +3999,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.LinearregLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.LinearregDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3880,6 +4025,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.LinearregAngleLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.LinearregAngleDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3905,6 +4051,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.LinearregInterceptLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.LinearregInterceptDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3930,6 +4077,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.LinearregSlopeLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.LinearregSlopeDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3952,6 +4100,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.LnLookback(),
         displayShift: static (core, c, outputIdx) => core.LnDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3974,6 +4123,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.Log10Lookback(),
         displayShift: static (core, c, outputIdx) => core.Log10DisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -3999,6 +4149,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{\"outputs\":{\"outReal\":{\"levels\":[0.2,0.8]}}}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.LrsiLookback(c.RealOpt(0)),
         displayShift: static (core, c, outputIdx) => core.LrsiDisplayShift(c.RealOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4025,6 +4176,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.MaLookback(c.IntOpt(0), (MAType)c.IntOpt(1)),
         displayShift: static (core, c, outputIdx) => core.MaDisplayShift(c.IntOpt(0), (MAType)c.IntOpt(1), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4054,6 +4206,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outMACDHist", OutputFlags.Histogram | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.MacdLookback(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2)),
         displayShift: static (core, c, outputIdx) => core.MacdDisplayShift(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4086,6 +4239,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outMACDHist", OutputFlags.Histogram | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.MacdextLookback(c.IntOpt(0), (MAType)c.IntOpt(1), c.IntOpt(2), (MAType)c.IntOpt(3), c.IntOpt(4), (MAType)c.IntOpt(5)),
         displayShift: static (core, c, outputIdx) => core.MacdextDisplayShift(c.IntOpt(0), (MAType)c.IntOpt(1), c.IntOpt(2), (MAType)c.IntOpt(3), c.IntOpt(4), (MAType)c.IntOpt(5), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4113,6 +4267,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outMACDHist", OutputFlags.Histogram | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.MacdfixLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.MacdfixDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4142,6 +4297,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outMACDVHist", OutputFlags.Histogram | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{\"outputs\":{\"outMACDV\":{\"levels\":[-150,-50,50,150]}}}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.MacdvLookback(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2)),
         displayShift: static (core, c, outputIdx) => core.MacdvDisplayShift(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4172,6 +4328,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outRealLowerBand", OutputFlags.LowerLimit),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.MaenvLookback(c.IntOpt(0), c.RealOpt(1), c.RealOpt(2), (MAType)c.IntOpt(3)),
         displayShift: static (core, c, outputIdx) => core.MaenvDisplayShift(c.IntOpt(0), c.RealOpt(1), c.RealOpt(2), (MAType)c.IntOpt(3), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4199,6 +4356,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outFAMA", OutputFlags.DashLine),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.MamaLookback(c.RealOpt(0), c.RealOpt(1)),
         displayShift: static (core, c, outputIdx) => core.MamaDisplayShift(c.RealOpt(0), c.RealOpt(1), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4221,6 +4379,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.MarketfiLookback(),
         displayShift: static (core, c, outputIdx) => core.MarketfiDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4247,6 +4406,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive),
         ],
         attributes: "{\"outputs\":{\"outReal\":{\"levels\":[26.5,27]}}}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.MassiLookback(c.IntOpt(0), c.IntOpt(1)),
         displayShift: static (core, c, outputIdx) => core.MassiDisplayShift(c.IntOpt(0), c.IntOpt(1), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4275,6 +4435,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.MavpLookback(c.IntOpt(0), c.IntOpt(1), (MAType)c.IntOpt(2)),
         displayShift: static (core, c, outputIdx) => core.MavpDisplayShift(c.IntOpt(0), c.IntOpt(1), (MAType)c.IntOpt(2), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4300,6 +4461,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.MaxLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.MaxDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4322,9 +4484,10 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         ],
         outputs:
         [
-            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
+            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.MaxddLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.MaxddDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4350,6 +4513,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.Line | OutputFlags.BarIndex),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.MaxindexLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.MaxindexDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4375,6 +4539,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.McgdLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.McgdDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4400,6 +4565,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.MedianLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.MedianDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4422,6 +4588,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.MedpriceLookback(),
         displayShift: static (core, c, outputIdx) => core.MedpriceDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4447,6 +4614,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{\"outputs\":{\"outReal\":{\"levels\":[20,80]}}}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.MfiLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.MfiDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4472,6 +4640,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.MidpointLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.MidpointDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4497,6 +4666,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.MidpriceLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.MidpriceDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4522,6 +4692,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.MinLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.MinDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4547,6 +4718,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outInteger", OutputFlags.Line | OutputFlags.BarIndex),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.MinindexLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.MinindexDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4573,6 +4745,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outMax", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.MinmaxLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.MinmaxDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4599,6 +4772,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outMaxIdx", OutputFlags.Line | OutputFlags.BarIndex),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.MinmaxindexLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.MinmaxindexDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4624,6 +4798,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.MinusDiLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.MinusDiDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4649,6 +4824,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.MinusDmLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.MinusDmDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4674,6 +4850,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.MomLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.MomDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4697,6 +4874,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.MultLookback(),
         displayShift: static (core, c, outputIdx) => core.MultDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4722,6 +4900,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.NatrLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.NatrDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4744,6 +4923,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.NviLookback(),
         displayShift: static (core, c, outputIdx) => core.NviDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4767,6 +4947,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.ObvLookback(),
         displayShift: static (core, c, outputIdx) => core.ObvDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4795,6 +4976,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{\"outputs\":{\"outReal\":{\"levels\":[0,1]}}}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.PercentbLookback(c.IntOpt(0), c.RealOpt(1), c.RealOpt(2), (MAType)c.IntOpt(3)),
         displayShift: static (core, c, outputIdx) => core.PercentbDisplayShift(c.IntOpt(0), c.RealOpt(1), c.RealOpt(2), (MAType)c.IntOpt(3), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4821,6 +5003,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.PercentileLookback(c.IntOpt(0), c.RealOpt(1)),
         displayShift: static (core, c, outputIdx) => core.PercentileDisplayShift(c.IntOpt(0), c.RealOpt(1), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4846,6 +5029,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.PercentrankLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.PercentrankDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4871,6 +5055,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.PlusDiLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.PlusDiDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4896,6 +5081,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.PlusDmLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.PlusDmDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4923,6 +5109,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.PpoLookback(c.IntOpt(0), c.IntOpt(1), (MAType)c.IntOpt(2)),
         displayShift: static (core, c, outputIdx) => core.PpoDisplayShift(c.IntOpt(0), c.IntOpt(1), (MAType)c.IntOpt(2), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4949,6 +5136,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{\"outputs\":{\"outReal\":{\"levels\":[-0.9,-0.2,0.2,0.9]}}}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.PsoLookback(c.IntOpt(0), c.IntOpt(1)),
         displayShift: static (core, c, outputIdx) => core.PsoDisplayShift(c.IntOpt(0), c.IntOpt(1), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4974,6 +5162,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{\"outputs\":{\"outReal\":{\"levels\":[25,75]}}}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.PsyLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.PsyDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -4996,6 +5185,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.PviLookback(),
         displayShift: static (core, c, outputIdx) => core.PviDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5023,6 +5213,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.PvoLookback(c.IntOpt(0), c.IntOpt(1), (MAType)c.IntOpt(2)),
         displayShift: static (core, c, outputIdx) => core.PvoDisplayShift(c.IntOpt(0), c.IntOpt(1), (MAType)c.IntOpt(2), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5045,6 +5236,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.PvtLookback(),
         displayShift: static (core, c, outputIdx) => core.PvtDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5070,6 +5262,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.QstickLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.QstickDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5095,6 +5288,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.RmaLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.RmaDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5120,6 +5314,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.RocLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.RocDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5145,6 +5340,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.RocpLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.RocpDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5170,6 +5366,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.RocrLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.RocrDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5195,6 +5392,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.Rocr100Lookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.Rocr100DisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5221,6 +5419,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.RogerssatchellLookback(c.IntOpt(0), c.RealOpt(1)),
         displayShift: static (core, c, outputIdx) => core.RogerssatchellDisplayShift(c.IntOpt(0), c.RealOpt(1), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5247,6 +5446,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.RoofingLookback(c.IntOpt(0), c.IntOpt(1)),
         displayShift: static (core, c, outputIdx) => core.RoofingDisplayShift(c.IntOpt(0), c.IntOpt(1), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5272,6 +5472,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{\"outputs\":{\"outReal\":{\"levels\":[30,70]}}}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.RsiLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.RsiDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5298,6 +5499,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.RviLookback(c.IntOpt(0), c.IntOpt(1)),
         displayShift: static (core, c, outputIdx) => core.RviDisplayShift(c.IntOpt(0), c.IntOpt(1), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5324,6 +5526,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.RvirLookback(c.IntOpt(0), c.IntOpt(1)),
         displayShift: static (core, c, outputIdx) => core.RvirDisplayShift(c.IntOpt(0), c.IntOpt(1), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5349,6 +5552,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.RvolLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.RvolDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5375,6 +5579,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Dot),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.SarLookback(c.RealOpt(0), c.RealOpt(1)),
         displayShift: static (core, c, outputIdx) => core.SarDisplayShift(c.RealOpt(0), c.RealOpt(1), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5407,6 +5612,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Dot),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.SarextLookback(c.RealOpt(0), c.RealOpt(1), c.RealOpt(2), c.RealOpt(3), c.RealOpt(4), c.RealOpt(5), c.RealOpt(6), c.RealOpt(7)),
         displayShift: static (core, c, outputIdx) => core.SarextDisplayShift(c.RealOpt(0), c.RealOpt(1), c.RealOpt(2), c.RealOpt(3), c.RealOpt(4), c.RealOpt(5), c.RealOpt(6), c.RealOpt(7), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5434,6 +5640,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.SharpeLookback(c.IntOpt(0), c.RealOpt(1), c.RealOpt(2)),
         displayShift: static (core, c, outputIdx) => core.SharpeDisplayShift(c.IntOpt(0), c.RealOpt(1), c.RealOpt(2), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5459,6 +5666,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.SiLookback(c.RealOpt(0)),
         displayShift: static (core, c, outputIdx) => core.SiDisplayShift(c.RealOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5481,6 +5689,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.SinLookback(),
         displayShift: static (core, c, outputIdx) => core.SinDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5503,11 +5712,38 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.SinhLookback(),
         displayShift: static (core, c, outputIdx) => core.SinhDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
             core.Sinh(
                 startIdx, endIdx, c.Series(0), c.RealOut(0)));
+
+    private static FuncInfo MakeSinwma() => new(
+        name: "SINWMA",
+        group: FunctionGroup.OverlapStudies,
+        hint: "Sine Weighted Moving Average",
+        flags: FuncFlags.Overlap | FuncFlags.Stream | FuncFlags.Period1Identity | FuncFlags.UsesTranscendental,
+        unstableId: null,
+        inputs:
+        [
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero),
+        ],
+        optInputs:
+        [
+            new OptInputInfo("optInTimePeriod", "Time Period", "Time period", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 100000, 14, 1, 200, 1)),
+        ],
+        outputs:
+        [
+            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
+        ],
+        attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
+        lookback: static (core, c) => core.SinwmaLookback(c.IntOpt(0)),
+        displayShift: static (core, c, outputIdx) => core.SinwmaDisplayShift(c.IntOpt(0), outputIdx),
+        invoke: static (core, c, startIdx, endIdx) =>
+            core.Sinwma(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), c.RealOut(0)));
 
     private static FuncInfo MakeSkew() => new(
         name: "SKEW",
@@ -5528,6 +5764,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.SkewLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.SkewDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5553,6 +5790,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.SmaLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.SmaDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5582,6 +5820,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outSMISignal", OutputFlags.DashLine | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{\"outputs\":{\"outSMI\":{\"levels\":[-40,40]}}}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.SmiLookback(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), c.IntOpt(3)),
         displayShift: static (core, c, outputIdx) => core.SmiDisplayShift(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), c.IntOpt(3), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5609,6 +5848,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.SortinoLookback(c.IntOpt(0), c.RealOpt(1), c.RealOpt(2)),
         displayShift: static (core, c, outputIdx) => core.SortinoDisplayShift(c.IntOpt(0), c.RealOpt(1), c.RealOpt(2), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5631,6 +5871,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.SqrtLookback(),
         displayShift: static (core, c, outputIdx) => core.SqrtDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5659,9 +5900,10 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         outputs:
         [
             new OutputInfo(OutputKind.Real, "outMomentum", OutputFlags.Histogram | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
-            new OutputInfo(OutputKind.Integer, "outSqueeze", OutputFlags.Line),
+            new OutputInfo(OutputKind.Integer, "outSqueeze", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.SqzmomLookback(c.IntOpt(0), c.RealOpt(1), c.IntOpt(2), c.RealOpt(3), c.RealOpt(4), c.RealOpt(5)),
         displayShift: static (core, c, outputIdx) => core.SqzmomDisplayShift(c.IntOpt(0), c.RealOpt(1), c.IntOpt(2), c.RealOpt(3), c.RealOpt(4), c.RealOpt(5), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5687,6 +5929,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.SsfLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.SsfDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5714,6 +5957,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{\"outputs\":{\"outReal\":{\"levels\":[25,75]}}}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.StcLookback(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2)),
         displayShift: static (core, c, outputIdx) => core.StcDisplayShift(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5740,6 +5984,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.StddevLookback(c.IntOpt(0), c.RealOpt(1)),
         displayShift: static (core, c, outputIdx) => core.StddevDisplayShift(c.IntOpt(0), c.RealOpt(1), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5770,6 +6015,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outSlowD", OutputFlags.DashLine | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{\"outputs\":{\"outSlowK\":{\"levels\":[20,80]}}}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.StochLookback(c.IntOpt(0), c.IntOpt(1), (MAType)c.IntOpt(2), c.IntOpt(3), (MAType)c.IntOpt(4)),
         displayShift: static (core, c, outputIdx) => core.StochDisplayShift(c.IntOpt(0), c.IntOpt(1), (MAType)c.IntOpt(2), c.IntOpt(3), (MAType)c.IntOpt(4), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5798,6 +6044,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outFastD", OutputFlags.DashLine | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{\"outputs\":{\"outFastK\":{\"levels\":[20,80]}}}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.StochfLookback(c.IntOpt(0), c.IntOpt(1), (MAType)c.IntOpt(2)),
         displayShift: static (core, c, outputIdx) => core.StochfDisplayShift(c.IntOpt(0), c.IntOpt(1), (MAType)c.IntOpt(2), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5827,6 +6074,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outFastD", OutputFlags.DashLine | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{\"outputs\":{\"outFastK\":{\"levels\":[20,80]}}}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.StochrsiLookback(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), (MAType)c.IntOpt(3)),
         displayShift: static (core, c, outputIdx) => core.StochrsiDisplayShift(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), (MAType)c.IntOpt(3), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5850,6 +6098,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.SubLookback(),
         displayShift: static (core, c, outputIdx) => core.SubDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5875,6 +6124,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.SumLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.SumDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5902,6 +6152,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outTrend", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.SupertrendLookback(c.IntOpt(0), c.RealOpt(1)),
         displayShift: static (core, c, outputIdx) => core.SupertrendDisplayShift(c.IntOpt(0), c.RealOpt(1), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5927,6 +6178,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.Swak2phpLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.Swak2phpDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5953,6 +6205,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.SwakBpLookback(c.IntOpt(0), c.RealOpt(1)),
         displayShift: static (core, c, outputIdx) => core.SwakBpDisplayShift(c.IntOpt(0), c.RealOpt(1), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -5978,6 +6231,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.SwakButterLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.SwakButterDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6003,6 +6257,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.SwakGaussLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.SwakGaussDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6028,6 +6283,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.SwakHpLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.SwakHpDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6050,6 +6306,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.SwmaLookback(),
         displayShift: static (core, c, outputIdx) => core.SwmaDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6076,6 +6333,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.T3Lookback(c.IntOpt(0), c.RealOpt(1)),
         displayShift: static (core, c, outputIdx) => core.T3DisplayShift(c.IntOpt(0), c.RealOpt(1), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6098,6 +6356,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.TanLookback(),
         displayShift: static (core, c, outputIdx) => core.TanDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6120,6 +6379,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.TanhLookback(),
         displayShift: static (core, c, outputIdx) => core.TanhDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6145,6 +6405,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.TemaLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.TemaDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6167,6 +6428,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.TrangeLookback(),
         displayShift: static (core, c, outputIdx) => core.TrangeDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6192,6 +6454,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.TrimaLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.TrimaDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6217,6 +6480,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.TrixLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.TrixDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6242,6 +6506,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.TsfLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.TsfDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6268,6 +6533,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.TsiLookback(c.IntOpt(0), c.IntOpt(1)),
         displayShift: static (core, c, outputIdx) => core.TsiDisplayShift(c.IntOpt(0), c.IntOpt(1), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6290,6 +6556,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.TyppriceLookback(),
         displayShift: static (core, c, outputIdx) => core.TyppriceDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6312,9 +6579,10 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         ],
         outputs:
         [
-            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
+            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.UlcerLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.UlcerDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6337,9 +6605,10 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         ],
         outputs:
         [
-            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
+            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.UlcerRollLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.UlcerRollDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6367,6 +6636,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{\"outputs\":{\"outReal\":{\"levels\":[30,70]}}}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.UltoscLookback(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2)),
         displayShift: static (core, c, outputIdx) => core.UltoscDisplayShift(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6392,6 +6662,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.UnioscLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.UnioscDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6417,6 +6688,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.UsfLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.UsfDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6443,6 +6715,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.VarLookback(c.IntOpt(0), c.RealOpt(1)),
         displayShift: static (core, c, outputIdx) => core.VarDisplayShift(c.IntOpt(0), c.RealOpt(1), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6468,6 +6741,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.VhfLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.VhfDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6494,6 +6768,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.VidyaLookback(c.IntOpt(0), c.IntOpt(1)),
         displayShift: static (core, c, outputIdx) => core.VidyaDisplayShift(c.IntOpt(0), c.IntOpt(1), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6520,6 +6795,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outMinusVI", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.VortexLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.VortexDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6542,6 +6818,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.VwapLookback(),
         displayShift: static (core, c, outputIdx) => core.VwapDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6568,6 +6845,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.VwmaLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.VwmaDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6590,6 +6868,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.WadLookback(),
         displayShift: static (core, c, outputIdx) => core.WadDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6618,6 +6897,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outWT2", OutputFlags.DashLine | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{\"outputs\":{\"outWT1\":{\"levels\":[-60,-53,53,60]}}}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.WavetrendLookback(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2)),
         displayShift: static (core, c, outputIdx) => core.WavetrendDisplayShift(c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6640,6 +6920,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.WclpriceLookback(),
         displayShift: static (core, c, outputIdx) => core.WclpriceDisplayShift(outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6665,6 +6946,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{\"outputs\":{\"outReal\":{\"levels\":[-80,-20]}}}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.WillrLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.WillrDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6690,6 +6972,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.WmaLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.WmaDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6718,6 +7001,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Integer, "outPivotIdx", OutputFlags.Line | OutputFlags.BarIndex),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.ZigzagLookback(c.RealOpt(0), c.IntOpt(1)),
         displayShift: static (core, c, outputIdx) => core.ZigzagDisplayShift(c.RealOpt(0), c.IntOpt(1), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6743,6 +7027,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
         ],
         attributes: "{}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.ZlemaLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.ZlemaDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
@@ -6768,6 +7053,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{\"outputs\":{\"outReal\":{\"levels\":[-2,2]}}}",
+        candleSettings: CandleSettingFlags.None,
         lookback: static (core, c) => core.ZscoreLookback(c.IntOpt(0)),
         displayShift: static (core, c, outputIdx) => core.ZscoreDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>

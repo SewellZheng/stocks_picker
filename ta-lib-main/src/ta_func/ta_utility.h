@@ -487,6 +487,43 @@ static inline unsigned long long taBitsOf( double v )
    #define TA_MIN_LT_UNPREDICTABLE(a, b) (((a) < (b)) ? (a) : (b))
 #endif
 
+/* TA_RELEASED_MIN(fresh, bound, x) is `fresh < bound || x > bound ? fresh :
+ * bound`: the lower of the two, unless x crossed the bound. MAX is the mirror.
+ * x86 has no select on two compares, so there it is two picks in a row, the
+ * first hidden from gcc, which would join them into a branch on both. Elsewhere
+ * one select on both compares is the shorter chain; `|`, because `||` leaves a
+ * branch around the load of an operand.
+ */
+#if defined(__x86_64__) || defined(__i386__) || defined(_M_X64) || defined(_M_IX86)
+   static __inline double ta_released_min( double fresh, double bound, double x )
+   {
+      double t = x > bound ? fresh : bound;
+   #ifdef TA_ZERO_PICK_ASM
+      __asm__( "" : "+x"(t) );
+   #endif
+      return fresh < t ? fresh : t;
+   }
+   static __inline double ta_released_max( double fresh, double bound, double x )
+   {
+      double t = x < bound ? fresh : bound;
+   #ifdef TA_ZERO_PICK_ASM
+      __asm__( "" : "+x"(t) );
+   #endif
+      return fresh > t ? fresh : t;
+   }
+#else
+   static __inline double ta_released_min( double fresh, double bound, double x )
+   {
+      return ((fresh < bound) | (x > bound)) ? fresh : bound;
+   }
+   static __inline double ta_released_max( double fresh, double bound, double x )
+   {
+      return ((fresh > bound) | (x < bound)) ? fresh : bound;
+   }
+#endif
+#define TA_RELEASED_MIN(fresh, bound, x) ta_released_min( (fresh), (bound), (x) )
+#define TA_RELEASED_MAX(fresh, bound, x) ta_released_max( (fresh), (bound), (x) )
+
 /* `c >= o ? c : o` and `c >= o ? o : c` as maxsd/minsd, which a candle's colour
  * test, a coin flip on real prices, cannot be compiled back into a branch from.
  * Same bits but on a NaN operand (the operand order is load-bearing). */
@@ -545,6 +582,25 @@ static inline unsigned long long taBitsOf( double v )
 #define TA_REALBODYGAPDOWN(IDX2,IDX1)   ( max(inOpen[IDX2],inClose[IDX2]) < min(inOpen[IDX1],inClose[IDX1]) )
 #define TA_CANDLEGAPUP(IDX2,IDX1)       ( inLow[IDX2] > inHigh[IDX1] )
 #define TA_CANDLEGAPDOWN(IDX2,IDX1)     ( inHigh[IDX2] < inLow[IDX1] )
+
+/* An int as a double. clang often converts into a register it has not cleared,
+ * and the call then waits for whatever wrote that register last. Only for a step
+ * where that was measured: elsewhere clang's own conversion is the faster one.
+ */
+#if defined(__clang__) && defined(__x86_64__) && !defined(__arm64ec__)
+static __inline__ __attribute__((always_inline)) double TA_INT_TO_REAL( int n )
+{
+   double d;
+   #ifdef __AVX__
+   __asm__( "vxorps {%0, %0, %0|%0, %0, %0}\n\tvcvtsi2sd {%1, %0, %0|%0, %0, %1}" : "=x"(d) : "r"(n) );
+   #else
+   __asm__( "xorps {%0, %0|%0, %0}\n\tcvtsi2sd {%1, %0|%0, %1}" : "=x"(d) : "r"(n) );
+   #endif
+   return d;
+}
+#else
+   #define TA_INT_TO_REAL(n) ((double)(n))
+#endif
 
 /* Scalar-argument candle macros for the generated streaming API.
  * These MUST mirror TA_CANDLERANGE/TA_CANDLEAVERAGE above exactly (same

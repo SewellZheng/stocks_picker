@@ -250,13 +250,8 @@ pub fn all_abstract_rows() -> Vec<ta_codegen_lib::backends::abstract_rows::FuncR
 }
 
 pub fn abstract_rows_of(names: &[String]) -> Vec<ta_codegen_lib::backends::abstract_rows::FuncRow> {
-    let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ta_codegen/input");
-    let enums = parser::enums::load_enums(&base.join("enums.yaml"));
-    let funcs: Vec<ir::FuncDef> = names
-        .iter()
-        .map(|n| parser::yaml::parse_yaml(&base.join(format!("{n}/{n}.yaml"))))
-        .collect();
-    backends::abstract_rows::rows(&funcs, &enums)
+    let funcs: Vec<ir::FuncDef> = names.iter().map(|n| load_indicator(n).0).collect();
+    backends::abstract_rows::rows(&funcs, &load_enums())
 }
 
 // ---------------------------------------------------------------------------
@@ -731,7 +726,7 @@ pub fn as_counting_up(lang: &str, text: &str) -> String {
         ),
         "rust" => (
             r"self\.state\.(?:scalars\.)?left & 0x7FFF_FFFF == 0",
-            "self.out.beg_idx + self.out.count > Core::INDEX_MAX",
+            "self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32)",
             r"self\.state\.(?:scalars\.)?left -= 1",
             "self.out.count += 1",
             r"if self\.state\.(?:scalars\.)?left <= 0 \{\n +unlikely_arm\(\);",

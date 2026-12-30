@@ -490,7 +490,7 @@ impl Core {
 pub struct FisherStream {
     state: FisherStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -502,17 +502,15 @@ struct FisherStreamState {
     lowest: f64,
     x_inLow: Box<[f64]>,
     smoothed: f64,
-    _pad0: u64,
-    prevFish: f64,
-    _pad1: u64,
-    cur_outFisher: f64,
-    cur_outTrigger: f64,
-    trailingIdx: i32,
-    highestIdx: i32,
-    lowestIdx: i32,
-    i: i32,
     today: i32,
     xMask: i32,
+    prevFish: f64,
+    trailingIdx: i32,
+    highestIdx: i32,
+    cur_outFisher: f64,
+    cur_outTrigger: f64,
+    lowestIdx: i32,
+    i: i32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -849,12 +847,8 @@ impl Core {
             xMask: (physX - 1) as i32,
             x_inHigh: x_inHigh.into_boxed_slice(),
             x_inLow: x_inLow.into_boxed_slice(),
-            #[cfg(target_arch = "aarch64")]
-            _pad0: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad1: 0,
         };
-        Ok(FisherStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(FisherStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::fisher_open`] (composition seam).
@@ -997,8 +991,9 @@ impl FisherStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_FISHER_Update")]
+    #[inline]
     pub fn update(&mut self, inHigh: f64, inLow: f64) -> Result<(f64, f64), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() {
@@ -1055,16 +1050,24 @@ impl FisherStream {
             // (H+L)/2, so both extremes come from that same series. STOCH's shape,
             // with the midpoint recomputed on the rare rescan rather than held in a
             // buffer the caller would have to own.
-            price = ((if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(sp.today & sp.xMask) as usize] } else { pkVal0 }) + (if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(sp.today & sp.xMask) as usize] } else { pkVal1 })) / 2.0;
+            price = (pkVal0 + pkVal1) / 2.0;
             if highestIdx < sp.trailingIdx {
                 highestIdx = sp.trailingIdx;
                 tempHigh = if ((highestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(highestIdx & sp.xMask) as usize] } else { pkVal0 };
                 tempLow = if ((highestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(highestIdx & sp.xMask) as usize] } else { pkVal1 };
                 highest = (tempHigh + tempLow) / 2.0;
                 i = highestIdx;
-                while (({ i += 1; i }) as i32) <= sp.today {
-                    tempHigh = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(i & sp.xMask) as usize] } else { pkVal0 };
-                    tempLow = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(i & sp.xMask) as usize] } else { pkVal1 };
+                while (({ i += 1; i }) as i32) < sp.today {
+                    tempHigh = sp.x_inHigh[(i & sp.xMask) as usize];
+                    tempLow = sp.x_inLow[(i & sp.xMask) as usize];
+                    tempReal = (tempHigh + tempLow) / 2.0;
+                    if tempReal > highest {
+                        highest = tempReal;
+                    }
+                }
+                if i <= sp.today {
+                    tempHigh = pkVal0;
+                    tempLow = pkVal1;
                     tempReal = (tempHigh + tempLow) / 2.0;
                     if tempReal > highest {
                         highest = tempReal;
@@ -1079,9 +1082,17 @@ impl FisherStream {
                 tempLow = if ((lowestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(lowestIdx & sp.xMask) as usize] } else { pkVal1 };
                 lowest = (tempHigh + tempLow) / 2.0;
                 i = lowestIdx;
-                while (({ i += 1; i }) as i32) <= sp.today {
-                    tempHigh = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(i & sp.xMask) as usize] } else { pkVal0 };
-                    tempLow = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(i & sp.xMask) as usize] } else { pkVal1 };
+                while (({ i += 1; i }) as i32) < sp.today {
+                    tempHigh = sp.x_inHigh[(i & sp.xMask) as usize];
+                    tempLow = sp.x_inLow[(i & sp.xMask) as usize];
+                    tempReal = (tempHigh + tempLow) / 2.0;
+                    if tempReal < lowest {
+                        lowest = tempReal;
+                    }
+                }
+                if i <= sp.today {
+                    tempHigh = pkVal0;
+                    tempLow = pkVal1;
                     tempReal = (tempHigh + tempLow) / 2.0;
                     if tempReal < lowest {
                         lowest = tempReal;
@@ -1152,7 +1163,7 @@ impl FisherStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_FISHER_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1170,7 +1181,7 @@ impl FisherStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_FISHER_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

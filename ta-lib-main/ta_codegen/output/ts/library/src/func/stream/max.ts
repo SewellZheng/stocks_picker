@@ -24,10 +24,6 @@ import type { max } from '../batch/max.ts';
  */
 export class MaxStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   highest: number = 0;
   /** @internal */
   trailingIdx: number = 0;
@@ -48,13 +44,11 @@ export class MaxStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): MaxStream {
-    return new MaxStream(core);
+  static of(): MaxStream {
+    return new MaxStream();
   }
 
   /**
@@ -124,15 +118,21 @@ export class MaxStream {
     let pkVal0 = 0;
     pkSlot0 = sp.today & sp.xMask;
     pkVal0 = inReal;
-    tmp = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0;
+    tmp = pkVal0;
     if (highestIdx < sp.trailingIdx) {
       highestIdx = sp.trailingIdx;
       highest = ((highestIdx & sp.xMask) !== pkSlot0) ? sp.x_inReal[highestIdx & sp.xMask] : pkVal0;
       i = highestIdx;
-      while (++i <= sp.today) {
-        tmp = ((i & sp.xMask) !== pkSlot0) ? sp.x_inReal[i & sp.xMask] : pkVal0;
+      while (++i < sp.today) {
+        tmp = sp.x_inReal[i & sp.xMask];
         if (tmp > highest) {
           highestIdx = i;
+          highest = tmp;
+        }
+      }
+      if (i <= sp.today) {
+        tmp = pkVal0;
+        if (tmp > highest) {
           highest = tmp;
         }
       }
@@ -150,13 +150,12 @@ export class MaxStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): MaxStream {
-    const c = new MaxStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new MaxStream();
     c.highest = this.highest;
     c.trailingIdx = this.trailingIdx;
     c.highestIdx = this.highestIdx;
@@ -302,7 +301,6 @@ function maxOpenImpl(
   for (let fillJ = historyLen - capX; fillJ < historyLen; fillJ++) {
     capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.highest = highest;
   sp.trailingIdx = trailingIdx;
   sp.highestIdx = highestIdx;
@@ -324,7 +322,7 @@ export function maxOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): MaxStream {
-  const sp = MaxStream.of(core);
+  const sp = MaxStream.of();
   const retCode = maxOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -347,7 +345,7 @@ export function maxOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): MaxStream {
-  const sp = MaxStream.of(core);
+  const sp = MaxStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

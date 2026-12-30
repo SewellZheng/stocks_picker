@@ -437,7 +437,7 @@ impl Core {
 pub struct KcStream {
     state: KcStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -688,7 +688,7 @@ impl Core {
             let last_sc_outRealLowerBand = sc_outRealLowerBand[*outNBElement - 1];
             outRealLowerBand[0] = last_sc_outRealLowerBand;
         }
-        Ok(KcStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(KcStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::kc_open`] (composition seam).
@@ -848,10 +848,10 @@ impl KcStream {
     #[doc(alias = "TA_KC_Update")]
     #[inline]
     pub fn update(&mut self, inHigh: f64, inLow: f64, inClose: f64) -> Result<(f64, f64, f64), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
-        if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
+        if not_finite(inHigh) || not_finite(inLow) || not_finite(inClose) {
             return Err(RetCode::BadParam);
         }
         let (outRealUpperBand, outRealMiddleBand, outRealLowerBand) = Core::kc_step_impl(&mut self.state, inHigh, inLow, inClose)?;
@@ -877,7 +877,7 @@ impl KcStream {
     #[doc(alias = "TA_KC_Peek")]
     #[inline]
     pub fn peek(&self, inHigh: f64, inLow: f64, inClose: f64) -> Result<(f64, f64, f64), RetCode> {
-        if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
+        if not_finite(inHigh) || not_finite(inLow) || not_finite(inClose) {
             return Err(RetCode::BadParam);
         }
         let mut outRealUpperBand: f64 = 0.0_f64;
@@ -949,7 +949,7 @@ impl KcStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_KC_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -967,7 +967,7 @@ impl KcStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_KC_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

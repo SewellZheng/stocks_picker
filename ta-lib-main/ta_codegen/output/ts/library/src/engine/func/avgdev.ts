@@ -13,21 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/avgdev.ts';
 export * from '../../func/batch/avgdev.ts';
 
-const WASM_FROM_BARS = 500;
-
 /** @internal */
 export function avgdev(real: ArrayLike<number>, options?: AvgdevOptions): AvgdevResult {
-  let routed: AvgdevResult | null;
-  try {
-    routed = avgdevWasm(real, options);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('AVGDEV', avgdevJs(real, options));
+  if (engineRoute.mode !== 0) {
+    let routed: AvgdevResult | null;
+    try {
+      routed = avgdevWasm(real, options);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('AVGDEV', avgdevJs(real, options));
+    }
   }
   return avgdevJs(real, options);
 }
@@ -41,17 +41,19 @@ export function avgdevPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  let routed: OutRange | null;
-  try {
-    routed = avgdevPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('AVGDEV', avgdevPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core));
+  if (engineRoute.mode !== 0) {
+    let routed: OutRange | null;
+    try {
+      routed = avgdevPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('AVGDEV', avgdevPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core));
+    }
   }
   return avgdevPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
 }
@@ -60,9 +62,6 @@ function avgdevWasm(real: ArrayLike<number>, options: AvgdevOptions | undefined)
   const n = seriesLength(real);
   if (n < 1) {
     return fellThrough('input');
-  }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
   }
   if (engineDown()) {
     return null;
@@ -98,9 +97,6 @@ function avgdevWasm(real: ArrayLike<number>, options: AvgdevOptions | undefined)
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
-    return null;
-  }
   if (outReal !== undefined) {
     return avgdevBuffered(first, last, lo, lookback, n, real, optInTimePeriod, outReal);
   }
@@ -113,15 +109,17 @@ function avgdevWasm(real: ArrayLike<number>, options: AvgdevOptions | undefined)
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 8);
+  const w = wasmFrame(inStride * 8 + outStride * 8);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const outRealAt = at + len * 8;
+  const outRealAt = at + inStride * 8;
   let count: number;
   try {
     count = w.x.avgdev_batch(first - lo, last - lo, inRealAt, len, optInTimePeriod, outRealAt, outLen);
@@ -157,9 +155,6 @@ function avgdevPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLik
   if (n < 1) {
     return fellThrough('input');
   }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
-  }
   if (engineDown()) {
     return null;
   }
@@ -183,9 +178,6 @@ function avgdevPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLik
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
-    return null;
-  }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -203,15 +195,17 @@ function avgdevPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLik
 function avgdevInto(first: number, last: number, lo: number, inReal: Float64Array, optInTimePeriod: number, outReal: Float64Array, room: number): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 8);
+  const w = wasmFrame(inStride * 8 + outStride * 8);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const outRealAt = at + len * 8;
+  const outRealAt = at + inStride * 8;
   let count: number;
   try {
     count = w.x.avgdev_batch(first - lo, last - lo, inRealAt, len, optInTimePeriod, outRealAt, outLen);

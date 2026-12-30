@@ -22,8 +22,6 @@ import type { choptr } from '../batch/choptr.ts';
  */
 export class ChoptrStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   logPeriod: number = 0;
@@ -44,13 +42,11 @@ export class ChoptrStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): ChoptrStream {
-    return new ChoptrStream(core);
+  static of(): ChoptrStream {
+    return new ChoptrStream();
   }
 
   /**
@@ -110,52 +106,35 @@ export class ChoptrStream {
    *   finite.
    */
   peek(high: number, low: number, close: number): number {
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CHOPTR peek', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('CHOPTR peek', !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
+    const pkSlot0 = sp.winPos_i;
+    let highest = high;
+    let lowest = low;
+    let sumTR = 0.0;
+    let prevClose = 0.0;
     let i = 0;
-    let highest = 0;
-    let lowest = 0;
-    let sumTR = 0;
     let tempHT = 0;
     let tempLT = 0;
-    let prevClose = 0;
     let trueHigh = 0;
     let trueLow = 0;
-    let cur_outReal = 0;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    let pkVal1 = 0;
-    let pkVal2 = 0;
     let pkIdx0 = 0;
-    let pkIdx1 = 0;
-    pkSlot0 = sp.winPos_i;
-    pkVal0 = inHigh;
-    pkVal1 = inLow;
-    pkVal2 = inClose;
-    /* Re-summed oldest to newest every bar, never a running total: a
-     * running total leaves a residue on a window of zero true ranges, which
-     * the exact guard below would then read as a trend.
-     */
-    highest = inHigh;
-    lowest = inLow;
-    sumTR = 0.0;
-    prevClose = 0.0;
     for (i = sp.optInTimePeriod; i >= 0; i -= 1) {
       if (i < sp.optInTimePeriod) {
-        pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-        tempHT = (pkIdx0 !== pkSlot0) ? sp.win_i_inHigh[pkIdx0] : pkVal0;
-        tempLT = (pkIdx0 !== pkSlot0) ? sp.win_i_inLow[pkIdx0] : pkVal1;
+        const winCap_i = sp.winCap_i;
+        const term = pkSlot0 + winCap_i - i;
+        pkIdx0 = term >= winCap_i ? term - winCap_i : term;
+        tempHT = pkIdx0 !== pkSlot0 ? sp.win_i_inHigh[pkIdx0] : high;
+        tempLT = pkIdx0 !== pkSlot0 ? sp.win_i_inLow[pkIdx0] : low;
         trueHigh = tempHT;
-        if (prevClose > trueHigh) {
+        if (prevClose > tempHT) {
           trueHigh = prevClose;
         }
         trueLow = tempLT;
-        if (prevClose < trueLow) {
+        if (prevClose < tempLT) {
           trueLow = prevClose;
         }
         sumTR += trueHigh - trueLow;
@@ -166,24 +145,12 @@ export class ChoptrStream {
           lowest = trueLow;
         }
       }
-      pkIdx1 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-      prevClose = (pkIdx1 !== pkSlot0) ? sp.win_i_inClose[pkIdx1] : pkVal2;
+      const winCap_i2 = sp.winCap_i;
+      const term2 = pkSlot0 + winCap_i2 - i;
+      const pkIdx1 = term2 >= winCap_i2 ? term2 - winCap_i2 : term2;
+      prevClose = pkIdx1 !== pkSlot0 ? sp.win_i_inClose[pkIdx1] : close;
     }
-    /* The seeds are the raw extrema of today's bar, which its own true
-     * high and low always enclose, so they never outrun the true box.
-     *
-     * Exact test, never an epsilon band (issue #253). Every true range lies
-     * inside the box, so a positive sum implies a positive box. Keep the
-     * "<=" form: a NaN sum must fall through to the log, not read as 100.
-     * Keep the parenthesised quotient: it returns exactly 100 whenever the
-     * computed ratio is exactly the period.
-     */
-    if (sumTR <= 0.0) {
-      cur_outReal = 100.0;
-    } else {
-      cur_outReal = 100.0 * (Math.log10(sumTR / (highest - lowest)) / sp.logPeriod);
-    }
-    return cur_outReal;
+    return sumTR <= 0.0 ? 100.0 : 100.0 * (Math.log10(sumTR / (highest - lowest)) / sp.logPeriod);
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */
@@ -193,12 +160,12 @@ export class ChoptrStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): ChoptrStream {
-    const c = new ChoptrStream(this.core);
+    const c = new ChoptrStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.logPeriod = this.logPeriod;
     c.winPos_i = this.winPos_i;
@@ -278,6 +245,7 @@ function choptrStepImpl(sp: ChoptrStream, inHigh: number, inLow: number, inClose
 
 function choptrOpenImpl(
   sp: ChoptrStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -288,7 +256,6 @@ function choptrOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let today = 0;
   let outIdx = 0;
   let lookbackTotal = 0;
@@ -413,8 +380,8 @@ export function choptrOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): ChoptrStream {
-  const sp = ChoptrStream.of(core);
-  const retCode = choptrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = ChoptrStream.of();
+  const retCode = choptrOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -438,11 +405,11 @@ export function choptrOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): ChoptrStream {
-  const sp = ChoptrStream.of(core);
+  const sp = ChoptrStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = choptrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = choptrOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

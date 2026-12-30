@@ -31,6 +31,38 @@
 // Import types from parent module
 use super::*;
 
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+use super::lanes::*;
+
+/// A pass of the function's last loop, on four lanes. A macro because
+/// `inline(always)` is not allowed beside `target_feature`, and a pass left
+/// as a call keeps its carried values in memory.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+macro_rules! lanes_pass {
+    ($c:ident, $k:ident, $x:ident, $bar:expr) => {{
+        let [y1] = $c;
+        let inReal = $x[0][$bar];
+        let inReal_1 = $x[0][$bar - 1];
+        let v7 = fma($k[0], y1, mul($k[1], sub(inReal, inReal_1)));
+        ([v7], v7)
+    }};
+}
+
+/// Four of them.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+#[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[inline]
+fn lanes_block(carried: &mut [V4; 1], k: &[V4; 2], x: &[[V4; 8]; 1]) -> [V4; 4] {
+    let c = *carried;
+    let (c, y0) = lanes_pass!(c, k, x, NEW);
+    let (c, y1) = lanes_pass!(c, k, x, NEW + 1);
+    let (c, y2) = lanes_pass!(c, k, x, NEW + 2);
+    let (c, y3) = lanes_pass!(c, k, x, NEW + 3);
+    *carried = c;
+    [y0, y1, y2, y3]
+}
+
 impl Core {
     /// Lookback period for [`Core::swak_hp`]: the number of leading input values consumed before
     /// the first output value can be produced.
@@ -81,6 +113,130 @@ impl Core {
         }
         return Ok(0);
     }
+    /// [`Core::swak_hp_impl`] with four stretches of its last loop side by side, or
+    /// `None` where that is not faster. Kept out of it: its own code must stay as
+    /// it is without.
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    #[inline(never)]
+    fn swak_hp_long(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> Option<RetCode> {
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 20;
+        } else if optInTimePeriod < 5 || optInTimePeriod > 100000 {
+            return None;
+        }
+        let lookback = self.swak_hp_lookback(optInTimePeriod).ok()?;
+        if endIdx <= startIdx.max(lookback) || endIdx - startIdx.max(lookback) <= least(warm((44 * optInTimePeriod + 5) / 6, false), 3) {
+            return None;
+        }
+        #[cfg(target_arch = "x86_64")]
+        return ta_lib_dispatch::try_fma!(self, swak_hp_long_packed, (startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal));
+        #[cfg(target_arch = "aarch64")]
+        return ta_lib_dispatch::try_neon!(self, swak_hp_long_packed, (startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal));
+    }
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
+    #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+    fn swak_hp_long_packed(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 20;
+        } else if optInTimePeriod < 5 || optInTimePeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.swak_hp_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inReal.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut startIdx = startIdx;
+        let mut i: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
+        let mut today: usize = 0_usize;
+        let mut lookbackTotal: usize = 0_usize;
+        let mut h: f64 = 0.0_f64;
+        let mut sh: f64 = 0.0_f64;
+        let mut ch: f64 = 0.0_f64;
+        let mut a1p: f64 = 0.0_f64;
+        let mut c0: f64 = 0.0_f64;
+        let mut a1: f64 = 0.0_f64;
+        let mut x0: f64 = 0.0_f64;
+        let mut x1: f64 = 0.0_f64;
+        let mut y: f64 = 0.0_f64;
+        let mut y1: f64 = 0.0_f64;
+        *outBegIdx = 0;
+        *outNBElement = 0;
+        lookbackTotal = self.swak_hp_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
+        if startIdx > endIdx {
+            return RetCode::Success;
+        }
+        let inReal = &inReal[..=endIdx];
+        h = 3.141592653589793 / (optInTimePeriod as f64);
+        sh = h.sin();
+        ch = h.cos();
+        a1p = 2.0 * sh * (ch - sh) / (1.0 - 2.0 * sh * sh);
+        c0 = settled!(1.0 - a1p / 2.0);
+        a1 = reload!(1.0 - a1p);
+        today = startIdx - lookbackTotal;
+        x1 = inReal[today];
+        y1 = 0.0;
+        i = lookbackTotal;
+        if i != 0 {
+            let _wn: usize = i;
+            let _w0 = &inReal[today..][.._wn];
+            for _wk in 0.._wn {
+                x0 = _w0[_wk];
+                y = fmadd!(a1, y1, c0 * (x0 - x1));
+                x1 = x0;
+                y1 = y;
+                today += 1;
+            }
+        }
+        outIdx = 0;
+        if today <= endIdx {
+            let bars = (endIdx - today + 1) as usize;
+            let warm = warm((44 * optInTimePeriod + 5) / 6, false);
+            Lanes {
+                bars,
+                warm,
+                least: least(warm, 3),
+                inputs: [&inReal[today..]],
+                before: [[x1, 0.0, 0.0, 0.0]],
+                carried: [y1],
+                fixed: [a1, c0],
+                out: &mut outReal[outIdx..],
+            }
+            .run(|c, k, x| lanes_block(c, k, x));
+            outIdx += bars;
+        }
+        *outNBElement = outIdx;
+        *outBegIdx = startIdx;
+        return RetCode::Success;
+    }
     /// C-shaped body behind [`Core::swak_hp`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
     /// callers are that wrapper and the phantom-I/O sweep.
@@ -94,6 +250,12 @@ impl Core {
         outNBElement: &mut usize,
         outReal: &mut [f64],
     ) -> RetCode {
+        #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+        if endIdx.saturating_sub(startIdx) >= LEAST {
+            if let Some(retCode) = self.swak_hp_long(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal) {
+                return retCode;
+            }
+        }
         #[cfg(target_arch = "x86_64")]
         return ta_lib_dispatch::dispatch_fma!(self, swak_hp_impl_fma, swak_hp_impl_scalar, (startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal));
         #[cfg(not(target_arch = "x86_64"))]
@@ -355,7 +517,7 @@ impl Core {
 pub struct SwakHpStream {
     state: SwakHpStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -533,7 +695,7 @@ impl Core {
             #[cfg(target_arch = "aarch64")]
             _pad2: 0,
         };
-        Ok(SwakHpStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(SwakHpStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::swak_hp_open`] (composition seam).
@@ -658,8 +820,9 @@ impl SwakHpStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_SWAK_HP_Update")]
+    #[inline]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -683,6 +846,7 @@ impl SwakHpStream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_SWAK_HP_Peek")]
+    #[inline]
     pub fn peek(&self, inReal: f64) -> Result<f64, RetCode> {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
@@ -733,7 +897,7 @@ impl SwakHpStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_SWAK_HP_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -751,7 +915,7 @@ impl SwakHpStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_SWAK_HP_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

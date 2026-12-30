@@ -13,22 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/mult.ts';
 export * from '../../func/batch/mult.ts';
 
-const WASM_FROM_BARS = 2500;
-const WASM_TO_BARS = 10000;
-
 /** @internal */
 export function mult(real0: ArrayLike<number>, real1: ArrayLike<number>, options?: MultOptions): MultResult {
-  let routed: MultResult | null;
-  try {
-    routed = multWasm(real0, real1, options);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('MULT', multJs(real0, real1, options));
+  if (engineRoute.mode !== 0) {
+    let routed: MultResult | null;
+    try {
+      routed = multWasm(real0, real1, options);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('MULT', multJs(real0, real1, options));
+    }
   }
   return multJs(real0, real1, options);
 }
@@ -42,17 +41,19 @@ export function multPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  let routed: OutRange | null;
-  try {
-    routed = multPositionalWasm(startIdx, endIdx, inReal0, inReal1, outReal, core);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('MULT', multPositionalJs(startIdx, endIdx, inReal0, inReal1, outReal, core));
+  if (engineRoute.mode !== 0) {
+    let routed: OutRange | null;
+    try {
+      routed = multPositionalWasm(startIdx, endIdx, inReal0, inReal1, outReal, core);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('MULT', multPositionalJs(startIdx, endIdx, inReal0, inReal1, outReal, core));
+    }
   }
   return multPositionalJs(startIdx, endIdx, inReal0, inReal1, outReal, core);
 }
@@ -61,9 +62,6 @@ function multWasm(real0: ArrayLike<number>, real1: ArrayLike<number>, options: M
   const n = seriesLength(real0);
   if (n < 1) {
     return fellThrough('input');
-  }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
   }
   if (engineDown()) {
     return null;
@@ -97,9 +95,6 @@ function multWasm(real0: ArrayLike<number>, real1: ArrayLike<number>, options: M
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
-    return null;
-  }
   if (outReal !== undefined) {
     return multBuffered(first, last, lo, lookback, n, real0, real1, outReal);
   }
@@ -113,18 +108,20 @@ function multWasm(real0: ArrayLike<number>, real1: ArrayLike<number>, options: M
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inReal0Bars = seriesBars(inReal0, lo, len);
   const inReal1Bars = seriesBars(inReal1, lo, len);
-  const w = wasmFrame(len * 16 + outLen * 8);
+  const w = wasmFrame(inStride * 16 + outStride * 8);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inReal0At = at;
   w.f64.set(inReal0Bars, inReal0At / 8);
-  const inReal1At = at + len * 8;
+  const inReal1At = at + inStride * 8;
   w.f64.set(inReal1Bars, inReal1At / 8);
-  const outRealAt = at + len * 16;
+  const outRealAt = at + inStride * 16;
   let count: number;
   try {
     count = w.x.mult_batch(first - lo, last - lo, inReal0At, inReal1At, len, outRealAt, outLen);
@@ -161,9 +158,6 @@ function multPositionalWasm(startIdx: number, endIdx: number, inReal0: ArrayLike
   if (n < 1) {
     return fellThrough('input');
   }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
-  }
   if (engineDown()) {
     return null;
   }
@@ -187,9 +181,6 @@ function multPositionalWasm(startIdx: number, endIdx: number, inReal0: ArrayLike
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
-    return null;
-  }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal0, inReal1], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -208,18 +199,20 @@ function multPositionalWasm(startIdx: number, endIdx: number, inReal0: ArrayLike
 function multInto(first: number, last: number, lo: number, inReal0: Float64Array, inReal1: Float64Array, outReal: Float64Array, room: number): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inReal0Bars = seriesBars(inReal0, lo, len);
   const inReal1Bars = seriesBars(inReal1, lo, len);
-  const w = wasmFrame(len * 16 + outLen * 8);
+  const w = wasmFrame(inStride * 16 + outStride * 8);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inReal0At = at;
   w.f64.set(inReal0Bars, inReal0At / 8);
-  const inReal1At = at + len * 8;
+  const inReal1At = at + inStride * 8;
   w.f64.set(inReal1Bars, inReal1At / 8);
-  const outRealAt = at + len * 16;
+  const outRealAt = at + inStride * 16;
   let count: number;
   try {
     count = w.x.mult_batch(first - lo, last - lo, inReal0At, inReal1At, len, outRealAt, outLen);

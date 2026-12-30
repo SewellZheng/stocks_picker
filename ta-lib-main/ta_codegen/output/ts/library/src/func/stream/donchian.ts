@@ -24,10 +24,6 @@ import type { donchian } from '../batch/donchian.ts';
  */
 export class DonchianStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   lowest: number = 0;
   /** @internal */
   highest: number = 0;
@@ -58,13 +54,11 @@ export class DonchianStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): DonchianStream {
-    return new DonchianStream(core);
+  static of(): DonchianStream {
+    return new DonchianStream();
   }
 
   /**
@@ -139,67 +133,66 @@ export class DonchianStream {
     if (out !== undefined && (typeof out !== 'object' || out === null)) {
       throw badSink('DONCHIAN peek', 'DonchianOut');
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low)) {
-      throw nonFiniteBar('DONCHIAN peek', !Number.isFinite(high) ? 'high' : 'low');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low)) {
+      throw nonFiniteBar('DONCHIAN peek', !finite(high) ? 'high' : 'low');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    let tmpLow = 0;
-    let tmpHigh = 0;
-    let cur_outRealLowerBand = 0;
-    let cur_outRealMiddleBand = 0;
-    let cur_outRealUpperBand = 0;
     let highest = sp.highest;
     let highestIdx = sp.highestIdx;
-    let i = 0;
     let lowest = sp.lowest;
     let lowestIdx = sp.lowestIdx;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    let pkVal1 = 0;
-    pkSlot0 = sp.today & sp.xMask;
-    pkVal0 = inHigh;
-    pkVal1 = inLow;
-    tmpHigh = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inHigh[sp.today & sp.xMask] : pkVal0;
-    tmpLow = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
-    if (highestIdx < sp.trailingIdx) {
-      highestIdx = sp.trailingIdx;
-      highest = ((highestIdx & sp.xMask) !== pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
-      i = highestIdx;
-      while (++i <= sp.today) {
-        tmpHigh = ((i & sp.xMask) !== pkSlot0) ? sp.x_inHigh[i & sp.xMask] : pkVal0;
+    const xMask = sp.xMask;
+    const today = sp.today;
+    const pkSlot0 = today & xMask;
+    const trailingIdx = sp.trailingIdx;
+    if (highestIdx < trailingIdx) {
+      highestIdx = trailingIdx;
+      const term = trailingIdx & xMask;
+      highest = term !== pkSlot0 ? sp.x_inHigh[term] : high;
+      let i = trailingIdx;
+      while (++i < today) {
+        const tmpHigh = sp.x_inHigh[i & xMask];
         if (tmpHigh > highest) {
           highestIdx = i;
           highest = tmpHigh;
         }
       }
-    } else if (tmpHigh >= highest) {
-      highest = tmpHigh;
+      if (i <= today) {
+        if (high > highest) {
+          highest = high;
+        }
+      }
+    } else if (high >= highest) {
+      highest = high;
     }
-    if (lowestIdx < sp.trailingIdx) {
-      lowestIdx = sp.trailingIdx;
-      lowest = ((lowestIdx & sp.xMask) !== pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
-      i = lowestIdx;
-      while (++i <= sp.today) {
-        tmpLow = ((i & sp.xMask) !== pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
+    if (lowestIdx < trailingIdx) {
+      lowestIdx = trailingIdx;
+      const term2 = trailingIdx & xMask;
+      lowest = term2 !== pkSlot0 ? sp.x_inLow[term2] : low;
+      let i = trailingIdx;
+      while (++i < today) {
+        const tmpLow = sp.x_inLow[i & xMask];
         if (tmpLow < lowest) {
           lowestIdx = i;
           lowest = tmpLow;
         }
       }
-    } else if (tmpLow <= lowest) {
-      lowest = tmpLow;
+      if (i <= today) {
+        if (low < lowest) {
+          lowest = low;
+        }
+      }
+    } else if (low <= lowest) {
+      lowest = low;
     }
-    cur_outRealUpperBand = highest;
-    cur_outRealLowerBand = lowest;
-    cur_outRealMiddleBand = (highest + lowest) / 2.0;
+    const cur_outRealMiddleBand = (highest + lowest) / 2.0;
     if (out === undefined) {
       out = new DonchianOut();
     }
-    out.outUpperBand = cur_outRealUpperBand;
+    out.outUpperBand = highest;
     out.outMiddleBand = cur_outRealMiddleBand;
-    out.outLowerBand = cur_outRealLowerBand;
+    out.outLowerBand = lowest;
     return out;
   }
 
@@ -227,13 +220,12 @@ export class DonchianStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): DonchianStream {
-    const c = new DonchianStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new DonchianStream();
     c.lowest = this.lowest;
     c.highest = this.highest;
     c.trailingIdx = this.trailingIdx;
@@ -426,7 +418,6 @@ function donchianOpenImpl(
     capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
     capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.lowest = lowest;
   sp.highest = highest;
   sp.trailingIdx = trailingIdx;
@@ -456,7 +447,7 @@ export function donchianOpenAndFillInternal(
   outRealMiddleBand: Float64Array,
   outRealLowerBand: Float64Array,
 ): DonchianStream {
-  const sp = DonchianStream.of(core);
+  const sp = DonchianStream.of();
   const retCode = donchianOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -480,7 +471,7 @@ export function donchianOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): DonchianStream {
-  const sp = DonchianStream.of(core);
+  const sp = DonchianStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outRealUpperBand = new Float64Array(1);

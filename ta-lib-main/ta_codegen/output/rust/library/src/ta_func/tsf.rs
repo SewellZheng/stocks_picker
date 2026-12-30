@@ -29,6 +29,8 @@
  *                (outReal==inReal) calls stay correct. See issue #130.
  *  082426 MF,CC  Fix #254. Re-anchor the running sums: every 32*period bars,
  *                and on the bar a large value leaves the window.
+ *  122926 MF,CC  #780 The line is evaluated from the window mean, which leaves one
+ *                divide per bar. Last digits move.
  */
 
 // Import types from parent module
@@ -149,8 +151,8 @@ impl Core {
         let mut SumY: f64 = 0.0_f64;
         let mut SumXSqr: f64 = 0.0_f64;
         let mut Divisor: f64 = 0.0_f64;
-        let mut m: f64 = 0.0_f64;
-        let mut b: f64 = 0.0_f64;
+        let mut slopeScale: f64 = 0.0_f64;
+        let mut fit: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
         let mut windowStart: usize = 0_usize;
         let mut barsSinceReseed: usize = 0_usize;
@@ -193,6 +195,8 @@ impl Core {
         SumX = (optInTimePeriod as f64) * ((optInTimePeriod - 1) as f64) * 0.5;
         SumXSqr = (optInTimePeriod as f64) * ((optInTimePeriod - 1) as f64) * ((2 * optInTimePeriod - 1) as f64) / 6.0;
         Divisor = SumX * SumX - (optInTimePeriod as f64) * SumXSqr;
+        // The line passes through the window mean at its middle bar; the next bar is (n+1)/2 bars past it.
+        slopeScale = settled!(0.5 * (((optInTimePeriod + 1)) as f64) / Divisor);
         // Prime the two data-dependent window sums for the first output with a
         // one-time full-window scan. SumX/SumXSqr/Divisor are period-only constants;
         // SumY = sum of the window, SumXY = sum of i*value (i the reversed
@@ -212,18 +216,17 @@ impl Core {
                 sumAbs += tempValue1.abs();
             }
         }
-        m = ((optInTimePeriod as f64) * SumXY - SumX * SumY) / Divisor;
-        b = (SumY - m * SumX) / (optInTimePeriod as f64);
+        fit = fmadd!(slopeScale, (optInTimePeriod as f64) * SumXY - SumX * SumY, SumY / (optInTimePeriod as f64));
         barsSinceReseed = (32 * optInTimePeriod) as usize;
         trailingValue = inReal[trailingIdx];
         trailingIdx += 1;
-        outReal[outIdx] = fmadd!(m, optInTimePeriod as f64, b);
+        outReal[outIdx] = fit;
         outIdx += 1;
         today += 1;
         // Slide the window one bar at a time, keeping both sums in O(1): advancing
         // the window raises every retained value's weight by 1 (adds SumY) and drops
         // the departing value at full weight (subtracts period*trailingValue). Same
-        // incremental identity as WMA/CORREL; the output arithmetic is unchanged.
+        // incremental identity as WMA/CORREL.
         // (perf #103 -- numerics-changing: running total vs per-bar fresh sum.)
         // Each departing value is read before the output write of the same bar:
         // with outReal==inReal (in-place, #130) that write lands on the cell the
@@ -312,10 +315,9 @@ impl Core {
                         tempValue2 -= 1.0;
                     }
                 }
-                m = ((optInTimePeriod as f64) * SumXY - SumX * SumY) / Divisor;
-                b = (SumY - m * SumX) / (optInTimePeriod as f64);
+                fit = fmadd!(slopeScale, (optInTimePeriod as f64) * SumXY - SumX * SumY, SumY / (optInTimePeriod as f64));
                 trailingValue = _w1[_wk];
-                _w2[_wk] = fmadd!(m, optInTimePeriod as f64, b);
+                _w2[_wk] = fit;
                 outIdx += 1;
                 today += 1;
             }
@@ -451,7 +453,7 @@ impl Core {
 pub struct TsfStream {
     state: TsfStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -459,35 +461,33 @@ pub struct TsfStream {
 #[derive(Debug, Clone)]
 struct TsfStreamState {
     SumX: f64,
-    Divisor: f64,
-    lookbackTotal: usize,
-    SumXY: f64,
-    barsSinceReseed: usize,
-    SumY: f64,
+    slopeScale: f64,
     x_inReal: Box<[f64]>,
-    trailingValue: f64,
-    _pad0: u64,
-    sumAbs: f64,
-    _pad1: u64,
-    cur_outReal: f64,
-    optInTimePeriod: i32,
-    trailingIdx: i32,
-    j: i32,
+    SumXY: f64,
     today: i32,
     xMask: i32,
+    SumY: f64,
+    optInTimePeriod: i32,
+    lookbackTotal: u32,
+    trailingValue: f64,
+    trailingIdx: i32,
+    barsSinceReseed: u32,
+    sumAbs: f64,
+    j: i32,
+    cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct TsfStreamState {
     optInTimePeriod: i32,
-    lookbackTotal: usize,
+    lookbackTotal: u32,
     trailingIdx: i32,
     SumX: f64,
     SumXY: f64,
     SumY: f64,
-    Divisor: f64,
-    barsSinceReseed: usize,
+    slopeScale: f64,
+    barsSinceReseed: u32,
     trailingValue: f64,
     sumAbs: f64,
     j: i32,
@@ -501,8 +501,7 @@ impl Core {
     fn tsf_step_impl(sp: &mut TsfStreamState, inReal: f64) -> f64 {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
-        let mut m: f64 = 0.0_f64;
-        let mut b: f64 = 0.0_f64;
+        let mut fit: f64 = 0.0_f64;
         let mut windowStart: usize = 0_usize;
         let mut tempValue1: f64 = 0.0_f64;
         let mut tempValue2: f64 = 0.0_f64;
@@ -571,8 +570,8 @@ impl Core {
         // to at least lookbackTotal.
         sp.barsSinceReseed -= 1;
         if sp.barsSinceReseed <= 0 || weightedTrailing.abs() > 100.0 * sp.sumAbs {
-            sp.barsSinceReseed = (32 * sp.optInTimePeriod) as usize;
-            windowStart = (sp.today - (sp.lookbackTotal as i32)) as usize;
+            sp.barsSinceReseed = ((32 * sp.optInTimePeriod) as usize) as u32;
+            windowStart = (sp.today - ((sp.lookbackTotal as usize) as i32)) as usize;
             sp.SumY = 0.0;
             sp.SumXY = 0.0;
             sp.sumAbs = 0.0;
@@ -588,11 +587,10 @@ impl Core {
                 sp.j += 1;
             }
         }
-        m = ((sp.optInTimePeriod as f64) * sp.SumXY - sp.SumX * sp.SumY) / sp.Divisor;
-        b = (sp.SumY - m * sp.SumX) / (sp.optInTimePeriod as f64);
+        fit = fmadd!(sp.slopeScale, (sp.optInTimePeriod as f64) * sp.SumXY - sp.SumX * sp.SumY, sp.SumY / (sp.optInTimePeriod as f64));
         sp.trailingValue = sp.x_inReal[(sp.trailingIdx & sp.xMask) as usize];
         sp.trailingIdx += 1;
-        *outReal = fmadd!(m, sp.optInTimePeriod as f64, b);
+        *outReal = fit;
         sp.today += 1;
         sp.cur_outReal = *outReal;
         *outReal
@@ -646,8 +644,8 @@ impl Core {
         let mut SumY: f64 = 0.0_f64;
         let mut SumXSqr: f64 = 0.0_f64;
         let mut Divisor: f64 = 0.0_f64;
-        let mut m: f64 = 0.0_f64;
-        let mut b: f64 = 0.0_f64;
+        let mut slopeScale: f64 = 0.0_f64;
+        let mut fit: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
         let mut j: usize = 0_usize;
         let mut windowStart: usize = 0_usize;
@@ -690,6 +688,8 @@ impl Core {
         SumX = (optInTimePeriod as f64) * ((optInTimePeriod - 1) as f64) * 0.5;
         SumXSqr = (optInTimePeriod as f64) * ((optInTimePeriod - 1) as f64) * ((2 * optInTimePeriod - 1) as f64) / 6.0;
         Divisor = SumX * SumX - (optInTimePeriod as f64) * SumXSqr;
+        // The line passes through the window mean at its middle bar; the next bar is (n+1)/2 bars past it.
+        slopeScale = 0.5 * ((optInTimePeriod + 1) as f64) / Divisor;
         // Prime the two data-dependent window sums for the first output with a
         // one-time full-window scan. SumX/SumXSqr/Divisor are period-only constants;
         // SumY = sum of the window, SumXY = sum of i*value (i the reversed
@@ -705,17 +705,16 @@ impl Core {
             SumXY += (i as f64) * tempValue1;
             sumAbs += tempValue1.abs();
         }
-        m = ((optInTimePeriod as f64) * SumXY - SumX * SumY) / Divisor;
-        b = (SumY - m * SumX) / (optInTimePeriod as f64);
+        fit = fmadd!(slopeScale, (optInTimePeriod as f64) * SumXY - SumX * SumY, SumY / (optInTimePeriod as f64));
         barsSinceReseed = (32 * optInTimePeriod) as usize;
         trailingValue = inReal[trailingIdx];
         trailingIdx += 1;
-        outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = fmadd!(m, optInTimePeriod as f64, b);
+        outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = fit;
         today += 1;
         // Slide the window one bar at a time, keeping both sums in O(1): advancing
         // the window raises every retained value's weight by 1 (adds SumY) and drops
         // the departing value at full weight (subtracts period*trailingValue). Same
-        // incremental identity as WMA/CORREL; the output arithmetic is unchanged.
+        // incremental identity as WMA/CORREL.
         // (perf #103 -- numerics-changing: running total vs per-bar fresh sum.)
         // Each departing value is read before the output write of the same bar:
         // with outReal==inReal (in-place, #130) that write lands on the cell the
@@ -799,11 +798,10 @@ impl Core {
                 }
                 j = today + 1;
             }
-            m = ((optInTimePeriod as f64) * SumXY - SumX * SumY) / Divisor;
-            b = (SumY - m * SumX) / (optInTimePeriod as f64);
+            fit = fmadd!(slopeScale, (optInTimePeriod as f64) * SumXY - SumX * SumY, SumY / (optInTimePeriod as f64));
             trailingValue = inReal[trailingIdx];
             trailingIdx += 1;
-            outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = fmadd!(m, optInTimePeriod as f64, b);
+            outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = fit;
             today += 1;
         }
         *outBegIdx = startIdx;
@@ -828,13 +826,13 @@ impl Core {
         }
         let state = TsfStreamState {
             optInTimePeriod,
-            lookbackTotal,
+            lookbackTotal: lookbackTotal as u32,
             trailingIdx: trailingIdx as i32,
             SumX,
             SumXY,
             SumY,
-            Divisor,
-            barsSinceReseed,
+            slopeScale,
+            barsSinceReseed: barsSinceReseed as u32,
             trailingValue,
             sumAbs,
             j: j as i32,
@@ -842,12 +840,8 @@ impl Core {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             xMask: (physX - 1) as i32,
             x_inReal: x_inReal.into_boxed_slice(),
-            #[cfg(target_arch = "aarch64")]
-            _pad0: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad1: 0,
         };
-        Ok(TsfStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(TsfStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::tsf_open`] (composition seam).
@@ -972,8 +966,9 @@ impl TsfStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_TSF_Update")]
+    #[inline]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -1005,15 +1000,14 @@ impl TsfStream {
         {
             let sp = &self.state;
             let outReal = &mut outReal;
-            let mut m: f64 = 0.0_f64;
-            let mut b: f64 = 0.0_f64;
+            let mut fit: f64 = 0.0_f64;
             let mut windowStart: usize = 0_usize;
             let mut tempValue1: f64 = 0.0_f64;
             let mut tempValue2: f64 = 0.0_f64;
             let mut weightedTrailing: f64 = 0.0_f64;
             let mut SumXY = sp.SumXY;
             let mut SumY = sp.SumY;
-            let mut barsSinceReseed = sp.barsSinceReseed;
+            let mut barsSinceReseed = sp.barsSinceReseed as usize;
             let mut j = sp.j;
             let mut sumAbs = sp.sumAbs;
             let trailingValue = sp.trailingValue;
@@ -1023,8 +1017,8 @@ impl TsfStream {
             pkVal0 = inReal;
             weightedTrailing = (sp.optInTimePeriod as f64) * trailingValue;
             SumXY = SumXY + SumY - weightedTrailing;
-            SumY = SumY - trailingValue + (if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(sp.today & sp.xMask) as usize] } else { pkVal0 });
-            sumAbs = sumAbs - trailingValue.abs() + (if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(sp.today & sp.xMask) as usize] } else { pkVal0 }).abs();
+            SumY = SumY - trailingValue + pkVal0;
+            sumAbs = sumAbs - trailingValue.abs() + pkVal0.abs();
             // Re-anchor: rebuild both sums from the window itself. #103 left them as
             // running totals that are never rebuilt, so each bar's rounding joins a
             // residue no later bar can subtract -- unbounded in the length of the
@@ -1084,7 +1078,7 @@ impl TsfStream {
             // to at least lookbackTotal.
             barsSinceReseed -= 1;
             if barsSinceReseed <= 0 || weightedTrailing.abs() > 100.0 * sumAbs {
-                windowStart = (sp.today - (sp.lookbackTotal as i32)) as usize;
+                windowStart = (sp.today - ((sp.lookbackTotal as usize) as i32)) as usize;
                 SumY = 0.0;
                 SumXY = 0.0;
                 tempValue2 = sp.lookbackTotal as f64;
@@ -1098,9 +1092,8 @@ impl TsfStream {
                     j += 1;
                 }
             }
-            m = ((sp.optInTimePeriod as f64) * SumXY - sp.SumX * SumY) / sp.Divisor;
-            b = (SumY - m * sp.SumX) / (sp.optInTimePeriod as f64);
-            *outReal = fmadd!(m, sp.optInTimePeriod as f64, b);
+            fit = fmadd!(sp.slopeScale, (sp.optInTimePeriod as f64) * SumXY - sp.SumX * SumY, SumY / (sp.optInTimePeriod as f64));
+            *outReal = fit;
         }
         Ok(outReal)
     }
@@ -1132,7 +1125,7 @@ impl TsfStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_TSF_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1150,7 +1143,7 @@ impl TsfStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_TSF_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

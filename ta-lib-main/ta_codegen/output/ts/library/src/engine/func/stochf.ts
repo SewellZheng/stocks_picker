@@ -14,7 +14,8 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/stochf.ts';
 export * from '../../func/batch/stochf.ts';
 
-const WASM_FROM_BARS = 30;
+const WASM_FROM_BARS = 250;
+const WASM_TO_BARS = 500;
 
 /** @internal */
 export function stochf(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: StochfOptions): StochfResult {
@@ -121,7 +122,7 @@ function stochfWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+  if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
     return null;
   }
   if (outFastK !== undefined || outFastD !== undefined) {
@@ -138,10 +139,12 @@ function stochfWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 24 + outLen * 16);
+  const w = wasmFrame(inStride * 24 + outStride * 16);
   if (w === null) {
     return null;
   }
@@ -151,12 +154,12 @@ function stochfWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 16;
+  const inCloseAt = at + inStride * 16;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outFastKAt = at + len * 24;
-  const outFastDAt = at + len * 24 + outLen * 8;
+  const outFastKAt = at + inStride * 24;
+  const outFastDAt = at + inStride * 24 + outStride * 8;
   let count: number;
   try {
     count = w.x.stochf_batch(first - lo, last - lo, inHighAt, inLowAt, inCloseAt, len, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outFastKAt, outFastDAt, outLen);
@@ -228,7 +231,7 @@ function stochfPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLik
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+  if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
     return null;
   }
   const room = outputRoom(startIdx, endIdx, lookback, [inHigh, inLow, inClose], [outFastK, outFastD], [Float64Array, Float64Array]);
@@ -250,10 +253,12 @@ function stochfPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLik
 function stochfInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, optInFastK_Period: number, optInFastD_Period: number, optInFastD_MAType: number, outFastK: Float64Array, outFastD: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 24 + outLen * 16);
+  const w = wasmFrame(inStride * 24 + outStride * 16);
   if (w === null) {
     return null;
   }
@@ -263,12 +268,12 @@ function stochfInto(first: number, last: number, lo: number, inHigh: Float64Arra
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 16;
+  const inCloseAt = at + inStride * 16;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outFastKAt = at + len * 24;
-  const outFastDAt = at + len * 24 + outLen * 8;
+  const outFastKAt = at + inStride * 24;
+  const outFastDAt = at + inStride * 24 + outStride * 8;
   let count: number;
   try {
     count = w.x.stochf_batch(first - lo, last - lo, inHighAt, inLowAt, inCloseAt, len, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outFastKAt, outFastDAt, outLen);

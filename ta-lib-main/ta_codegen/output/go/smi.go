@@ -568,14 +568,14 @@ type SMIStream struct {
 	x_inClose        []float64
 	cur_outSMI       float64
 	cur_outSMISignal float64
-	outRangeBegIdx   int
-	outRangeCount    int
+	outRangeBegIdx   int32
+	outRangeCount    int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.SMI] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *SMIStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -736,36 +736,24 @@ func (sp *SMIStream) Peek(inHigh, inLow, inClose float64) (float64, float64, err
 	pkVal0 = inHigh
 	pkVal1 = inLow
 	pkVal2 = inClose
-	var _T0 float64
-	if sp.today&sp.xMask != pkSlot0 {
-		_T0 = sp.x_inLow[sp.today&sp.xMask]
-	} else {
-		_T0 = pkVal1
-	}
-	tmp = _T0
+	tmp = pkVal1
 	if lowestIdx < sp.trailingIdx {
 		lowestIdx = sp.trailingIdx
-		var _T1 float64
+		var _T0 float64
 		if lowestIdx&sp.xMask != pkSlot0 {
-			_T1 = sp.x_inLow[lowestIdx&sp.xMask]
+			_T0 = sp.x_inLow[lowestIdx&sp.xMask]
 		} else {
-			_T1 = pkVal1
+			_T0 = pkVal1
 		}
-		lowest = _T1
+		lowest = _T0
 		i = lowestIdx
 		today = sp.today
 		xMask = sp.xMask
 		x_inLow = sp.x_inLow
 		i++
 	scan0:
-		if i <= today {
-			var _T2 float64
-			if i&xMask != pkSlot0 {
-				_T2 = x_inLow[i&xMask]
-			} else {
-				_T2 = pkVal1
-			}
-			tmp = _T2
+		if i < today {
+			tmp = x_inLow[i&xMask]
 			if tmp < lowest {
 				lowestIdx = i
 				lowest = tmp
@@ -775,39 +763,33 @@ func (sp *SMIStream) Peek(inHigh, inLow, inClose float64) (float64, float64, err
 			i++
 			goto scan0
 		}
+		if i <= sp.today {
+			tmp = pkVal1
+			if tmp < lowest {
+				lowest = tmp
+			}
+		}
 	} else if tmp <= lowest {
 		lowest = tmp
 	}
-	var _T3 float64
-	if sp.today&sp.xMask != pkSlot0 {
-		_T3 = sp.x_inHigh[sp.today&sp.xMask]
-	} else {
-		_T3 = pkVal0
-	}
-	tmp = _T3
+	tmp = pkVal0
 	if highestIdx < sp.trailingIdx {
 		highestIdx = sp.trailingIdx
-		var _T4 float64
+		var _T1 float64
 		if highestIdx&sp.xMask != pkSlot0 {
-			_T4 = sp.x_inHigh[highestIdx&sp.xMask]
+			_T1 = sp.x_inHigh[highestIdx&sp.xMask]
 		} else {
-			_T4 = pkVal0
+			_T1 = pkVal0
 		}
-		highest = _T4
+		highest = _T1
 		i = highestIdx
 		today = sp.today
 		xMask = sp.xMask
 		x_inHigh = sp.x_inHigh
 		i++
 	scan1:
-		if i <= today {
-			var _T5 float64
-			if i&xMask != pkSlot0 {
-				_T5 = x_inHigh[i&xMask]
-			} else {
-				_T5 = pkVal0
-			}
-			tmp = _T5
+		if i < today {
+			tmp = x_inHigh[i&xMask]
 			if tmp > highest {
 				highestIdx = i
 				highest = tmp
@@ -817,17 +799,17 @@ func (sp *SMIStream) Peek(inHigh, inLow, inClose float64) (float64, float64, err
 			i++
 			goto scan1
 		}
+		if i <= sp.today {
+			tmp = pkVal0
+			if tmp > highest {
+				highest = tmp
+			}
+		}
 	} else if tmp >= highest {
 		highest = tmp
 	}
 	den = highest - lowest
-	var _T6 float64
-	if sp.today&sp.xMask != pkSlot0 {
-		_T6 = sp.x_inClose[sp.today&sp.xMask]
-	} else {
-		_T6 = pkVal2
-	}
-	num = _T6 - float64((highest+lowest)*0.5)
+	num = pkVal2 - float64((highest+lowest)*0.5)
 	emaSlowNum = math.FMA(sp.betaSlow, emaSlowNum, float64(sp.kSlow*num))
 	emaSlowDen = math.FMA(sp.betaSlow, emaSlowDen, float64(sp.kSlow*den))
 	emaFastNum = math.FMA(sp.betaFast, emaFastNum, float64(sp.kFast*emaSlowNum))
@@ -1269,8 +1251,8 @@ func (c *Core) smiOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx
 	if retCode := c.smiOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outSMI, outSMISignal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -1282,8 +1264,8 @@ func (c *Core) smiOpenInternal(inHigh, inLow, inClose []float64, startIdx, optIn
 	if retCode := c.smiOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, &outBegIdx, &outNBElement, sink_outSMI[:], sink_outSMISignal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

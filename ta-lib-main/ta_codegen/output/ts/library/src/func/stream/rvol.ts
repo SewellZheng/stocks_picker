@@ -24,8 +24,6 @@ import type { rvol } from '../batch/rvol.ts';
  */
 export class RvolStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   periodTotal: number = 0;
@@ -39,8 +37,6 @@ export class RvolStream {
   resumIntervalMask: number = 0;
   /** @internal */
   advancedCount: number = 0;
-  /** @internal */
-  lag1_inVolume: number = 0;
   /** @internal */
   ringPos_trailingIdx: number = 0;
   /** @internal */
@@ -58,13 +54,11 @@ export class RvolStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): RvolStream {
-    return new RvolStream(core);
+  static of(): RvolStream {
+    return new RvolStream();
   }
 
   /**
@@ -148,12 +142,12 @@ export class RvolStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): RvolStream {
-    const c = new RvolStream(this.core);
+    const c = new RvolStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.periodTotal = this.periodTotal;
     c.trailingVolume = this.trailingVolume;
@@ -161,7 +155,6 @@ export class RvolStream {
     c.nullRun = this.nullRun;
     c.resumIntervalMask = this.resumIntervalMask;
     c.advancedCount = this.advancedCount;
-    c.lag1_inVolume = this.lag1_inVolume;
     c.ringPos_trailingIdx = this.ringPos_trailingIdx;
     c.ringCap_trailingIdx = this.ringCap_trailingIdx;
     c.ring_trailingIdx_inVolume = this.ring_trailingIdx_inVolume.slice();
@@ -217,7 +210,9 @@ function rvolRefresh(sp: RvolStream): number {
     t3 = tempReal;
   }
   tempReal = t0 + t1 + (t2 + t3);
-  tempReal += sp.lag1_inVolume - sp.trailingVolume;
+  /* Through j: for a plain i - 1 a stream copies every bar into its handle. */
+  j = 1;
+  tempReal += sp.ring_trailingIdx_inVolume[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] - sp.trailingVolume;
   if (sp.nullRun >= sp.optInTimePeriod) {
     tempReal = 0.0;
   }
@@ -241,7 +236,6 @@ function rvolStepImpl(sp: RvolStream, inVolume: number): void {
   if (sp.nullRun >= sp.optInTimePeriod) {
     sp.periodTotal = 0.0;
   }
-  sp.lag1_inVolume = inVolume;
   ringCapL_trailingIdx = sp.ringCap_trailingIdx;
   ringPosL_trailingIdx = sp.ringPos_trailingIdx;
   sp.ring_trailingIdx_inVolume[ringPosL_trailingIdx] = inVolume;
@@ -355,7 +349,9 @@ function rvolOpenImpl(
         t3 = tempReal;
       }
       tempReal = t0 + t1 + (t2 + t3);
-      tempReal += inVolume[i - 1] - trailingVolume;
+      /* Through j: for a plain i - 1 a stream copies every bar into its handle. */
+      j = 1;
+      tempReal += inVolume[i - j] - trailingVolume;
       if (nullRun >= optInTimePeriod) {
         tempReal = 0.0;
       }
@@ -392,7 +388,6 @@ function rvolOpenImpl(
   sp.nullRun = nullRun;
   sp.resumIntervalMask = (resumInterval - 1) | 0;
   sp.advancedCount = 0;
-  sp.lag1_inVolume = inVolume[historyLen - 1];
   sp.ringPos_trailingIdx = 0;
   sp.ringCap_trailingIdx = cap_trailingIdx;
   sp.ring_trailingIdx_inVolume = capRing_trailingIdx_inVolume;
@@ -410,7 +405,7 @@ export function rvolOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): RvolStream {
-  const sp = RvolStream.of(core);
+  const sp = RvolStream.of();
   const retCode = rvolOpenImpl(sp, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -434,7 +429,7 @@ export function rvolOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): RvolStream {
-  const sp = RvolStream.of(core);
+  const sp = RvolStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

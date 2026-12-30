@@ -132,6 +132,7 @@ ta_regtest_SOURCES = ta_regtest.c \
 	ta_test_func/test_adr.c \
 	ta_test_func/test_rvol.c \
 	ta_test_func/test_swma.c \
+	ta_test_func/test_sinwma.c \
 	ta_test_func/test_ulcer_roll.c \
 	ta_test_func/test_ulcer.c \
 	ta_test_func/test_maxdd.c \
@@ -140,6 +141,7 @@ ta_regtest_SOURCES = ta_regtest.c \
 	ta_test_func/test_disparity.c \
 	ta_test_func/test_variants.c \
 	ta_test_func/test_rebuild.c \
+	ta_test_func/test_lanes.c \
 	ta_test_legacy.c \
 	test_internals.c
 

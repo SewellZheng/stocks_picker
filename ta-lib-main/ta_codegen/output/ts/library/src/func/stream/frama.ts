@@ -23,10 +23,6 @@ import type { frama } from '../batch/frama.ts';
  */
 export class FramaStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   expScale: number = 0;
   /** @internal */
   preHigh: number = 0;
@@ -55,13 +51,11 @@ export class FramaStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): FramaStream {
-    return new FramaStream(core);
+  static of(): FramaStream {
+    return new FramaStream();
   }
 
   /**
@@ -119,72 +113,54 @@ export class FramaStream {
    *   finite.
    */
   peek(high: number, low: number): number {
-    if (!Number.isFinite(high) || !Number.isFinite(low)) {
-      throw nonFiniteBar('FRAMA peek', !Number.isFinite(high) ? 'high' : 'low');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low)) {
+      throw nonFiniteBar('FRAMA peek', !finite(high) ? 'high' : 'low');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    let tmpHigh = 0;
-    let tmpLow = 0;
-    let hi1 = 0;
-    let lo1 = 0;
-    let hi2 = 0;
-    let lo2 = 0;
-    let r1 = 0;
-    let r2 = 0;
-    let r = 0;
-    let price = 0;
-    let alpha = 0;
-    let cur_outReal = 0;
     let preHigh = sp.preHigh;
     let preLow = sp.preLow;
     let prevFRAMA = sp.prevFRAMA;
-    tmpHigh = inHigh;
-    tmpLow = inLow;
-    price = (tmpHigh + tmpLow) / 2.0;
-    if (sp.slot_Idx === 0) {
-      preHigh = tmpHigh;
-      preLow = tmpLow;
+    const price = (high + low) / 2.0;
+    const slot_Idx = sp.slot_Idx;
+    if (slot_Idx === 0) {
+      preHigh = high;
+      preLow = low;
     } else {
-      if (tmpHigh > preHigh) {
-        preHigh = tmpHigh;
+      if (high > preHigh) {
+        preHigh = high;
       }
-      if (tmpLow < preLow) {
-        preLow = tmpLow;
+      if (low < preLow) {
+        preLow = low;
       }
     }
-    if (sp.slot_Idx === sp.lastSlot) {
+    let hi1 = 0;
+    let lo1 = 0;
+    if (slot_Idx === sp.lastSlot) {
       hi1 = preHigh;
       lo1 = preLow;
     } else {
-      hi1 = sp.cb_slot_sufHigh[sp.slot_Idx + 1];
+      hi1 = sp.cb_slot_sufHigh[slot_Idx + 1];
       if (preHigh > hi1) {
         hi1 = preHigh;
       }
-      lo1 = sp.cb_slot_sufLow[sp.slot_Idx + 1];
+      lo1 = sp.cb_slot_sufLow[slot_Idx + 1];
       if (preLow < lo1) {
         lo1 = preLow;
       }
     }
-    hi2 = sp.cb_slot_oldHigh[sp.slot_Idx];
-    lo2 = sp.cb_slot_oldLow[sp.slot_Idx];
-    r1 = hi1 - lo1;
-    r2 = hi2 - lo2;
-    r = ((hi1 > hi2) ? hi1 : hi2) - ((lo1 < lo2) ? lo1 : lo2);
-    /* R >= max(R1,R2) makes R1+R2 <= R exactly the alpha >= 1 clamp, so a
-     * clamped or flat bar returns the price with no transcendental. Keep the
-     * recursion as alpha*P + (1-alpha)*prev: a computed alpha of 1.0 then
-     * returns the price exactly too.
-     */
+    const hi2 = sp.cb_slot_oldHigh[slot_Idx];
+    const lo2 = sp.cb_slot_oldLow[slot_Idx];
+    const r1 = hi1 - lo1;
+    const r2 = hi2 - lo2;
+    const r = (hi1 > hi2 ? hi1 : hi2) - (lo1 < lo2 ? lo1 : lo2);
     if (r1 > 0.0 && r2 > 0.0 && r1 + r2 > r) {
-      alpha = Math.exp(sp.expScale * Math.log((r1 + r2) / r));
+      const alpha = Math.exp(sp.expScale * Math.log((r1 + r2) / r));
       prevFRAMA = fma(1.0 - alpha, prevFRAMA, alpha * price);
     } else {
       prevFRAMA = price;
     }
-    cur_outReal = prevFRAMA;
-    return cur_outReal;
+    return prevFRAMA;
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */
@@ -194,13 +170,12 @@ export class FramaStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): FramaStream {
-    const c = new FramaStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new FramaStream();
     c.expScale = this.expScale;
     c.preHigh = this.preHigh;
     c.preLow = this.preLow;
@@ -300,6 +275,7 @@ function framaStepImpl(sp: FramaStream, inHigh: number, inLow: number): void {
 
 function framaOpenImpl(
   sp: FramaStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   startIdx: number,
@@ -309,7 +285,6 @@ function framaOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let expScale = 0;
   let slot_sufHigh!: Float64Array;
   let slot_sufLow!: Float64Array;
@@ -533,7 +508,6 @@ function framaOpenImpl(
   if (capCb_slot > historyLen + 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.expScale = expScale;
   sp.preHigh = preHigh;
   sp.preLow = preLow;
@@ -560,8 +534,8 @@ export function framaOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): FramaStream {
-  const sp = FramaStream.of(core);
-  const retCode = framaOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = FramaStream.of();
+  const retCode = framaOpenImpl(sp, core, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -584,11 +558,11 @@ export function framaOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): FramaStream {
-  const sp = FramaStream.of(core);
+  const sp = FramaStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = framaOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = framaOpenImpl(sp, core, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

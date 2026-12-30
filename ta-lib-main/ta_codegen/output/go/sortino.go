@@ -356,15 +356,15 @@ type SORTINOStream struct {
 	xMask           int32
 	x_inReal        []float64
 	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
+	outRangeBegIdx  int32
+	outRangeCount   int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.SORTINO]
 // reports them over the same bars; each Update and each Advance adds one to
 // NBElement.
 func (sp *SORTINOStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -540,13 +540,7 @@ func (sp *SORTINOStream) Peek(inReal float64) (float64, error) {
 	var pkVal0 float64
 	pkSlot0 = sp.i & sp.xMask
 	pkVal0 = inReal
-	var _T0 float64
-	if sp.i&sp.xMask != pkSlot0 {
-		_T0 = sp.x_inReal[sp.i&sp.xMask]
-	} else {
-		_T0 = pkVal0
-	}
-	price = _T0
+	price = pkVal0
 	ret = 0.0
 	if prevPrice != 0.0 {
 		ret = (price - prevPrice) / prevPrice
@@ -567,21 +561,21 @@ func (sp *SORTINOStream) Peek(inReal float64) (float64, error) {
 	windowAbs = absTotal
 	windowBelow = nbBelow
 	windowAbove = nbAbove
+	var _T0 float64
+	if trailingIdx&sp.xMask != pkSlot0 {
+		_T0 = sp.x_inReal[trailingIdx&sp.xMask]
+	} else {
+		_T0 = pkVal0
+	}
+	trailingPrevPrice = _T0
+	trailingIdx += 1
 	var _T1 float64
 	if trailingIdx&sp.xMask != pkSlot0 {
 		_T1 = sp.x_inReal[trailingIdx&sp.xMask]
 	} else {
 		_T1 = pkVal0
 	}
-	trailingPrevPrice = _T1
-	trailingIdx += 1
-	var _T2 float64
-	if trailingIdx&sp.xMask != pkSlot0 {
-		_T2 = sp.x_inReal[trailingIdx&sp.xMask]
-	} else {
-		_T2 = pkVal0
-	}
-	price = _T2
+	price = _T1
 	ret = 0.0
 	if trailingPrevPrice != 0.0 {
 		ret = (price - trailingPrevPrice) / trailingPrevPrice
@@ -598,13 +592,13 @@ func (sp *SORTINOStream) Peek(inReal float64) (float64, error) {
 	barsSinceReseed -= 1
 	if windowDown < float64(0.01*peakDown) || windowAbs < float64(0.01*peakAbs) || barsSinceReseed <= 0 {
 		windowStart = sp.i - sp.optInTimePeriod + 1
-		var _T3 float64
+		var _T2 float64
 		if (windowStart-1)&sp.xMask != pkSlot0 {
-			_T3 = sp.x_inReal[(windowStart-1)&sp.xMask]
+			_T2 = sp.x_inReal[(windowStart-1)&sp.xMask]
 		} else {
-			_T3 = pkVal0
+			_T2 = pkVal0
 		}
-		windowPrevPrice = _T3
+		windowPrevPrice = _T2
 		windowTotal = 0.0
 		windowDown = 0.0
 		windowAbs = 0.0
@@ -613,13 +607,13 @@ func (sp *SORTINOStream) Peek(inReal float64) (float64, error) {
 		xMask = sp.xMask
 		x_inReal = sp.x_inReal
 		for j = windowStart; j <= i; j += 1 {
-			var _T4 float64
+			var _T3 float64
 			if j&xMask != pkSlot0 {
-				_T4 = x_inReal[j&xMask]
+				_T3 = x_inReal[j&xMask]
 			} else {
-				_T4 = pkVal0
+				_T3 = pkVal0
 			}
-			price = _T4
+			price = _T3
 			ret = 0.0
 			if windowPrevPrice != 0.0 {
 				ret = (price - windowPrevPrice) / windowPrevPrice
@@ -632,36 +626,35 @@ func (sp *SORTINOStream) Peek(inReal float64) (float64, error) {
 				windowDown += float64(dev * dev)
 			}
 		}
-		var _T5 float64
+		var _T4 float64
 		if windowStart&sp.xMask != pkSlot0 {
-			_T5 = sp.x_inReal[windowStart&sp.xMask]
+			_T4 = sp.x_inReal[windowStart&sp.xMask]
+		} else {
+			_T4 = pkVal0
+		}
+		price = _T4
+		ret = 0.0
+		var _T5 float64
+		if (windowStart-1)&sp.xMask != pkSlot0 {
+			_T5 = sp.x_inReal[(windowStart-1)&sp.xMask]
 		} else {
 			_T5 = pkVal0
 		}
-		price = _T5
-		ret = 0.0
-		var _T6 float64
-		if (windowStart-1)&sp.xMask != pkSlot0 {
-			_T6 = sp.x_inReal[(windowStart-1)&sp.xMask]
-		} else {
-			_T6 = pkVal0
-		}
-		if _T6 != 0.0 {
+		if _T5 != 0.0 {
+			var _T6 float64
+			if (windowStart-1)&sp.xMask != pkSlot0 {
+				_T6 = sp.x_inReal[(windowStart-1)&sp.xMask]
+			} else {
+				_T6 = pkVal0
+			}
 			var _T7 float64
 			if (windowStart-1)&sp.xMask != pkSlot0 {
 				_T7 = sp.x_inReal[(windowStart-1)&sp.xMask]
 			} else {
 				_T7 = pkVal0
 			}
-			var _T8 float64
-			if (windowStart-1)&sp.xMask != pkSlot0 {
-				_T8 = sp.x_inReal[(windowStart-1)&sp.xMask]
-			} else {
-				_T8 = pkVal0
-			}
-			ret = (price - _T7) / _T8
+			ret = (price - _T6) / _T7
 		}
-		absTotal = windowAbs - math.Abs(ret)
 		downTotal = windowDown
 		dev = ret - sp.optInMAR
 		if dev < 0.0 {
@@ -1019,20 +1012,20 @@ func (c *Core) sortinoOpenSinkFrame(sp *SORTINOStream, inReal []float64, startId
 		} else if dev > 0.0 {
 			nbAbove += 1
 		}
-		var _T9 float64
+		var _T8 float64
 		if downTotal > peakDown {
-			_T9 = downTotal
+			_T8 = downTotal
 		} else {
-			_T9 = peakDown
+			_T8 = peakDown
 		}
-		peakDown = _T9
-		var _T10 float64
+		peakDown = _T8
+		var _T9 float64
 		if absTotal > peakAbs {
-			_T10 = absTotal
+			_T9 = absTotal
 		} else {
-			_T10 = peakAbs
+			_T9 = peakAbs
 		}
-		peakAbs = _T10
+		peakAbs = _T9
 		windowTotal = periodTotal
 		windowDown = downTotal
 		windowAbs = absTotal
@@ -1115,20 +1108,20 @@ func (c *Core) sortinoOpenSinkFrame(sp *SORTINOStream, inReal []float64, startId
 	} else if dev > 0.0 {
 		nbAbove += 1
 	}
-	var _T11 float64
+	var _T10 float64
 	if downTotal > peakDown {
-		_T11 = downTotal
+		_T10 = downTotal
 	} else {
-		_T11 = peakDown
+		_T10 = peakDown
 	}
-	peakDown = _T11
-	var _T12 float64
+	peakDown = _T10
+	var _T11 float64
 	if absTotal > peakAbs {
-		_T12 = absTotal
+		_T11 = absTotal
 	} else {
-		_T12 = peakAbs
+		_T11 = peakAbs
 	}
-	peakAbs = _T12
+	peakAbs = _T11
 	windowTotal = periodTotal
 	windowDown = downTotal
 	windowAbs = absTotal
@@ -1238,8 +1231,8 @@ func (c *Core) sortinoOpenAndFillInternal(inReal []float64, startIdx, optInTimeP
 	if retCode := c.sortinoOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAR, optInAnnualization, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -1250,8 +1243,8 @@ func (c *Core) sortinoOpenInternal(inReal []float64, startIdx, optInTimePeriod i
 	if retCode := c.sortinoOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInMAR, optInAnnualization, &outBegIdx, &outNBElement, sink_outReal[:]); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

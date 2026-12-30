@@ -784,7 +784,8 @@ fn go_stream_update_scans_take_their_own_back_edge() {
         assert_eq!(scans.len(), compares.len(), "{decl}: one label per rescan:\n{body}");
         assert!(!body.lines().any(|l| l.trim() == "for {"), "{decl}: a rescan kept its `for`:\n{body}");
         for ((step, label, block), cmp) in scans.iter().zip(compares) {
-            assert_eq!((step.as_str(), block[0].trim()), ("i++", "if i <= today {"), "{decl}: {label} is not stepped then tested:\n{body}");
+            let test = if decl.contains("Peek") { "if i < today {" } else { "if i <= today {" };
+            assert_eq!((step.as_str(), block[0].trim()), ("i++", test), "{decl}: {label} is not stepped then tested:\n{body}");
             let goto = format!("goto {label}");
             let at: Vec<usize> = block.iter().enumerate().filter(|(_, l)| l.trim() == goto).map(|(i, _)| i).collect();
             assert_eq!(at.len(), 2, "{decl}: {label} has not two back edges:\n{body}");
@@ -1035,4 +1036,21 @@ fn go_nests_the_links_of_a_condition() {
         nested += src.matches(" := false\n").count();
     }
     assert!(common::sweep_filtered() || nested >= 100, "only {nested} nested conditions");
+}
+
+#[test]
+fn no_go_handle_holds_a_count_in_64_bits() {
+    let handle = regex::Regex::new(r"(?m)^type \w+Stream struct \{\n(?:[^}\n][^\n]*\n)*\}\n").expect("a pattern");
+    let wide = regex::Regex::new(r"(?m)^\t\w+ +int$").expect("a pattern");
+    let (registry, helpers) = (common::make_registry(), common::make_helpers());
+    let mut handles = 0;
+    for name in common::discover_indicators() {
+        let (func, enums) = common::load_indicator(&name);
+        let s = backends::go::generate(&func, &enums, registry, helpers);
+        for decl in handle.find_iter(&s) {
+            assert!(!wide.is_match(decl.as_str()), "{name}: {}", decl.as_str());
+            handles += 1;
+        }
+    }
+    assert!(common::sweep_filtered() || handles >= 250, "{handles}");
 }

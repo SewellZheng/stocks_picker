@@ -71,6 +71,71 @@ impl OutRange {
     pub const fn is_empty(self) -> bool {
         self.count == 0
     }
+
+    /// Moves the values in `out` to the bars they belong to and writes `fill` everywhere else, so
+    /// that `out[i]` is the value for input bar `i`. The values themselves do not change.
+    ///
+    /// Use it to put indicators with different lookbacks side by side. Call it once per output:
+    /// a second call would move the values again. Do not pass an output padded with NaN to another
+    /// function, whose results are undefined for a NaN input.
+    ///
+    /// `fill` is usually [`f64::NAN`], or `0` for a candlestick pattern, where it means "no
+    /// pattern".
+    ///
+    /// # Errors
+    ///
+    /// [`RetCode::BadParam`] when `out` does not reach the last bar of the range; `out` is then
+    /// left as it was. An output as long as the input always does.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use ta_lib::Core;
+    ///
+    /// let close = [11.0, 12.0, 13.0, 14.0, 15.0, 16.0];
+    /// let last = close.len() - 1;
+    /// let core = Core::new();
+    /// let mut fast = vec![0.0; close.len()];
+    /// let mut slow = vec![0.0; close.len()];
+    ///
+    /// core.sma(0, last, &close, 2, &mut fast)?.pad(&mut fast, f64::NAN)?;
+    /// core.sma(0, last, &close, 4, &mut slow)?.pad(&mut slow, f64::NAN)?;
+    ///
+    /// // fast: [NaN, 11.5, 12.5, 13.5, 14.5, 15.5]
+    /// // slow: [NaN,  NaN,  NaN, 12.5, 13.5, 14.5]
+    /// assert!(slow[2].is_nan());
+    /// assert_eq!((fast[3], slow[3]), (13.5, 12.5)); // both for bar 3
+    /// # Ok::<(), ta_lib::RetCode>(())
+    /// ```
+    pub fn pad<T: Copy>(self, out: &mut [T], fill: T) -> Result<(), RetCode> {
+        let end = match self.beg_idx.checked_add(self.count) {
+            Some(end) if end <= out.len() => end,
+            _ => return Err(RetCode::BadParam),
+        };
+        out.copy_within(..self.count, self.beg_idx);
+        out[..self.beg_idx].fill(fill);
+        out[end..].fill(fill);
+        Ok(())
+    }
+}
+
+/// An [`OutRange`] as a stream holds it: no bar passes [`Core::INDEX_MAX`].
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct HeldRange {
+    pub(crate) beg_idx: u32,
+    pub(crate) count: u32,
+}
+
+impl HeldRange {
+    #[inline]
+    pub(crate) const fn new(beg_idx: usize, count: usize) -> Self {
+        Self { beg_idx: beg_idx as u32, count: count as u32 }
+    }
+
+    #[inline]
+    pub(crate) const fn range(self) -> OutRange {
+        OutRange { beg_idx: self.beg_idx as usize, count: self.count as usize }
+    }
 }
 
 impl RetCode {
@@ -1414,5 +1479,79 @@ mod tests {
         for h in handles {
             assert_eq!(h.join().unwrap(), expected, "concurrent shared-Core calls must agree");
         }
+    }
+}
+
+#[cfg(test)]
+mod pad_tests {
+    use super::*;
+
+    #[test]
+    fn pad() {
+        const LEN: usize = 6;
+        let src: [i32; LEN] = [1, 2, 3, 4, 5, 6];
+        for beg_idx in 0..=LEN + 1 {
+            for count in 0..=LEN + 1 {
+                let mut out = src;
+                let padded = OutRange { beg_idx, count }.pad(&mut out, 0);
+                if beg_idx + count > LEN {
+                    assert_eq!((padded, out), (Err(RetCode::BadParam), src));
+                    continue;
+                }
+                let mut want = [0; LEN];
+                want[beg_idx..beg_idx + count].copy_from_slice(&src[..count]);
+                assert_eq!((padded, out), (Ok(()), want), "beg_idx {beg_idx}, count {count}");
+            }
+        }
+        assert_eq!(OutRange { beg_idx: usize::MAX, count: 1 }.pad(&mut [0], 0), Err(RetCode::BadParam));
+    }
+
+    /// Each padded bar against a call for that bar alone, which needs no padding.
+    #[test]
+    fn pad_puts_real_outputs_on_their_bars() {
+        const N: usize = 40;
+        let core = Core::new();
+        let close: Vec<f64> = (0..N).map(|i| 100.0 + ((i * 37) % 23) as f64).collect();
+        let open: Vec<f64> = close.iter().enumerate().map(|(i, c)| if i % 3 == 0 { *c } else { c - 2.0 }).collect();
+        let high: Vec<f64> = close.iter().map(|c| c + 3.0).collect();
+        let low: Vec<f64> = close.iter().map(|c| c - 3.0).collect();
+        let bands = |start: usize, end: usize, out: &mut [Vec<f64>; 3]| {
+            let [up, mid, dn] = out;
+            core.bbands(start, end, &close, 20, 2.0, 2.0, crate::MAType::SMA, up, mid, dn).unwrap()
+        };
+        // The whole series, a range inside it, and one that ends before the lookback.
+        for (start, end) in [(0, N - 1), (25, 33), (0, 3)] {
+            let mut out = [vec![0.0; N], vec![0.0; N], vec![0.0; N]];
+            let range = bands(start, end, &mut out);
+            for band in &mut out {
+                range.pad(band, f64::NAN).unwrap();
+            }
+            let mut doji = vec![0; N];
+            core.cdldoji(start, end, &open, &high, &low, &close, &mut doji).unwrap().pad(&mut doji, -1).unwrap();
+            for bar in 0..N {
+                let asked = (start..=end).contains(&bar);
+                let mut one = [vec![0.0], vec![0.0], vec![0.0]];
+                let has_value = asked && !bands(bar, bar, &mut one).is_empty();
+                for (band, one) in out.iter().zip(&one) {
+                    if has_value {
+                        assert!((band[bar] - one[0]).abs() < 1e-9, "{start}..={end}, bar {bar}");
+                    } else {
+                        assert!(band[bar].is_nan(), "{start}..={end}, bar {bar}");
+                    }
+                }
+                let mut hit = [-1];
+                if asked {
+                    let _ = core.cdldoji(bar, bar, &open, &high, &low, &close, &mut hit).unwrap();
+                }
+                assert_eq!(doji[bar], hit[0], "CDLDOJI {start}..={end}, bar {bar}");
+            }
+            if start == 0 && end == N - 1 {
+                assert!([-1, 0, 100].iter().all(|v| doji.contains(v)), "{doji:?}");
+            }
+        }
+        // An output sized to a range that starts late has no room for the bars before it.
+        let mut short = vec![0.0; 9];
+        let range = core.sma(25, 33, &close, 5, &mut short).unwrap();
+        assert_eq!(range.pad(&mut short, f64::NAN), Err(RetCode::BadParam));
     }
 }

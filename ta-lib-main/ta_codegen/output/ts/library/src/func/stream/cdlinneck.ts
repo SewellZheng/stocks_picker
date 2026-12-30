@@ -1,6 +1,7 @@
 // TA-LIB Copyright (c) 1999-2027, Mario Fortier
 // SPDX-License-Identifier: BSD-3-Clause
 
+import { candleRange } from '../../runtime/candle.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, overlaps, requireArgument, requireHistory, requireHistoryLength, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { CandleSettingType, Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
@@ -21,8 +22,6 @@ import type { cdlinneck } from '../batch/cdlinneck.ts';
  * [ta-lib.org/functions/cdlinneck](https://ta-lib.org/functions/cdlinneck).
  */
 export class CdlinneckStream {
-  /** @internal */
-  core: Core;
   /** @internal */
   EqualPeriodTotal: number = 0;
   /** @internal */
@@ -70,13 +69,11 @@ export class CdlinneckStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlinneckStream {
-    return new CdlinneckStream(core);
+  static of(): CdlinneckStream {
+    return new CdlinneckStream();
   }
 
   /**
@@ -138,29 +135,21 @@ export class CdlinneckStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLINNECK peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('CDLINNECK peek', !finite(open) ? 'open' : !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inOpen = open;
-    const inClose = close;
-    let cur_outInteger = 0;
     const BodyLong_rangeType = sp.cs_BodyLong_rangeType;
     const BodyLong_avgPeriod = sp.cs_BodyLong_avgPeriod;
-    const BodyLong_factor = sp.cs_BodyLong_factor;
     const Equal_rangeType = sp.cs_Equal_rangeType;
     const Equal_avgPeriod = sp.cs_Equal_avgPeriod;
-    const Equal_factor = sp.cs_Equal_factor;
-    if (((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === -1 && /* 1st: black */
-        ((inClose >= inOpen) ? 1 : -1) === 1 &&                  /* 2nd: white */
-        inOpen < sp.lag1_inLow &&                                /* open below prior low */
-        Math.abs(sp.lag1_inClose - sp.lag1_inOpen) > ((BodyLong_factor * (((BodyLong_avgPeriod !== 0) ? (sp.BodyLongPeriodTotal / BodyLong_avgPeriod) : ((BodyLong_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((BodyLong_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((BodyLong_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((BodyLong_rangeType === 2) ? 2.0 : 1.0)))) && /* long */
-        inClose <= sp.lag1_inClose + ((Equal_factor * (((Equal_avgPeriod !== 0) ? (sp.EqualPeriodTotal / Equal_avgPeriod) : ((Equal_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((Equal_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((Equal_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((Equal_rangeType === 2) ? 2.0 : 1.0)))) && /* close slightly into prior body */
-        inClose >= sp.lag1_inClose)
-    {
+    const lag1_inClose = sp.lag1_inClose;
+    const lag1_inOpen = sp.lag1_inOpen;
+    const term: number = -1;
+    let cur_outInteger = 0;
+    if ((lag1_inClose >= lag1_inOpen ? 1 : term) === term && (close >= open ? 1 : term) === 1 && open < sp.lag1_inLow && Math.abs(lag1_inClose - lag1_inOpen) > sp.cs_BodyLong_factor * ((BodyLong_avgPeriod !== 0 ? sp.BodyLongPeriodTotal / BodyLong_avgPeriod : candleRange(BodyLong_rangeType, lag1_inOpen, sp.lag1_inHigh, sp.lag1_inLow, lag1_inClose)) / (BodyLong_rangeType === 2 ? 2.0 : 1.0)) && close <= lag1_inClose + sp.cs_Equal_factor * ((Equal_avgPeriod !== 0 ? sp.EqualPeriodTotal / Equal_avgPeriod : candleRange(Equal_rangeType, lag1_inOpen, sp.lag1_inHigh, sp.lag1_inLow, lag1_inClose)) / (Equal_rangeType === 2 ? 2.0 : 1.0)) && close >= lag1_inClose) {
       cur_outInteger = -100;
-    } else {
-      cur_outInteger = 0;
     }
     return cur_outInteger;
   }
@@ -172,12 +161,12 @@ export class CdlinneckStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlinneckStream {
-    const c = new CdlinneckStream(this.core);
+    const c = new CdlinneckStream();
     c.EqualPeriodTotal = this.EqualPeriodTotal;
     c.BodyLongPeriodTotal = this.BodyLongPeriodTotal;
     c.lag1_inOpen = this.lag1_inOpen;
@@ -248,6 +237,7 @@ function cdlinneckStepImpl(sp: CdlinneckStream, inOpen: number, inHigh: number, 
 
 function cdlinneckOpenImpl(
   sp: CdlinneckStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -258,7 +248,6 @@ function cdlinneckOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let EqualPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let i = 0;
@@ -395,6 +384,7 @@ function cdlinneckOpenImpl(
 
 function cdlinneckOpenSinkFrame(
   sp: CdlinneckStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -404,7 +394,6 @@ function cdlinneckOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let EqualPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let i = 0;
@@ -562,8 +551,8 @@ export function cdlinneckOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlinneckStream {
-  const sp = CdlinneckStream.of(core);
-  const retCode = cdlinneckOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlinneckStream.of();
+  const retCode = cdlinneckOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -584,11 +573,11 @@ export function cdlinneckOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlinneckStream {
-  const sp = CdlinneckStream.of(core);
+  const sp = CdlinneckStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlinneckOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlinneckOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

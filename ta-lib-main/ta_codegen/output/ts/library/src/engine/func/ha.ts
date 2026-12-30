@@ -13,21 +13,22 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/ha.ts';
 export * from '../../func/batch/ha.ts';
 
+const WASM_FROM_BARS = 5000;
+const WASM_TO_BARS = 10000;
+
 /** @internal */
 export function ha(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: HaOptions): HaResult {
-  if (engineRoute.mode !== 0) {
-    let routed: HaResult | null;
-    try {
-      routed = haWasm(prices, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('HA', haJs(prices, options));
-    }
+  let routed: HaResult | null;
+  try {
+    routed = haWasm(prices, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('HA', haJs(prices, options));
   }
   return haJs(prices, options);
 }
@@ -46,19 +47,17 @@ export function haPositional(
   outHAClose: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = haPositionalWasm(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outHAOpen, outHAHigh, outHALow, outHAClose, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('HA', haPositionalJs(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outHAOpen, outHAHigh, outHALow, outHAClose, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = haPositionalWasm(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outHAOpen, outHAHigh, outHALow, outHAClose, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('HA', haPositionalJs(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outHAOpen, outHAHigh, outHALow, outHAClose, core));
   }
   return haPositionalJs(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outHAOpen, outHAHigh, outHALow, outHAClose, core);
 }
@@ -74,6 +73,9 @@ function haWasm(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low:
   const n = seriesLength(inOpenArg);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -110,6 +112,9 @@ function haWasm(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low:
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
+    return null;
+  }
   if (outHAOpen !== undefined || outHAHigh !== undefined || outHALow !== undefined || outHAClose !== undefined) {
     return haBuffered(first, last, lo, lookback, n, inOpenArg, inHighArg, inLowArg, inCloseArg, outHAOpen, outHAHigh, outHALow, outHAClose, core);
   }
@@ -125,11 +130,13 @@ function haWasm(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low:
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inOpenBars = seriesBars(inOpen, lo, len);
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 32 + outLen * 32);
+  const w = wasmFrame(inStride * 32 + outStride * 32);
   if (w === null) {
     return null;
   }
@@ -139,16 +146,16 @@ function haWasm(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low:
   const at = w.base;
   const inOpenAt = at;
   w.f64.set(inOpenBars, inOpenAt / 8);
-  const inHighAt = at + len * 8;
+  const inHighAt = at + inStride * 8;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 16;
+  const inLowAt = at + inStride * 16;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 24;
+  const inCloseAt = at + inStride * 24;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outHAOpenAt = at + len * 32;
-  const outHAHighAt = at + len * 32 + outLen * 8;
-  const outHALowAt = at + len * 32 + outLen * 16;
-  const outHACloseAt = at + len * 32 + outLen * 24;
+  const outHAOpenAt = at + inStride * 32;
+  const outHAHighAt = at + inStride * 32 + outStride * 8;
+  const outHALowAt = at + inStride * 32 + outStride * 16;
+  const outHACloseAt = at + inStride * 32 + outStride * 24;
   let count: number;
   try {
     count = w.x.ha_batch(first - lo, last - lo, inOpenAt, inHighAt, inLowAt, inCloseAt, len, outHAOpenAt, outHAHighAt, outHALowAt, outHACloseAt, outLen);
@@ -191,6 +198,9 @@ function haPositionalWasm(startIdx: number, endIdx: number, inOpen: ArrayLike<nu
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -214,6 +224,9 @@ function haPositionalWasm(startIdx: number, endIdx: number, inOpen: ArrayLike<nu
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inOpen, inHigh, inLow, inClose], [outHAOpen, outHAHigh, outHALow, outHAClose], [Float64Array, Float64Array, Float64Array, Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -234,11 +247,13 @@ function haPositionalWasm(startIdx: number, endIdx: number, inOpen: ArrayLike<nu
 function haInto(first: number, last: number, lo: number, inOpen: Float64Array, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, outHAOpen: Float64Array, outHAHigh: Float64Array, outHALow: Float64Array, outHAClose: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inOpenBars = seriesBars(inOpen, lo, len);
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 32 + outLen * 32);
+  const w = wasmFrame(inStride * 32 + outStride * 32);
   if (w === null) {
     return null;
   }
@@ -248,16 +263,16 @@ function haInto(first: number, last: number, lo: number, inOpen: Float64Array, i
   const at = w.base;
   const inOpenAt = at;
   w.f64.set(inOpenBars, inOpenAt / 8);
-  const inHighAt = at + len * 8;
+  const inHighAt = at + inStride * 8;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 16;
+  const inLowAt = at + inStride * 16;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 24;
+  const inCloseAt = at + inStride * 24;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outHAOpenAt = at + len * 32;
-  const outHAHighAt = at + len * 32 + outLen * 8;
-  const outHALowAt = at + len * 32 + outLen * 16;
-  const outHACloseAt = at + len * 32 + outLen * 24;
+  const outHAOpenAt = at + inStride * 32;
+  const outHAHighAt = at + inStride * 32 + outStride * 8;
+  const outHALowAt = at + inStride * 32 + outStride * 16;
+  const outHACloseAt = at + inStride * 32 + outStride * 24;
   let count: number;
   try {
     count = w.x.ha_batch(first - lo, last - lo, inOpenAt, inHighAt, inLowAt, inCloseAt, len, outHAOpenAt, outHAHighAt, outHALowAt, outHACloseAt, outLen);

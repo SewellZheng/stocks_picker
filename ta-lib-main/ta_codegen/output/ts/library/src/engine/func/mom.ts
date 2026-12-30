@@ -13,21 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/mom.ts';
 export * from '../../func/batch/mom.ts';
 
+const WASM_FROM_BARS = 1000;
+
 /** @internal */
 export function mom(real: ArrayLike<number>, options?: MomOptions): MomResult {
-  if (engineRoute.mode !== 0) {
-    let routed: MomResult | null;
-    try {
-      routed = momWasm(real, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('MOM', momJs(real, options));
-    }
+  let routed: MomResult | null;
+  try {
+    routed = momWasm(real, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('MOM', momJs(real, options));
   }
   return momJs(real, options);
 }
@@ -41,19 +41,17 @@ export function momPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = momPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('MOM', momPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = momPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('MOM', momPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core));
   }
   return momPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
 }
@@ -62,6 +60,9 @@ function momWasm(real: ArrayLike<number>, options: MomOptions | undefined): MomR
   const n = seriesLength(real);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -97,6 +98,9 @@ function momWasm(real: ArrayLike<number>, options: MomOptions | undefined): MomR
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outReal !== undefined) {
     return momBuffered(first, last, lo, lookback, n, real, optInTimePeriod, outReal);
   }
@@ -109,15 +113,17 @@ function momWasm(real: ArrayLike<number>, options: MomOptions | undefined): MomR
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 8);
+  const w = wasmFrame(inStride * 8 + outStride * 8);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const outRealAt = at + len * 8;
+  const outRealAt = at + inStride * 8;
   let count: number;
   try {
     count = w.x.mom_batch(first - lo, last - lo, inRealAt, len, optInTimePeriod, outRealAt, outLen);
@@ -153,6 +159,9 @@ function momPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<n
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -176,6 +185,9 @@ function momPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<n
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -193,15 +205,17 @@ function momPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<n
 function momInto(first: number, last: number, lo: number, inReal: Float64Array, optInTimePeriod: number, outReal: Float64Array, room: number): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 8);
+  const w = wasmFrame(inStride * 8 + outStride * 8);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const outRealAt = at + len * 8;
+  const outRealAt = at + inStride * 8;
   let count: number;
   try {
     count = w.x.mom_batch(first - lo, last - lo, inRealAt, len, optInTimePeriod, outRealAt, outLen);

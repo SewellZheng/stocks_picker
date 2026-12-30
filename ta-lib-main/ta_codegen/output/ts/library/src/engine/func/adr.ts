@@ -13,21 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/adr.ts';
 export * from '../../func/batch/adr.ts';
 
+const WASM_FROM_BARS = 2500;
+
 /** @internal */
 export function adr(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: AdrOptions): AdrResult {
-  if (engineRoute.mode !== 0) {
-    let routed: AdrResult | null;
-    try {
-      routed = adrWasm(prices, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('ADR', adrJs(prices, options));
-    }
+  let routed: AdrResult | null;
+  try {
+    routed = adrWasm(prices, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('ADR', adrJs(prices, options));
   }
   return adrJs(prices, options);
 }
@@ -42,19 +42,17 @@ export function adrPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = adrPositionalWasm(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outReal, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('ADR', adrPositionalJs(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outReal, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = adrPositionalWasm(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outReal, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('ADR', adrPositionalJs(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outReal, core));
   }
   return adrPositionalJs(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outReal, core);
 }
@@ -68,6 +66,9 @@ function adrWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   const n = seriesLength(inHighArg);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -106,6 +107,9 @@ function adrWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outReal !== undefined) {
     return adrBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, optInTimePeriod, outReal);
   }
@@ -119,18 +123,20 @@ function adrWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
-  const w = wasmFrame(len * 16 + outLen * 8);
+  const w = wasmFrame(inStride * 16 + outStride * 8);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const outRealAt = at + len * 16;
+  const outRealAt = at + inStride * 16;
   let count: number;
   try {
     count = w.x.adr_batch(first - lo, last - lo, inHighAt, inLowAt, len, optInTimePeriod, outRealAt, outLen);
@@ -167,6 +173,9 @@ function adrPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -193,6 +202,9 @@ function adrPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inHigh, inLow], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -211,18 +223,20 @@ function adrPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
 function adrInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, optInTimePeriod: number, outReal: Float64Array, room: number): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
-  const w = wasmFrame(len * 16 + outLen * 8);
+  const w = wasmFrame(inStride * 16 + outStride * 8);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const outRealAt = at + len * 16;
+  const outRealAt = at + inStride * 16;
   let count: number;
   try {
     count = w.x.adr_batch(first - lo, last - lo, inHighAt, inLowAt, len, optInTimePeriod, outRealAt, outLen);

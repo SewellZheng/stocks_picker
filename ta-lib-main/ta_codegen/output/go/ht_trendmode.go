@@ -617,21 +617,21 @@ type HT_TRENDMODEStream struct {
 	streamParity               int32
 	ringPos_trailingWMAIdx     int32
 	ringCap_trailingWMAIdx     int32
+	cur_outInteger             int32
 	ring_trailingWMAIdx_inReal []float64
 	winPos_j                   int32
 	winCap_j                   int32
 	win_j_inReal               []float64
 	cb_smoothPrice             []float64
-	cur_outInteger             int32
-	outRangeBegIdx             int
-	outRangeCount              int
+	outRangeBegIdx             int32
+	outRangeCount              int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.HT_TRENDMODE]
 // reports them over the same bars; each Update and each Advance adds one to
 // NBElement.
 func (sp *HT_TRENDMODEStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -878,13 +878,13 @@ func (sp *HT_TRENDMODEStream) Update(inReal float64) (int32, error) {
 	winPos_j = sp.winPos_j
 	win_j_inReal = sp.win_j_inReal
 	for j = 0; j < min(50, DCPeriodInt); j += 1 {
-		var _T6 int32
+		var _T5 int32
 		if winPos_j+winCap_j-j >= winCap_j {
-			_T6 = winPos_j + winCap_j - j - winCap_j
+			_T5 = winPos_j + winCap_j - j - winCap_j
 		} else {
-			_T6 = winPos_j + winCap_j - j
+			_T5 = winPos_j + winCap_j - j
 		}
-		tempReal += win_j_inReal[_T6]
+		tempReal += win_j_inReal[_T5]
 	}
 	if DCPeriodInt > 0 {
 		tempReal = tempReal / float64(DCPeriodInt)
@@ -1219,13 +1219,7 @@ func (sp *HT_TRENDMODEStream) Peek(inReal float64) (int32, error) {
 	if smoothPeriod != 0.0 && tempReal > float64(float64(0.67)*float64(360.0))/smoothPeriod && tempReal < float64(float64(1.5)*float64(360.0))/smoothPeriod {
 		trend = 0
 	}
-	var _T5 float64
-	if sp.smoothPrice_Idx != pkSlot1 {
-		_T5 = sp.cb_smoothPrice[sp.smoothPrice_Idx]
-	} else {
-		_T5 = pkVal1
-	}
-	tempReal = _T5
+	tempReal = pkVal1
 	if trendline != 0.0 && math.Abs((tempReal-trendline)/trendline) >= 0.015 {
 		trend = 1
 	}
@@ -1774,8 +1768,8 @@ func (c *Core) htTrendmodeOpenAndFillInternal(inReal []float64, startIdx int32, 
 	if retCode := c.htTrendmodeOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -1786,8 +1780,8 @@ func (c *Core) htTrendmodeOpenInternal(inReal []float64, startIdx int32) (*HT_TR
 	if retCode := c.htTrendmodeOpenImpl(sp, inReal, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

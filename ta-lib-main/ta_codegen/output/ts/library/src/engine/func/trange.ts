@@ -13,8 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/trange.ts';
 export * from '../../func/batch/trange.ts';
 
-const WASM_FROM_BARS = 500;
-const WASM_TO_BARS = 10000;
+const WASM_FROM_BARS = 1000;
 
 /** @internal */
 export function trange(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: TrangeOptions): TrangeResult {
@@ -104,7 +103,7 @@ function trangeWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outReal !== undefined) {
@@ -121,21 +120,23 @@ function trangeWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 24 + outLen * 8);
+  const w = wasmFrame(inStride * 24 + outStride * 8);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 16;
+  const inCloseAt = at + inStride * 16;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outRealAt = at + len * 24;
+  const outRealAt = at + inStride * 24;
   let count: number;
   try {
     count = w.x.trange_batch(first - lo, last - lo, inHighAt, inLowAt, inCloseAt, len, outRealAt, outLen);
@@ -199,7 +200,7 @@ function trangePositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLik
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   const room = outputRoom(startIdx, endIdx, lookback, [inHigh, inLow, inClose], [outReal], [Float64Array]);
@@ -221,21 +222,23 @@ function trangePositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLik
 function trangeInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, outReal: Float64Array, room: number): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 24 + outLen * 8);
+  const w = wasmFrame(inStride * 24 + outStride * 8);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 16;
+  const inCloseAt = at + inStride * 16;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outRealAt = at + len * 24;
+  const outRealAt = at + inStride * 24;
   let count: number;
   try {
     count = w.x.trange_batch(first - lo, last - lo, inHighAt, inLowAt, inCloseAt, len, outRealAt, outLen);

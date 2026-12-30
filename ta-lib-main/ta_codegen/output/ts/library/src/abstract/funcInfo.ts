@@ -7,6 +7,7 @@ import { Core } from '../runtime/core.ts';
 import { RetCode, TALibError } from '../runtime/errors.ts';
 import type { FuncUnstId } from '../enums.ts';
 import type { Thunks } from './dispatch.ts';
+import { freezeAll } from './arguments.ts';
 import type { InputType, OptInputType, OutputType } from './flags.ts';
 import { ParamHolder } from './paramHolder.ts';
 
@@ -115,18 +116,6 @@ export interface IntegerListInfo extends OptInputInfoBase {
 /** One optional parameter of a function; `type` says which fields it carries. */
 export type OptInputInfo = RealRangeInfo | RealListInfo | IntegerRangeInfo | IntegerListInfo;
 
-function freezeAll<T extends object>(items: readonly T[]): readonly T[] {
-  for (const item of items) {
-    const values = (item as { values?: readonly object[] }).values;
-    if (values !== undefined) {
-      for (const v of values) Object.freeze(v);
-      Object.freeze(values);
-    }
-    Object.freeze(item);
-  }
-  return Object.freeze(items);
-}
-
 /** Everything the library knows about one function's batch form. Obtain one from `Functions`. */
 export class FuncInfo {
   /** The canonical upper-case name, e.g. `SMA`. */
@@ -151,6 +140,12 @@ export class FuncInfo {
    * ([keys](https://ta-lib.org/spec/abstract/#attributes)).
    */
   readonly attributes: string;
+  /**
+   * The candle settings the function reads (`CandleSettingFlags`):
+   * `CoreBuilder.candleSetting` on any other changes neither its lookback nor its
+   * output. 0 when it reads none, as some `CDL*` functions do.
+   */
+  readonly candleSettings: number;
   /** The id `CoreBuilder.unstablePeriod` takes for this function; `undefined` when it has no unstable period. */
   readonly unstableId: Exclude<FuncUnstId, typeof FuncUnstId.ALL> | undefined;
   readonly #dispatch: ReadonlyMap<string, Thunks>;
@@ -164,6 +159,7 @@ export class FuncInfo {
     optInputs: readonly OptInputInfo[],
     outputs: readonly OutputInfo[],
     attributes: string,
+    candleSettings: number,
     unstableId: Exclude<FuncUnstId, typeof FuncUnstId.ALL> | undefined,
     dispatch: ReadonlyMap<string, Thunks>,
   ) {
@@ -175,6 +171,7 @@ export class FuncInfo {
     this.optInputs = freezeAll(optInputs);
     this.outputs = freezeAll(outputs);
     this.attributes = attributes;
+    this.candleSettings = candleSettings;
     this.unstableId = unstableId;
     this.#dispatch = dispatch;
     Object.freeze(this);
@@ -190,10 +187,11 @@ export class FuncInfo {
     optInputs: readonly OptInputInfo[],
     outputs: readonly OutputInfo[],
     attributes: string,
+    candleSettings: number,
     unstableId: Exclude<FuncUnstId, typeof FuncUnstId.ALL> | undefined,
     dispatch: ReadonlyMap<string, Thunks>,
   ): FuncInfo {
-    return new FuncInfo(name, group, hint, flags, inputs, optInputs, outputs, attributes, unstableId, dispatch);
+    return new this(name, group, hint, flags, inputs, optInputs, outputs, attributes, candleSettings, unstableId, dispatch);
   }
 
   /**

@@ -352,27 +352,26 @@ func (c *Core) VWMA(startIdx, endIdx int, inReal, inVolume []float64, optInTimeP
 //
 // A stream belongs to one goroutine; [VWMAStream.Clone] forks it.
 type VWMAStream struct {
-	optInTimePeriod           int32
 	sumPV                     float64
 	sumV                      float64
-	lookbackTotal             int32
 	zeroCount                 int32
-	resumIntervalMask         int
-	advancedCount             int
+	resumIntervalMask         int32
+	advancedCount             int32
 	ringPos_trailingIdx       int32
 	ringCap_trailingIdx       int32
 	ring_trailingIdx_inReal   []float64
 	ring_trailingIdx_inVolume []float64
 	cur_outReal               float64
-	nextEvent                 int
-	outRangeBegIdx            int
-	outRangeCount             int
+	outRangeBegIdx            int32
+	outRangeCount             int32
+	nextEvent                 int32
+	optInTimePeriod           int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.VWMA] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *VWMAStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -573,7 +572,7 @@ func vwmaRefresh(sp *VWMAStream) float64 {
 	var u2 float64
 	var u3 float64
 	var j int32
-	var lookbackTotal int32
+	var optInTimePeriod int32
 	var ringCap_trailingIdx int32
 	var ringPos_trailingIdx int32
 	var ring_trailingIdx_inReal []float64
@@ -586,12 +585,12 @@ func vwmaRefresh(sp *VWMAStream) float64 {
 	u1 = 0.0
 	u2 = 0.0
 	u3 = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx]
-	lookbackTotal = sp.lookbackTotal
+	optInTimePeriod = sp.optInTimePeriod
 	ringCap_trailingIdx = sp.ringCap_trailingIdx
 	ringPos_trailingIdx = sp.ringPos_trailingIdx
 	ring_trailingIdx_inReal = sp.ring_trailingIdx_inReal
 	ring_trailingIdx_inVolume = sp.ring_trailingIdx_inVolume
-	for j = lookbackTotal; j >= 1; j -= 1 {
+	for j = optInTimePeriod - 1; j >= 1; j -= 1 {
 		var _T0 int32
 		if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
 			_T0 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
@@ -638,7 +637,7 @@ func vwmaRefresh2(sp *VWMAStream) float64 {
 	var u2 float64
 	var u3 float64
 	var j int32
-	var lookbackTotal int32
+	var optInTimePeriod int32
 	var ringCap_trailingIdx int32
 	var ringPos_trailingIdx int32
 	var ring_trailingIdx_inReal []float64
@@ -651,12 +650,12 @@ func vwmaRefresh2(sp *VWMAStream) float64 {
 	u1 = 0.0
 	u2 = 0.0
 	u3 = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx]
-	lookbackTotal = sp.lookbackTotal
+	optInTimePeriod = sp.optInTimePeriod
 	ringCap_trailingIdx = sp.ringCap_trailingIdx
 	ringPos_trailingIdx = sp.ringPos_trailingIdx
 	ring_trailingIdx_inReal = sp.ring_trailingIdx_inReal
 	ring_trailingIdx_inVolume = sp.ring_trailingIdx_inVolume
-	for j = lookbackTotal; j >= 1; j -= 1 {
+	for j = optInTimePeriod - 1; j >= 1; j -= 1 {
 		var _T3 int32
 		if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
 			_T3 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
@@ -744,7 +743,6 @@ func (c *Core) vwmaOpenImpl(sp *VWMAStream, inReal, inVolume []float64, startIdx
 		sp.optInTimePeriod = optInTimePeriod
 		sp.sumPV = 0
 		sp.sumV = 0
-		sp.lookbackTotal = 0
 		sp.zeroCount = 0
 		sp.resumIntervalMask = 0
 		sp.advancedCount = 0
@@ -809,7 +807,7 @@ func (c *Core) vwmaOpenImpl(sp *VWMAStream, inReal, inVolume []float64, startIdx
 			u1 = 0.0
 			u2 = 0.0
 			u3 = inVolume[trailingIdx]
-			for j = i - lookbackTotal; j < i; j += 1 {
+			for j = i - (optInTimePeriod - 1); j < i; j += 1 {
 				pv = float64(inReal[j] * inVolume[j])
 				tempReal = t0 + pv
 				t0 = t1
@@ -850,7 +848,7 @@ func (c *Core) vwmaOpenImpl(sp *VWMAStream, inReal, inVolume []float64, startIdx
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
 	cap_trailingIdx := i - trailingIdx
-	if cap_trailingIdx < 1 || cap_trailingIdx > historyLen || cap_trailingIdx < lookbackTotal {
+	if cap_trailingIdx < 1 || cap_trailingIdx > historyLen || cap_trailingIdx < optInTimePeriod-1 {
 		return InternalError
 	}
 	capRing_trailingIdx_inReal := make([]float64, max(cap_trailingIdx, 1))
@@ -860,9 +858,8 @@ func (c *Core) vwmaOpenImpl(sp *VWMAStream, inReal, inVolume []float64, startIdx
 	sp.optInTimePeriod = optInTimePeriod
 	sp.sumPV = sumPV
 	sp.sumV = sumV
-	sp.lookbackTotal = lookbackTotal
 	sp.zeroCount = zeroCount
-	sp.resumIntervalMask = int(resumInterval - 1)
+	sp.resumIntervalMask = int32(resumInterval - 1)
 	sp.advancedCount = 0
 	sp.ringPos_trailingIdx = 0
 	sp.ringCap_trailingIdx = cap_trailingIdx
@@ -877,8 +874,8 @@ func (c *Core) vwmaOpenAndFillInternal(inReal, inVolume []float64, startIdx, opt
 	if retCode := c.vwmaOpenImpl(sp, inReal, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	sp.runEvents()
 	return sp, nil
 }
@@ -890,8 +887,8 @@ func (c *Core) vwmaOpenInternal(inReal, inVolume []float64, startIdx, optInTimeP
 	if retCode := c.vwmaOpenImpl(sp, inReal, inVolume, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	sp.runEvents()
 	return sp, nil
 }

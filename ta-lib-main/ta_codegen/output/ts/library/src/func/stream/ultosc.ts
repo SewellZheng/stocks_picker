@@ -22,8 +22,6 @@ import type { ultosc } from '../batch/ultosc.ts';
  */
 export class UltoscStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod1: number = 0;
   /** @internal */
   optInTimePeriod2: number = 0;
@@ -54,8 +52,6 @@ export class UltoscStream {
   /** @internal */
   term_Idx: number = 0;
   /** @internal */
-  maxIdx_term: number = 0;
-  /** @internal */
   lag1_inClose: number = 0;
   /** @internal */
   cb_term_closeMinusTrueLow: Float64Array = new Float64Array(1);
@@ -68,13 +64,11 @@ export class UltoscStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): UltoscStream {
-    return new UltoscStream(core);
+  static of(): UltoscStream {
+    return new UltoscStream();
   }
 
   /**
@@ -134,65 +128,31 @@ export class UltoscStream {
    *   finite.
    */
   peek(high: number, low: number, close: number): number {
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('ULTOSC peek', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('ULTOSC peek', !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    let trueLow = 0;
-    let trueRange = 0;
-    let closeMinusTrueLow = 0;
-    let tempDouble = 0;
-    let output = 0;
-    let tempHT = 0;
-    let tempLT = 0;
-    let tempCY = 0;
-    let live = 0;
     let a1Total = sp.a1Total;
     let a2Total = sp.a2Total;
     let a3Total = sp.a3Total;
     let b1Total = sp.b1Total;
     let b2Total = sp.b2Total;
     let b3Total = sp.b3Total;
-    let cur_outReal = 0;
-    let nullRun = sp.nullRun;
-    let term_Idx = sp.term_Idx;
-    let trailingPos1 = sp.trailingPos1;
-    let trailingPos2 = sp.trailingPos2;
-    let trailingPos3 = sp.trailingPos3;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    let pkVal1 = 0;
-    /* Add on today's terms */
-    tempLT = inLow;
-    tempHT = inHigh;
-    tempCY = sp.lag1_inClose;
-    trueLow = (tempLT < tempCY ? tempLT : tempCY);
-    closeMinusTrueLow = inClose - trueLow;
-    trueRange = tempHT - tempLT;
-    tempDouble = Math.abs(tempCY - tempHT);
+    const tempCY = sp.lag1_inClose;
+    const closeMinusTrueLow = close - (low < tempCY ? low : tempCY);
+    let trueRange = high - low;
+    const abs = Math.abs;
+    const tempDouble = abs(tempCY - high);
     if (tempDouble > trueRange) {
       trueRange = tempDouble;
     }
-    tempDouble = Math.abs(tempCY - tempLT);
-    if (tempDouble > trueRange) {
-      trueRange = tempDouble;
+    const tempDouble2 = abs(tempCY - low);
+    if (tempDouble2 > trueRange) {
+      trueRange = tempDouble2;
     }
-    pkSlot0 = term_Idx;
-    pkVal0 = closeMinusTrueLow;
-    pkVal1 = trueRange;
-    live = +(!(trueRange + Math.abs(closeMinusTrueLow) <= 0.0));
-    nullRun = (nullRun + 1) & (live - 1);
-    /* Once a whole window of no-contribution bars has gone by, every slot it
-     * spans is 0.0, so its totals are known to be exactly zero and the
-     * residue can be dropped. The periods are sorted shortest-first, so a
-     * run long enough for a longer window is long enough for every shorter
-     * one. A run as long as the longest window skips the adds, the output
-     * and the retire, which would only add and remove zeros: held prices
-     * take this path on most bars.
-     */
+    const nullRun = (sp.nullRun + 1) & (+(!(trueRange + abs(closeMinusTrueLow) <= 0.0)) - 1);
+    let output = 0;
     if (nullRun >= sp.optInTimePeriod3) {
       output = 3.5;
     } else {
@@ -210,11 +170,6 @@ export class UltoscStream {
           b2Total = 0.0;
         }
       }
-      /* Calculate the oscillator value for today. A window with no true range
-       * is 0/0 and counts as the neutral 0.5; the reseed above makes its total
-       * exactly zero.
-       */
-      output = 0.0;
       if (b1Total <= 0.0) {
         output += 2.0;
       } else {
@@ -230,21 +185,8 @@ export class UltoscStream {
       } else {
         output += a3Total / b3Total;
       }
-      a1Total -= (trailingPos1 !== pkSlot0) ? sp.cb_term_closeMinusTrueLow[trailingPos1] : pkVal0;
-      b1Total -= (trailingPos1 !== pkSlot0) ? sp.cb_term_trueRange[trailingPos1] : pkVal1;
-      a2Total -= (trailingPos2 !== pkSlot0) ? sp.cb_term_closeMinusTrueLow[trailingPos2] : pkVal0;
-      b2Total -= (trailingPos2 !== pkSlot0) ? sp.cb_term_trueRange[trailingPos2] : pkVal1;
-      a3Total -= (trailingPos3 !== pkSlot0) ? sp.cb_term_closeMinusTrueLow[trailingPos3] : pkVal0;
-      b3Total -= (trailingPos3 !== pkSlot0) ? sp.cb_term_trueRange[trailingPos3] : pkVal1;
     }
-    trailingPos1 += 1;
-    trailingPos2 += 1;
-    trailingPos3 += 1;
-    /* Store only after this bar's last input read: the output array may be
-     * one of the input arrays.
-     */
-    cur_outReal = 100.0 * (output / 7.0);
-    return cur_outReal;
+    return 100.0 * (output / 7.0);
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */
@@ -254,12 +196,12 @@ export class UltoscStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): UltoscStream {
-    const c = new UltoscStream(this.core);
+    const c = new UltoscStream();
     c.optInTimePeriod1 = this.optInTimePeriod1;
     c.optInTimePeriod2 = this.optInTimePeriod2;
     c.optInTimePeriod3 = this.optInTimePeriod3;
@@ -275,7 +217,6 @@ export class UltoscStream {
     c.trailingPos3 = this.trailingPos3;
     c.nullRun = this.nullRun;
     c.term_Idx = this.term_Idx;
-    c.maxIdx_term = this.maxIdx_term;
     c.lag1_inClose = this.lag1_inClose;
     c.cb_term_closeMinusTrueLow = this.cb_term_closeMinusTrueLow.slice();
     c.cb_term_trueRange = this.cb_term_trueRange.slice();
@@ -447,6 +388,7 @@ function ultoscStepImpl(sp: UltoscStream, inHigh: number, inLow: number, inClose
 
 function ultoscOpenImpl(
   sp: UltoscStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -459,7 +401,6 @@ function ultoscOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let a1Total = 0;
   let b1Total = 0;
   let a2Total = 0;
@@ -829,7 +770,6 @@ function ultoscOpenImpl(
   sp.trailingPos3 = trailingPos3;
   sp.nullRun = nullRun;
   sp.term_Idx = term_Idx;
-  sp.maxIdx_term = maxIdx_term;
   sp.lag1_inClose = inClose[historyLen - 1];
   sp.cb_term_closeMinusTrueLow = term_closeMinusTrueLow;
   sp.cb_term_trueRange = term_trueRange;
@@ -851,8 +791,8 @@ export function ultoscOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): UltoscStream {
-  const sp = UltoscStream.of(core);
-  const retCode = ultoscOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, outBegIdx, outNBElement, outReal, 1);
+  const sp = UltoscStream.of();
+  const retCode = ultoscOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -878,11 +818,11 @@ export function ultoscOpenInternal(
   optInTimePeriod2: number,
   optInTimePeriod3: number,
 ): UltoscStream {
-  const sp = UltoscStream.of(core);
+  const sp = UltoscStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = ultoscOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = ultoscOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

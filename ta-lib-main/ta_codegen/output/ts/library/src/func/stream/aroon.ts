@@ -22,8 +22,6 @@ import type { aroon } from '../batch/aroon.ts';
  */
 export class AroonStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   lowest: number = 0;
@@ -56,13 +54,11 @@ export class AroonStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): AroonStream {
-    return new AroonStream(core);
+  static of(): AroonStream {
+    return new AroonStream();
   }
 
   /**
@@ -136,63 +132,63 @@ export class AroonStream {
     if (out !== undefined && (typeof out !== 'object' || out === null)) {
       throw badSink('AROON peek', 'AroonOut');
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low)) {
-      throw nonFiniteBar('AROON peek', !Number.isFinite(high) ? 'high' : 'low');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low)) {
+      throw nonFiniteBar('AROON peek', !finite(high) ? 'high' : 'low');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    let tmp = 0;
-    let cur_outAroonDown = 0;
-    let cur_outAroonUp = 0;
     let highest = sp.highest;
     let highestIdx = sp.highestIdx;
-    let i = 0;
     let lowest = sp.lowest;
     let lowestIdx = sp.lowestIdx;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    let pkVal1 = 0;
-    pkSlot0 = sp.today & sp.xMask;
-    pkVal0 = inHigh;
-    pkVal1 = inLow;
-    /* Keep track of the lowestIdx */
-    tmp = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
-    if (lowestIdx < sp.trailingIdx) {
-      lowestIdx = sp.trailingIdx;
-      lowest = ((lowestIdx & sp.xMask) !== pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
-      i = lowestIdx;
-      while (++i <= sp.today) {
-        tmp = ((i & sp.xMask) !== pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
+    const today = sp.today;
+    const xMask = sp.xMask;
+    const pkSlot0 = today & xMask;
+    const trailingIdx = sp.trailingIdx;
+    if (lowestIdx < trailingIdx) {
+      lowestIdx = trailingIdx;
+      const term = trailingIdx & xMask;
+      lowest = term !== pkSlot0 ? sp.x_inLow[term] : low;
+      let i = trailingIdx;
+      while (++i < today) {
+        const tmp = sp.x_inLow[i & xMask];
         if (tmp <= lowest) {
           lowestIdx = i;
           lowest = tmp;
         }
       }
-    } else if (tmp <= lowest) {
-      lowestIdx = sp.today;
-    }
-    /* Keep track of the highestIdx */
-    tmp = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inHigh[sp.today & sp.xMask] : pkVal0;
-    if (highestIdx < sp.trailingIdx) {
-      highestIdx = sp.trailingIdx;
-      highest = ((highestIdx & sp.xMask) !== pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
-      i = highestIdx;
-      while (++i <= sp.today) {
-        tmp = ((i & sp.xMask) !== pkSlot0) ? sp.x_inHigh[i & sp.xMask] : pkVal0;
-        if (tmp >= highest) {
-          highestIdx = i;
-          highest = tmp;
+      if (i <= today) {
+        if (low <= lowest) {
+          lowestIdx = i;
         }
       }
-    } else if (tmp >= highest) {
-      highestIdx = sp.today;
+    } else if (low <= lowest) {
+      lowestIdx = today;
     }
-    /* Note: Do not forget that input and output buffer can be the same,
-     *       so writing to the output is the last thing being done here.
-     */
-    cur_outAroonUp = sp.factor * (sp.optInTimePeriod - (sp.today - highestIdx));
-    cur_outAroonDown = sp.factor * (sp.optInTimePeriod - (sp.today - lowestIdx));
+    if (highestIdx < trailingIdx) {
+      highestIdx = trailingIdx;
+      const term2 = trailingIdx & xMask;
+      highest = term2 !== pkSlot0 ? sp.x_inHigh[term2] : high;
+      let i = trailingIdx;
+      while (++i < today) {
+        const tmp2 = sp.x_inHigh[i & xMask];
+        if (tmp2 >= highest) {
+          highestIdx = i;
+          highest = tmp2;
+        }
+      }
+      if (i <= today) {
+        if (high >= highest) {
+          highestIdx = i;
+        }
+      }
+    } else if (high >= highest) {
+      highestIdx = today;
+    }
+    const optInTimePeriod = sp.optInTimePeriod;
+    const factor = sp.factor;
+    const cur_outAroonUp = factor * (optInTimePeriod - (today - highestIdx));
+    const cur_outAroonDown = factor * (optInTimePeriod - (today - lowestIdx));
     if (out === undefined) {
       out = new AroonOut();
     }
@@ -224,12 +220,12 @@ export class AroonStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): AroonStream {
-    const c = new AroonStream(this.core);
+    const c = new AroonStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.lowest = this.lowest;
     c.highest = this.highest;
@@ -472,7 +468,7 @@ export function aroonOpenAndFillInternal(
   outAroonDown: Float64Array,
   outAroonUp: Float64Array,
 ): AroonStream {
-  const sp = AroonStream.of(core);
+  const sp = AroonStream.of();
   const retCode = aroonOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outAroonDown, outAroonUp, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -496,7 +492,7 @@ export function aroonOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): AroonStream {
-  const sp = AroonStream.of(core);
+  const sp = AroonStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outAroonDown = new Float64Array(1);

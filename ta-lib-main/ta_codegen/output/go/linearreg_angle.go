@@ -235,7 +235,6 @@ func (c *Core) LINEARREG_ANGLE(startIdx, endIdx int, inReal []float64, optInTime
 type LINEARREG_ANGLEStream struct {
 	optInTimePeriod int32
 	lookbackTotal   int32
-	trailingIdx     int32
 	SumX            float64
 	SumXY           float64
 	SumY            float64
@@ -246,17 +245,18 @@ type LINEARREG_ANGLEStream struct {
 	j               int32
 	today           int32
 	xMask           int32
+	trailingIdx     int32
 	x_inReal        []float64
 	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
+	outRangeBegIdx  int32
+	outRangeCount   int32
 }
 
 // OutRange returns the bars the stream has a value for, as
 // [Core.LINEARREG_ANGLE] reports them over the same bars; each Update and each
 // Advance adds one to NBElement.
 func (sp *LINEARREG_ANGLEStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -360,20 +360,8 @@ func (sp *LINEARREG_ANGLEStream) Peek(inReal float64) (float64, error) {
 	pkVal0 = inReal
 	weightedTrailing = float64(float64(sp.optInTimePeriod) * trailingValue)
 	SumXY = SumXY + SumY - weightedTrailing
-	var _T0 float64
-	if sp.today&sp.xMask != pkSlot0 {
-		_T0 = sp.x_inReal[sp.today&sp.xMask]
-	} else {
-		_T0 = pkVal0
-	}
-	SumY = SumY - trailingValue + _T0
-	var _T1 float64
-	if sp.today&sp.xMask != pkSlot0 {
-		_T1 = sp.x_inReal[sp.today&sp.xMask]
-	} else {
-		_T1 = pkVal0
-	}
-	sumAbs = sumAbs - math.Abs(trailingValue) + math.Abs(_T1)
+	SumY = SumY - trailingValue + pkVal0
+	sumAbs = sumAbs - math.Abs(trailingValue) + math.Abs(pkVal0)
 	barsSinceReseed -= 1
 	if barsSinceReseed <= 0 || math.Abs(weightedTrailing) > float64(100.0*sumAbs) {
 		windowStart = sp.today - sp.lookbackTotal
@@ -385,13 +373,13 @@ func (sp *LINEARREG_ANGLEStream) Peek(inReal float64) (float64, error) {
 		xMask = sp.xMask
 		x_inReal = sp.x_inReal
 		for j = windowStart; j <= today; j += 1 {
-			var _T2 float64
+			var _T0 float64
 			if j&xMask != pkSlot0 {
-				_T2 = x_inReal[j&xMask]
+				_T0 = x_inReal[j&xMask]
 			} else {
-				_T2 = pkVal0
+				_T0 = pkVal0
 			}
-			tempValue1 = _T2
+			tempValue1 = _T0
 			SumY += tempValue1
 			SumXY += float64(tempValue2 * tempValue1)
 			sumAbs += math.Abs(tempValue1)
@@ -470,9 +458,9 @@ func (c *Core) linearregAngleOpenImpl(sp *LINEARREG_ANGLEStream, inReal []float6
 	SumY = 0.0
 	sumAbs = 0.0
 	for i = optInTimePeriod; ; {
-		_C3 := i != 0
+		_C1 := i != 0
 		i--
-		if !_C3 {
+		if !_C1 {
 			break
 		}
 		tempValue1 = inReal[today-i]
@@ -552,8 +540,8 @@ func (c *Core) linearregAngleOpenAndFillInternal(inReal []float64, startIdx, opt
 	if retCode := c.linearregAngleOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -564,8 +552,8 @@ func (c *Core) linearregAngleOpenInternal(inReal []float64, startIdx, optInTimeP
 	if retCode := c.linearregAngleOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

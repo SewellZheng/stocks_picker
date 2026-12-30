@@ -280,14 +280,14 @@ type CTIStream struct {
 	xMask           int32
 	x_inReal        []float64
 	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
+	outRangeBegIdx  int32
+	outRangeCount   int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.CTI] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *CTIStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -442,13 +442,7 @@ func (sp *CTIStream) Peek(inReal float64) (float64, error) {
 	var pkVal0 float64
 	pkSlot0 = sp.today & sp.xMask
 	pkVal0 = inReal
-	var _T0 float64
-	if sp.today&sp.xMask != pkSlot0 {
-		_T0 = sp.x_inReal[sp.today&sp.xMask]
-	} else {
-		_T0 = pkVal0
-	}
-	x = _T0 - shift
+	x = pkVal0 - shift
 	sumX += x
 	sumX2 += float64(x * x)
 	peakX2 = selF(sumX2 > peakX2, sumX2, peakX2)
@@ -462,13 +456,13 @@ func (sp *CTIStream) Peek(inReal float64) (float64, error) {
 		xMask = sp.xMask
 		x_inReal = sp.x_inReal
 		for j = windowStart; j <= today; j += 1 {
-			var _T1 float64
+			var _T0 float64
 			if j&xMask != pkSlot0 {
-				_T1 = x_inReal[j&xMask]
+				_T0 = x_inReal[j&xMask]
 			} else {
-				_T1 = pkVal0
+				_T0 = pkVal0
 			}
-			tempReal += _T1
+			tempReal += _T0
 		}
 		shift = float64(tempReal * sp.invPeriod)
 		sumXY = 0.0
@@ -478,25 +472,19 @@ func (sp *CTIStream) Peek(inReal float64) (float64, error) {
 		xMask = sp.xMask
 		x_inReal = sp.x_inReal
 		for j = windowStart; j <= today; j += 1 {
-			var _T2 float64
+			var _T1 float64
 			if j&xMask != pkSlot0 {
-				_T2 = x_inReal[j&xMask]
+				_T1 = x_inReal[j&xMask]
 			} else {
-				_T2 = pkVal0
+				_T1 = pkVal0
 			}
-			x = _T2 - shift
+			x = _T1 - shift
 			sumX += x
 			sumX2 += float64(x * x)
 			sumXY += float64(x * float64(today-j))
 		}
 		if sumX2-float64(float64(sumX*sumX)*sp.invPeriod) < float64(1e-6*sumX2) {
-			var _T3 float64
-			if sp.today&sp.xMask != pkSlot0 {
-				_T3 = sp.x_inReal[sp.today&sp.xMask]
-			} else {
-				_T3 = pkVal0
-			}
-			shift = _T3
+			shift = pkVal0
 			sumXY = 0.0
 			sumX2 = sumXY
 			sumX = sumX2
@@ -504,13 +492,13 @@ func (sp *CTIStream) Peek(inReal float64) (float64, error) {
 			xMask = sp.xMask
 			x_inReal = sp.x_inReal
 			for j = windowStart; j <= today; j += 1 {
-				var _T4 float64
+				var _T2 float64
 				if j&xMask != pkSlot0 {
-					_T4 = x_inReal[j&xMask]
+					_T2 = x_inReal[j&xMask]
 				} else {
-					_T4 = pkVal0
+					_T2 = pkVal0
 				}
-				x = _T4 - shift
+				x = _T2 - shift
 				sumX += x
 				sumX2 += float64(x * x)
 				sumXY += float64(x * float64(today-j))
@@ -715,8 +703,8 @@ func (c *Core) ctiOpenAndFillInternal(inReal []float64, startIdx, optInTimePerio
 	if retCode := c.ctiOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -727,8 +715,8 @@ func (c *Core) ctiOpenInternal(inReal []float64, startIdx, optInTimePeriod int32
 	if retCode := c.ctiOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

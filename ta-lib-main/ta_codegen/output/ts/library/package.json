@@ -18,7 +18,8 @@
   "sideEffects": [
     "./dist/engine/node.js",
     "./dist/abstract/node.js",
-    "./dist/batch/node/*.js"
+    "./dist/batch/node/*.js",
+    "./dist/node/abstract.js"
   ],
   "exports": {
     ".": {
@@ -69,6 +70,9 @@
       },
       "node": {
         "types": "./dist/abstract/node.d.ts",
+        "module": "./dist/abstract/node.js",
+        "import": "./dist/node/abstract.js",
+        "require": "./dist/node/abstract.js",
         "default": "./dist/abstract/node.js"
       },
       "bun": {
@@ -83,7 +87,22 @@
     },
     "./js/abstract": {
       "types": "./dist/js/abstract/index.d.ts",
+      "node": {
+        "types": "./dist/js/abstract/index.d.ts",
+        "module": "./dist/js/abstract/index.js",
+        "import": "./dist/node/js-abstract.js",
+        "require": "./dist/node/js-abstract.js",
+        "default": "./dist/js/abstract/index.js"
+      },
       "default": "./dist/js/abstract/index.js"
+    },
+    "./abstract/stream": {
+      "types": "./dist/abstract/stream.d.ts",
+      "default": "./dist/abstract/stream.js"
+    },
+    "./js/abstract/stream": {
+      "types": "./dist/abstract/stream.d.ts",
+      "default": "./dist/abstract/stream.js"
     },
     "./js/batch/*": {
       "types": "./dist/js/batch/*.d.ts",
@@ -140,6 +159,12 @@
       ],
       "js/abstract": [
         "./dist/js/abstract/index.d.ts"
+      ],
+      "abstract/stream": [
+        "./dist/abstract/stream.d.ts"
+      ],
+      "js/abstract/stream": [
+        "./dist/abstract/stream.d.ts"
       ],
       "js/batch/*": [
         "./dist/js/batch/*.d.ts"

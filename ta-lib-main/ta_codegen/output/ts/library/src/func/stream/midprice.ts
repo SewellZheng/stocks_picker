@@ -24,10 +24,6 @@ import type { midprice } from '../batch/midprice.ts';
  */
 export class MidpriceStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   lowest: number = 0;
   /** @internal */
   highest: number = 0;
@@ -54,13 +50,11 @@ export class MidpriceStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): MidpriceStream {
-    return new MidpriceStream(core);
+  static of(): MidpriceStream {
+    return new MidpriceStream();
   }
 
   /**
@@ -138,16 +132,22 @@ export class MidpriceStream {
     pkSlot0 = sp.today & sp.xMask;
     pkVal0 = inHigh;
     pkVal1 = inLow;
-    tmpHigh = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inHigh[sp.today & sp.xMask] : pkVal0;
-    tmpLow = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
+    tmpHigh = pkVal0;
+    tmpLow = pkVal1;
     if (highestIdx < sp.trailingIdx) {
       highestIdx = sp.trailingIdx;
       highest = ((highestIdx & sp.xMask) !== pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
       i = highestIdx;
-      while (++i <= sp.today) {
-        tmpHigh = ((i & sp.xMask) !== pkSlot0) ? sp.x_inHigh[i & sp.xMask] : pkVal0;
+      while (++i < sp.today) {
+        tmpHigh = sp.x_inHigh[i & sp.xMask];
         if (tmpHigh > highest) {
           highestIdx = i;
+          highest = tmpHigh;
+        }
+      }
+      if (i <= sp.today) {
+        tmpHigh = pkVal0;
+        if (tmpHigh > highest) {
           highest = tmpHigh;
         }
       }
@@ -158,10 +158,16 @@ export class MidpriceStream {
       lowestIdx = sp.trailingIdx;
       lowest = ((lowestIdx & sp.xMask) !== pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
       i = lowestIdx;
-      while (++i <= sp.today) {
-        tmpLow = ((i & sp.xMask) !== pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
+      while (++i < sp.today) {
+        tmpLow = sp.x_inLow[i & sp.xMask];
         if (tmpLow < lowest) {
           lowestIdx = i;
+          lowest = tmpLow;
+        }
+      }
+      if (i <= sp.today) {
+        tmpLow = pkVal1;
+        if (tmpLow < lowest) {
           lowest = tmpLow;
         }
       }
@@ -179,13 +185,12 @@ export class MidpriceStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): MidpriceStream {
-    const c = new MidpriceStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new MidpriceStream();
     c.lowest = this.lowest;
     c.highest = this.highest;
     c.trailingIdx = this.trailingIdx;
@@ -391,7 +396,6 @@ function midpriceOpenImpl(
     capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
     capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.lowest = lowest;
   sp.highest = highest;
   sp.trailingIdx = trailingIdx;
@@ -417,7 +421,7 @@ export function midpriceOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): MidpriceStream {
-  const sp = MidpriceStream.of(core);
+  const sp = MidpriceStream.of();
   const retCode = midpriceOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -441,7 +445,7 @@ export function midpriceOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): MidpriceStream {
-  const sp = MidpriceStream.of(core);
+  const sp = MidpriceStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

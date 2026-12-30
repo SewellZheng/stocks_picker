@@ -25,8 +25,6 @@ import type { accbands } from '../batch/accbands.ts';
  */
 export class AccbandsStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   periodTotalUpper: number = 0;
@@ -71,13 +69,11 @@ export class AccbandsStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): AccbandsStream {
-    return new AccbandsStream(core);
+  static of(): AccbandsStream {
+    return new AccbandsStream();
   }
 
   /**
@@ -158,51 +154,33 @@ export class AccbandsStream {
     if (out !== undefined && (typeof out !== 'object' || out === null)) {
       throw badSink('ACCBANDS peek', 'AccbandsOut');
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('ACCBANDS peek', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('ACCBANDS peek', !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
+    let tempReal = high + low;
+    const abs = Math.abs;
     let tempUpper = 0;
     let tempLower = 0;
-    let tempReal = 0;
-    let flatTotal = 0;
-    let sumUpper = 0;
-    let sumMiddle = 0;
-    let sumLower = 0;
-    let cur_outRealLowerBand = 0;
-    let cur_outRealMiddleBand = 0;
-    let cur_outRealUpperBand = 0;
-    let periodTotalLower = sp.periodTotalLower;
-    let periodTotalMiddle = sp.periodTotalMiddle;
-    let periodTotalUpper = sp.periodTotalUpper;
-    let trailingLower = sp.trailingLower;
-    let trailingMiddle = sp.trailingMiddle;
-    let trailingUpper = sp.trailingUpper;
-    tempReal = inHigh + inLow;
-    if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh) + Math.abs(inLow)))) {
-      tempReal = 4 * (inHigh - inLow) / tempReal;
-      tempUpper = inHigh * (1 + tempReal);
-      tempLower = inLow * (1 - tempReal);
+    if (!(abs(tempReal) <= 0.00000000000001 * (abs(high) + abs(low)))) {
+      tempReal = 4 * (high - low) / tempReal;
+      tempUpper = high * (1 + tempReal);
+      tempLower = low * (1 - tempReal);
     } else {
-      tempUpper = inHigh;
-      tempLower = inLow;
+      tempUpper = high;
+      tempLower = low;
     }
-    sumUpper = periodTotalUpper + (tempUpper - trailingUpper);
-    sumMiddle = periodTotalMiddle + (inClose - trailingMiddle);
-    sumLower = periodTotalLower + (tempLower - trailingLower);
-    tempReal = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] + sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx];
-    if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx]) + Math.abs(sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx])))) {
-    } else {
-    }
-    cur_outRealUpperBand = sumUpper / sp.optInTimePeriod;
-    cur_outRealMiddleBand = sumMiddle / sp.optInTimePeriod;
-    cur_outRealLowerBand = sumLower / sp.optInTimePeriod;
+    const sumUpper = sp.periodTotalUpper + (tempUpper - sp.trailingUpper);
+    const sumMiddle = sp.periodTotalMiddle + (close - sp.trailingMiddle);
+    const sumLower = sp.periodTotalLower + (tempLower - sp.trailingLower);
+    const optInTimePeriod = sp.optInTimePeriod;
+    let cur_outRealUpperBand = sumUpper / optInTimePeriod;
+    let cur_outRealMiddleBand = sumMiddle / optInTimePeriod;
+    let cur_outRealLowerBand = sumLower / optInTimePeriod;
     if (tempUpper <= tempLower) {
-      flatTotal = tempUpper * sp.optInTimePeriod;
-      if (Math.abs(sumUpper - flatTotal) + Math.abs(sumMiddle - flatTotal) + Math.abs(sumLower - flatTotal) <= 4e-12 * Math.abs(flatTotal)) {
+      const flatTotal = tempUpper * optInTimePeriod;
+      if (abs(sumUpper - flatTotal) + abs(sumMiddle - flatTotal) + abs(sumLower - flatTotal) <= 4e-12 * abs(flatTotal)) {
         cur_outRealUpperBand = tempUpper;
         cur_outRealMiddleBand = tempUpper;
         cur_outRealLowerBand = tempUpper;
@@ -241,12 +219,12 @@ export class AccbandsStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): AccbandsStream {
-    const c = new AccbandsStream(this.core);
+    const c = new AccbandsStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.periodTotalUpper = this.periodTotalUpper;
     c.periodTotalMiddle = this.periodTotalMiddle;
@@ -555,6 +533,7 @@ function accbandsStepImpl(sp: AccbandsStream, inHigh: number, inLow: number, inC
 
 function accbandsOpenImpl(
   sp: AccbandsStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -567,7 +546,6 @@ function accbandsOpenImpl(
   outRealLowerBand: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let periodTotalUpper = 0;
   let periodTotalMiddle = 0;
   let periodTotalLower = 0;
@@ -812,8 +790,8 @@ export function accbandsOpenAndFillInternal(
   outRealMiddleBand: Float64Array,
   outRealLowerBand: Float64Array,
 ): AccbandsStream {
-  const sp = AccbandsStream.of(core);
-  const retCode = accbandsOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
+  const sp = AccbandsStream.of();
+  const retCode = accbandsOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -838,13 +816,13 @@ export function accbandsOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): AccbandsStream {
-  const sp = AccbandsStream.of(core);
+  const sp = AccbandsStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outRealUpperBand = new Float64Array(1);
   const sink_outRealMiddleBand = new Float64Array(1);
   const sink_outRealLowerBand = new Float64Array(1);
-  const retCode = accbandsOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outRealUpperBand, sink_outRealMiddleBand, sink_outRealLowerBand, 0);
+  const retCode = accbandsOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outRealUpperBand, sink_outRealMiddleBand, sink_outRealLowerBand, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

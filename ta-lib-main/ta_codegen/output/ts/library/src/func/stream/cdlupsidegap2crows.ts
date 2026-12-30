@@ -1,7 +1,8 @@
 // TA-LIB Copyright (c) 1999-2027, Mario Fortier
 // SPDX-License-Identifier: BSD-3-Clause
 
-import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, overlaps, requireArgument, requireHistory, requireHistoryLength, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
+import { candleRange } from '../../runtime/candle.ts';
+import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, nonFiniteBars, openFillCount, overlaps, requireArgument, requireHistory, requireHistoryLength, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { CandleSettingType, Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -22,8 +23,6 @@ import type { cdlupsidegap2crows } from '../batch/cdlupsidegap2crows.ts';
  * [ta-lib.org/functions/cdlupsidegap2crows](https://ta-lib.org/functions/cdlupsidegap2crows).
  */
 export class Cdlupsidegap2crowsStream {
-  /** @internal */
-  core: Core;
   /** @internal */
   BodyShortPeriodTotal: number = 0;
   /** @internal */
@@ -75,13 +74,11 @@ export class Cdlupsidegap2crowsStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): Cdlupsidegap2crowsStream {
-    return new Cdlupsidegap2crowsStream(core);
+  static of(): Cdlupsidegap2crowsStream {
+    return new Cdlupsidegap2crowsStream();
   }
 
   /**
@@ -143,32 +140,20 @@ export class Cdlupsidegap2crowsStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLUPSIDEGAP2CROWS peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBars('CDLUPSIDEGAP2CROWS peek', 'open high low close', open, high, low, close);
     }
     const sp = this;
-    const inOpen = open;
-    const inClose = close;
-    let cur_outInteger = 0;
     const BodyLong_rangeType = sp.cs_BodyLong_rangeType;
     const BodyLong_avgPeriod = sp.cs_BodyLong_avgPeriod;
-    const BodyLong_factor = sp.cs_BodyLong_factor;
     const BodyShort_rangeType = sp.cs_BodyShort_rangeType;
     const BodyShort_avgPeriod = sp.cs_BodyShort_avgPeriod;
-    const BodyShort_factor = sp.cs_BodyShort_factor;
-    if (((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) === 1 &&  /* 1st: white */
-        ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === -1 && /* 2nd: black */
-        ((sp.lag1_inOpen < sp.lag1_inClose ? sp.lag1_inOpen : sp.lag1_inClose) > (sp.lag2_inOpen > sp.lag2_inClose ? sp.lag2_inOpen : sp.lag2_inClose)) && /* gapping up */
-        Math.abs(sp.lag2_inClose - sp.lag2_inOpen) > ((BodyLong_factor * (((BodyLong_avgPeriod !== 0) ? (sp.BodyLongPeriodTotal / BodyLong_avgPeriod) : ((BodyLong_rangeType === 0) ? (Math.abs(sp.lag2_inClose - sp.lag2_inOpen)) : ((BodyLong_rangeType === 1) ? (sp.lag2_inHigh - sp.lag2_inLow) : ((BodyLong_rangeType === 2) ? ((sp.lag2_inHigh - (((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inClose) : (sp.lag2_inOpen))) + ((((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inOpen) : (sp.lag2_inClose)) - sp.lag2_inLow)) : 0.0)))) / ((BodyLong_rangeType === 2) ? 2.0 : 1.0)))) && /* long */
-        Math.abs(sp.lag1_inClose - sp.lag1_inOpen) <= ((BodyShort_factor * (((BodyShort_avgPeriod !== 0) ? (sp.BodyShortPeriodTotal / BodyShort_avgPeriod) : ((BodyShort_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((BodyShort_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((BodyShort_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((BodyShort_rangeType === 2) ? 2.0 : 1.0)))) && /* short */
-        ((inClose >= inOpen) ? 1 : -1) === -1 &&                 /* 3rd: black */
-        inOpen > sp.lag1_inOpen &&
-        inClose < sp.lag1_inClose &&                             /* 3rd: engulfing prior rb */
-        inClose > sp.lag2_inClose)                               /* closing above 1st */
-    {
+    const lag2_inClose = sp.lag2_inClose;
+    const lag2_inOpen = sp.lag2_inOpen;
+    let cur_outInteger = 0;
+    if ((lag2_inClose >= lag2_inOpen ? 1 : -1) === 1 && (sp.lag1_inClose >= sp.lag1_inOpen ? 1 : -1) === -1 && (sp.lag1_inOpen < sp.lag1_inClose ? sp.lag1_inOpen : sp.lag1_inClose) > (lag2_inOpen > lag2_inClose ? lag2_inOpen : lag2_inClose) && Math.abs(lag2_inClose - lag2_inOpen) > sp.cs_BodyLong_factor * ((BodyLong_avgPeriod !== 0 ? sp.BodyLongPeriodTotal / BodyLong_avgPeriod : candleRange(BodyLong_rangeType, lag2_inOpen, sp.lag2_inHigh, sp.lag2_inLow, lag2_inClose)) / (BodyLong_rangeType === 2 ? 2.0 : 1.0)) && Math.abs(sp.lag1_inClose - sp.lag1_inOpen) <= sp.cs_BodyShort_factor * ((BodyShort_avgPeriod !== 0 ? sp.BodyShortPeriodTotal / BodyShort_avgPeriod : candleRange(BodyShort_rangeType, sp.lag1_inOpen, sp.lag1_inHigh, sp.lag1_inLow, sp.lag1_inClose)) / (BodyShort_rangeType === 2 ? 2.0 : 1.0)) && (close >= open ? 1 : -1) === -1 && open > sp.lag1_inOpen && close < sp.lag1_inClose && close > lag2_inClose) {
       cur_outInteger = -100;
-    } else {
-      cur_outInteger = 0;
     }
     return cur_outInteger;
   }
@@ -180,12 +165,12 @@ export class Cdlupsidegap2crowsStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): Cdlupsidegap2crowsStream {
-    const c = new Cdlupsidegap2crowsStream(this.core);
+    const c = new Cdlupsidegap2crowsStream();
     c.BodyShortPeriodTotal = this.BodyShortPeriodTotal;
     c.BodyLongPeriodTotal = this.BodyLongPeriodTotal;
     c.lag1_inOpen = this.lag1_inOpen;
@@ -271,6 +256,7 @@ function cdlupsidegap2crowsStepImpl(sp: Cdlupsidegap2crowsStream, inOpen: number
 
 function cdlupsidegap2crowsOpenImpl(
   sp: Cdlupsidegap2crowsStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -281,7 +267,6 @@ function cdlupsidegap2crowsOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyShortPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let i = 0;
@@ -424,6 +409,7 @@ function cdlupsidegap2crowsOpenImpl(
 
 function cdlupsidegap2crowsOpenSinkFrame(
   sp: Cdlupsidegap2crowsStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -433,7 +419,6 @@ function cdlupsidegap2crowsOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyShortPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let i = 0;
@@ -597,8 +582,8 @@ export function cdlupsidegap2crowsOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): Cdlupsidegap2crowsStream {
-  const sp = Cdlupsidegap2crowsStream.of(core);
-  const retCode = cdlupsidegap2crowsOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = Cdlupsidegap2crowsStream.of();
+  const retCode = cdlupsidegap2crowsOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -619,11 +604,11 @@ export function cdlupsidegap2crowsOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): Cdlupsidegap2crowsStream {
-  const sp = Cdlupsidegap2crowsStream.of(core);
+  const sp = Cdlupsidegap2crowsStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlupsidegap2crowsOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlupsidegap2crowsOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

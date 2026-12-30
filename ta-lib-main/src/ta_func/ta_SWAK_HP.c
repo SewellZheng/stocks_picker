@@ -10,6 +10,7 @@
 #include <math.h>
 #include "ta_func.h"
 #include "ta_utility.h"
+#include "ta_lanes.h"
 #include "ta_memory.h"
 #include "ta_func_stream_private.h"
 
@@ -52,6 +53,168 @@ TA_LIB_API int TA_SWAK_HP_DisplayShift( int optInTimePeriod, int outputIdx )
    return 0;
 }
 
+#if TA_LANES
+TA_LANES_INLINE TA_V4 TA_SWAK_HP_LaneStep( TA_V4 c[1], const TA_V4 k[2], TA_V4 inReal, TA_V4 inReal_1 )
+{
+   const TA_V4 y1 = c[0];
+   const TA_V4 v7 = ta_v4_fma( k[0], y1, ta_v4_mul( k[1], ta_v4_sub( inReal, inReal_1 ) ) );
+   c[0] = v7;
+   return v7;
+}
+
+/* The last loop of TA_SWAK_HP, nbBar passes: four stretches side by side while they last.
+ * c<n>: what the pass before left. b<n>: the bars before the first.
+ */
+TA_LANES_TARGET static void TA_SWAK_HP_Lanes( int nbBar,
+                                              int warm,
+                                              const double *inReal,
+                                              double *outReal,
+                                              double c0,
+                                              double b0,
+                                              double k0,
+                                              double k1 )
+{
+   const TA_V4 k[2] = { ta_v4_all( k0 ), ta_v4_all( k1 ) };
+   const int least = ta_lanes_least( warm, 3 );
+   TA_V4 c[1];
+   int done = 0;
+
+   while( nbBar - done >= least )
+   {
+      /* Lane 0 goes on from the bar before; a later one starts warm bars early, from zero. */
+      const int len = ((nbBar - done - warm) / 4) & ~3;
+      double start[1][4], end[1][4];
+      TA_V4 inReal4[4];
+      TA_V4 inReal_1 = ta_v4_of( b0, inReal[len-1], inReal[2*len-1], inReal[3*len-1] );
+      TA_V4 out4[4];
+      int i, lane;
+
+      c[0] = ta_v4_of( c0, 0.0, 0.0, 0.0 );
+      for( i = 0; ; i += 4 )
+      {
+         if( i == warm )
+         {
+            ta_v4_store( start[0], c[0] );
+         }
+         if( i == warm + len )
+            break;
+         inReal4[0] = ta_v4_load( inReal + i );
+         inReal4[1] = ta_v4_load( inReal + len + i );
+         inReal4[2] = ta_v4_load( inReal + 2*len + i );
+         inReal4[3] = ta_v4_load( inReal + 3*len + i );
+         ta_v4_turn( inReal4 );
+         out4[0] = TA_SWAK_HP_LaneStep( c, k, inReal4[0], inReal_1 );
+         out4[1] = TA_SWAK_HP_LaneStep( c, k, inReal4[1], inReal4[0] );
+         out4[2] = TA_SWAK_HP_LaneStep( c, k, inReal4[2], inReal4[1] );
+         out4[3] = TA_SWAK_HP_LaneStep( c, k, inReal4[3], inReal4[2] );
+         inReal_1 = inReal4[3];
+         ta_v4_turn( out4 );
+         /* What a lane writes while it warms up, the lane before it writes again later. */
+         ta_v4_store( outReal + i, out4[0] );
+         ta_v4_store( outReal + len + i, out4[1] );
+         ta_v4_store( outReal + 2*len + i, out4[2] );
+         ta_v4_store( outReal + 3*len + i, out4[3] );
+      }
+      ta_v4_store( end[0], c[0] );
+
+      lane = ta_lanes_joined( start, end, 1 );
+      c0 = end[0][lane-1];
+      i = warm + lane*len;
+      inReal += i;
+      outReal += i;
+      b0 = inReal[-1];
+      done += i;
+   }
+
+   /* The bars left over, the same in every lane. */
+   c[0] = ta_v4_all( c0 );
+   for( ; done < nbBar; done++ )
+   {
+      double out4[4];
+      ta_v4_store( out4, TA_SWAK_HP_LaneStep( c, k, ta_v4_all( *inReal ), ta_v4_all( inReal[-1] ) ) );
+      *outReal++ = out4[0];
+      inReal++;
+   }
+}
+
+/* Whether TA_SWAK_HP_Long gives what TA_SWAK_HP does, and sooner. */
+TA_LANES_NOINLINE static int TA_SWAK_HP_IsLong( int startIdx, int endIdx, const double inReal[], int optInTimePeriod, const double outReal[] )
+{
+   const int lookback = TA_SWAK_HP_Lookback( optInTimePeriod );
+   return endIdx - max( startIdx, lookback ) > ta_lanes_least( ta_lanes_warm( (44 * optInTimePeriod + 5) / 6, 0 ), 3 ) &&
+          TA_LANES_AVAILABLE &&
+          ta_lanes_unfused() &&
+          ta_lanes_apart( inReal, outReal, endIdx+1 );
+}
+
+TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_SWAK_HP_Long( int    startIdx,
+                                                                     int    endIdx,
+                                                                     const double inReal[],
+                                                                     int optInTimePeriod,
+                                                                     int          *outBegIdx,
+                                                                     int          *outNBElement,
+                                                                     double        outReal[] )
+{
+   int i;
+   int outIdx;
+   int today;
+   int lookbackTotal;
+   double h;
+   double sh;
+   double ch;
+   double a1p;
+   double c0;
+   double a1;
+   double x0;
+   double x1;
+   double y;
+   double y1;
+   int nbBar;
+
+   *outBegIdx= 0;
+   *outNBElement= 0;
+   lookbackTotal = TA_SWAK_HP_Lookback(optInTimePeriod);
+   if( startIdx < lookbackTotal )
+   {
+      startIdx = lookbackTotal;
+   }
+   if( startIdx > endIdx )
+   {
+      return TA_SUCCESS;
+   }
+   h = 3.141592653589793 / (double)optInTimePeriod;
+   sh = sin(h);
+   ch = cos(h);
+   a1p = 2.0 * sh * (ch - sh) / (1.0 - 2.0 * sh * sh);
+   c0 = 1.0 - a1p / 2.0;
+   a1 = TA_RELOAD(1.0 - a1p);
+   today = startIdx - lookbackTotal;
+   x1 = inReal[today];
+   y1 = 0.0;
+   i = lookbackTotal;
+   while( i != 0 )
+   {
+      x0 = inReal[today];
+      y = fma(a1, y1, c0 * (x0 - x1));
+      x1 = x0;
+      y1 = y;
+      today += 1;
+      i -= 1;
+   }
+   outIdx = 0;
+   if( today <= endIdx )
+   {
+      nbBar = (int)(endIdx - today + 1);
+      TA_SWAK_HP_Lanes( nbBar, ta_lanes_warm( (44 * optInTimePeriod + 5) / 6, 0 ), &inReal[today], &outReal[outIdx], y1, x1, a1, c0 );
+      outIdx += nbBar;
+      today += nbBar;
+   }
+   *outNBElement= outIdx;
+   *outBegIdx= startIdx;
+   return TA_SUCCESS;
+}
+#endif
+
 TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_SWAK_HP( int    startIdx,
                                   int    endIdx,
@@ -91,6 +254,11 @@ TA_LIB_API TA_RetCode TA_SWAK_HP( int    startIdx,
       return TA_BAD_PARAM;
    if( !outReal )
       return TA_BAD_PARAM;
+
+#if TA_LANES
+   if( endIdx - startIdx >= TA_LANES_LEAST && TA_SWAK_HP_IsLong( startIdx, endIdx, inReal, optInTimePeriod, outReal ) )
+      return TA_SWAK_HP_Long( startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal );
+#endif
 
    *outBegIdx= 0;
    *outNBElement= 0;

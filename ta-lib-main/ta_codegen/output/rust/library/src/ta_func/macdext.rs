@@ -465,7 +465,7 @@ impl Core {
 pub struct MacdextStream {
     state: MacdextStreamRun,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
@@ -554,7 +554,7 @@ impl Core {
         let mut startIdx = startIdx;
         if optInFastMAType == MAType::EMA && optInSlowMAType == MAType::EMA && optInSignalMAType == MAType::EMA && optInFastPeriod >= 2 && optInSlowPeriod >= 2 && optInSignalPeriod >= 2 {
             let arm = self.macd_open_impl(inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist, outStride)?;
-            return Ok(MacdextStream { state: MacdextStreamRun::Arm(arm), out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } });
+            return Ok(MacdextStream { state: MacdextStreamRun::Arm(arm), out: HeldRange::new(*outBegIdx, *outNBElement) });
         }
         let mut owned_sc_outMACD: Vec<f64> =
             if outStride == 1 { Vec::new() } else { vec![0.0_f64; historyLen] };
@@ -719,7 +719,7 @@ impl Core {
             let last_sc_outMACDHist = sc_outMACDHist[*outNBElement - 1];
             outMACDHist[0] = last_sc_outMACDHist;
         }
-        Ok(MacdextStream { state: MacdextStreamRun::Composed(state), out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(MacdextStream { state: MacdextStreamRun::Composed(state), out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::macdext_open`] (composition seam).
@@ -862,8 +862,9 @@ impl MacdextStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_MACDEXT_Update")]
+    #[inline]
     pub fn update(&mut self, inReal: f64) -> Result<(f64, f64, f64), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -898,6 +899,7 @@ impl MacdextStream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_MACDEXT_Peek")]
+    #[inline]
     pub fn peek(&self, inReal: f64) -> Result<(f64, f64, f64), RetCode> {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
@@ -964,7 +966,7 @@ impl MacdextStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_MACDEXT_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -982,7 +984,7 @@ impl MacdextStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_MACDEXT_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

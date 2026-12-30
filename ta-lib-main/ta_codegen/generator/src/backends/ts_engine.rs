@@ -111,7 +111,7 @@ fn sentinel(opt: &OptInput) -> &'static str {
 }
 
 /// The bytes one call places in linear memory: `(per input bar, per output
-/// bar)`. The glue asks `wasmFrame` for exactly this.
+/// bar)`. The glue asks `wasmFrame` for this over lengths rounded up to its strides.
 #[must_use]
 #[allow(clippy::cast_possible_truncation)]
 pub fn frame_bytes(func: &FuncDef) -> (u32, u32) {
@@ -242,26 +242,28 @@ fn frame_call(func: &FuncDef, reads_core: bool) -> String {
     // routed function back takes the same scratch and may grow linear memory,
     // detaching the views `wasmFrame` derived.
     let mut c = String::from("  const outLen = last - first + 1;\n  const len = last - lo + 1;\n");
+    // Four elements of either width fill whole 16-byte vectors, so every column starts on one, as `base` does.
+    c.push_str("  const inStride = (len + 3) & ~3;\n  const outStride = (outLen + 3) & ~3;\n");
     let n_in = func.inputs.len() as u32;
     let (reals, ints): (Vec<_>, Vec<_>) = func.outputs.iter().partition(|o| is_real(&o.param_type));
     let n_real = reals.len() as u32;
     for i in &func.inputs {
         let _ = writeln!(c, "  const {0}Bars = seriesBars({0}, lo, len);", i.name);
     }
-    let _ = writeln!(c, "  const w = wasmFrame({});\n  if (w === null) {{\n    return null;\n  }}", frame_size(func, "len", "outLen"));
+    let _ = writeln!(c, "  const w = wasmFrame({});\n  if (w === null) {{\n    return null;\n  }}", frame_size(func, "inStride", "outStride"));
     if reads_core {
         c.push_str("  if (core !== w.core && !installCore(w, core)) {\n    return null;\n  }\n");
     }
     c.push_str("  const at = w.base;\n");
     for (k, i) in func.inputs.iter().enumerate() {
-        let at = plus("at", &[(8 * k as u32, "len")]);
+        let at = plus("at", &[(8 * k as u32, "inStride")]);
         let _ = writeln!(c, "  const {}At = {at};\n  w.f64.set({0}Bars, {0}At / 8);", i.name);
     }
     for (j, o) in reals.iter().enumerate() {
-        let _ = writeln!(c, "  const {}At = {};", o.name, plus("at", &[(8 * n_in, "len"), (8 * j as u32, "outLen")]));
+        let _ = writeln!(c, "  const {}At = {};", o.name, plus("at", &[(8 * n_in, "inStride"), (8 * j as u32, "outStride")]));
     }
     for (j, o) in ints.iter().enumerate() {
-        let _ = writeln!(c, "  const {}At = {};", o.name, plus("at", &[(8 * n_in, "len"), (8 * n_real + 4 * j as u32, "outLen")]));
+        let _ = writeln!(c, "  const {}At = {};", o.name, plus("at", &[(8 * n_in, "inStride"), (8 * n_real + 4 * j as u32, "outStride")]));
     }
     let mut call: Vec<String> = vec!["first - lo".into(), "last - lo".into()];
     call.extend(func.inputs.iter().map(|i| format!("{}At", i.name)));
@@ -1553,5 +1555,44 @@ test('every routed function rejects a key that is not one of its option keys bef
   }
   assert.equal(rejected, 2 * ROWS.length);
   assert.equal(ran, ROWS.length);
+});
+
+/**
+ * Where equal zeros of opposite sign tie, DONCHIAN's WASM and TypeScript bodies scan the window in a different
+ * order, and SYNTH7, a gate fixture, picks on `>=`, for which LLVM's vector maximum returns the other zero.
+ */
+const ZERO_SIGN_VARIES = ['DONCHIAN', 'SYNTH7'];
+
+test('ties and zeros of either sign give the bits of ta-lib/js', () => {
+  const rnd = rng(20261228);
+  const unsigned = (a: Arr): Arr => a.map((x) => x + 0) as Arr;
+  // Over a window that holds a 1 and a -1, no minimum or maximum is a zero.
+  for (const [series, values] of [['ties', [0, -0, 0, -0, 1, -1]], ['zeros alone', [0, -0]]] as const) {
+    const d = walk(20261228, N);
+    for (const key of ['open', 'high', 'low', 'close', 'volume'] as const) {
+      for (let i = 0; i < N; i++) d[key][i] = values[Math.floor(rnd() * values.length)];
+    }
+    let negative = 0;
+    hooks.setEngineMode('strict');
+    try {
+      for (const row of ROWS) {
+        for (const [label, ...params] of row.vectors) {
+          if (label !== 'defaults' && label !== 'minimums') continue;
+          const args = [...row.args(d), Object.fromEntries(row.params.map((p, i) => [p.key, params[i]]))];
+          const where = `${row.name} on ${series}, ${label}`;
+          const pair = attempt({ rejected: 0, compared: 0 }, where, (routed as unknown as Record<string, Fn>)[row.fn], (js as unknown as Record<string, Fn>)[row.fn], args, args);
+          if (pair === null) continue;
+          if (ZERO_SIGN_VARIES.includes(row.name)) {
+            for (const r of pair) for (const key of Object.keys(r)) if (key !== 'begIdx') r[key] = unsigned(r[key] as Arr);
+          }
+          sameResult(pair[0], pair[1], where);
+          for (const [key, x] of Object.entries(pair[1])) if (key !== 'begIdx' && (x as Arr).some((v) => Object.is(v, -0))) negative++;
+        }
+      }
+    } finally {
+      hooks.setEngineMode('table');
+    }
+    assert.ok(negative > 0, `no output held a negative zero on ${series}`);
+  }
 });
 ";

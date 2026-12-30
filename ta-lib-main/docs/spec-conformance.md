@@ -270,6 +270,8 @@ What enters a lookback, in C, in a bare run:
   every function at its default parameters: another range type and factor on
   every candle setting moves no lookback; seven more bars on every averaging
   period move a candlestick lookback by seven or not at all, and no other;
+  each averaging period raised alone moves a candlestick lookback exactly
+  when `TA_GetFuncCandleSettings` has the setting's bit;
   all three candle components plus an unstable period move no display shift;
   with every
   unstable period, then every averaging period, at `TA_INDEX_MAX` the lookback
@@ -473,6 +475,8 @@ With `ride_peek`, both legs `Peek` each bar before its `Update` and require the 
 
 rH9: `test_open_contract.c` requires `TA_FUNC_FLG_STREAM` on every function
 `TA_ForEachFunc` lists and as many entries in the stream table.
+`abstractStream.test.ts` compares TypeScript's streams by name with each
+function's own, bit for bit, over every function.
 
 A bar whose output is not finite: `dz_stream` (`test_div_zero.c`) and the
 streaming halves of the Rust, Java and C# DivZero tests drive DIV, which

@@ -147,7 +147,7 @@ jobs:
       # Free here: the classes are already on disk, and nothing else in CI ever
       # looks at generated Java as BYTECODE. Crossing C2's inline budget changes
       # no output and fails no test, so without this it lands silently.
-      - name: MA's dispatch frames stay inside C2's inline budget
+      - name: MA's dispatch frames and held peeks stay inside C2's inline budget
         shell: bash
         run: python3 scripts/check_java_inline_budget.py /tmp/ta-java-main
 
@@ -269,7 +269,7 @@ jobs:
         shell: bash
         working-directory: ta_codegen/output/ts
         run: |
-          if ! node -e "require('./library/dist/index.js'); require('./library/dist/abstract/index.js'); require('./library/dist/js/abstract/index.js')"; then
+          if ! node -e "require('./library/dist/index.js'); require('./library/dist/abstract/index.js'); require('./library/dist/js/abstract/index.js'); require('./library/dist/abstract/stream.js')"; then
             echo "::error::The compiled TypeScript package does not load through require(): a top-level await, a module-evaluation error or a broken emitted import. Fix the emitter or src/runtime/, never dist/."
             exit 1
           fi

@@ -22,8 +22,6 @@ import type { minusDi } from '../batch/minusDi.ts';
  */
 export class MinusDiStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   prevHigh: number = 0;
@@ -44,13 +42,11 @@ export class MinusDiStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): MinusDiStream {
-    return new MinusDiStream(core);
+  static of(): MinusDiStream {
+    return new MinusDiStream();
   }
 
   /**
@@ -110,92 +106,50 @@ export class MinusDiStream {
    *   finite.
    */
   peek(high: number, low: number, close: number): number {
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('MINUS_DI peek', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('MINUS_DI peek', !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
     let cur_outReal = 0;
     if (sp.optInTimePeriod <= 1) {
-      let tempReal = 0;
-      let diffP = 0;
-      let diffM = 0;
-      let prevHigh = sp.prevHigh;
-      let prevLow = sp.prevLow;
-      tempReal = inHigh;
-      diffP = tempReal - prevHigh;
-      /* Plus Delta */
-      prevHigh = tempReal;
-      tempReal = inLow;
-      diffM = prevLow - tempReal;
-      /* Minus Delta */
-      prevLow = tempReal;
-      if (diffM > 0 && diffP < diffM) {
-        /* Case 2 and 4: +DM=0,-DM=diffM */
-        let _true_range_0 = 0;
-        let range_0 = prevHigh - prevLow;
-        let tmp_0 = Math.abs(prevHigh - sp.prevClose);
+      const diffM = sp.prevLow - low;
+      if (diffM > 0 && high - sp.prevHigh < diffM) {
+        let range_0 = high - low;
+        const abs = Math.abs;
+        const tmp_0 = abs(high - sp.prevClose);
         if (tmp_0 > range_0) {
           range_0 = tmp_0;
         }
-        tmp_0 = Math.abs(prevLow - sp.prevClose);
-        if (tmp_0 > range_0) {
-          range_0 = tmp_0;
+        const tmp_0_2 = abs(low - sp.prevClose);
+        if (tmp_0_2 > range_0) {
+          range_0 = tmp_0_2;
         }
-        _true_range_0 = range_0;
-        tempReal = _true_range_0;
-        if (tempReal <= 0.0) {
-          cur_outReal = 0.0;
-        } else {
-          cur_outReal = 100.0 * (diffM / tempReal);
+        if (!(range_0 <= 0.0)) {
+          cur_outReal = 100.0 * (diffM / range_0);
         }
-      } else {
-        cur_outReal = 0.0;
       }
     } else {
-      let tempReal = 0;
-      let diffP = 0;
-      let diffM = 0;
-      let minusDM1 = 0;
-      let prevClose = sp.prevClose;
-      let prevHigh = sp.prevHigh;
-      let prevLow = sp.prevLow;
-      let prevMinusDM = sp.prevMinusDM;
-      let prevTR = sp.prevTR;
-      /* Calculate the prevMinusDM */
-      tempReal = inHigh;
-      diffP = tempReal - prevHigh;
-      /* Plus Delta */
-      prevHigh = tempReal;
-      tempReal = inLow;
-      diffM = prevLow - tempReal;
-      /* Minus Delta */
-      prevLow = tempReal;
-      tempReal = diffM - diffP;
-      minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
-      tempReal = prevMinusDM - prevMinusDM * sp.invPeriod;
-      prevMinusDM = tempReal + minusDM1;
-      prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
-      /* Calculate the prevTR */
-      let _true_range_1 = 0;
-      let range_1 = prevHigh - prevLow;
-      let tmp_1 = Math.abs(prevHigh - prevClose);
+      const prevClose = sp.prevClose;
+      const prevMinusDM = sp.prevMinusDM;
+      const prevTR = sp.prevTR;
+      const diffM2 = sp.prevLow - low;
+      const tempReal = prevMinusDM - prevMinusDM * sp.invPeriod;
+      const prevMinusDM2 = tempReal + (diffM2 - (high - sp.prevHigh) > 0.0 ? diffM2 : 0.0);
+      const prevMinusDM3 = tempReal > prevMinusDM2 ? tempReal : prevMinusDM2;
+      let range_1 = high - low;
+      const abs2 = Math.abs;
+      const tmp_1 = abs2(high - prevClose);
       if (tmp_1 > range_1) {
         range_1 = tmp_1;
       }
-      tmp_1 = Math.abs(prevLow - prevClose);
-      if (tmp_1 > range_1) {
-        range_1 = tmp_1;
+      const tmp_1_2 = abs2(low - prevClose);
+      if (tmp_1_2 > range_1) {
+        range_1 = tmp_1_2;
       }
-      _true_range_1 = range_1;
-      tempReal = _true_range_1;
-      prevTR = prevTR - prevTR * sp.invPeriod + tempReal;
-      /* Calculate the DI. The value is rounded (see Wilder book). */
-      if (prevTR >= 2.2250738585072014e-308) {
-        cur_outReal = (100.0 * (prevMinusDM / prevTR));
-      } else {
-        cur_outReal = 0.0;
+      const prevTR2 = prevTR - prevTR * sp.invPeriod + range_1;
+      if (prevTR2 >= 2.2250738585072014e-308) {
+        cur_outReal = 100.0 * (prevMinusDM3 / prevTR2);
       }
     }
     return cur_outReal;
@@ -208,12 +162,12 @@ export class MinusDiStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): MinusDiStream {
-    const c = new MinusDiStream(this.core);
+    const c = new MinusDiStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.prevHigh = this.prevHigh;
     c.prevLow = this.prevLow;
@@ -309,6 +263,7 @@ function minusDiStepImpl(sp: MinusDiStream, inHigh: number, inLow: number, inClo
 
 function minusDiOpenImpl(
   sp: MinusDiStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -319,7 +274,6 @@ function minusDiOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   const historyLen = inHigh.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -796,8 +750,8 @@ export function minusDiOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): MinusDiStream {
-  const sp = MinusDiStream.of(core);
-  const retCode = minusDiOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = MinusDiStream.of();
+  const retCode = minusDiOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -821,11 +775,11 @@ export function minusDiOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): MinusDiStream {
-  const sp = MinusDiStream.of(core);
+  const sp = MinusDiStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = minusDiOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = minusDiOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

@@ -23,8 +23,6 @@ import type { linearreg } from '../batch/linearreg.ts';
  */
 export class LinearregStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   lookbackTotal: number = 0;
@@ -37,7 +35,7 @@ export class LinearregStream {
   /** @internal */
   SumY: number = 0;
   /** @internal */
-  Divisor: number = 0;
+  slopeScale: number = 0;
   /** @internal */
   barsSinceReseed: number = 0;
   /** @internal */
@@ -59,13 +57,11 @@ export class LinearregStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): LinearregStream {
-    return new LinearregStream(core);
+  static of(): LinearregStream {
+    return new LinearregStream();
   }
 
   /**
@@ -126,8 +122,7 @@ export class LinearregStream {
     }
     const sp = this;
     const inReal = real;
-    let m = 0;
-    let b = 0;
+    let fit = 0;
     let windowStart = 0;
     let tempValue1 = 0;
     let tempValue2 = 0;
@@ -145,8 +140,8 @@ export class LinearregStream {
     pkVal0 = inReal;
     weightedTrailing = sp.optInTimePeriod * trailingValue;
     SumXY = SumXY + SumY - weightedTrailing;
-    SumY = SumY - trailingValue + (((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0);
-    sumAbs = sumAbs - Math.abs(trailingValue) + Math.abs(((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0);
+    SumY = SumY - trailingValue + pkVal0;
+    sumAbs = sumAbs - Math.abs(trailingValue) + Math.abs(pkVal0);
     /* Re-anchor: rebuild both sums from the window itself. #103 left them as
      * running totals that are never rebuilt, so each bar's rounding joins a
      * residue no later bar can subtract -- unbounded in the length of the
@@ -220,9 +215,8 @@ export class LinearregStream {
         tempValue2 -= 1.0;
       }
     }
-    m = (sp.optInTimePeriod * SumXY - sp.SumX * SumY) / sp.Divisor;
-    b = (SumY - m * sp.SumX) / sp.optInTimePeriod;
-    cur_outReal = fma(m, (sp.optInTimePeriod - 1), b);
+    fit = fma(sp.slopeScale, sp.optInTimePeriod * SumXY - sp.SumX * SumY, SumY / sp.optInTimePeriod);
+    cur_outReal = fit;
     return cur_outReal;
   }
 
@@ -233,19 +227,19 @@ export class LinearregStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): LinearregStream {
-    const c = new LinearregStream(this.core);
+    const c = new LinearregStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.lookbackTotal = this.lookbackTotal;
     c.trailingIdx = this.trailingIdx;
     c.SumX = this.SumX;
     c.SumXY = this.SumXY;
     c.SumY = this.SumY;
-    c.Divisor = this.Divisor;
+    c.slopeScale = this.slopeScale;
     c.barsSinceReseed = this.barsSinceReseed;
     c.trailingValue = this.trailingValue;
     c.sumAbs = this.sumAbs;
@@ -261,8 +255,7 @@ export class LinearregStream {
 }
 
 function linearregStepImpl(sp: LinearregStream, inReal: number): void {
-  let m = 0;
-  let b = 0;
+  let fit = 0;
   let windowStart = 0;
   let tempValue1 = 0;
   let tempValue2 = 0;
@@ -346,16 +339,16 @@ function linearregStepImpl(sp: LinearregStream, inReal: number): void {
       tempValue2 -= 1.0;
     }
   }
-  m = (sp.optInTimePeriod * sp.SumXY - sp.SumX * sp.SumY) / sp.Divisor;
-  b = (sp.SumY - m * sp.SumX) / sp.optInTimePeriod;
+  fit = fma(sp.slopeScale, sp.optInTimePeriod * sp.SumXY - sp.SumX * sp.SumY, sp.SumY / sp.optInTimePeriod);
   sp.trailingValue = sp.x_inReal[sp.trailingIdx & sp.xMask];
   sp.trailingIdx += 1;
-  sp.cur_outReal = fma(m, (sp.optInTimePeriod - 1), b);
+  sp.cur_outReal = fit;
   sp.today += 1;
 }
 
 function linearregOpenImpl(
   sp: LinearregStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -364,7 +357,6 @@ function linearregOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let outIdx = 0;
   let today = 0;
   let lookbackTotal = 0;
@@ -374,8 +366,8 @@ function linearregOpenImpl(
   let SumY = 0;
   let SumXSqr = 0;
   let Divisor = 0;
-  let m = 0;
-  let b = 0;
+  let slopeScale = 0;
+  let fit = 0;
   let i = 0;
   let j = 0;
   let windowStart = 0;
@@ -434,6 +426,8 @@ function linearregOpenImpl(
   SumX = optInTimePeriod * (optInTimePeriod - 1) * 0.5;
   SumXSqr = optInTimePeriod * (optInTimePeriod - 1) * (((2 * optInTimePeriod) | 0) - 1) / 6.0;
   Divisor = SumX * SumX - optInTimePeriod * SumXSqr;
+  /* The line passes through the window mean at its middle bar; the last bar is (n-1)/2 bars past it. */
+  slopeScale = 0.5 * (optInTimePeriod - 1) / Divisor;
   /* Prime the two data-dependent window sums for the first output with a
    * one-time full-window scan. SumX/SumXSqr/Divisor are period-only constants;
    * SumY = sum of the window, SumXY = sum of i*value (i the reversed
@@ -448,17 +442,16 @@ function linearregOpenImpl(
     SumXY += i * tempValue1;
     sumAbs += Math.abs(tempValue1);
   }
-  m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
-  b = (SumY - m * SumX) / optInTimePeriod;
+  fit = fma(slopeScale, optInTimePeriod * SumXY - SumX * SumY, SumY / optInTimePeriod);
   barsSinceReseed = ((32 * optInTimePeriod) | 0);
   trailingValue = inReal[trailingIdx];
   trailingIdx += 1;
-  outReal[((outIdx++ * outStride) | 0)] = fma(m, (optInTimePeriod - 1), b);
+  outReal[((outIdx++ * outStride) | 0)] = fit;
   today += 1;
   /* Slide the window one bar at a time, keeping both sums in O(1): advancing
    * the window raises every retained value's weight by 1 (adds SumY) and drops
    * the departing value at full weight (subtracts period*trailingValue). Same
-   * incremental identity as WMA/CORREL; the output arithmetic is unchanged.
+   * incremental identity as WMA/CORREL.
    * (perf #103 -- numerics-changing: running total vs per-bar fresh sum.)
    * Each departing value is read before the output write of the same bar:
    * with outReal==inReal (in-place, #130) that write lands on the cell the
@@ -543,12 +536,8 @@ function linearregOpenImpl(
         tempValue2 -= 1.0;
       }
     }
-    m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
-    b = (SumY - m * SumX) / optInTimePeriod;
-    trailingValue = inReal[trailingIdx];
-    trailingIdx += 1;
     {
-      const _a: number = m, _b: number = (optInTimePeriod - 1), _c: number = b;
+      const _a: number = slopeScale, _b: number = optInTimePeriod * SumXY - SumX * SumY, _c: number = SumY / optInTimePeriod;
       const _p = _a * _b;
       let _t = 134217729 * _a;
       const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -558,10 +547,13 @@ function linearregOpenImpl(
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
       const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      outReal[((outIdx++ * outStride) | 0)] = _w && (_pl === 0 || _v === 0) ? _th
+      fit = _w && (_pl === 0 || _v === 0) ? _th
         : _w && _v2 !== (_th + _v2) - _th ? _th + _v
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
+    trailingValue = inReal[trailingIdx];
+    trailingIdx += 1;
+    outReal[((outIdx++ * outStride) | 0)] = fit;
     today += 1;
   }
   outBegIdx.value = startIdx;
@@ -584,7 +576,7 @@ function linearregOpenImpl(
   sp.SumX = SumX;
   sp.SumXY = SumXY;
   sp.SumY = SumY;
-  sp.Divisor = Divisor;
+  sp.slopeScale = slopeScale;
   sp.barsSinceReseed = barsSinceReseed;
   sp.trailingValue = trailingValue;
   sp.sumAbs = sumAbs;
@@ -606,8 +598,8 @@ export function linearregOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): LinearregStream {
-  const sp = LinearregStream.of(core);
-  const retCode = linearregOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = LinearregStream.of();
+  const retCode = linearregOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -629,11 +621,11 @@ export function linearregOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): LinearregStream {
-  const sp = LinearregStream.of(core);
+  const sp = LinearregStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = linearregOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = linearregOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

@@ -264,7 +264,18 @@ static ErrorNumber regtest_main( int argc, char **argv )
          }
          else if( strncmp(argv[i], "--seed=", 7) == 0 )
          {
-            randSeed = (unsigned int)strtoul( argv[i] + 7, NULL, 10 );
+            /* strtoull alone accepts " 5", "+5" and a negative that wraps into range. */
+            const char *seedStr = argv[i] + 7;
+            char *seedEnd = NULL;
+            unsigned long long seedVal = 0;
+            if( seedStr[0] >= '0' && seedStr[0] <= '9' )
+               seedVal = strtoull( seedStr, &seedEnd, 10 );
+            if( seedEnd == NULL || *seedEnd != '\0' || seedVal < 1 || seedVal > 4294967295ULL )
+            {
+               printf( "Error: --seed must be a whole number from 1 to 4294967295.\n" );
+               return TA_REGTEST_BAD_USER_PARAM;
+            }
+            randSeed = (unsigned int)seedVal;
          }
          else if( strcmp(argv[i], "--no-guarded") == 0 )
          {
@@ -298,6 +309,12 @@ static ErrorNumber regtest_main( int argc, char **argv )
    if( doSpikeReport && codegenLanguageFilter != NULL )
    {
       printf( "Error: --spike-report measures the C library only; --language does not apply.\n" );
+      return TA_REGTEST_BAD_USER_PARAM;
+   }
+
+   if( codegenLanguageFilter != NULL && !doCodegenTest && !doXlangHash )
+   {
+      printf( "Error: --language requires --codegen or --xlang-hash.\n" );
       return TA_REGTEST_BAD_USER_PARAM;
    }
 
@@ -1151,6 +1168,7 @@ static ErrorNumber testTAFunction_ALL( void )
    DO_TEST( test_func_massi,     "MASSI" );
    DO_TEST( test_func_rvol,      "RVOL" );
    DO_TEST( test_func_swma,      "SWMA" );
+   DO_TEST( test_func_sinwma,    "SINWMA" );
    DO_TEST( test_func_ulcer_roll, "ULCER_ROLL" );
    DO_TEST( test_func_ulcer,      "ULCER" );
    DO_TEST( test_func_maxdd,      "MAXDD" );
@@ -1171,6 +1189,10 @@ static ErrorNumber testTAFunction_ALL( void )
             "KST,ACCBANDS,STOCH,STOCHF,STOCHRSI,KDJ,MACDEXT,MAENV,DISPARITY,KSTEXT,"
             "SQZMOM,MA,SMA",
             "Periodic re-anchors on a long series" );
+   DO_TEST_LBL( test_func_lanes,
+            "LANES,RMA,ATR,NATR,RSI,CMO,PLUS_DM,MINUS_DM,PLUS_DI,MINUS_DI,DX,ADX,ADXR,T3,"
+            "SSF,USF,UNIOSC,SWAK_2PHP,SWAK_BUTTER,SWAK_GAUSS,SWAK_HP",
+            "Stretches side by side on a long series" );
    DO_TEST( test_candle_precision, "CDLDOJI,CANDLE,VARIANT,PRECISION" );
    DO_TEST_LBL( test_func_rolling_extremum,
             "MIN,MAX,MINMAX,MIDPOINT,MIDPRICE,WILLR,ROLLING,BLOCKSCAN",
@@ -1220,7 +1242,7 @@ static void printUsage(void)
       printf( "       Example: --codegen=rust,java\n" );
       printf( "\n" );
       printf( "    --language=LANG[,LANG,...]\n" );
-      printf( "       Filter which language servers to test with --codegen.\n" );
+      printf( "       Filter language servers. Requires --codegen or --xlang-hash.\n" );
       printf( "       Valid values: rust, c, java, csharp, ts, tswasm, go (default: all)\n" );
       printf( "       tswasm is the TypeScript server with the WASM engine forced.\n" );
       printf( "       Example: --language=c,rust\n" );
@@ -1251,8 +1273,8 @@ static void printUsage(void)
       printf( "    so a combination would silently skip what it did not reach.\n" );
       printf( "\n" );
       printf( "    --seed=N\n" );
-      printf( "       Seed the range sweeps, replaying a previous run. Each run\n" );
-      printf( "       otherwise picks its own seed and prints it.\n" );
+      printf( "       Use an integer from 1 to 4294967295 to replay the range sweeps.\n" );
+      printf( "       Without --seed, each run picks its own seed and prints it.\n" );
       printf( "\n" );
       printf( "   On success, the exit code is 0. On failure it is 1, and the\n" );
       printf( "   last line names the ErrorNumber, found in\n" );

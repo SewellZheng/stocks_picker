@@ -267,24 +267,23 @@ func (c *Core) SMA(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 //
 // A stream belongs to one goroutine; [SMAStream.Clone] forks it.
 type SMAStream struct {
-	optInTimePeriod         int32
 	periodTotal             float64
-	lookbackTotal           int32
-	resumIntervalMask       int
-	advancedCount           int
+	resumIntervalMask       int32
+	advancedCount           int32
 	ringPos_trailingIdx     int32
 	ringCap_trailingIdx     int32
 	ring_trailingIdx_inReal []float64
 	cur_outReal             float64
-	nextEvent               int
-	outRangeBegIdx          int
-	outRangeCount           int
+	outRangeBegIdx          int32
+	outRangeCount           int32
+	nextEvent               int32
+	optInTimePeriod         int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.SMA] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *SMAStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -419,7 +418,7 @@ func smaRefresh(sp *SMAStream) float64 {
 	var t2 float64
 	var t3 float64
 	var j int32
-	var lookbackTotal int32
+	var optInTimePeriod int32
 	var ringCap_trailingIdx int32
 	var ringPos_trailingIdx int32
 	var ring_trailingIdx_inReal []float64
@@ -427,11 +426,11 @@ func smaRefresh(sp *SMAStream) float64 {
 	t1 = 0.0
 	t2 = 0.0
 	t3 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]
-	lookbackTotal = sp.lookbackTotal
+	optInTimePeriod = sp.optInTimePeriod
 	ringCap_trailingIdx = sp.ringCap_trailingIdx
 	ringPos_trailingIdx = sp.ringPos_trailingIdx
 	ring_trailingIdx_inReal = sp.ring_trailingIdx_inReal
-	for j = lookbackTotal; j >= 1; j -= 1 {
+	for j = optInTimePeriod - 1; j >= 1; j -= 1 {
 		var _T0 int32
 		if ringPos_trailingIdx+ringCap_trailingIdx-j >= ringCap_trailingIdx {
 			_T0 = ringPos_trailingIdx + ringCap_trailingIdx - j - ringCap_trailingIdx
@@ -487,7 +486,6 @@ func (c *Core) smaOpenImpl(sp *SMAStream, inReal []float64, startIdx, optInTimeP
 		}
 		sp.optInTimePeriod = optInTimePeriod
 		sp.periodTotal = 0
-		sp.lookbackTotal = 0
 		sp.resumIntervalMask = 0
 		sp.advancedCount = 0
 		sp.ringPos_trailingIdx = 0
@@ -537,7 +535,7 @@ func (c *Core) smaOpenImpl(sp *SMAStream, inReal []float64, startIdx, optInTimeP
 			t1 = 0.0
 			t2 = 0.0
 			t3 = inReal[trailingIdx]
-			for j = i - lookbackTotal; j < i; j += 1 {
+			for j = i - (optInTimePeriod - 1); j < i; j += 1 {
 				tempReal = t0 + inReal[j]
 				t0 = t1
 				t1 = t2
@@ -556,15 +554,14 @@ func (c *Core) smaOpenImpl(sp *SMAStream, inReal []float64, startIdx, optInTimeP
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
 	cap_trailingIdx := i - trailingIdx
-	if cap_trailingIdx < 1 || cap_trailingIdx > historyLen || cap_trailingIdx < lookbackTotal {
+	if cap_trailingIdx < 1 || cap_trailingIdx > historyLen || cap_trailingIdx < optInTimePeriod-1 {
 		return InternalError
 	}
 	capRing_trailingIdx_inReal := make([]float64, max(cap_trailingIdx, 1))
 	copy(capRing_trailingIdx_inReal, inReal[historyLen-cap_trailingIdx:historyLen])
 	sp.optInTimePeriod = optInTimePeriod
 	sp.periodTotal = periodTotal
-	sp.lookbackTotal = lookbackTotal
-	sp.resumIntervalMask = int(resumInterval - 1)
+	sp.resumIntervalMask = int32(resumInterval - 1)
 	sp.advancedCount = 0
 	sp.ringPos_trailingIdx = 0
 	sp.ringCap_trailingIdx = cap_trailingIdx
@@ -578,8 +575,8 @@ func (c *Core) smaOpenAndFillInternal(inReal []float64, startIdx, optInTimePerio
 	if retCode := c.smaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	sp.runEvents()
 	return sp, nil
 }
@@ -591,8 +588,8 @@ func (c *Core) smaOpenInternal(inReal []float64, startIdx, optInTimePeriod int32
 	if retCode := c.smaOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	sp.runEvents()
 	return sp, nil
 }
@@ -665,21 +662,21 @@ func smaStepTape(sp *SMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 	return sp.cur_outReal
 }
 
-func smaTapeEvent(sp *SMAStream, tape []float64, tapeBase, tapeMask int32) int {
+func smaTapeEvent(sp *SMAStream, tape []float64, tapeBase, tapeMask int32) int32 {
 	var tempReal float64
 	var t0 float64
 	var t1 float64
 	var t2 float64
 	var t3 float64
 	var j int32
-	var lookbackTotal int32
+	var optInTimePeriod int32
 	if (sp.outRangeCount-sp.advancedCount)&sp.resumIntervalMask == 0 {
 		t0 = 0.0
 		t1 = 0.0
 		t2 = 0.0
 		t3 = tape[(tapeBase-sp.ringCap_trailingIdx)&tapeMask]
-		lookbackTotal = sp.lookbackTotal
-		for j = lookbackTotal; j >= 1; j -= 1 {
+		optInTimePeriod = sp.optInTimePeriod
+		for j = optInTimePeriod - 1; j >= 1; j -= 1 {
 			tempReal = t0 + tape[(tapeBase-j)&tapeMask]
 			t0 = t1
 			t1 = t2

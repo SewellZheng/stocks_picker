@@ -1,7 +1,8 @@
 // TA-LIB Copyright (c) 1999-2027, Mario Fortier
 // SPDX-License-Identifier: BSD-3-Clause
 
-import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, overlaps, requireArgument, requireHistory, requireHistoryLength, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
+import { candleRange } from '../../runtime/candle.ts';
+import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, nonFiniteBars, openFillCount, overlaps, requireArgument, requireHistory, requireHistoryLength, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { CandleSettingType, Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -22,8 +23,6 @@ import type { cdlharamicross } from '../batch/cdlharamicross.ts';
  * [ta-lib.org/functions/cdlharamicross](https://ta-lib.org/functions/cdlharamicross).
  */
 export class CdlharamicrossStream {
-  /** @internal */
-  core: Core;
   /** @internal */
   BodyDojiPeriodTotal: number = 0;
   /** @internal */
@@ -67,13 +66,11 @@ export class CdlharamicrossStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlharamicrossStream {
-    return new CdlharamicrossStream(core);
+  static of(): CdlharamicrossStream {
+    return new CdlharamicrossStream();
   }
 
   /**
@@ -135,41 +132,29 @@ export class CdlharamicrossStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLHARAMICROSS peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBars('CDLHARAMICROSS peek', 'open high low close', open, high, low, close);
     }
     const sp = this;
-    const inOpen = open;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    let cur_outInteger = 0;
     const BodyDoji_rangeType = sp.cs_BodyDoji_rangeType;
     const BodyDoji_avgPeriod = sp.cs_BodyDoji_avgPeriod;
-    const BodyDoji_factor = sp.cs_BodyDoji_factor;
     const BodyLong_rangeType = sp.cs_BodyLong_rangeType;
     const BodyLong_avgPeriod = sp.cs_BodyLong_avgPeriod;
-    const BodyLong_factor = sp.cs_BodyLong_factor;
-    if (Math.abs(sp.lag1_inClose - sp.lag1_inOpen) > ((BodyLong_factor * (((BodyLong_avgPeriod !== 0) ? (sp.BodyLongPeriodTotal / BodyLong_avgPeriod) : ((BodyLong_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((BodyLong_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((BodyLong_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((BodyLong_rangeType === 2) ? 2.0 : 1.0))))) /* 1st: long */
-    {
-      if (Math.abs(inClose - inOpen) <= ((BodyDoji_factor * (((BodyDoji_avgPeriod !== 0) ? (sp.BodyDojiPeriodTotal / BodyDoji_avgPeriod) : ((BodyDoji_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyDoji_rangeType === 1) ? (inHigh - inLow) : ((BodyDoji_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((BodyDoji_rangeType === 2) ? 2.0 : 1.0))))) /* 2nd: doji */
-      {
-        if ((inClose > inOpen ? inClose : inOpen) < (sp.lag1_inClose > sp.lag1_inOpen ? sp.lag1_inClose : sp.lag1_inOpen) && /* 2nd is engulfed by 1st */
-            (inClose < inOpen ? inClose : inOpen) > (sp.lag1_inClose < sp.lag1_inOpen ? sp.lag1_inClose : sp.lag1_inOpen))
-        {
-          cur_outInteger = (((-((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) | 0) * 100) | 0);
-        } else if ((inClose > inOpen ? inClose : inOpen) <= (sp.lag1_inClose > sp.lag1_inOpen ? sp.lag1_inClose : sp.lag1_inOpen) && /* 2nd is engulfed by 1st */
-            (inClose < inOpen ? inClose : inOpen) >= (sp.lag1_inClose < sp.lag1_inOpen ? sp.lag1_inClose : sp.lag1_inOpen)) /* (one end of real body can match; engulfing guaranteed by "long" and "doji") */
-        {
-          cur_outInteger = (((-((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) | 0) * 80) | 0);
-        } else {
-          cur_outInteger = 0;
+    const lag1_inClose = sp.lag1_inClose;
+    const lag1_inOpen = sp.lag1_inOpen;
+    const abs = Math.abs;
+    let cur_outInteger = 0;
+    if (abs(lag1_inClose - lag1_inOpen) > sp.cs_BodyLong_factor * ((BodyLong_avgPeriod !== 0 ? sp.BodyLongPeriodTotal / BodyLong_avgPeriod : candleRange(BodyLong_rangeType, lag1_inOpen, sp.lag1_inHigh, sp.lag1_inLow, lag1_inClose)) / (BodyLong_rangeType === 2 ? 2.0 : 1.0))) {
+      if (abs(close - open) <= sp.cs_BodyDoji_factor * ((BodyDoji_avgPeriod !== 0 ? sp.BodyDojiPeriodTotal / BodyDoji_avgPeriod : candleRange(BodyDoji_rangeType, open, high, low, close)) / (BodyDoji_rangeType === 2 ? 2.0 : 1.0))) {
+        const term = close > open ? close : open;
+        const term2 = lag1_inClose > lag1_inOpen ? lag1_inClose : lag1_inOpen;
+        if (term < term2 && (close < open ? close : open) > (lag1_inClose < lag1_inOpen ? lag1_inClose : lag1_inOpen)) {
+          cur_outInteger = ((-(lag1_inClose >= lag1_inOpen ? 1 : -1) | 0) * 100) | 0;
+        } else if (term <= term2 && (close < open ? close : open) >= (lag1_inClose < lag1_inOpen ? lag1_inClose : lag1_inOpen)) {
+          cur_outInteger = ((-(lag1_inClose >= lag1_inOpen ? 1 : -1) | 0) * 80) | 0;
         }
-      } else {
-        cur_outInteger = 0;
       }
-    } else {
-      cur_outInteger = 0;
     }
     return cur_outInteger;
   }
@@ -181,12 +166,12 @@ export class CdlharamicrossStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlharamicrossStream {
-    const c = new CdlharamicrossStream(this.core);
+    const c = new CdlharamicrossStream();
     c.BodyDojiPeriodTotal = this.BodyDojiPeriodTotal;
     c.BodyLongPeriodTotal = this.BodyLongPeriodTotal;
     c.lag1_inOpen = this.lag1_inOpen;
@@ -271,6 +256,7 @@ function cdlharamicrossStepImpl(sp: CdlharamicrossStream, inOpen: number, inHigh
 
 function cdlharamicrossOpenImpl(
   sp: CdlharamicrossStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -281,7 +267,6 @@ function cdlharamicrossOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyDojiPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let i = 0;
@@ -424,6 +409,7 @@ function cdlharamicrossOpenImpl(
 
 function cdlharamicrossOpenSinkFrame(
   sp: CdlharamicrossStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -433,7 +419,6 @@ function cdlharamicrossOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyDojiPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let i = 0;
@@ -600,8 +585,8 @@ export function cdlharamicrossOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlharamicrossStream {
-  const sp = CdlharamicrossStream.of(core);
-  const retCode = cdlharamicrossOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlharamicrossStream.of();
+  const retCode = cdlharamicrossOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -622,11 +607,11 @@ export function cdlharamicrossOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlharamicrossStream {
-  const sp = CdlharamicrossStream.of(core);
+  const sp = CdlharamicrossStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlharamicrossOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlharamicrossOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

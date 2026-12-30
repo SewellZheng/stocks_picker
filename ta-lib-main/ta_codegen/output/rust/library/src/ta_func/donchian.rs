@@ -491,7 +491,7 @@ impl Core {
 pub struct DonchianStream {
     state: DonchianStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -714,7 +714,7 @@ impl Core {
             x_inHigh: x_inHigh.into_boxed_slice(),
             x_inLow: x_inLow.into_boxed_slice(),
         };
-        Ok(DonchianStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(DonchianStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::donchian_open`] (composition seam).
@@ -866,8 +866,9 @@ impl DonchianStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_DONCHIAN_Update")]
+    #[inline]
     pub fn update(&mut self, inHigh: f64, inLow: f64) -> Result<(f64, f64, f64), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() {
@@ -916,14 +917,20 @@ impl DonchianStream {
             pkSlot0 = (sp.today & sp.xMask) as usize;
             pkVal0 = inHigh;
             pkVal1 = inLow;
-            tmpHigh = if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(sp.today & sp.xMask) as usize] } else { pkVal0 };
-            tmpLow = if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(sp.today & sp.xMask) as usize] } else { pkVal1 };
+            tmpHigh = pkVal0;
+            tmpLow = pkVal1;
             if highestIdx < sp.trailingIdx {
                 highestIdx = sp.trailingIdx;
                 highest = if ((highestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(highestIdx & sp.xMask) as usize] } else { pkVal0 };
                 i = highestIdx;
-                while (({ i += 1; i }) as i32) <= sp.today {
-                    tmpHigh = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(i & sp.xMask) as usize] } else { pkVal0 };
+                while (({ i += 1; i }) as i32) < sp.today {
+                    tmpHigh = sp.x_inHigh[(i & sp.xMask) as usize];
+                    if tmpHigh > highest {
+                        highest = tmpHigh;
+                    }
+                }
+                if i <= sp.today {
+                    tmpHigh = pkVal0;
                     if tmpHigh > highest {
                         highest = tmpHigh;
                     }
@@ -935,8 +942,14 @@ impl DonchianStream {
                 lowestIdx = sp.trailingIdx;
                 lowest = if ((lowestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(lowestIdx & sp.xMask) as usize] } else { pkVal1 };
                 i = lowestIdx;
-                while (({ i += 1; i }) as i32) <= sp.today {
-                    tmpLow = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(i & sp.xMask) as usize] } else { pkVal1 };
+                while (({ i += 1; i }) as i32) < sp.today {
+                    tmpLow = sp.x_inLow[(i & sp.xMask) as usize];
+                    if tmpLow < lowest {
+                        lowest = tmpLow;
+                    }
+                }
+                if i <= sp.today {
+                    tmpLow = pkVal1;
                     if tmpLow < lowest {
                         lowest = tmpLow;
                     }
@@ -978,7 +991,7 @@ impl DonchianStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_DONCHIAN_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -996,7 +1009,7 @@ impl DonchianStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_DONCHIAN_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

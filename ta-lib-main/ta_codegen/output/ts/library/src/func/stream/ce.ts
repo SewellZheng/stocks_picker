@@ -23,10 +23,6 @@ import type { ce } from '../batch/ce.ts';
  */
 export class CeStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   optInMultiplier: number = 0;
   /** @internal */
   lastP: number = 0;
@@ -45,10 +41,6 @@ export class CeStream {
   /** @internal */
   maxIdx_hhBuf: number = 0;
   /** @internal */
-  llBuf_Idx: number = 0;
-  /** @internal */
-  maxIdx_llBuf: number = 0;
-  /** @internal */
   lag1_inClose: number = 0;
   /** @internal */
   cb_hhBuf: Float64Array = new Float64Array(1);
@@ -63,13 +55,11 @@ export class CeStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CeStream {
-    return new CeStream(core);
+  static of(): CeStream {
+    return new CeStream();
   }
 
   /**
@@ -145,62 +135,40 @@ export class CeStream {
     if (out !== undefined && (typeof out !== 'object' || out === null)) {
       throw badSink('CE peek', 'CeOut');
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CE peek', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('CE peek', !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    let val2 = 0;
-    let val3 = 0;
-    let greatest = 0;
-    let tempCY = 0;
-    let tempLT = 0;
-    let tempHT = 0;
-    let tempReal = 0;
-    let highest = 0;
-    let lowest = 0;
-    let band = 0;
-    let cur_outRealLong = 0;
-    let cur_outRealShort = 0;
-    let hhBuf_Idx = sp.hhBuf_Idx;
-    let hhPre = sp.hhPre;
-    let llPre = sp.llPre;
-    let prevATR = sp.prevATR;
-    tempLT = inLow;
-    tempHT = inHigh;
-    tempCY = sp.lag1_inClose;
-    greatest = tempHT - tempLT;
-    /* val1 */
-    val2 = Math.abs(tempCY - tempHT);
+    const hhBuf_Idx = sp.hhBuf_Idx;
+    const hhPre = sp.hhPre;
+    const llPre = sp.llPre;
+    const tempCY = sp.lag1_inClose;
+    let greatest = high - low;
+    const abs = Math.abs;
+    const val2 = abs(tempCY - high);
     if (val2 > greatest) {
       greatest = val2;
     }
-    val3 = Math.abs(tempCY - tempLT);
+    const val3 = abs(tempCY - low);
     if (val3 > greatest) {
       greatest = val3;
     }
-    prevATR = fma(sp.wBeta, prevATR, sp.wAlpha * greatest);
-    /* Keep this shape: the prefix extreme selected in a local, the
-     * block-start override after it, one store. A store made only when the
-     * bar sets a new extreme, or the override ahead of the select, compiles
-     * to a data-dependent branch in the stream step, where the prefix lives
-     * in the handle.
-     */
-    highest = hhPre;
-    lowest = llPre;
-    if (tempHT > highest) {
-      highest = tempHT;
+    const prevATR = fma(sp.wBeta, sp.prevATR, sp.wAlpha * greatest);
+    let highest = hhPre;
+    let lowest = llPre;
+    if (high > hhPre) {
+      highest = high;
     }
-    if (tempLT < lowest) {
-      lowest = tempLT;
+    if (low < llPre) {
+      lowest = low;
     }
     if (hhBuf_Idx === 0) {
-      highest = tempHT;
-      lowest = tempLT;
+      highest = high;
+      lowest = low;
     }
     if (hhBuf_Idx < sp.lastP) {
-      tempReal = sp.cb_hhBuf[hhBuf_Idx + 1];
+      let tempReal = sp.cb_hhBuf[hhBuf_Idx + 1];
       if (tempReal > highest) {
         highest = tempReal;
       }
@@ -209,9 +177,9 @@ export class CeStream {
         lowest = tempReal;
       }
     }
-    band = sp.optInMultiplier * prevATR;
-    cur_outRealLong = highest - band;
-    cur_outRealShort = lowest + band;
+    const band = sp.optInMultiplier * prevATR;
+    const cur_outRealLong = highest - band;
+    const cur_outRealShort = lowest + band;
     if (out === undefined) {
       out = new CeOut();
     }
@@ -243,13 +211,12 @@ export class CeStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CeStream {
-    const c = new CeStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new CeStream();
     c.optInMultiplier = this.optInMultiplier;
     c.lastP = this.lastP;
     c.prevATR = this.prevATR;
@@ -259,8 +226,6 @@ export class CeStream {
     c.llPre = this.llPre;
     c.hhBuf_Idx = this.hhBuf_Idx;
     c.maxIdx_hhBuf = this.maxIdx_hhBuf;
-    c.llBuf_Idx = this.llBuf_Idx;
-    c.maxIdx_llBuf = this.maxIdx_llBuf;
     c.lag1_inClose = this.lag1_inClose;
     c.cb_hhBuf = this.cb_hhBuf.slice();
     c.cb_llBuf = this.cb_llBuf.slice();
@@ -385,6 +350,7 @@ function ceStepImpl(sp: CeStream, inHigh: number, inLow: number, inClose: number
 
 function ceOpenImpl(
   sp: CeStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -397,12 +363,10 @@ function ceOpenImpl(
   outRealShort: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let hhBuf!: Float64Array;
   let hhBuf_Idx = 0;
   let maxIdx_hhBuf = 0;
   let llBuf!: Float64Array;
-  let llBuf_Idx = 0;
   let maxIdx_llBuf = 0;
   let i = 0;
   let ip = 0;
@@ -483,7 +447,6 @@ function ceOpenImpl(
   }
   llBuf = new Float64Array(optInTimePeriod);
   maxIdx_llBuf = optInTimePeriod - 1;
-  llBuf_Idx = 0;
   lastP = optInTimePeriod - 1;
   /* The Average True Range is carried inline rather than taken from a call,
    * so that the extreme window and the average advance together one bar at
@@ -662,7 +625,6 @@ function ceOpenImpl(
   if (capCb_llBuf > historyLen + 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.optInMultiplier = optInMultiplier;
   sp.lastP = lastP;
   sp.prevATR = prevATR;
@@ -672,8 +634,6 @@ function ceOpenImpl(
   sp.llPre = llPre;
   sp.hhBuf_Idx = hhBuf_Idx;
   sp.maxIdx_hhBuf = maxIdx_hhBuf;
-  sp.llBuf_Idx = llBuf_Idx;
-  sp.maxIdx_llBuf = maxIdx_llBuf;
   sp.lag1_inClose = inClose[historyLen - 1];
   sp.cb_hhBuf = hhBuf;
   sp.cb_llBuf = llBuf;
@@ -696,8 +656,8 @@ export function ceOpenAndFillInternal(
   outRealLong: Float64Array,
   outRealShort: Float64Array,
 ): CeStream {
-  const sp = CeStream.of(core);
-  const retCode = ceOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outRealLong, outRealShort, 1);
+  const sp = CeStream.of();
+  const retCode = ceOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outRealLong, outRealShort, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -722,12 +682,12 @@ export function ceOpenInternal(
   optInTimePeriod: number,
   optInMultiplier: number,
 ): CeStream {
-  const sp = CeStream.of(core);
+  const sp = CeStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outRealLong = new Float64Array(1);
   const sink_outRealShort = new Float64Array(1);
-  const retCode = ceOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, sink_outRealLong, sink_outRealShort, 0);
+  const retCode = ceOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, sink_outRealLong, sink_outRealShort, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

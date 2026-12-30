@@ -469,7 +469,7 @@ impl Core {
 pub struct MaStream {
     state: MaStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
@@ -657,7 +657,7 @@ impl Core {
                 return Err(RetCode::InsufficientHistory);
             }
             let state = MaStreamState { optInTimePeriod, optInMAType, sub: MaSub::Identity, cur_outReal: inReal[historyLen - 1], };
-            return Ok((MaStream { state, out: OutRange { beg_idx: fillLb, count: historyLen - fillLb } }, inReal[historyLen - 1]));
+            return Ok((MaStream { state, out: HeldRange::new(fillLb, historyLen - fillLb) }, inReal[historyLen - 1]));
         }
         let (sub, value, subRange) = match optInMAType {
             MAType::SMA => {
@@ -743,7 +743,7 @@ impl Core {
             _ => return Err(RetCode::BadParam),
         };
         let state = MaStreamState { optInTimePeriod, optInMAType, sub, cur_outReal: value, };
-        Ok((MaStream { state, out: subRange }, value))
+        Ok((MaStream { state, out: HeldRange::new(subRange.beg_idx, subRange.count) }, value))
     }
 
     /// Open a live MA stream over the warm-up history; returns the handle and
@@ -840,7 +840,7 @@ impl Core {
                 fillIdx += 1;
             }
             let state = MaStreamState { optInTimePeriod, optInMAType, sub: MaSub::Identity, cur_outReal: inReal[historyLen - 1], };
-            return Ok((MaStream { state, out: OutRange { beg_idx: fillLb, count: historyLen - fillLb } }, OutRange { beg_idx: fillLb, count: historyLen - fillLb }));
+            return Ok((MaStream { state, out: HeldRange::new(fillLb, historyLen - fillLb) }, OutRange { beg_idx: fillLb, count: historyLen - fillLb }));
         }
         let (sub, fillRange) = match optInMAType {
             MAType::SMA => {
@@ -910,7 +910,7 @@ impl Core {
             _ => return Err(RetCode::BadParam),
         };
         let state = MaStreamState { optInTimePeriod, optInMAType, sub, cur_outReal: outReal[fillRange.count - 1], };
-        Ok((MaStream { state, out: fillRange }, fillRange))
+        Ok((MaStream { state, out: HeldRange::new(fillRange.beg_idx, fillRange.count) }, fillRange))
     }
 
     /// [`Core::ma_open_and_fill`] anchored at `startIdx` — the composed-open
@@ -947,7 +947,7 @@ impl Core {
                 fillIdx += 1;
             }
             let state = MaStreamState { optInTimePeriod, optInMAType, sub: MaSub::Identity, cur_outReal: inReal[historyLen - 1], };
-            return Ok(MaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } });
+            return Ok(MaStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) });
         }
         let sub = match optInMAType {
             MAType::SMA => MaSub::Sma(
@@ -1001,7 +1001,7 @@ impl Core {
             _ => return Err(RetCode::BadParam),
         };
         let state = MaStreamState { optInTimePeriod, optInMAType, sub, cur_outReal: outReal[*outNBElement - 1], };
-        Ok(MaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(MaStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
 }
@@ -1027,8 +1027,9 @@ impl MaStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_MA_Update")]
+    #[inline]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -1053,6 +1054,7 @@ impl MaStream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_MA_Peek")]
+    #[inline]
     pub fn peek(&self, inReal: f64) -> Result<f64, RetCode> {
         let mut outReal: f64 = 0.0_f64;
         {
@@ -1079,7 +1081,7 @@ impl MaStream {
                 MaSub::Trima(sub) => { outReal = sub.peek(inReal)?; }
                 MaSub::Kama(sub) => { outReal = sub.peek(inReal)?; }
                 MaSub::Mama(sub) => {
-                    let subValue = sub.peek(inReal)?;
+                    let subValue = Self::peek_mama(sub, inReal)?;
                     outReal = subValue.0;
                 }
                 MaSub::T3(sub) => { outReal = sub.peek(inReal)?; }
@@ -1122,7 +1124,7 @@ impl MaStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_MA_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1140,11 +1142,18 @@ impl MaStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_MA_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;
         Ok(())
+    }
+}
+
+impl MaStream {
+    #[inline(never)]
+    fn peek_mama(sub: &MamaStream, inReal: f64) -> Result<(f64, f64), RetCode> {
+        sub.peek(inReal)
     }
 }
 

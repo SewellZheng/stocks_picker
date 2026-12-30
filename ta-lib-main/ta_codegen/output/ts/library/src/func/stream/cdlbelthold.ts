@@ -1,6 +1,7 @@
 // TA-LIB Copyright (c) 1999-2027, Mario Fortier
 // SPDX-License-Identifier: BSD-3-Clause
 
+import { candleRange } from '../../runtime/candle.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, overlaps, requireArgument, requireHistory, requireHistoryLength, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { CandleSettingType, Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
@@ -21,8 +22,6 @@ import type { cdlbelthold } from '../batch/cdlbelthold.ts';
  * [ta-lib.org/functions/cdlbelthold](https://ta-lib.org/functions/cdlbelthold).
  */
 export class CdlbeltholdStream {
-  /** @internal */
-  core: Core;
   /** @internal */
   BodyLongPeriodTotal: number = 0;
   /** @internal */
@@ -58,13 +57,11 @@ export class CdlbeltholdStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlbeltholdStream {
-    return new CdlbeltholdStream(core);
+  static of(): CdlbeltholdStream {
+    return new CdlbeltholdStream();
   }
 
   /**
@@ -126,30 +123,19 @@ export class CdlbeltholdStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLBELTHOLD peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('CDLBELTHOLD peek', !finite(open) ? 'open' : !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inOpen = open;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    let cur_outInteger = 0;
     const BodyLong_rangeType = sp.cs_BodyLong_rangeType;
     const BodyLong_avgPeriod = sp.cs_BodyLong_avgPeriod;
-    const BodyLong_factor = sp.cs_BodyLong_factor;
     const ShadowVeryShort_rangeType = sp.cs_ShadowVeryShort_rangeType;
     const ShadowVeryShort_avgPeriod = sp.cs_ShadowVeryShort_avgPeriod;
     const ShadowVeryShort_factor = sp.cs_ShadowVeryShort_factor;
-    if (Math.abs(inClose - inOpen) > ((BodyLong_factor * (((BodyLong_avgPeriod !== 0) ? (sp.BodyLongPeriodTotal / BodyLong_avgPeriod) : ((BodyLong_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyLong_rangeType === 1) ? (inHigh - inLow) : ((BodyLong_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((BodyLong_rangeType === 2) ? 2.0 : 1.0)))) && /* long body */
-        (((inClose >= inOpen) ? 1 : -1) === 1 &&  /* white body and very short lower shadow */
-          (((inClose >= inOpen) ? inOpen : inClose) - inLow) < ((ShadowVeryShort_factor * (((ShadowVeryShort_avgPeriod !== 0) ? (sp.ShadowVeryShortPeriodTotal / ShadowVeryShort_avgPeriod) : ((ShadowVeryShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowVeryShort_rangeType === 1) ? (inHigh - inLow) : ((ShadowVeryShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((ShadowVeryShort_rangeType === 2) ? 2.0 : 1.0)))) ||
-         ((inClose >= inOpen) ? 1 : -1) === -1 && /* black body and very short upper shadow */
-          (inHigh - ((inClose >= inOpen) ? inClose : inOpen)) < ((ShadowVeryShort_factor * (((ShadowVeryShort_avgPeriod !== 0) ? (sp.ShadowVeryShortPeriodTotal / ShadowVeryShort_avgPeriod) : ((ShadowVeryShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowVeryShort_rangeType === 1) ? (inHigh - inLow) : ((ShadowVeryShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((ShadowVeryShort_rangeType === 2) ? 2.0 : 1.0))))))
-    {
-      cur_outInteger = ((((inClose >= inOpen) ? 1 : -1) * 100) | 0);
-    } else {
-      cur_outInteger = 0;
+    let cur_outInteger = 0;
+    if (Math.abs(close - open) > sp.cs_BodyLong_factor * ((BodyLong_avgPeriod !== 0 ? sp.BodyLongPeriodTotal / BodyLong_avgPeriod : candleRange(BodyLong_rangeType, open, high, low, close)) / (BodyLong_rangeType === 2 ? 2.0 : 1.0)) && (((close >= open ? 1 : -1) === 1 && (close >= open ? open : close) - low < ShadowVeryShort_factor * ((ShadowVeryShort_avgPeriod !== 0 ? sp.ShadowVeryShortPeriodTotal / ShadowVeryShort_avgPeriod : candleRange(ShadowVeryShort_rangeType, open, high, low, close)) / (ShadowVeryShort_rangeType === 2 ? 2.0 : 1.0))) || ((close >= open ? 1 : -1) === -1 && high - (close >= open ? close : open) < ShadowVeryShort_factor * ((ShadowVeryShort_avgPeriod !== 0 ? sp.ShadowVeryShortPeriodTotal / ShadowVeryShort_avgPeriod : candleRange(ShadowVeryShort_rangeType, open, high, low, close)) / (ShadowVeryShort_rangeType === 2 ? 2.0 : 1.0))))) {
+      cur_outInteger = ((close >= open ? 1 : -1) * 100) | 0;
     }
     return cur_outInteger;
   }
@@ -161,12 +147,12 @@ export class CdlbeltholdStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlbeltholdStream {
-    const c = new CdlbeltholdStream(this.core);
+    const c = new CdlbeltholdStream();
     c.BodyLongPeriodTotal = this.BodyLongPeriodTotal;
     c.ShadowVeryShortPeriodTotal = this.ShadowVeryShortPeriodTotal;
     c.ringPos_BodyLongTrailingIdx = this.ringPos_BodyLongTrailingIdx;
@@ -232,6 +218,7 @@ function cdlbeltholdStepImpl(sp: CdlbeltholdStream, inOpen: number, inHigh: numb
 
 function cdlbeltholdOpenImpl(
   sp: CdlbeltholdStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -242,7 +229,6 @@ function cdlbeltholdOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyLongPeriodTotal = 0;
   let ShadowVeryShortPeriodTotal = 0;
   let i = 0;
@@ -369,6 +355,7 @@ function cdlbeltholdOpenImpl(
 
 function cdlbeltholdOpenSinkFrame(
   sp: CdlbeltholdStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -378,7 +365,6 @@ function cdlbeltholdOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyLongPeriodTotal = 0;
   let ShadowVeryShortPeriodTotal = 0;
   let i = 0;
@@ -526,8 +512,8 @@ export function cdlbeltholdOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlbeltholdStream {
-  const sp = CdlbeltholdStream.of(core);
-  const retCode = cdlbeltholdOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlbeltholdStream.of();
+  const retCode = cdlbeltholdOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -548,11 +534,11 @@ export function cdlbeltholdOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlbeltholdStream {
-  const sp = CdlbeltholdStream.of(core);
+  const sp = CdlbeltholdStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlbeltholdOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlbeltholdOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

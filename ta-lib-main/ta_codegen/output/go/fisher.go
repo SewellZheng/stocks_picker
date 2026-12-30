@@ -353,21 +353,21 @@ type FISHERStream struct {
 	highestIdx     int32
 	lowestIdx      int32
 	i              int32
+	x_inHigh       []float64
 	today          int32
 	xMask          int32
-	x_inHigh       []float64
 	x_inLow        []float64
 	cur_outFisher  float64
 	cur_outTrigger float64
-	outRangeBegIdx int
-	outRangeCount  int
+	outRangeBegIdx int32
+	outRangeCount  int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.FISHER]
 // reports them over the same bars; each Update and each Advance adds one to
 // NBElement.
 func (sp *FISHERStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -533,35 +533,23 @@ func (sp *FISHERStream) Peek(inHigh, inLow float64) (float64, float64, error) {
 	pkSlot0 = sp.today & sp.xMask
 	pkVal0 = inHigh
 	pkVal1 = inLow
-	var _T0 float64
-	if sp.today&sp.xMask != pkSlot0 {
-		_T0 = sp.x_inHigh[sp.today&sp.xMask]
-	} else {
-		_T0 = pkVal0
-	}
-	var _T1 float64
-	if sp.today&sp.xMask != pkSlot0 {
-		_T1 = sp.x_inLow[sp.today&sp.xMask]
-	} else {
-		_T1 = pkVal1
-	}
-	price = (_T0 + _T1) / 2.0
+	price = (pkVal0 + pkVal1) / 2.0
 	if highestIdx < sp.trailingIdx {
 		highestIdx = sp.trailingIdx
-		var _T2 float64
+		var _T0 float64
 		if highestIdx&sp.xMask != pkSlot0 {
-			_T2 = sp.x_inHigh[highestIdx&sp.xMask]
+			_T0 = sp.x_inHigh[highestIdx&sp.xMask]
 		} else {
-			_T2 = pkVal0
+			_T0 = pkVal0
 		}
-		tempHigh = _T2
-		var _T3 float64
+		tempHigh = _T0
+		var _T1 float64
 		if highestIdx&sp.xMask != pkSlot0 {
-			_T3 = sp.x_inLow[highestIdx&sp.xMask]
+			_T1 = sp.x_inLow[highestIdx&sp.xMask]
 		} else {
-			_T3 = pkVal1
+			_T1 = pkVal1
 		}
-		tempLow = _T3
+		tempLow = _T1
 		highest = (tempHigh + tempLow) / 2.0
 		i = highestIdx
 		today = sp.today
@@ -570,21 +558,9 @@ func (sp *FISHERStream) Peek(inHigh, inLow float64) (float64, float64, error) {
 		x_inLow = sp.x_inLow
 		i++
 	scan0:
-		if i <= today {
-			var _T4 float64
-			if i&xMask != pkSlot0 {
-				_T4 = x_inHigh[i&xMask]
-			} else {
-				_T4 = pkVal0
-			}
-			tempHigh = _T4
-			var _T5 float64
-			if i&xMask != pkSlot0 {
-				_T5 = x_inLow[i&xMask]
-			} else {
-				_T5 = pkVal1
-			}
-			tempLow = _T5
+		if i < today {
+			tempHigh = x_inHigh[i&xMask]
+			tempLow = x_inLow[i&xMask]
 			tempReal = (tempHigh + tempLow) / 2.0
 			if tempReal > highest {
 				highestIdx = i
@@ -595,25 +571,33 @@ func (sp *FISHERStream) Peek(inHigh, inLow float64) (float64, float64, error) {
 			i++
 			goto scan0
 		}
+		if i <= sp.today {
+			tempHigh = pkVal0
+			tempLow = pkVal1
+			tempReal = (tempHigh + tempLow) / 2.0
+			if tempReal > highest {
+				highest = tempReal
+			}
+		}
 	} else if price >= highest {
 		highest = price
 	}
 	if lowestIdx < sp.trailingIdx {
 		lowestIdx = sp.trailingIdx
-		var _T6 float64
+		var _T2 float64
 		if lowestIdx&sp.xMask != pkSlot0 {
-			_T6 = sp.x_inHigh[lowestIdx&sp.xMask]
+			_T2 = sp.x_inHigh[lowestIdx&sp.xMask]
 		} else {
-			_T6 = pkVal0
+			_T2 = pkVal0
 		}
-		tempHigh = _T6
-		var _T7 float64
+		tempHigh = _T2
+		var _T3 float64
 		if lowestIdx&sp.xMask != pkSlot0 {
-			_T7 = sp.x_inLow[lowestIdx&sp.xMask]
+			_T3 = sp.x_inLow[lowestIdx&sp.xMask]
 		} else {
-			_T7 = pkVal1
+			_T3 = pkVal1
 		}
-		tempLow = _T7
+		tempLow = _T3
 		lowest = (tempHigh + tempLow) / 2.0
 		i = lowestIdx
 		today = sp.today
@@ -622,21 +606,9 @@ func (sp *FISHERStream) Peek(inHigh, inLow float64) (float64, float64, error) {
 		x_inLow = sp.x_inLow
 		i++
 	scan1:
-		if i <= today {
-			var _T8 float64
-			if i&xMask != pkSlot0 {
-				_T8 = x_inHigh[i&xMask]
-			} else {
-				_T8 = pkVal0
-			}
-			tempHigh = _T8
-			var _T9 float64
-			if i&xMask != pkSlot0 {
-				_T9 = x_inLow[i&xMask]
-			} else {
-				_T9 = pkVal1
-			}
-			tempLow = _T9
+		if i < today {
+			tempHigh = x_inHigh[i&xMask]
+			tempLow = x_inLow[i&xMask]
 			tempReal = (tempHigh + tempLow) / 2.0
 			if tempReal < lowest {
 				lowestIdx = i
@@ -646,6 +618,14 @@ func (sp *FISHERStream) Peek(inHigh, inLow float64) (float64, float64, error) {
 			}
 			i++
 			goto scan1
+		}
+		if i <= sp.today {
+			tempHigh = pkVal0
+			tempLow = pkVal1
+			tempReal = (tempHigh + tempLow) / 2.0
+			if tempReal < lowest {
+				lowest = tempReal
+			}
 		}
 	} else if price <= lowest {
 		lowest = price
@@ -855,8 +835,8 @@ func (c *Core) fisherOpenAndFillInternal(inHigh, inLow []float64, startIdx, optI
 	if retCode := c.fisherOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outFisher, outTrigger, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -868,8 +848,8 @@ func (c *Core) fisherOpenInternal(inHigh, inLow []float64, startIdx, optInTimePe
 	if retCode := c.fisherOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outFisher[:], sink_outTrigger[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

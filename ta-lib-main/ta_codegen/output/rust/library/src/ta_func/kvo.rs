@@ -552,7 +552,7 @@ impl Core {
 pub struct KvoStream {
     state: KvoStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -563,10 +563,10 @@ struct KvoStreamState {
     prevDm: f64,
     _pad0: u64,
     kFast: f64,
-    kSlow: f64,
-    kSignal: f64,
     betaFast: f64,
+    kSlow: f64,
     betaSlow: f64,
+    kSignal: f64,
     betaSignal: f64,
     _pad1: u64,
     emaFast: f64,
@@ -907,7 +907,7 @@ impl Core {
             #[cfg(target_arch = "aarch64")]
             _pad6: 0,
         };
-        Ok(KvoStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(KvoStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::kvo_open`] (composition seam).
@@ -1077,7 +1077,7 @@ impl KvoStream {
 
     #[inline(always)]
     fn update_scalar(&mut self, inHigh: f64, inLow: f64, inClose: f64, inVolume: f64) -> Result<(f64, f64), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() || !inVolume.is_finite() {
@@ -1101,6 +1101,7 @@ impl KvoStream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_KVO_Peek")]
+    #[inline]
     pub fn peek(&self, inHigh: f64, inLow: f64, inClose: f64, inVolume: f64) -> Result<(f64, f64), RetCode> {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() || !inVolume.is_finite() {
             return Err(RetCode::BadParam);
@@ -1176,7 +1177,7 @@ impl KvoStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_KVO_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1194,7 +1195,7 @@ impl KvoStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_KVO_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

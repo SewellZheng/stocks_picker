@@ -1108,7 +1108,7 @@ fn emit_handle(o: &mut String, em: &Em, fields: &[Field], lead: &BTreeSet<String
     let mut range = vec![("outRangeBegIdx".to_string(), "int".to_string()), ("outRangeCount".to_string(), "int".to_string())];
     // Beside the count it is compared with, ARM64 loads the two as a pair.
     let mut decls = members.decls.clone();
-    if matches!(step, Step::Short(_) | Step::Leaving(_)) {
+    if decls.iter().any(|(n, _)| n == "nextEvent") {
         range.append(&mut decls);
     }
     let mut decl: Vec<(String, String)> = vec![("core".to_string(), "*Core".to_string())];
@@ -2279,7 +2279,7 @@ fn emit_capture_buffers(b: &mut B, model: &StreamModel, ctx: &Ctx) {
     for circ in model.circs() {
         let id = &circ.id;
         b.line(format!("capCb_{id} := maxIdx_{id} + 1"));
-        b.guard(format!("capCb_{id} > historyLen+1"), "return InternalError");
+        b.guard(format!("{} > historyLen+1", circ.bars(&format!("capCb_{id}")).replace(" / ", "/")), "return InternalError");
     }
 }
 

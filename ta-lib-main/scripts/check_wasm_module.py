@@ -37,6 +37,11 @@ RELAXED = {
     0x113: 'i32x4.relaxed_dot_i8x16_i7x16_add_s',
 }
 ALLOWED = 0x107
+# f64x2.relaxed_min to f64x2.pmin and f64x2.relaxed_max to f64x2.pmax, same length.
+MIN_MAX = {0x10f: (b'\xfd\x8f\x02', b'\xfd\xf6\x01'), 0x110: (b'\xfd\x90\x02', b'\xfd\xf7\x01')}
+# i8x16.shuffle taking lane 0 of its first operand twice, and drop, f64x2.extract_lane 0,
+# f64x2.splat and nops, same length.
+LANE_COPY = (b'\xfd\x0d' + bytes(range(8)) * 2, b'\x1a\xfd\x21\x00\xfd\x14' + b'\x01' * 12)
 PROBE_EXPORT = 'fma_probe'
 # Fewer bodies than this using the fused instruction means fmadd! no longer
 # compiles to it; the shipped module has several times as many.
@@ -106,6 +111,7 @@ class Reader:
 
 
 def instruction(r, relaxed):
+    at = r.pos
     op = r.byte()
     if op in (0x02, 0x03, 0x04, 0x06):
         r.s()
@@ -155,7 +161,7 @@ def instruction(r, relaxed):
             r.memarg()
             r.byte()
         elif sub in RELAXED:
-            relaxed[sub] = relaxed.get(sub, 0) + 1
+            relaxed.setdefault(sub, []).append(at)
         elif sub > 0xff or sub in SIMD_UNASSIGNED:
             raise ValueError(f'unknown opcode 0xfd {sub:#x} at offset {r.pos}')
     elif op == 0xfe:
@@ -174,11 +180,12 @@ def instruction(r, relaxed):
 
 def scan(data):
     """{'imports', 'func_imports', 'exports' {name: (kind, index)}, 'custom'
-    [names], 'bodies' [{relaxed opcode: count}] in code-section order}."""
+    [names], 'bodies' [{relaxed opcode: [offset]}] in code-section order,
+    'lane_copies' [offset]}."""
     if data[:8] != b'\0asm\x01\0\0\0':
         raise ValueError('not a WebAssembly 1.0 binary module')
     r = Reader(data, 8)
-    found = {'imports': 0, 'func_imports': 0, 'exports': {}, 'custom': [], 'bodies': []}
+    found = {'imports': 0, 'func_imports': 0, 'exports': {}, 'custom': [], 'bodies': [], 'lane_copies': []}
     while r.pos < r.end:
         sid = r.byte()
         size = r.u()
@@ -222,11 +229,47 @@ def scan(data):
                     body.byte()
                 relaxed = {}
                 while body.pos < body.end:
+                    at = body.pos
                     instruction(body, relaxed)
+                    if data[at:body.pos] == LANE_COPY[0]:
+                        found['lane_copies'].append(at)
                 sec.pos = body.end
                 found['bodies'].append(relaxed)
         r.pos = start + size
     return found
+
+
+def exact_min_max(data):
+    """The module with each relaxed min and max of two f64 lanes made the exact
+    pseudo-minimum or -maximum, in place, and how many there were.
+
+    LLVM emits both for a comparison on < or >, with the operands in one order, so
+    the exact one returns the scalar code's bits. For a select on <= or >= it does
+    not when the operands are zeros of opposite sign.
+    """
+    out = bytearray(data)
+    n = 0
+    for body in scan(data)['bodies']:
+        for relaxed, (was, now) in MIN_MAX.items():
+            for at in body.get(relaxed, ()):
+                if out[at:at + 3] != was:
+                    raise ValueError(f'{RELAXED[relaxed]} at offset {at} is not in its shortest encoding')
+                out[at:at + 3] = now
+                n += 1
+    return bytes(out), n
+
+
+def splat_lane_copies(data):
+    """The module with each shuffle that copies lane 0 to both lanes made a splat, in place.
+
+    On ARM64 V8 before 14.3 (Node 22 and 24) compiles the shuffle to inserts of
+    part of a register, and a recurrence through it runs slower.
+    """
+    out = bytearray(data)
+    was, now = LANE_COPY
+    for at in scan(data)['lane_copies']:
+        out[at:at + len(was)] = now
+    return bytes(out)
 
 
 def build_paths():
@@ -266,7 +309,7 @@ def main():
     relaxed = {}
     for body in found['bodies']:
         for op, n in body.items():
-            relaxed[op] = relaxed.get(op, 0) + n
+            relaxed[op] = relaxed.get(op, 0) + len(n)
     for op, n in sorted(relaxed.items()):
         if op != ALLOWED:
             errors.append(f'{n} x {RELAXED[op]}; only {RELAXED[ALLOWED]} may appear')

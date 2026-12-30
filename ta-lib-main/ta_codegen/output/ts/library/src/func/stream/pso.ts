@@ -27,12 +27,6 @@ import type { pso } from '../batch/pso.ts';
  */
 export class PsoStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInFastK_Period: number = 0;
-  /** @internal */
-  optInEMAPeriod: number = 0;
-  /** @internal */
   emaK: number = 0;
   /** @internal */
   emaBeta: number = 0;
@@ -69,13 +63,11 @@ export class PsoStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): PsoStream {
-    return new PsoStream(core);
+  static of(): PsoStream {
+    return new PsoStream();
   }
 
   /**
@@ -135,74 +127,64 @@ export class PsoStream {
    *   finite.
    */
   peek(high: number, low: number, close: number): number {
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('PSO peek', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('PSO peek', !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    let tmp = 0;
-    let fastK = 0;
-    let nsk = 0;
-    let cur_outReal = 0;
-    let ema1 = sp.ema1;
-    let ema2 = sp.ema2;
     let highest = sp.highest;
     let highestIdx = sp.highestIdx;
-    let i = 0;
     let lowest = sp.lowest;
     let lowestIdx = sp.lowestIdx;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    let pkVal1 = 0;
-    let pkVal2 = 0;
-    pkSlot0 = sp.today & sp.xMask;
-    pkVal0 = inHigh;
-    pkVal1 = inLow;
-    pkVal2 = inClose;
-    /* Set the lowest low */
-    tmp = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
-    if (lowestIdx < sp.trailingIdx) {
-      lowestIdx = sp.trailingIdx;
-      lowest = ((lowestIdx & sp.xMask) !== pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
-      i = lowestIdx;
-      while (++i <= sp.today) {
-        tmp = ((i & sp.xMask) !== pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
+    const xMask = sp.xMask;
+    const today = sp.today;
+    const pkSlot0 = today & xMask;
+    const trailingIdx = sp.trailingIdx;
+    if (lowestIdx < trailingIdx) {
+      lowestIdx = trailingIdx;
+      const term = trailingIdx & xMask;
+      lowest = term !== pkSlot0 ? sp.x_inLow[term] : low;
+      let i = trailingIdx;
+      while (++i < today) {
+        const tmp = sp.x_inLow[i & xMask];
         if (tmp < lowest) {
           lowestIdx = i;
           lowest = tmp;
         }
       }
-    } else if (tmp <= lowest) {
-      lowest = tmp;
-    }
-    /* Set the highest high */
-    tmp = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inHigh[sp.today & sp.xMask] : pkVal0;
-    if (highestIdx < sp.trailingIdx) {
-      highestIdx = sp.trailingIdx;
-      highest = ((highestIdx & sp.xMask) !== pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
-      i = highestIdx;
-      while (++i <= sp.today) {
-        tmp = ((i & sp.xMask) !== pkSlot0) ? sp.x_inHigh[i & sp.xMask] : pkVal0;
-        if (tmp > highest) {
-          highestIdx = i;
-          highest = tmp;
+      if (i <= today) {
+        if (low < lowest) {
+          lowest = low;
         }
       }
-    } else if (tmp >= highest) {
-      highest = tmp;
+    } else if (low <= lowest) {
+      lowest = low;
     }
-    if (!(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest)))) {
-      fastK = ((((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2) - lowest) / (highest - lowest) * 100.0;
-    } else {
-      fastK = 50.0;
+    if (highestIdx < trailingIdx) {
+      highestIdx = trailingIdx;
+      const term2 = trailingIdx & xMask;
+      highest = term2 !== pkSlot0 ? sp.x_inHigh[term2] : high;
+      let i = trailingIdx;
+      while (++i < today) {
+        const tmp2 = sp.x_inHigh[i & xMask];
+        if (tmp2 > highest) {
+          highestIdx = i;
+          highest = tmp2;
+        }
+      }
+      if (i <= today) {
+        if (high > highest) {
+          highest = high;
+        }
+      }
+    } else if (high >= highest) {
+      highest = high;
     }
-    nsk = 0.1 * (fastK - 50.0);
-    ema1 = fma(sp.emaBeta, ema1, sp.emaK * nsk);
-    ema2 = fma(sp.emaBeta, ema2, sp.emaK * ema1);
-    cur_outReal = Math.tanh(0.5 * ema2);
-    return cur_outReal;
+    const abs = Math.abs;
+    const emaK = sp.emaK;
+    const emaBeta = sp.emaBeta;
+    const term3 = highest - lowest;
+    return Math.tanh(0.5 * fma(emaBeta, sp.ema2, emaK * fma(emaBeta, sp.ema1, emaK * (0.1 * ((!(abs(term3) <= 0.00000000000001 * (abs(highest) + abs(lowest))) ? (close - lowest) / term3 * 100.0 : 50.0) - 50.0)))));
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */
@@ -212,14 +194,12 @@ export class PsoStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): PsoStream {
-    const c = new PsoStream(this.core);
-    c.optInFastK_Period = this.optInFastK_Period;
-    c.optInEMAPeriod = this.optInEMAPeriod;
+    const c = new PsoStream();
     c.emaK = this.emaK;
     c.emaBeta = this.emaBeta;
     c.highest = this.highest;
@@ -298,6 +278,7 @@ function psoStepImpl(sp: PsoStream, inHigh: number, inLow: number, inClose: numb
 
 function psoOpenImpl(
   sp: PsoStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -309,7 +290,6 @@ function psoOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let emaK = 0;
   let emaBeta = 0;
   let highest = 0;
@@ -707,8 +687,6 @@ function psoOpenImpl(
     capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
     capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
   }
-  sp.optInFastK_Period = optInFastK_Period;
-  sp.optInEMAPeriod = optInEMAPeriod;
   sp.emaK = emaK;
   sp.emaBeta = emaBeta;
   sp.highest = highest;
@@ -741,8 +719,8 @@ export function psoOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): PsoStream {
-  const sp = PsoStream.of(core);
-  const retCode = psoOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInEMAPeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = PsoStream.of();
+  const retCode = psoOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInEMAPeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -767,11 +745,11 @@ export function psoOpenInternal(
   optInFastK_Period: number,
   optInEMAPeriod: number,
 ): PsoStream {
-  const sp = PsoStream.of(core);
+  const sp = PsoStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = psoOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInEMAPeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = psoOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInEMAPeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

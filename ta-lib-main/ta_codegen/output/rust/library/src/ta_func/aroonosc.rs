@@ -384,7 +384,7 @@ impl Core {
 pub struct AroonoscStream {
     state: AroonoscStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -396,14 +396,13 @@ struct AroonoscStreamState {
     lowest: f64,
     x_inLow: Box<[f64]>,
     highest: f64,
-    _pad0: u64,
+    today: i32,
+    xMask: i32,
     cur_outReal: f64,
     trailingIdx: i32,
     lowestIdx: i32,
     highestIdx: i32,
     i: i32,
-    today: i32,
-    xMask: i32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -636,10 +635,8 @@ impl Core {
             xMask: (physX - 1) as i32,
             x_inHigh: x_inHigh.into_boxed_slice(),
             x_inLow: x_inLow.into_boxed_slice(),
-            #[cfg(target_arch = "aarch64")]
-            _pad0: 0,
         };
-        Ok(AroonoscStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(AroonoscStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::aroonosc_open`] (composition seam).
@@ -773,8 +770,9 @@ impl AroonoscStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_AROONOSC_Update")]
+    #[inline]
     pub fn update(&mut self, inHigh: f64, inLow: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() {
@@ -820,32 +818,44 @@ impl AroonoscStream {
             pkVal0 = inHigh;
             pkVal1 = inLow;
             // Keep track of the lowestIdx
-            tmp = if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(sp.today & sp.xMask) as usize] } else { pkVal1 };
+            tmp = pkVal1;
             if lowestIdx < sp.trailingIdx {
                 lowestIdx = sp.trailingIdx;
                 lowest = if ((lowestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(lowestIdx & sp.xMask) as usize] } else { pkVal1 };
                 i = lowestIdx;
-                while (({ i += 1; i }) as i32) <= sp.today {
-                    tmp = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(i & sp.xMask) as usize] } else { pkVal1 };
+                while (({ i += 1; i }) as i32) < sp.today {
+                    tmp = sp.x_inLow[(i & sp.xMask) as usize];
                     if tmp <= lowest {
                         lowestIdx = i;
                         lowest = tmp;
+                    }
+                }
+                if i <= sp.today {
+                    tmp = pkVal1;
+                    if tmp <= lowest {
+                        lowestIdx = i;
                     }
                 }
             } else if tmp <= lowest {
                 lowestIdx = sp.today;
             }
             // Keep track of the highestIdx
-            tmp = if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(sp.today & sp.xMask) as usize] } else { pkVal0 };
+            tmp = pkVal0;
             if highestIdx < sp.trailingIdx {
                 highestIdx = sp.trailingIdx;
                 highest = if ((highestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(highestIdx & sp.xMask) as usize] } else { pkVal0 };
                 i = highestIdx;
-                while (({ i += 1; i }) as i32) <= sp.today {
-                    tmp = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(i & sp.xMask) as usize] } else { pkVal0 };
+                while (({ i += 1; i }) as i32) < sp.today {
+                    tmp = sp.x_inHigh[(i & sp.xMask) as usize];
                     if tmp >= highest {
                         highestIdx = i;
                         highest = tmp;
+                    }
+                }
+                if i <= sp.today {
+                    tmp = pkVal0;
+                    if tmp >= highest {
+                        highestIdx = i;
                     }
                 }
             } else if tmp >= highest {
@@ -893,7 +903,7 @@ impl AroonoscStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_AROONOSC_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -911,7 +921,7 @@ impl AroonoscStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_AROONOSC_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

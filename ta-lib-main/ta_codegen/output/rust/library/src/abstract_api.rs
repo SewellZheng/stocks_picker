@@ -565,11 +565,13 @@ pub enum FuncId {
     UNIOSC,
     /// Ehlers Ultimate Smoother — [`Core::usf`](crate::Core::usf).
     USF,
+    /// Sine Weighted Moving Average — [`Core::sinwma`](crate::Core::sinwma).
+    SINWMA,
 }
 
 impl FuncId {
     /// Number of functions in the registry.
-    pub const COUNT: usize = 259;
+    pub const COUNT: usize = 260;
     /// Metadata for this function (O(1) index into the const table).
     #[inline] pub fn info(self) -> &'static FuncInfo { &FUNC_TABLE[self as usize] }
     /// Upper-case TA name, e.g. "RSI".
@@ -822,6 +824,34 @@ flag_newtype!(
     /// close >= open, negative otherwise.
     PATTERN_COLOR = 0x0004_0000,
 });
+flag_newtype!(
+    /// The candle settings a function reads (C: the `TA_CANDLE_FLG_*` bits):
+    /// the bit of a setting is `1 <<` its
+    /// [`CandleSettingType`](crate::CandleSettingType).
+    CandleSettingFlags {
+    /// The function reads [`CandleSettingType::BodyLong`](crate::CandleSettingType::BodyLong).
+    BODY_LONG = 0x0000_0001,
+    /// The function reads [`CandleSettingType::BodyVeryLong`](crate::CandleSettingType::BodyVeryLong). No shipped function sets this.
+    BODY_VERY_LONG = 0x0000_0002,
+    /// The function reads [`CandleSettingType::BodyShort`](crate::CandleSettingType::BodyShort).
+    BODY_SHORT = 0x0000_0004,
+    /// The function reads [`CandleSettingType::BodyDoji`](crate::CandleSettingType::BodyDoji).
+    BODY_DOJI = 0x0000_0008,
+    /// The function reads [`CandleSettingType::ShadowLong`](crate::CandleSettingType::ShadowLong).
+    SHADOW_LONG = 0x0000_0010,
+    /// The function reads [`CandleSettingType::ShadowVeryLong`](crate::CandleSettingType::ShadowVeryLong).
+    SHADOW_VERY_LONG = 0x0000_0020,
+    /// The function reads [`CandleSettingType::ShadowShort`](crate::CandleSettingType::ShadowShort).
+    SHADOW_SHORT = 0x0000_0040,
+    /// The function reads [`CandleSettingType::ShadowVeryShort`](crate::CandleSettingType::ShadowVeryShort).
+    SHADOW_VERY_SHORT = 0x0000_0080,
+    /// The function reads [`CandleSettingType::Near`](crate::CandleSettingType::Near).
+    NEAR = 0x0000_0100,
+    /// The function reads [`CandleSettingType::Far`](crate::CandleSettingType::Far).
+    FAR = 0x0000_0200,
+    /// The function reads [`CandleSettingType::Equal`](crate::CandleSettingType::Equal).
+    EQUAL = 0x0000_0400,
+});
 
 /// A required input parameter.
 #[derive(Debug, Clone, Copy)]
@@ -943,11 +973,16 @@ impl FuncInfo {
     /// Ignore a key you do not know: a release may add one
     /// ([keys](https://ta-lib.org/spec/abstract/#attributes)).
     #[inline] pub fn attributes(&self) -> &'static str { ATTRIBUTES[self.id as usize] }
+    /// The candle settings the function reads
+    /// ([`CoreBuilder::candle_setting`](crate::CoreBuilder::candle_setting)); no
+    /// other one changes its lookback or its output. Empty when it reads none, as
+    /// some `CDL*` functions do.
+    #[inline] pub fn candle_settings(&self) -> CandleSettingFlags { CANDLE_SETTINGS[self.id as usize] }
 }
 
 /// Backing storage for [`FUNCS`], indexed by [`FuncId`]. Link-time const, in
 /// `.rodata`. Private, so its length is nobody's business but this module's.
-static FUNC_TABLE: [FuncInfo; 259] = [
+static FUNC_TABLE: [FuncInfo; 260] = [
     FuncInfo {
         id: FuncId::AC,
         name: "AC",
@@ -2342,7 +2377,7 @@ static FUNC_TABLE: [FuncInfo; 259] = [
         flags: FuncFlags(0x0a000004),
         inputs: &[InputInfo { param_name: "inReal", kind: InputType::Real, flags: InputFlags(0x00000700) }, ],
         opt_inputs: &[],
-        outputs: &[OutputInfo { param_name: "outInteger", kind: OutputType::Integer, flags: OutputFlags(0x00000001) }, ],
+        outputs: &[OutputInfo { param_name: "outInteger", kind: OutputType::Integer, flags: OutputFlags(0x00000501) }, ],
         unst_id: Some(FuncUnstId::HT_TRENDMODE),
     },
     FuncInfo {
@@ -3145,7 +3180,7 @@ static FUNC_TABLE: [FuncInfo; 259] = [
         flags: FuncFlags(0x02000000),
         inputs: &[InputInfo { param_name: "inPriceHLC", kind: InputType::Price, flags: InputFlags(0x0000070e) }, ],
         opt_inputs: &[OptInputInfo { param_name: "optInBBPeriod", display_name: "BB Period", hint: "Period of the Bollinger Bands", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 2, max: 100000, default: 20, suggested: (4, 200, 1) } }, OptInputInfo { param_name: "optInNbDev", display_name: "Deviations", hint: "Deviation multiplier for both Bollinger Bands", flags: OptInputFlags(0x00000000), kind: OptInputType::RealRange { min: 0.0, max: 3e37, precision: 2, default: 2.0, suggested: (1.0, 3.0, 0.5) } }, OptInputInfo { param_name: "optInKCPeriod", display_name: "KC Period", hint: "Period of the Keltner Channel, and of the momentum regression", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 2, max: 100000, default: 20, suggested: (4, 200, 1) } }, OptInputInfo { param_name: "optInFactorWide", display_name: "Wide Factor", hint: "Keltner width for the widest compression test", flags: OptInputFlags(0x00000000), kind: OptInputType::RealRange { min: 0.0, max: 3e37, precision: 1, default: 2.0, suggested: (1.0, 3.0, 0.5) } }, OptInputInfo { param_name: "optInFactorNormal", display_name: "Normal Factor", hint: "Keltner width for the classic squeeze test", flags: OptInputFlags(0x00000000), kind: OptInputType::RealRange { min: 0.0, max: 3e37, precision: 1, default: 1.5, suggested: (1.0, 3.0, 0.5) } }, OptInputInfo { param_name: "optInFactorNarrow", display_name: "Narrow Factor", hint: "Keltner width for the tightest compression test", flags: OptInputFlags(0x00000000), kind: OptInputType::RealRange { min: 0.0, max: 3e37, precision: 1, default: 1.0, suggested: (0.5, 2.0, 0.5) } }, ],
-        outputs: &[OutputInfo { param_name: "outMomentum", kind: OutputType::Real, flags: OutputFlags(0x00000710) }, OutputInfo { param_name: "outSqueeze", kind: OutputType::Integer, flags: OutputFlags(0x00000001) }, ],
+        outputs: &[OutputInfo { param_name: "outMomentum", kind: OutputType::Real, flags: OutputFlags(0x00000710) }, OutputInfo { param_name: "outSqueeze", kind: OutputType::Integer, flags: OutputFlags(0x00000701) }, ],
         unst_id: None,
     },
     FuncInfo {
@@ -3673,7 +3708,7 @@ static FUNC_TABLE: [FuncInfo; 259] = [
         flags: FuncFlags(0x02000008),
         inputs: &[InputInfo { param_name: "inReal", kind: InputType::Real, flags: InputFlags(0x00000100) }, ],
         opt_inputs: &[OptInputInfo { param_name: "optInTimePeriod", display_name: "Time Period", hint: "Time period", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 2, max: 10000, default: 14, suggested: (4, 200, 1) } }, ],
-        outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000001) }, ],
+        outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000501) }, ],
         unst_id: None,
     },
     FuncInfo {
@@ -3684,7 +3719,7 @@ static FUNC_TABLE: [FuncInfo; 259] = [
         flags: FuncFlags(0x02000008),
         inputs: &[InputInfo { param_name: "inReal", kind: InputType::Real, flags: InputFlags(0x00000100) }, ],
         opt_inputs: &[OptInputInfo { param_name: "optInTimePeriod", display_name: "Time Period", hint: "Time period", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 2, max: 10000, default: 14, suggested: (4, 200, 1) } }, ],
-        outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000001) }, ],
+        outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000501) }, ],
         unst_id: None,
     },
     FuncInfo {
@@ -3706,7 +3741,7 @@ static FUNC_TABLE: [FuncInfo; 259] = [
         flags: FuncFlags(0x02000008),
         inputs: &[InputInfo { param_name: "inReal", kind: InputType::Real, flags: InputFlags(0x00000100) }, ],
         opt_inputs: &[OptInputInfo { param_name: "optInTimePeriod", display_name: "Time Period", hint: "Time period", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 2, max: 10000, default: 14, suggested: (4, 200, 1) } }, ],
-        outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000001) }, ],
+        outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000501) }, ],
         unst_id: None,
     },
     FuncInfo {
@@ -3797,10 +3832,21 @@ static FUNC_TABLE: [FuncInfo; 259] = [
         outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000001) }, ],
         unst_id: Some(FuncUnstId::USF),
     },
+    FuncInfo {
+        id: FuncId::SINWMA,
+        name: "SINWMA",
+        group: Group::OverlapStudies,
+        hint: "Sine Weighted Moving Average",
+        flags: FuncFlags(0x03000005),
+        inputs: &[InputInfo { param_name: "inReal", kind: InputType::Real, flags: InputFlags(0x00000700) }, ],
+        opt_inputs: &[OptInputInfo { param_name: "optInTimePeriod", display_name: "Time Period", hint: "Time period", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 1, max: 100000, default: 14, suggested: (1, 200, 1) } }, ],
+        outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000001) }, ],
+        unst_id: None,
+    },
 ];
 
 /// [`FuncInfo::attributes`], indexed by [`FuncId`].
-static ATTRIBUTES: [&str; 259] = [
+static ATTRIBUTES: [&str; 260] = [
     "{}",
     "{}",
     "{}",
@@ -4060,6 +4106,271 @@ static ATTRIBUTES: [&str; 259] = [
     "{}",
     "{}",
     "{}",
+    "{}",
+];
+
+/// [`FuncInfo::candle_settings`], indexed by [`FuncId`].
+static CANDLE_SETTINGS: [CandleSettingFlags; 260] = [
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000001),
+    CandleSettingFlags(0x00000080),
+    CandleSettingFlags(0x00000005),
+    CandleSettingFlags(0x00000100),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000095),
+    CandleSettingFlags(0x00000384),
+    CandleSettingFlags(0x0000000d),
+    CandleSettingFlags(0x00000351),
+    CandleSettingFlags(0x00000081),
+    CandleSettingFlags(0x00000001),
+    CandleSettingFlags(0x00000081),
+    CandleSettingFlags(0x00000080),
+    CandleSettingFlags(0x00000401),
+    CandleSettingFlags(0x00000001),
+    CandleSettingFlags(0x00000008),
+    CandleSettingFlags(0x00000009),
+    CandleSettingFlags(0x00000088),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x0000000d),
+    CandleSettingFlags(0x00000005),
+    CandleSettingFlags(0x00000500),
+    CandleSettingFlags(0x00000088),
+    CandleSettingFlags(0x00000194),
+    CandleSettingFlags(0x00000194),
+    CandleSettingFlags(0x00000005),
+    CandleSettingFlags(0x00000009),
+    CandleSettingFlags(0x00000024),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000100),
+    CandleSettingFlags(0x00000005),
+    CandleSettingFlags(0x00000480),
+    CandleSettingFlags(0x00000401),
+    CandleSettingFlags(0x00000094),
+    CandleSettingFlags(0x00000081),
+    CandleSettingFlags(0x00000081),
+    CandleSettingFlags(0x00000080),
+    CandleSettingFlags(0x00000018),
+    CandleSettingFlags(0x00000041),
+    CandleSettingFlags(0x00000081),
+    CandleSettingFlags(0x00000400),
+    CandleSettingFlags(0x00000005),
+    CandleSettingFlags(0x0000000d),
+    CandleSettingFlags(0x00000005),
+    CandleSettingFlags(0x00000401),
+    CandleSettingFlags(0x00000001),
+    CandleSettingFlags(0x00000118),
+    CandleSettingFlags(0x00000005),
+    CandleSettingFlags(0x00000481),
+    CandleSettingFlags(0x00000094),
+    CandleSettingFlags(0x00000044),
+    CandleSettingFlags(0x00000004),
+    CandleSettingFlags(0x00000185),
+    CandleSettingFlags(0x00000400),
+    CandleSettingFlags(0x000000a8),
+    CandleSettingFlags(0x00000100),
+    CandleSettingFlags(0x00000401),
+    CandleSettingFlags(0x00000008),
+    CandleSettingFlags(0x00000005),
+    CandleSettingFlags(0x00000005),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
+    CandleSettingFlags(0x00000000),
 ];
 
 /// All function metadata, indexed by [`FuncId`]. Link-time const, in `.rodata`.
@@ -4337,6 +4648,7 @@ fn get_func_handle_exact(name: &str) -> Option<FuncId> {
         "ROOFING" => FuncId::ROOFING,
         "UNIOSC" => FuncId::UNIOSC,
         "USF" => FuncId::USF,
+        "SINWMA" => FuncId::SINWMA,
         _ => return None,
     })
 }
@@ -4861,6 +5173,7 @@ impl<'a> ParamHolder<'a> {
             FuncId::ROOFING => self.core.roofing_lookback(self.int_opt[0], self.int_opt[1]),
             FuncId::UNIOSC => self.core.uniosc_lookback(self.int_opt[0]),
             FuncId::USF => self.core.usf_lookback(self.int_opt[0]),
+            FuncId::SINWMA => self.core.sinwma_lookback(self.int_opt[0]),
         }
     }
 
@@ -5133,6 +5446,7 @@ impl<'a> ParamHolder<'a> {
             FuncId::ROOFING => self.core.roofing_display_shift(self.int_opt[0], self.int_opt[1], output_idx),
             FuncId::UNIOSC => self.core.uniosc_display_shift(self.int_opt[0], output_idx),
             FuncId::USF => self.core.usf_display_shift(self.int_opt[0], output_idx),
+            FuncId::SINWMA => self.core.sinwma_display_shift(self.int_opt[0], output_idx),
         }
     }
 
@@ -8724,6 +9038,18 @@ impl<'a> ParamHolder<'a> {
                 Self::check_range(start_idx, end_idx)?;
                 let o0 = self.real_out[0].take().ok_or(RetCode::OutputNotAllInitialize)?;
                 let res = self.core.usf(start_idx, end_idx, i0, self.int_opt[0], &mut *o0);
+                self.real_out[0] = Some(o0);
+                match res {
+                    Ok(r) => { beg = r.beg_idx; nb = r.count; RetCode::Success }
+                    Err(e) => e,
+                }
+            }
+            FuncId::SINWMA => {
+                let i0 = self.real_in[0].ok_or(RetCode::InputNotAllInitialize)?;
+                if self.real_out[0].is_none() { return Err(RetCode::OutputNotAllInitialize); }
+                Self::check_range(start_idx, end_idx)?;
+                let o0 = self.real_out[0].take().ok_or(RetCode::OutputNotAllInitialize)?;
+                let res = self.core.sinwma(start_idx, end_idx, i0, self.int_opt[0], &mut *o0);
                 self.real_out[0] = Some(o0);
                 match res {
                     Ok(r) => { beg = r.beg_idx; nb = r.count; RetCode::Success }

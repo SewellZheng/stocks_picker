@@ -28,6 +28,38 @@
 // Import types from parent module
 use super::*;
 
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+use super::lanes::*;
+
+/// A pass of the function's last loop, on four lanes. A macro because
+/// `inline(always)` is not allowed beside `target_feature`, and a pass left
+/// as a call keeps its carried values in memory.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+macro_rules! lanes_pass {
+    ($c:ident, $k:ident, $x:ident, $bar:expr) => {{
+        let [y1, y2] = $c;
+        let inReal = $x[0][$bar];
+        let inReal_1 = $x[0][$bar - 1];
+        let v10 = fma($k[0], y1, fma($k[1], y2, mul($k[2], add(inReal, inReal_1))));
+        ([v10, y1], v10)
+    }};
+}
+
+/// Four of them.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+#[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[inline]
+fn lanes_block(carried: &mut [V4; 2], k: &[V4; 3], x: &[[V4; 8]; 1]) -> [V4; 4] {
+    let c = *carried;
+    let (c, y0) = lanes_pass!(c, k, x, NEW);
+    let (c, y1) = lanes_pass!(c, k, x, NEW + 1);
+    let (c, y2) = lanes_pass!(c, k, x, NEW + 2);
+    let (c, y3) = lanes_pass!(c, k, x, NEW + 3);
+    *carried = c;
+    [y0, y1, y2, y3]
+}
+
 impl Core {
     /// Lookback period for [`Core::ssf`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -85,6 +117,143 @@ impl Core {
         }
         return Ok(0);
     }
+    /// [`Core::ssf_impl`] with four stretches of its last loop side by side, or
+    /// `None` where that is not faster. Kept out of it: its own code must stay as
+    /// it is without.
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    #[inline(never)]
+    fn ssf_long(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> Option<RetCode> {
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 10;
+        } else if optInTimePeriod < 1 || optInTimePeriod > 10000 {
+            return None;
+        }
+        let lookback = self.ssf_lookback(optInTimePeriod).ok()?;
+        if endIdx <= startIdx.max(lookback) || endIdx - startIdx.max(lookback) <= least(warm(if optInTimePeriod > 1 { (7 * (44 + 2) * optInTimePeriod + 30) / 31 } else { 0 }, true), 3) {
+            return None;
+        }
+        #[cfg(target_arch = "x86_64")]
+        return ta_lib_dispatch::try_fma!(self, ssf_long_packed, (startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal));
+        #[cfg(target_arch = "aarch64")]
+        return ta_lib_dispatch::try_neon!(self, ssf_long_packed, (startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal));
+    }
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
+    #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+    fn ssf_long_packed(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 10;
+        } else if optInTimePeriod < 1 || optInTimePeriod > 10000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.ssf_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inReal.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut startIdx = startIdx;
+        let mut i: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
+        let mut today: usize = 0_usize;
+        let mut lookbackTotal: usize = 0_usize;
+        let mut a1: f64 = 0.0_f64;
+        let mut s: f64 = 0.0_f64;
+        let mut c1h: f64 = 0.0_f64;
+        let mut c2: f64 = 0.0_f64;
+        let mut c3: f64 = 0.0_f64;
+        let mut x0: f64 = 0.0_f64;
+        let mut x1: f64 = 0.0_f64;
+        let mut y: f64 = 0.0_f64;
+        let mut y1: f64 = 0.0_f64;
+        let mut y2: f64 = 0.0_f64;
+        *outBegIdx = 0;
+        *outNBElement = 0;
+        lookbackTotal = self.ssf_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
+        if startIdx > endIdx {
+            return RetCode::Success;
+        }
+        let inReal = &inReal[..=endIdx];
+        if optInTimePeriod == 1 {
+            *outBegIdx = startIdx;
+            outIdx = 0;
+            today = startIdx;
+            while today <= endIdx {
+                outReal[outIdx] = inReal[{ let _v = today; today += 1; _v }] as f64;
+                outIdx += 1;
+            }
+            *outNBElement = outIdx;
+            return RetCode::Success;
+        }
+        a1 = (-1.414 * 3.14159 / (optInTimePeriod as f64)).exp();
+        s = (1.414 * 3.141592653589793 / (2.0 * (optInTimePeriod as f64))).sin();
+        c2 = 2.0 * a1 * (1.0 - 2.0 * s * s);
+        c3 = -(a1 * a1);
+        c1h = 0.5 * (1.0 - c2 - c3);
+        today = startIdx - lookbackTotal;
+        y2 = inReal[today + 1];
+        y1 = inReal[today + 2];
+        x1 = y1;
+        today += 3;
+        i = lookbackTotal - 3;
+        if i != 0 {
+            let _wn: usize = i;
+            let _w0 = &inReal[today..][.._wn];
+            for _wk in 0.._wn {
+                x0 = _w0[_wk];
+                y = fmadd!(c2, y1, fmadd!(c3, y2, c1h * (x0 + x1)));
+                x1 = x0;
+                y2 = y1;
+                y1 = y;
+                today += 1;
+            }
+        }
+        outIdx = 0;
+        if today <= endIdx {
+            let bars = (endIdx - today + 1) as usize;
+            let warm = warm(if optInTimePeriod > 1 { (7 * (44 + 2) * optInTimePeriod + 30) / 31 } else { 0 }, true);
+            Lanes {
+                bars,
+                warm,
+                least: least(warm, 3),
+                inputs: [&inReal[today..]],
+                before: [[x1, 0.0, 0.0, 0.0]],
+                carried: [y1, y2],
+                fixed: [c2, c3, c1h],
+                out: &mut outReal[outIdx..],
+            }
+            .run(|c, k, x| lanes_block(c, k, x));
+            outIdx += bars;
+        }
+        *outNBElement = outIdx;
+        *outBegIdx = startIdx;
+        return RetCode::Success;
+    }
     /// C-shaped body behind [`Core::ssf`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
     /// callers are that wrapper and the phantom-I/O sweep.
@@ -98,6 +267,12 @@ impl Core {
         outNBElement: &mut usize,
         outReal: &mut [f64],
     ) -> RetCode {
+        #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+        if endIdx.saturating_sub(startIdx) >= LEAST {
+            if let Some(retCode) = self.ssf_long(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal) {
+                return retCode;
+            }
+        }
         #[cfg(target_arch = "x86_64")]
         return ta_lib_dispatch::dispatch_fma!(self, ssf_impl_fma, ssf_impl_scalar, (startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal));
         #[cfg(not(target_arch = "x86_64"))]
@@ -374,21 +549,19 @@ pub struct SsfStream {
 #[derive(Debug, Clone)]
 struct SsfStreamState {
     x1: f64,
-    _pad0: u64,
-    c1h: f64,
-    c2: f64,
-    c3: f64,
-    _pad1: u64,
-    y1: f64,
-    _pad2: u64,
-    y2: f64,
-    _pad3: u64,
-    cur_outReal: f64,
     /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
     /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
     left: i32,
     beg_idx: i32,
+    c1h: f64,
+    c2: f64,
+    c3: f64,
     optInTimePeriod: i32,
+    y1: f64,
+    _pad0: u64,
+    y2: f64,
+    _pad1: u64,
+    cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -496,10 +669,6 @@ impl Core {
                 _pad0: 0,
                 #[cfg(target_arch = "aarch64")]
                 _pad1: 0,
-                #[cfg(target_arch = "aarch64")]
-                _pad2: 0,
-                #[cfg(target_arch = "aarch64")]
-                _pad3: 0,
             };
             *outBegIdx = fillLb;
             *outNBElement = historyLen - fillLb;
@@ -601,10 +770,6 @@ impl Core {
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]
             _pad1: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad2: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad3: 0,
         };
         Ok(SsfStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }

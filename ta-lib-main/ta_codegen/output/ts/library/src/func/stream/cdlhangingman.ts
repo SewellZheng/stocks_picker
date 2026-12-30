@@ -23,8 +23,6 @@ import type { cdlhangingman } from '../batch/cdlhangingman.ts';
  */
 export class CdlhangingmanStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   BodyPeriodTotal: number = 0;
   /** @internal */
   ShadowLongPeriodTotal: number = 0;
@@ -95,13 +93,11 @@ export class CdlhangingmanStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlhangingmanStream {
-    return new CdlhangingmanStream(core);
+  static of(): CdlhangingmanStream {
+    return new CdlhangingmanStream();
   }
 
   /**
@@ -163,35 +159,24 @@ export class CdlhangingmanStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLHANGINGMAN peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('CDLHANGINGMAN peek', !finite(open) ? 'open' : !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inOpen = open;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    let cur_outInteger = 0;
     const BodyShort_rangeType = sp.cs_BodyShort_rangeType;
     const BodyShort_avgPeriod = sp.cs_BodyShort_avgPeriod;
-    const BodyShort_factor = sp.cs_BodyShort_factor;
     const Near_rangeType = sp.cs_Near_rangeType;
     const Near_avgPeriod = sp.cs_Near_avgPeriod;
-    const Near_factor = sp.cs_Near_factor;
     const ShadowLong_rangeType = sp.cs_ShadowLong_rangeType;
     const ShadowLong_avgPeriod = sp.cs_ShadowLong_avgPeriod;
-    const ShadowLong_factor = sp.cs_ShadowLong_factor;
     const ShadowVeryShort_rangeType = sp.cs_ShadowVeryShort_rangeType;
     const ShadowVeryShort_avgPeriod = sp.cs_ShadowVeryShort_avgPeriod;
-    const ShadowVeryShort_factor = sp.cs_ShadowVeryShort_factor;
-    if (Math.abs(inClose - inOpen) < ((BodyShort_factor * (((BodyShort_avgPeriod !== 0) ? (sp.BodyPeriodTotal / BodyShort_avgPeriod) : ((BodyShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyShort_rangeType === 1) ? (inHigh - inLow) : ((BodyShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((BodyShort_rangeType === 2) ? 2.0 : 1.0)))) && /* small rb */
-        (((inClose >= inOpen) ? inOpen : inClose) - inLow) > ((ShadowLong_factor * (((ShadowLong_avgPeriod !== 0) ? (sp.ShadowLongPeriodTotal / ShadowLong_avgPeriod) : ((ShadowLong_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowLong_rangeType === 1) ? (inHigh - inLow) : ((ShadowLong_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((ShadowLong_rangeType === 2) ? 2.0 : 1.0)))) && /* long lower shadow */
-        (inHigh - ((inClose >= inOpen) ? inClose : inOpen)) < ((ShadowVeryShort_factor * (((ShadowVeryShort_avgPeriod !== 0) ? (sp.ShadowVeryShortPeriodTotal / ShadowVeryShort_avgPeriod) : ((ShadowVeryShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowVeryShort_rangeType === 1) ? (inHigh - inLow) : ((ShadowVeryShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((ShadowVeryShort_rangeType === 2) ? 2.0 : 1.0)))) && /* very short upper shadow */
-        (inClose < inOpen ? inClose : inOpen) >= sp.lag1_inHigh - ((Near_factor * (((Near_avgPeriod !== 0) ? (sp.NearPeriodTotal / Near_avgPeriod) : ((Near_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((Near_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((Near_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((Near_rangeType === 2) ? 2.0 : 1.0))))) /* rb near the prior candle's highs */
-    {
+    const abs = Math.abs;
+    const term = abs(close - open);
+    let cur_outInteger = 0;
+    if (term < sp.cs_BodyShort_factor * ((BodyShort_avgPeriod !== 0 ? sp.BodyPeriodTotal / BodyShort_avgPeriod : BodyShort_rangeType === 0 ? term : BodyShort_rangeType === 1 ? high - low : BodyShort_rangeType === 2 ? high - (close >= open ? close : open) + ((close >= open ? open : close) - low) : 0.0) / (BodyShort_rangeType === 2 ? 2.0 : 1.0)) && (close >= open ? open : close) - low > sp.cs_ShadowLong_factor * ((ShadowLong_avgPeriod !== 0 ? sp.ShadowLongPeriodTotal / ShadowLong_avgPeriod : ShadowLong_rangeType === 0 ? term : ShadowLong_rangeType === 1 ? high - low : ShadowLong_rangeType === 2 ? high - (close >= open ? close : open) + ((close >= open ? open : close) - low) : 0.0) / (ShadowLong_rangeType === 2 ? 2.0 : 1.0)) && high - (close >= open ? close : open) < sp.cs_ShadowVeryShort_factor * ((ShadowVeryShort_avgPeriod !== 0 ? sp.ShadowVeryShortPeriodTotal / ShadowVeryShort_avgPeriod : ShadowVeryShort_rangeType === 0 ? term : ShadowVeryShort_rangeType === 1 ? high - low : ShadowVeryShort_rangeType === 2 ? high - (close >= open ? close : open) + ((close >= open ? open : close) - low) : 0.0) / (ShadowVeryShort_rangeType === 2 ? 2.0 : 1.0)) && (close < open ? close : open) >= sp.lag1_inHigh - sp.cs_Near_factor * ((Near_avgPeriod !== 0 ? sp.NearPeriodTotal / Near_avgPeriod : Near_rangeType === 0 ? abs(sp.lag1_inClose - sp.lag1_inOpen) : Near_rangeType === 1 ? sp.lag1_inHigh - sp.lag1_inLow : Near_rangeType === 2 ? sp.lag1_inHigh - (sp.lag1_inClose >= sp.lag1_inOpen ? sp.lag1_inClose : sp.lag1_inOpen) + ((sp.lag1_inClose >= sp.lag1_inOpen ? sp.lag1_inOpen : sp.lag1_inClose) - sp.lag1_inLow) : 0.0) / (Near_rangeType === 2 ? 2.0 : 1.0))) {
       cur_outInteger = -100;
-    } else {
-      cur_outInteger = 0;
     }
     return cur_outInteger;
   }
@@ -203,12 +188,12 @@ export class CdlhangingmanStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlhangingmanStream {
-    const c = new CdlhangingmanStream(this.core);
+    const c = new CdlhangingmanStream();
     c.BodyPeriodTotal = this.BodyPeriodTotal;
     c.ShadowLongPeriodTotal = this.ShadowLongPeriodTotal;
     c.ShadowVeryShortPeriodTotal = this.ShadowVeryShortPeriodTotal;
@@ -321,6 +306,7 @@ function cdlhangingmanStepImpl(sp: CdlhangingmanStream, inOpen: number, inHigh: 
 
 function cdlhangingmanOpenImpl(
   sp: CdlhangingmanStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -331,7 +317,6 @@ function cdlhangingmanOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyPeriodTotal = 0;
   let ShadowLongPeriodTotal = 0;
   let ShadowVeryShortPeriodTotal = 0;
@@ -524,6 +509,7 @@ function cdlhangingmanOpenImpl(
 
 function cdlhangingmanOpenSinkFrame(
   sp: CdlhangingmanStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -533,7 +519,6 @@ function cdlhangingmanOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyPeriodTotal = 0;
   let ShadowLongPeriodTotal = 0;
   let ShadowVeryShortPeriodTotal = 0;
@@ -751,8 +736,8 @@ export function cdlhangingmanOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlhangingmanStream {
-  const sp = CdlhangingmanStream.of(core);
-  const retCode = cdlhangingmanOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlhangingmanStream.of();
+  const retCode = cdlhangingmanOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -773,11 +758,11 @@ export function cdlhangingmanOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlhangingmanStream {
-  const sp = CdlhangingmanStream.of(core);
+  const sp = CdlhangingmanStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlhangingmanOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlhangingmanOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

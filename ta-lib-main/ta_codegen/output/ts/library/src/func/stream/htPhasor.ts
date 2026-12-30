@@ -23,8 +23,6 @@ import type { htPhasor } from '../batch/htPhasor.ts';
  */
 export class HtPhasorStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   period: number = 0;
   /** @internal */
   periodWMASum: number = 0;
@@ -121,13 +119,11 @@ export class HtPhasorStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): HtPhasorStream {
-    return new HtPhasorStream(core);
+  static of(): HtPhasorStream {
+    return new HtPhasorStream();
   }
 
   /**
@@ -203,90 +199,57 @@ export class HtPhasorStream {
       throw nonFiniteBar('HT_PHASOR peek', 'real');
     }
     const sp = this;
-    const inReal = real;
-    let adjustedPrevPeriod = 0;
-    let smoothedValue = 0;
-    let hilbertTempReal = 0;
-    let detrender = 0;
-    let Q1 = 0;
-    let todayValue = 0;
-    let I1ForEvenPrev3 = sp.I1ForEvenPrev3;
-    let I1ForOddPrev3 = sp.I1ForOddPrev3;
-    let cur_outInPhase = 0;
-    let cur_outQuadrature = 0;
-    let hilbertIdx = sp.hilbertIdx;
-    let periodWMASub = sp.periodWMASub;
-    let periodWMASum = sp.periodWMASum;
+    const hilbertIdx = sp.hilbertIdx;
     let prev_Q1_Even = sp.prev_Q1_Even;
     let prev_Q1_Odd = sp.prev_Q1_Odd;
-    let prev_Q1_input_Even = sp.prev_Q1_input_Even;
-    let prev_Q1_input_Odd = sp.prev_Q1_input_Odd;
     let prev_detrender_Even = sp.prev_detrender_Even;
     let prev_detrender_Odd = sp.prev_detrender_Odd;
-    let prev_detrender_input_Even = sp.prev_detrender_input_Even;
-    let prev_detrender_input_Odd = sp.prev_detrender_input_Odd;
-    let trailingWMAValue = sp.trailingWMAValue;
-    adjustedPrevPeriod = fma(0.075, sp.period, 0.54);
-    todayValue = inReal;
-    periodWMASub += todayValue;
-    periodWMASub -= trailingWMAValue;
-    periodWMASum += todayValue * 4.0;
-    smoothedValue = periodWMASum * 0.1;
-    periodWMASum -= periodWMASub;
+    const adjustedPrevPeriod = fma(0.075, sp.period, 0.54);
+    const smoothedValue = (sp.periodWMASum + real * 4.0) * 0.1;
+    let Q1 = 0;
+    let cur_outInPhase = 0;
     if (sp.streamParity === 0) {
-      /* Do the Hilbert Transforms for even price bar */
-      hilbertTempReal = sp.a * smoothedValue;
-      detrender = -sp.detrender_Even[hilbertIdx];
+      const a = sp.a;
+      let hilbertTempReal = a * smoothedValue;
+      let detrender = -sp.detrender_Even[hilbertIdx];
       detrender += hilbertTempReal;
       detrender -= prev_detrender_Even;
-      prev_detrender_Even = sp.b * prev_detrender_input_Even;
+      const b = sp.b;
+      prev_detrender_Even = b * sp.prev_detrender_input_Even;
       detrender += prev_detrender_Even;
       detrender *= adjustedPrevPeriod;
-      hilbertTempReal = sp.a * detrender;
+      hilbertTempReal = a * detrender;
       Q1 = -sp.Q1_Even[hilbertIdx];
       Q1 += hilbertTempReal;
       Q1 -= prev_Q1_Even;
-      prev_Q1_Even = sp.b * prev_Q1_input_Even;
+      prev_Q1_Even = b * sp.prev_Q1_input_Even;
       Q1 += prev_Q1_Even;
       Q1 *= adjustedPrevPeriod;
-      cur_outQuadrature = Q1;
-      cur_outInPhase = I1ForEvenPrev3;
-      /* The variable I1 is the detrender delayed for
-       * 3 price bars.
-       *
-       * Save the current detrender value for being
-       * used by the "odd" logic later.
-       */
+      cur_outInPhase = sp.I1ForEvenPrev3;
     } else {
-      /* Do the Hilbert Transforms for odd price bar */
-      hilbertTempReal = sp.a * smoothedValue;
-      detrender = -sp.detrender_Odd[hilbertIdx];
+      const a2 = sp.a;
+      let hilbertTempReal = a2 * smoothedValue;
+      let detrender = -sp.detrender_Odd[hilbertIdx];
       detrender += hilbertTempReal;
       detrender -= prev_detrender_Odd;
-      prev_detrender_Odd = sp.b * prev_detrender_input_Odd;
+      const b2 = sp.b;
+      prev_detrender_Odd = b2 * sp.prev_detrender_input_Odd;
       detrender += prev_detrender_Odd;
       detrender *= adjustedPrevPeriod;
-      hilbertTempReal = sp.a * detrender;
+      hilbertTempReal = a2 * detrender;
       Q1 = -sp.Q1_Odd[hilbertIdx];
       Q1 += hilbertTempReal;
       Q1 -= prev_Q1_Odd;
-      prev_Q1_Odd = sp.b * prev_Q1_input_Odd;
+      prev_Q1_Odd = b2 * sp.prev_Q1_input_Odd;
       Q1 += prev_Q1_Odd;
       Q1 *= adjustedPrevPeriod;
-      cur_outQuadrature = Q1;
-      cur_outInPhase = I1ForOddPrev3;
-      /* The varaiable I1 is the detrender delayed for
-       * 3 price bars.
-       *
-       * Save the current detrender value for being
-       * used by the "even" logic later.
-       */
+      cur_outInPhase = sp.I1ForOddPrev3;
     }
     if (out === undefined) {
       out = new HtPhasorOut();
     }
     out.outInPhase = cur_outInPhase;
-    out.outQuadrature = cur_outQuadrature;
+    out.outQuadrature = Q1;
     return out;
   }
 
@@ -313,12 +276,12 @@ export class HtPhasorStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): HtPhasorStream {
-    const c = new HtPhasorStream(this.core);
+    const c = new HtPhasorStream();
     c.period = this.period;
     c.periodWMASum = this.periodWMASum;
     c.periodWMASub = this.periodWMASub;
@@ -674,6 +637,7 @@ function htPhasorStepImpl(sp: HtPhasorStream, inReal: number): void {
 
 function htPhasorOpenImpl(
   sp: HtPhasorStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   outBegIdx: MInteger,
@@ -682,7 +646,6 @@ function htPhasorOpenImpl(
   outQuadrature: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let outIdx = 0;
   let i = 0;
   let lookbackTotal = 0;
@@ -1215,8 +1178,8 @@ export function htPhasorOpenAndFillInternal(
   outInPhase: Float64Array,
   outQuadrature: Float64Array,
 ): HtPhasorStream {
-  const sp = HtPhasorStream.of(core);
-  const retCode = htPhasorOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outInPhase, outQuadrature, 1);
+  const sp = HtPhasorStream.of();
+  const retCode = htPhasorOpenImpl(sp, core, inReal, startIdx, outBegIdx, outNBElement, outInPhase, outQuadrature, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -1234,12 +1197,12 @@ export function htPhasorOpenInternal(
   inReal: Float64Array,
   startIdx: number,
 ): HtPhasorStream {
-  const sp = HtPhasorStream.of(core);
+  const sp = HtPhasorStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInPhase = new Float64Array(1);
   const sink_outQuadrature = new Float64Array(1);
-  const retCode = htPhasorOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, sink_outInPhase, sink_outQuadrature, 0);
+  const retCode = htPhasorOpenImpl(sp, core, inReal, startIdx, outBegIdx, outNBElement, sink_outInPhase, sink_outQuadrature, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

@@ -13,21 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/psy.ts';
 export * from '../../func/batch/psy.ts';
 
+const WASM_FROM_BARS = 1000;
+
 /** @internal */
 export function psy(real: ArrayLike<number>, options?: PsyOptions): PsyResult {
-  if (engineRoute.mode !== 0) {
-    let routed: PsyResult | null;
-    try {
-      routed = psyWasm(real, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('PSY', psyJs(real, options));
-    }
+  let routed: PsyResult | null;
+  try {
+    routed = psyWasm(real, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('PSY', psyJs(real, options));
   }
   return psyJs(real, options);
 }
@@ -41,19 +41,17 @@ export function psyPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = psyPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('PSY', psyPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = psyPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('PSY', psyPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core));
   }
   return psyPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
 }
@@ -62,6 +60,9 @@ function psyWasm(real: ArrayLike<number>, options: PsyOptions | undefined): PsyR
   const n = seriesLength(real);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -97,6 +98,9 @@ function psyWasm(real: ArrayLike<number>, options: PsyOptions | undefined): PsyR
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outReal !== undefined) {
     return psyBuffered(first, last, lo, lookback, n, real, optInTimePeriod, outReal, core);
   }
@@ -109,8 +113,10 @@ function psyWasm(real: ArrayLike<number>, options: PsyOptions | undefined): PsyR
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 8);
+  const w = wasmFrame(inStride * 8 + outStride * 8);
   if (w === null) {
     return null;
   }
@@ -120,7 +126,7 @@ function psyWasm(real: ArrayLike<number>, options: PsyOptions | undefined): PsyR
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const outRealAt = at + len * 8;
+  const outRealAt = at + inStride * 8;
   let count: number;
   try {
     count = w.x.psy_batch(first - lo, last - lo, inRealAt, len, optInTimePeriod, outRealAt, outLen);
@@ -156,6 +162,9 @@ function psyPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<n
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -179,6 +188,9 @@ function psyPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<n
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -196,8 +208,10 @@ function psyPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<n
 function psyInto(first: number, last: number, lo: number, inReal: Float64Array, optInTimePeriod: number, outReal: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 8);
+  const w = wasmFrame(inStride * 8 + outStride * 8);
   if (w === null) {
     return null;
   }
@@ -207,7 +221,7 @@ function psyInto(first: number, last: number, lo: number, inReal: Float64Array, 
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const outRealAt = at + len * 8;
+  const outRealAt = at + inStride * 8;
   let count: number;
   try {
     count = w.x.psy_batch(first - lo, last - lo, inRealAt, len, optInTimePeriod, outRealAt, outLen);

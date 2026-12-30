@@ -42,6 +42,54 @@
 // Import types from parent module
 use super::*;
 
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+use super::lanes::*;
+
+/// A pass of the function's last loop, on four lanes. A macro because
+/// `inline(always)` is not allowed beside `target_feature`, and a pass left
+/// as a call keeps its carried values in memory.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+macro_rules! lanes_pass {
+    ($c:ident, $k:ident, $x:ident, $bar:expr) => {{
+        let [prevMinusDM, prevPlusDM, prevTR, prevADX] = $c;
+        let inHigh = $x[0][$bar];
+        let inHigh_1 = $x[0][$bar - 1];
+        let inLow = $x[1][$bar];
+        let inLow_1 = $x[1][$bar - 1];
+        let inClose_1 = $x[2][$bar - 1];
+        let v2 = sub(inHigh, inHigh_1);
+        let v5 = sub(inLow_1, inLow);
+        let v24 = add(sub(prevMinusDM, mul(prevMinusDM, $k[0])), keep(less(all(0.0), v5), keep(less(all(0.0), sub(v5, v2)), v5)));
+        let v25 = add(sub(prevPlusDM, mul(prevPlusDM, $k[0])), keep(less(all(0.0), v2), keep(less(all(0.0), sub(v2, v5)), v2)));
+        let v26 = sub(inHigh, inLow);
+        let v29 = abs(sub(inHigh, inClose_1));
+        let v31 = larger(v29, v26);
+        let v33 = abs(sub(inLow, inClose_1));
+        let v39 = add(sub(prevTR, mul(prevTR, $k[0])), larger(v33, v31));
+        let v44 = mul(all(100.0), div(v24, v39));
+        let v46 = mul(all(100.0), div(v25, v39));
+        let v47 = add(v44, v46);
+        let v61 = pick(and(less(all(-1e-14), v47), less(v47, all(1e-14))), prevADX, sub(prevADX, mul(sub(prevADX, mul(all(100.0), div(abs(sub(v44, v46)), v47))), $k[0])));
+        let v62 = pick(less_eq(all(2.2250738585072014e-308), v39), v61, prevADX);
+        ([v24, v25, v39, v62], v62)
+    }};
+}
+
+/// Four of them.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+#[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[inline]
+fn lanes_block(carried: &mut [V4; 4], k: &[V4; 1], x: &[[V4; 8]; 3]) -> [V4; 4] {
+    let c = *carried;
+    let (c, y0) = lanes_pass!(c, k, x, NEW);
+    let (c, y1) = lanes_pass!(c, k, x, NEW + 1);
+    let (c, y2) = lanes_pass!(c, k, x, NEW + 2);
+    let (c, y3) = lanes_pass!(c, k, x, NEW + 3);
+    *carried = c;
+    [y0, y1, y2, y3]
+}
+
 impl Core {
     /// Lookback period for [`Core::adx`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -89,10 +137,279 @@ impl Core {
         }
         return Ok(0);
     }
+    /// [`Core::adx_impl`] with four stretches of its last loop side by side, or
+    /// `None` where that is not faster. Kept out of it: its own code must stay as
+    /// it is without.
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    #[inline(never)]
+    fn adx_long(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inHigh: &[f64],
+        inLow: &[f64],
+        inClose: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> Option<RetCode> {
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 14;
+        } else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+            return None;
+        }
+        let lookback = self.adx_lookback(optInTimePeriod).ok()?;
+        if endIdx <= startIdx.max(lookback) || endIdx - startIdx.max(lookback) <= least(warm((44 + 6) * optInTimePeriod, false), 8) {
+            return None;
+        }
+        #[cfg(target_arch = "x86_64")]
+        return ta_lib_dispatch::try_fma!(self, adx_long_packed, (startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outReal));
+        #[cfg(target_arch = "aarch64")]
+        return ta_lib_dispatch::try_neon!(self, adx_long_packed, (startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outReal));
+    }
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
+    #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+    fn adx_long_packed(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inHigh: &[f64],
+        inLow: &[f64],
+        inClose: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 14;
+        } else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.adx_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inHigh.len());
+        assert!(_assertStart > endIdx || endIdx < inLow.len());
+        assert!(_assertStart > endIdx || endIdx < inClose.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut startIdx = startIdx;
+        let mut today: usize = 0_usize;
+        let mut lookbackTotal: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
+        let mut prevHigh: f64 = 0.0_f64;
+        let mut prevLow: f64 = 0.0_f64;
+        let mut invPeriod: f64 = 0.0_f64;
+        let mut prevClose: f64 = 0.0_f64;
+        let mut prevMinusDM: f64 = 0.0_f64;
+        let mut prevPlusDM: f64 = 0.0_f64;
+        let mut prevTR: f64 = 0.0_f64;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut diffP: f64 = 0.0_f64;
+        let mut diffM: f64 = 0.0_f64;
+        let mut minusSel: f64 = 0.0_f64;
+        let mut plusSel: f64 = 0.0_f64;
+        let mut minusDM1: f64 = 0.0_f64;
+        let mut plusDM1: f64 = 0.0_f64;
+        let mut minusDI: f64 = 0.0_f64;
+        let mut plusDI: f64 = 0.0_f64;
+        let mut sumDX: f64 = 0.0_f64;
+        let mut prevADX: f64 = 0.0_f64;
+        let mut i: usize = 0_usize;
+        lookbackTotal = self.adx_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
+        if startIdx > endIdx {
+            *outBegIdx = 0;
+            *outNBElement = 0;
+            return RetCode::Success;
+        }
+        let inHigh = &inHigh[..=endIdx];
+        let inLow = &inLow[..=endIdx];
+        let inClose = &inClose[..=endIdx];
+        today = startIdx;
+        *outBegIdx = today;
+        prevMinusDM = 0.0;
+        prevPlusDM = 0.0;
+        prevTR = 0.0;
+        invPeriod = settled!(1.0 / (optInTimePeriod as f64));
+        today = startIdx - lookbackTotal;
+        prevHigh = inHigh[today];
+        prevLow = inLow[today];
+        prevClose = inClose[today];
+        i = (optInTimePeriod - 1) as usize;
+        if i > 0 {
+            let _wn: usize = i;
+            let _w0 = &inClose[today + 1..][.._wn];
+            let _w1 = &inHigh[today + 1..][.._wn];
+            let _w2 = &inLow[today + 1..][.._wn];
+            for _wk in 0.._wn {
+                today += 1;
+                tempReal = _w1[_wk];
+                diffP = tempReal - prevHigh;
+                prevHigh = tempReal;
+                tempReal = _w2[_wk];
+                diffM = prevLow - tempReal;
+                prevLow = tempReal;
+                minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
+                plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
+                minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
+                plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
+                prevMinusDM += minusDM1;
+                prevPlusDM += plusDM1;
+                let _true_range_0: f64;
+                let mut range_0: f64 = prevHigh - prevLow;
+                let mut tmp_0: f64 = (prevHigh - prevClose).abs();
+                if tmp_0 > range_0 {
+                    range_0 = tmp_0;
+                }
+                tmp_0 = (prevLow - prevClose).abs();
+                if tmp_0 > range_0 {
+                    range_0 = tmp_0;
+                }
+                _true_range_0 = range_0;
+                tempReal = _true_range_0;
+                prevTR += tempReal;
+                prevClose = _w0[_wk];
+            }
+        }
+        sumDX = 0.0;
+        i = optInTimePeriod as usize;
+        while { let _v = i; i = i.wrapping_sub(1); _v } > 0 {
+            today += 1;
+            tempReal = inHigh[today];
+            diffP = tempReal - prevHigh;
+            prevHigh = tempReal;
+            tempReal = inLow[today];
+            diffM = prevLow - tempReal;
+            prevLow = tempReal;
+            prevMinusDM -= prevMinusDM * invPeriod;
+            prevPlusDM -= prevPlusDM * invPeriod;
+            minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
+            plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
+            minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
+            plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
+            prevMinusDM += minusDM1;
+            prevPlusDM += plusDM1;
+            let _true_range_1: f64;
+            let mut range_1: f64 = prevHigh - prevLow;
+            let mut tmp_1: f64 = (prevHigh - prevClose).abs();
+            if tmp_1 > range_1 {
+                range_1 = tmp_1;
+            }
+            tmp_1 = (prevLow - prevClose).abs();
+            if tmp_1 > range_1 {
+                range_1 = tmp_1;
+            }
+            _true_range_1 = range_1;
+            tempReal = _true_range_1;
+            prevTR = prevTR - prevTR * invPeriod + tempReal;
+            prevClose = inClose[today];
+            if prevTR >= 2.2250738585072014e-308 {
+                minusDI = 100.0 * (prevMinusDM / prevTR);
+                plusDI = 100.0 * (prevPlusDM / prevTR);
+                tempReal = minusDI + plusDI;
+                if !(tempReal.abs() < 1e-14) {
+                    sumDX += 100.0 * ((minusDI - plusDI).abs() / tempReal);
+                }
+            }
+        }
+        prevADX = sumDX / (optInTimePeriod as f64);
+        i = lookbackTotal - ((2 * optInTimePeriod - 1) as usize);
+        while { let _v = i; i = i.wrapping_sub(1); _v } > 0 {
+            today += 1;
+            tempReal = inHigh[today];
+            diffP = tempReal - prevHigh;
+            prevHigh = tempReal;
+            tempReal = inLow[today];
+            diffM = prevLow - tempReal;
+            prevLow = tempReal;
+            prevMinusDM -= prevMinusDM * invPeriod;
+            prevPlusDM -= prevPlusDM * invPeriod;
+            minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
+            plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
+            minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
+            plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
+            prevMinusDM += minusDM1;
+            prevPlusDM += plusDM1;
+            let _true_range_2: f64;
+            let mut range_2: f64 = prevHigh - prevLow;
+            let mut tmp_2: f64 = (prevHigh - prevClose).abs();
+            if tmp_2 > range_2 {
+                range_2 = tmp_2;
+            }
+            tmp_2 = (prevLow - prevClose).abs();
+            if tmp_2 > range_2 {
+                range_2 = tmp_2;
+            }
+            _true_range_2 = range_2;
+            tempReal = _true_range_2;
+            prevTR = prevTR - prevTR * invPeriod + tempReal;
+            prevClose = inClose[today];
+            if prevTR >= 2.2250738585072014e-308 {
+                minusDI = 100.0 * (prevMinusDM / prevTR);
+                plusDI = 100.0 * (prevPlusDM / prevTR);
+                tempReal = minusDI + plusDI;
+                if !(tempReal.abs() < 1e-14) {
+                    tempReal = 100.0 * ((minusDI - plusDI).abs() / tempReal);
+                    prevADX = prevADX - (prevADX - tempReal) * invPeriod;
+                }
+            }
+        }
+        outReal[0] = prevADX;
+        outIdx = 1;
+        if today < endIdx {
+            let bars = (endIdx - today) as usize;
+            let warm = warm((44 + 6) * optInTimePeriod, false);
+            Lanes {
+                bars,
+                warm,
+                least: least(warm, 8),
+                inputs: [&inHigh[today + 1..], &inLow[today + 1..], &inClose[today + 1..]],
+                before: [[prevHigh, 0.0, 0.0, 0.0], [prevLow, 0.0, 0.0, 0.0], [prevClose, 0.0, 0.0, 0.0]],
+                carried: [prevMinusDM, prevPlusDM, prevTR, prevADX],
+                fixed: [invPeriod],
+                out: &mut outReal[outIdx..],
+            }
+            .run(|c, k, x| lanes_block(c, k, x));
+            outIdx += bars;
+        }
+        *outNBElement = outIdx;
+        return RetCode::Success;
+    }
     /// C-shaped body behind [`Core::adx`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
     /// callers are that wrapper and the phantom-I/O sweep.
     pub(crate) fn adx_impl(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inHigh: &[f64],
+        inLow: &[f64],
+        inClose: &[f64],
+        optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+        if endIdx.saturating_sub(startIdx) >= LEAST {
+            if let Some(retCode) = self.adx_long(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outReal) {
+                return retCode;
+            }
+        }
+        self.adx_impl_plain(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outReal)
+    }
+    #[cfg_attr(any(target_arch = "x86_64", target_arch = "aarch64"), inline(never))]
+    fn adx_impl_plain(
         &self,
         startIdx: usize,
         endIdx: usize,
@@ -630,7 +947,7 @@ impl Core {
 pub struct AdxStream {
     state: AdxStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -1138,7 +1455,7 @@ impl Core {
             #[cfg(target_arch = "aarch64")]
             _pad7: 0,
         };
-        Ok(AdxStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(AdxStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::adx_open`] (composition seam).
@@ -1278,8 +1595,9 @@ impl AdxStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_ADX_Update")]
+    #[inline]
     pub fn update(&mut self, inHigh: f64, inLow: f64, inClose: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -1303,6 +1621,7 @@ impl AdxStream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_ADX_Peek")]
+    #[inline]
     pub fn peek(&self, inHigh: f64, inLow: f64, inClose: f64) -> Result<f64, RetCode> {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
@@ -1402,7 +1721,7 @@ impl AdxStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_ADX_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1420,7 +1739,7 @@ impl AdxStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_ADX_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

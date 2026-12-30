@@ -405,7 +405,7 @@ impl Core {
 pub struct MidpointStream {
     state: MidpointStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -415,14 +415,13 @@ struct MidpointStreamState {
     lowest: f64,
     x_inReal: Box<[f64]>,
     highest: f64,
-    _pad0: u64,
+    today: i32,
+    xMask: i32,
     cur_outReal: f64,
     trailingIdx: i32,
     lowestIdx: i32,
     highestIdx: i32,
     i: i32,
-    today: i32,
-    xMask: i32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -636,10 +635,8 @@ impl Core {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             xMask: (physX - 1) as i32,
             x_inReal: x_inReal.into_boxed_slice(),
-            #[cfg(target_arch = "aarch64")]
-            _pad0: 0,
         };
-        Ok(MidpointStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(MidpointStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::midpoint_open`] (composition seam).
@@ -764,8 +761,9 @@ impl MidpointStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_MIDPOINT_Update")]
+    #[inline]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -808,14 +806,20 @@ impl MidpointStream {
             let mut pkVal0: f64 = 0.0_f64;
             pkSlot0 = (sp.today & sp.xMask) as usize;
             pkVal0 = inReal;
-            tmpHigh = if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(sp.today & sp.xMask) as usize] } else { pkVal0 };
+            tmpHigh = pkVal0;
             tmpLow = tmpHigh;
             if highestIdx < sp.trailingIdx {
                 highestIdx = sp.trailingIdx;
                 highest = if ((highestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(highestIdx & sp.xMask) as usize] } else { pkVal0 };
                 i = highestIdx;
-                while (({ i += 1; i }) as i32) <= sp.today {
-                    tmpHigh = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(i & sp.xMask) as usize] } else { pkVal0 };
+                while (({ i += 1; i }) as i32) < sp.today {
+                    tmpHigh = sp.x_inReal[(i & sp.xMask) as usize];
+                    if tmpHigh > highest {
+                        highest = tmpHigh;
+                    }
+                }
+                if i <= sp.today {
+                    tmpHigh = pkVal0;
                     if tmpHigh > highest {
                         highest = tmpHigh;
                     }
@@ -827,8 +831,14 @@ impl MidpointStream {
                 lowestIdx = sp.trailingIdx;
                 lowest = if ((lowestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(lowestIdx & sp.xMask) as usize] } else { pkVal0 };
                 i = lowestIdx;
-                while (({ i += 1; i }) as i32) <= sp.today {
-                    tmpLow = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(i & sp.xMask) as usize] } else { pkVal0 };
+                while (({ i += 1; i }) as i32) < sp.today {
+                    tmpLow = sp.x_inReal[(i & sp.xMask) as usize];
+                    if tmpLow < lowest {
+                        lowest = tmpLow;
+                    }
+                }
+                if i <= sp.today {
+                    tmpLow = pkVal0;
                     if tmpLow < lowest {
                         lowest = tmpLow;
                     }
@@ -868,7 +878,7 @@ impl MidpointStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_MIDPOINT_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -886,7 +896,7 @@ impl MidpointStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_MIDPOINT_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

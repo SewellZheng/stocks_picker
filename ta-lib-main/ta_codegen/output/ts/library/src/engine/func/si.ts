@@ -13,21 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/si.ts';
 export * from '../../func/batch/si.ts';
 
+const WASM_FROM_BARS = 500;
+
 /** @internal */
 export function si(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: SiOptions): SiResult {
-  if (engineRoute.mode !== 0) {
-    let routed: SiResult | null;
-    try {
-      routed = siWasm(prices, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('SI', siJs(prices, options));
-    }
+  let routed: SiResult | null;
+  try {
+    routed = siWasm(prices, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('SI', siJs(prices, options));
   }
   return siJs(prices, options);
 }
@@ -44,19 +44,17 @@ export function siPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = siPositionalWasm(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outReal, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('SI', siPositionalJs(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outReal, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = siPositionalWasm(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outReal, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('SI', siPositionalJs(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outReal, core));
   }
   return siPositionalJs(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outReal, core);
 }
@@ -72,6 +70,9 @@ function siWasm(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low:
   const n = seriesLength(inOpenArg);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -110,6 +111,9 @@ function siWasm(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low:
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outReal !== undefined) {
     return siBuffered(first, last, lo, lookback, n, inOpenArg, inHighArg, inLowArg, inCloseArg, optInLimitMove, outReal, core);
   }
@@ -125,11 +129,13 @@ function siWasm(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low:
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inOpenBars = seriesBars(inOpen, lo, len);
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 32 + outLen * 8);
+  const w = wasmFrame(inStride * 32 + outStride * 8);
   if (w === null) {
     return null;
   }
@@ -139,13 +145,13 @@ function siWasm(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low:
   const at = w.base;
   const inOpenAt = at;
   w.f64.set(inOpenBars, inOpenAt / 8);
-  const inHighAt = at + len * 8;
+  const inHighAt = at + inStride * 8;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 16;
+  const inLowAt = at + inStride * 16;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 24;
+  const inCloseAt = at + inStride * 24;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outRealAt = at + len * 32;
+  const outRealAt = at + inStride * 32;
   let count: number;
   try {
     count = w.x.si_batch(first - lo, last - lo, inOpenAt, inHighAt, inLowAt, inCloseAt, len, optInLimitMove, outRealAt, outLen);
@@ -184,6 +190,9 @@ function siPositionalWasm(startIdx: number, endIdx: number, inOpen: ArrayLike<nu
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -210,6 +219,9 @@ function siPositionalWasm(startIdx: number, endIdx: number, inOpen: ArrayLike<nu
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inOpen, inHigh, inLow, inClose], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -230,11 +242,13 @@ function siPositionalWasm(startIdx: number, endIdx: number, inOpen: ArrayLike<nu
 function siInto(first: number, last: number, lo: number, inOpen: Float64Array, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, optInLimitMove: number, outReal: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inOpenBars = seriesBars(inOpen, lo, len);
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 32 + outLen * 8);
+  const w = wasmFrame(inStride * 32 + outStride * 8);
   if (w === null) {
     return null;
   }
@@ -244,13 +258,13 @@ function siInto(first: number, last: number, lo: number, inOpen: Float64Array, i
   const at = w.base;
   const inOpenAt = at;
   w.f64.set(inOpenBars, inOpenAt / 8);
-  const inHighAt = at + len * 8;
+  const inHighAt = at + inStride * 8;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 16;
+  const inLowAt = at + inStride * 16;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 24;
+  const inCloseAt = at + inStride * 24;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outRealAt = at + len * 32;
+  const outRealAt = at + inStride * 32;
   let count: number;
   try {
     count = w.x.si_batch(first - lo, last - lo, inOpenAt, inHighAt, inLowAt, inCloseAt, len, optInLimitMove, outRealAt, outLen);

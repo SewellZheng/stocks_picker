@@ -755,7 +755,7 @@ impl Core {
 pub struct PvoStream {
     state: PvoStreamRun,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
@@ -768,9 +768,9 @@ enum PvoStreamRun {
 struct PvoStreamState {
     sub0: MaStream,
     sub1: MaStream,
-    slowLookback: usize,
-    windowed: usize,
-    zeroRun: usize,
+    slowLookback: u32,
+    windowed: u32,
+    zeroRun: u32,
     cur_outReal: f64,
 }
 
@@ -786,9 +786,9 @@ impl Core {
         // Pipeline the new bar through the sub-streams (batch tail order).
         cur_tempBuffer = sp.sub0.update(inVolume)?;
         cur_outReal = sp.sub1.update(inVolume)?;
-        let slowLookback: usize = sp.slowLookback;
-        let windowed: usize = sp.windowed;
-        let mut zeroRun: usize = sp.zeroRun;
+        let slowLookback: usize = sp.slowLookback as usize;
+        let windowed: usize = sp.windowed as usize;
+        let mut zeroRun: usize = sp.zeroRun as usize;
         // Combine map (batch tail, per bar).
         if windowed != 0 {
             zeroRun = if inVolume.abs() <= 0.0 { zeroRun + 1 } else { 0 };
@@ -810,7 +810,7 @@ impl Core {
                 cur_outReal = 0.0;
             }
         }
-        sp.zeroRun = zeroRun;
+        sp.zeroRun = zeroRun as u32;
         *outReal = cur_outReal;
         Ok(*outReal)
     }
@@ -845,7 +845,7 @@ impl Core {
         let endIdx: usize = historyLen - 1;
         if optInMAType == MAType::EMA {
             let arm = self.pvo_arm_open_impl(inVolume, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, outStride)?;
-            return Ok(PvoStream { state: PvoStreamRun::Arm(arm), out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } });
+            return Ok(PvoStream { state: PvoStreamRun::Arm(arm), out: HeldRange::new(*outBegIdx, *outNBElement) });
         }
         let mut owned_sc_outReal: Vec<f64> =
             if outStride == 1 { Vec::new() } else { vec![0.0_f64; historyLen] };
@@ -953,16 +953,16 @@ impl Core {
             cur_outReal: 0.0_f64,
             sub0,
             sub1,
-            slowLookback,
-            windowed,
-            zeroRun,
+            slowLookback: slowLookback as u32,
+            windowed: windowed as u32,
+            zeroRun: zeroRun as u32,
         };
         state.cur_outReal = sc_outReal[*outNBElement - 1];
         if outStride != 1 && *outNBElement > 0 {
             let last_sc_outReal = sc_outReal[*outNBElement - 1];
             outReal[0] = last_sc_outReal;
         }
-        Ok(PvoStream { state: PvoStreamRun::Composed(state), out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(PvoStream { state: PvoStreamRun::Composed(state), out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::pvo_open`] (composition seam).
@@ -1087,8 +1087,9 @@ impl PvoStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_PVO_Update")]
+    #[inline]
     pub fn update(&mut self, inVolume: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inVolume.is_finite() {
@@ -1121,6 +1122,7 @@ impl PvoStream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_PVO_Peek")]
+    #[inline]
     pub fn peek(&self, inVolume: f64) -> Result<f64, RetCode> {
         if !inVolume.is_finite() {
             return Err(RetCode::BadParam);
@@ -1140,9 +1142,9 @@ impl PvoStream {
             // Pipeline the new bar through the sub-streams (batch tail order).
             cur_tempBuffer = sp.sub0.peek(inVolume)?;
             cur_outReal = sp.sub1.peek(inVolume)?;
-            let slowLookback: usize = sp.slowLookback;
-            let windowed: usize = sp.windowed;
-            let mut zeroRun: usize = sp.zeroRun;
+            let slowLookback: usize = sp.slowLookback as usize;
+            let windowed: usize = sp.windowed as usize;
+            let mut zeroRun: usize = sp.zeroRun as usize;
             // Combine map (batch tail, per bar).
             if windowed != 0 {
                 zeroRun = if inVolume.abs() <= 0.0 { zeroRun + 1 } else { 0 };
@@ -1198,7 +1200,7 @@ impl PvoStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_PVO_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1216,7 +1218,7 @@ impl PvoStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_PVO_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;
@@ -1232,7 +1234,7 @@ const _: () = {
 #[derive(Debug, Clone)]
 struct PvoArmStream {
     state: PvoArmStreamState,
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -1240,8 +1242,8 @@ struct PvoArmStream {
 #[derive(Debug, Clone)]
 struct PvoArmStreamState {
     _eFastK: f64,
-    _eSlowK: f64,
     _eFastBeta: f64,
+    _eSlowK: f64,
     _eSlowBeta: f64,
     _pad0: u64,
     _eFast: f64,
@@ -1464,14 +1466,15 @@ impl Core {
             #[cfg(target_arch = "aarch64")]
             _pad2: 0,
         };
-        Ok(PvoArmStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(PvoArmStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
 }
 
 impl PvoArmStream {
+    #[inline]
     fn update(&mut self, inVolume: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > ((Core::INDEX_MAX as u32) as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inVolume.is_finite() {
@@ -1482,6 +1485,7 @@ impl PvoArmStream {
         Ok(outReal)
     }
 
+    #[inline]
     fn peek(&self, inVolume: f64) -> Result<f64, RetCode> {
         if !inVolume.is_finite() {
             return Err(RetCode::BadParam);

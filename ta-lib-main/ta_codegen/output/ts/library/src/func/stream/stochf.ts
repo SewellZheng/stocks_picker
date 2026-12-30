@@ -25,14 +25,6 @@ import type { stochf } from '../batch/stochf.ts';
  */
 export class StochfStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInFastK_Period: number = 0;
-  /** @internal */
-  optInFastD_Period: number = 0;
-  /** @internal */
-  optInFastD_MAType: number = 0;
-  /** @internal */
   lowest: number = 0;
   /** @internal */
   highest: number = 0;
@@ -65,13 +57,11 @@ export class StochfStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): StochfStream {
-    return new StochfStream(core);
+  static of(): StochfStream {
+    return new StochfStream();
   }
 
   /**
@@ -147,83 +137,67 @@ export class StochfStream {
     if (out !== undefined && (typeof out !== 'object' || out === null)) {
       throw badSink('STOCHF peek', 'StochfOut');
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('STOCHF peek', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('STOCHF peek', !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    let cur_tempBuffer = 0;
-    let cur_outFastD = 0;
-    let cur_outFastK = 0;
-    let tmp = 0;
     let highest = sp.highest;
     let highestIdx = sp.highestIdx;
-    let i = 0;
     let lowest = sp.lowest;
     let lowestIdx = sp.lowestIdx;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    let pkVal1 = 0;
-    let pkVal2 = 0;
-    pkSlot0 = sp.today & sp.xMask;
-    pkVal0 = inHigh;
-    pkVal1 = inLow;
-    pkVal2 = inClose;
-    /* Set the lowest low */
-    tmp = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
-    if (lowestIdx < sp.trailingIdx) {
-      lowestIdx = sp.trailingIdx;
-      lowest = ((lowestIdx & sp.xMask) !== pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
-      i = lowestIdx;
-      while (++i <= sp.today) {
-        tmp = ((i & sp.xMask) !== pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
+    const xMask = sp.xMask;
+    const today = sp.today;
+    const pkSlot0 = today & xMask;
+    const trailingIdx = sp.trailingIdx;
+    if (lowestIdx < trailingIdx) {
+      lowestIdx = trailingIdx;
+      const term = trailingIdx & xMask;
+      lowest = term !== pkSlot0 ? sp.x_inLow[term] : low;
+      let i = trailingIdx;
+      while (++i < today) {
+        const tmp = sp.x_inLow[i & xMask];
         if (tmp < lowest) {
           lowestIdx = i;
           lowest = tmp;
         }
       }
-    } else if (tmp <= lowest) {
-      lowest = tmp;
-    }
-    /* Set the highest high */
-    tmp = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inHigh[sp.today & sp.xMask] : pkVal0;
-    if (highestIdx < sp.trailingIdx) {
-      highestIdx = sp.trailingIdx;
-      highest = ((highestIdx & sp.xMask) !== pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
-      i = highestIdx;
-      while (++i <= sp.today) {
-        tmp = ((i & sp.xMask) !== pkSlot0) ? sp.x_inHigh[i & sp.xMask] : pkVal0;
-        if (tmp > highest) {
-          highestIdx = i;
-          highest = tmp;
+      if (i <= today) {
+        if (low < lowest) {
+          lowest = low;
         }
       }
-    } else if (tmp >= highest) {
-      highest = tmp;
+    } else if (low <= lowest) {
+      lowest = low;
     }
-    /* Divide by the range itself and scale after: the guard has to test the
-     * very expression the division uses, or a scaling step can carry a
-     * guarded-non-zero into a zero divisor.
-     *
-     * The band is the range against ITS OWN two extremes, not a fixed
-     * constant: the range carries the quote unit, so a constant answers
-     * "flat" for every window of an instrument quoted below it (issue #253).
-     * It absorbs the machine-flat window an exact test would divide into
-     * [0,100] noise (issue #107 / STOCHRSI).
-     */
-    if (!(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest)))) {
-      cur_tempBuffer = ((((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2) - lowest) / (highest - lowest) * 100.0;
-    } else {
-      cur_tempBuffer = 50.0;
+    if (highestIdx < trailingIdx) {
+      highestIdx = trailingIdx;
+      const term2 = trailingIdx & xMask;
+      highest = term2 !== pkSlot0 ? sp.x_inHigh[term2] : high;
+      let i = trailingIdx;
+      while (++i < today) {
+        const tmp2 = sp.x_inHigh[i & xMask];
+        if (tmp2 > highest) {
+          highestIdx = i;
+          highest = tmp2;
+        }
+      }
+      if (i <= today) {
+        if (high > highest) {
+          highest = high;
+        }
+      }
+    } else if (high >= highest) {
+      highest = high;
     }
-    cur_outFastD = sp.sub0.peek(cur_tempBuffer);
-    cur_outFastK = cur_tempBuffer;
+    const abs = Math.abs;
+    const term3 = highest - lowest;
+    const cur_tempBuffer: number = !(abs(term3) <= 0.00000000000001 * (abs(highest) + abs(lowest))) ? (close - lowest) / term3 * 100.0 : 50.0;
+    const cur_outFastD = sp.sub0.peek(cur_tempBuffer);
     if (out === undefined) {
       out = new StochfOut();
     }
-    out.outFastK = cur_outFastK;
+    out.outFastK = cur_tempBuffer;
     out.outFastD = cur_outFastD;
     return out;
   }
@@ -251,15 +225,12 @@ export class StochfStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): StochfStream {
-    const c = new StochfStream(this.core);
-    c.optInFastK_Period = this.optInFastK_Period;
-    c.optInFastD_Period = this.optInFastD_Period;
-    c.optInFastD_MAType = this.optInFastD_MAType;
+    const c = new StochfStream();
     c.lowest = this.lowest;
     c.highest = this.highest;
     c.lowestIdx = this.lowestIdx;
@@ -358,6 +329,7 @@ function stochfStepImpl(sp: StochfStream, inHigh: number, inLow: number, inClose
 
 function stochfOpenImpl(
   sp: StochfStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -371,7 +343,6 @@ function stochfOpenImpl(
   outFastD: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let lowest = 0;
   let highest = 0;
   let tmp = 0;
@@ -611,9 +582,6 @@ function stochfOpenImpl(
     capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
     capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
   }
-  sp.optInFastK_Period = optInFastK_Period;
-  sp.optInFastD_Period = optInFastD_Period;
-  sp.optInFastD_MAType = optInFastD_MAType;
   sp.lowest = lowest;
   sp.highest = highest;
   sp.lowestIdx = lowestIdx;
@@ -646,8 +614,8 @@ export function stochfOpenAndFillInternal(
   outFastK: Float64Array,
   outFastD: Float64Array,
 ): StochfStream {
-  const sp = StochfStream.of(core);
-  const retCode = stochfOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD, 1);
+  const sp = StochfStream.of();
+  const retCode = stochfOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -673,12 +641,12 @@ export function stochfOpenInternal(
   optInFastD_Period: number,
   optInFastD_MAType: number,
 ): StochfStream {
-  const sp = StochfStream.of(core);
+  const sp = StochfStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outFastK = new Float64Array(1);
   const sink_outFastD = new Float64Array(1);
-  const retCode = stochfOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, sink_outFastK, sink_outFastD, 0);
+  const retCode = stochfOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, sink_outFastK, sink_outFastD, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

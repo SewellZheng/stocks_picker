@@ -24,10 +24,6 @@ import type { minmax } from '../batch/minmax.ts';
  */
 export class MinmaxStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   highest: number = 0;
   /** @internal */
   lowest: number = 0;
@@ -54,13 +50,11 @@ export class MinmaxStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): MinmaxStream {
-    return new MinmaxStream(core);
+  static of(): MinmaxStream {
+    return new MinmaxStream();
   }
 
   /**
@@ -150,16 +144,22 @@ export class MinmaxStream {
     let pkVal0 = 0;
     pkSlot0 = sp.today & sp.xMask;
     pkVal0 = inReal;
-    tmpHigh = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0;
+    tmpHigh = pkVal0;
     tmpLow = tmpHigh;
     if (highestIdx < sp.trailingIdx) {
       highestIdx = sp.trailingIdx;
       highest = ((highestIdx & sp.xMask) !== pkSlot0) ? sp.x_inReal[highestIdx & sp.xMask] : pkVal0;
       i = highestIdx;
-      while (++i <= sp.today) {
-        tmpHigh = ((i & sp.xMask) !== pkSlot0) ? sp.x_inReal[i & sp.xMask] : pkVal0;
+      while (++i < sp.today) {
+        tmpHigh = sp.x_inReal[i & sp.xMask];
         if (tmpHigh > highest) {
           highestIdx = i;
+          highest = tmpHigh;
+        }
+      }
+      if (i <= sp.today) {
+        tmpHigh = pkVal0;
+        if (tmpHigh > highest) {
           highest = tmpHigh;
         }
       }
@@ -170,10 +170,16 @@ export class MinmaxStream {
       lowestIdx = sp.trailingIdx;
       lowest = ((lowestIdx & sp.xMask) !== pkSlot0) ? sp.x_inReal[lowestIdx & sp.xMask] : pkVal0;
       i = lowestIdx;
-      while (++i <= sp.today) {
-        tmpLow = ((i & sp.xMask) !== pkSlot0) ? sp.x_inReal[i & sp.xMask] : pkVal0;
+      while (++i < sp.today) {
+        tmpLow = sp.x_inReal[i & sp.xMask];
         if (tmpLow < lowest) {
           lowestIdx = i;
+          lowest = tmpLow;
+        }
+      }
+      if (i <= sp.today) {
+        tmpLow = pkVal0;
+        if (tmpLow < lowest) {
           lowest = tmpLow;
         }
       }
@@ -213,13 +219,12 @@ export class MinmaxStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): MinmaxStream {
-    const c = new MinmaxStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new MinmaxStream();
     c.highest = this.highest;
     c.lowest = this.lowest;
     c.trailingIdx = this.trailingIdx;
@@ -430,7 +435,6 @@ function minmaxOpenImpl(
   for (let fillJ = historyLen - capX; fillJ < historyLen; fillJ++) {
     capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.highest = highest;
   sp.lowest = lowest;
   sp.trailingIdx = trailingIdx;
@@ -456,7 +460,7 @@ export function minmaxOpenAndFillInternal(
   outMin: Float64Array,
   outMax: Float64Array,
 ): MinmaxStream {
-  const sp = MinmaxStream.of(core);
+  const sp = MinmaxStream.of();
   const retCode = minmaxOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outMin, outMax, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -479,7 +483,7 @@ export function minmaxOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): MinmaxStream {
-  const sp = MinmaxStream.of(core);
+  const sp = MinmaxStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outMin = new Float64Array(1);

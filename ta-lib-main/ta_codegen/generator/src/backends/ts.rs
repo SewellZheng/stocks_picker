@@ -598,6 +598,7 @@ const RUNTIME_IMPORTS: &[(&str, &str)] = &[
     ("INPUT_LOOP_BARS", "../runtime/scratch.ts"),
     ("returnInput", "../runtime/scratch.ts"),
     ("fmaSlow", "../runtime/fma.ts"),
+    ("candleRange", "../runtime/candle.ts"),
     ("clampedStart", "../runtime/checks.ts"),
     ("failure", "../runtime/checks.ts"),
     ("float64", "../runtime/checks.ts"),
@@ -615,6 +616,7 @@ const RUNTIME_IMPORTS: &[(&str, &str)] = &[
     ("insufficientHistory", "../runtime/checks.ts"),
     ("streamFailure", "../runtime/checks.ts"),
     ("nonFiniteBar", "../runtime/checks.ts"),
+    ("nonFiniteBars", "../runtime/checks.ts"),
     ("badSink", "../runtime/checks.ts"),
     ("overlaps", "../runtime/checks.ts"),
     ("overlapsPartly", "../runtime/checks.ts"),
@@ -3406,8 +3408,8 @@ pub const PACKAGE_NAME: &str = "ta-lib";
 /// runtime cannot compile WebAssembly from bytes, `node` where it is handed
 /// them, `index` otherwise. Each condition must precede `node`, since a
 /// bundler for one of those runtimes may also set `node`, and the first
-/// matching key wins.
-fn runtime_subpath(at: &dyn Fn(&str) -> String) -> String {
+/// matching key wins. `bundle` names the subpath's file in `dist/node/`, if any.
+fn runtime_subpath(at: &dyn Fn(&str) -> String, bundle: Option<&str>) -> String {
     let mut s = format!("{{\n      \"types\": \"./dist/{}.d.ts\",\n", at("index"));
     for (condition, stem) in [
         ("workerd", "plain"),
@@ -3418,6 +3420,10 @@ fn runtime_subpath(at: &dyn Fn(&str) -> String) -> String {
         ("deno", "node"),
     ] {
         let path = at(stem);
+        if let (Some(bundle), "node") = (bundle, condition) {
+            let _ = writeln!(s, "{},", bundled_node_condition(&path, bundle));
+            continue;
+        }
         let _ = write!(
             s,
             "      \"{condition}\": {{\n        \"types\": \"./dist/{path}.d.ts\",\n        \"default\": \"./dist/{path}.js\"\n      }},\n"
@@ -3427,13 +3433,31 @@ fn runtime_subpath(at: &dyn Fn(&str) -> String) -> String {
     s
 }
 
+/// The `node` condition of an Abstract API entry: `dist/node/<bundle>.js` for
+/// Node, Bun and Deno, one file for both `import` and `require`. Bundlers take
+/// `module`, the separate modules, which they tree-shake better. Never name the
+/// bundle under a rare condition such as `module-sync`: a file tracer that does
+/// not know it (Next.js 14 and 15) deploys an app without the file Node loads.
+fn bundled_node_condition(path: &str, bundle: &str) -> String {
+    format!(
+        r#"      "node": {{
+        "types": "./dist/{path}.d.ts",
+        "module": "./dist/{path}.js",
+        "import": "./dist/node/{bundle}.js",
+        "require": "./dist/node/{bundle}.js",
+        "default": "./dist/{path}.js"
+      }}"#
+    )
+}
+
 /// A `"*"` row in `typesVersions` needs `"./*"` as its last target: TypeScript's
 /// `node10` resolution maps the root `types` path through it too.
 #[must_use]
 pub fn render_package_json(version: &str) -> String {
-    let engine = runtime_subpath(&|stem| format!("engine/{stem}"));
-    let abstract_ = runtime_subpath(&|stem| format!("abstract/{stem}"));
-    let batch = runtime_subpath(&|stem| format!("batch/{stem}/*"));
+    let engine = runtime_subpath(&|stem| format!("engine/{stem}"), None);
+    let abstract_ = runtime_subpath(&|stem| format!("abstract/{stem}"), Some("abstract"));
+    let batch = runtime_subpath(&|stem| format!("batch/{stem}/*"), None);
+    let js_abstract = bundled_node_condition("js/abstract/index", "js-abstract");
     format!(
         r#"{{
   "name": "{PACKAGE_NAME}",
@@ -3455,7 +3479,8 @@ pub fn render_package_json(version: &str) -> String {
   "sideEffects": [
     "./dist/engine/node.js",
     "./dist/abstract/node.js",
-    "./dist/batch/node/*.js"
+    "./dist/batch/node/*.js",
+    "./dist/node/abstract.js"
   ],
   "exports": {{
     ".": {engine},
@@ -3466,7 +3491,16 @@ pub fn render_package_json(version: &str) -> String {
     "./abstract": {abstract_},
     "./js/abstract": {{
       "types": "./dist/js/abstract/index.d.ts",
+{js_abstract},
       "default": "./dist/js/abstract/index.js"
+    }},
+    "./abstract/stream": {{
+      "types": "./dist/abstract/stream.d.ts",
+      "default": "./dist/abstract/stream.js"
+    }},
+    "./js/abstract/stream": {{
+      "types": "./dist/abstract/stream.d.ts",
+      "default": "./dist/abstract/stream.js"
     }},
     "./js/batch/*": {{
       "types": "./dist/js/batch/*.d.ts",
@@ -3496,6 +3530,12 @@ pub fn render_package_json(version: &str) -> String {
       ],
       "js/abstract": [
         "./dist/js/abstract/index.d.ts"
+      ],
+      "abstract/stream": [
+        "./dist/abstract/stream.d.ts"
+      ],
+      "js/abstract/stream": [
+        "./dist/abstract/stream.d.ts"
       ],
       "js/batch/*": [
         "./dist/js/batch/*.d.ts"

@@ -41,6 +41,21 @@ range, input spans, parameters, caller-provided output spans, and an `OutRange` 
 the values start and how many there are. A range that ends inside the lookback is a success
 with no values, not an error. Invalid arguments throw.
 
+## One value per bar
+
+`OutRange.Pad` lines an output up with its input, so that indicators with different
+lookbacks share one index:
+
+```csharp
+var fast = new double[close.Length];
+var slow = new double[close.Length];
+
+core.Sma(0, close.Length - 1, close, 20, fast).Pad(fast, double.NaN);
+core.Sma(0, close.Length - 1, close, 50, slow).Pad(slow, double.NaN);
+
+// fast[i] and slow[i] are both for bar i, NaN where there is no value.
+```
+
 ## Configuration
 
 `Core` is immutable. The value-affecting settings, the unstable period, the candlestick

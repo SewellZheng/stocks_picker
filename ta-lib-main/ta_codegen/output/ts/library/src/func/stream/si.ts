@@ -22,8 +22,6 @@ import type { si } from '../batch/si.ts';
  */
 export class SiStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInLimitMove: number = 0;
   /** @internal */
   prevClose: number = 0;
@@ -36,13 +34,11 @@ export class SiStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): SiStream {
-    return new SiStream(core);
+  static of(): SiStream {
+    return new SiStream();
   }
 
   /**
@@ -104,54 +100,26 @@ export class SiStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('SI peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('SI peek', !finite(open) ? 'open' : !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inOpen = open;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    let tempOpen = 0;
-    let tempHigh = 0;
-    let tempLow = 0;
-    let tempClose = 0;
-    let body = 0;
-    let n = 0;
-    let up = 0;
-    let dn = 0;
-    let rg = 0;
-    let k = 0;
-    let r = 0;
+    const abs = Math.abs;
+    const prevClose = sp.prevClose;
+    const up = abs(high - prevClose);
+    const dn = abs(low - prevClose);
+    const rg = abs(high - low);
+    const term = up - 0.5 * dn;
+    const term2 = dn - 0.5 * up;
+    const r = term > term2 ? term : term2;
+    const prevBody = sp.prevBody;
+    const r2 = (r > rg ? r : rg) + 0.25 * abs(prevBody);
     let swing = 0;
-    let cur_outReal = 0;
-    tempOpen = inOpen;
-    tempHigh = inHigh;
-    tempLow = inLow;
-    tempClose = inClose;
-    body = tempClose - tempOpen;
-    n = tempClose - sp.prevClose;
-    n += 0.5 * body;
-    n += 0.25 * sp.prevBody;
-    up = Math.abs(tempHigh - sp.prevClose);
-    dn = Math.abs(tempLow - sp.prevClose);
-    rg = Math.abs(tempHigh - tempLow);
-    k = (up > dn ? up : dn);
-    /* Wilder's three cases of R are this one max, since rg is up + dn or
-     * |up - dn|. Keep it branch-free: the case chain mispredicts on most
-     * bars of real data. The four backends' max builtins agree only while
-     * no operand is -0.0 or NaN, which holds while up and dn are finite.
-     */
-    r = ((up - 0.5 * dn) > (dn - 0.5 * up) ? (up - 0.5 * dn) : (dn - 0.5 * up));
-    r = (r > rg ? r : rg);
-    r += 0.25 * Math.abs(sp.prevBody);
-    if (r === 0.0) {
-      swing = 0.0;
-    } else {
-      swing = 50.0 * (n / r) * (k / sp.optInLimitMove);
+    if (r2 !== 0.0) {
+      swing = 50.0 * ((close - prevClose + 0.5 * (close - open) + 0.25 * prevBody) / r2) * ((up > dn ? up : dn) / sp.optInLimitMove);
     }
-    cur_outReal = swing;
-    return cur_outReal;
+    return swing;
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */
@@ -161,12 +129,12 @@ export class SiStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): SiStream {
-    const c = new SiStream(this.core);
+    const c = new SiStream();
     c.optInLimitMove = this.optInLimitMove;
     c.prevClose = this.prevClose;
     c.prevBody = this.prevBody;
@@ -222,6 +190,7 @@ function siStepImpl(sp: SiStream, inOpen: number, inHigh: number, inLow: number,
 
 function siOpenImpl(
   sp: SiStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -233,7 +202,6 @@ function siOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let outIdx = 0;
   let lookbackTotal = 0;
@@ -334,8 +302,8 @@ export function siOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): SiStream {
-  const sp = SiStream.of(core);
-  const retCode = siOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInLimitMove, outBegIdx, outNBElement, outReal, 1);
+  const sp = SiStream.of();
+  const retCode = siOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, optInLimitMove, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -360,11 +328,11 @@ export function siOpenInternal(
   startIdx: number,
   optInLimitMove: number,
 ): SiStream {
-  const sp = SiStream.of(core);
+  const sp = SiStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = siOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInLimitMove, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = siOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, optInLimitMove, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

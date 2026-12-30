@@ -13,21 +13,22 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/typprice.ts';
 export * from '../../func/batch/typprice.ts';
 
+const WASM_FROM_BARS = 5000;
+const WASM_TO_BARS = 10000;
+
 /** @internal */
 export function typprice(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: TyppriceOptions): TyppriceResult {
-  if (engineRoute.mode !== 0) {
-    let routed: TyppriceResult | null;
-    try {
-      routed = typpriceWasm(prices, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('TYPPRICE', typpriceJs(prices, options));
-    }
+  let routed: TyppriceResult | null;
+  try {
+    routed = typpriceWasm(prices, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('TYPPRICE', typpriceJs(prices, options));
   }
   return typpriceJs(prices, options);
 }
@@ -42,19 +43,17 @@ export function typpricePositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = typpricePositionalWasm(startIdx, endIdx, inHigh, inLow, inClose, outReal, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('TYPPRICE', typpricePositionalJs(startIdx, endIdx, inHigh, inLow, inClose, outReal, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = typpricePositionalWasm(startIdx, endIdx, inHigh, inLow, inClose, outReal, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('TYPPRICE', typpricePositionalJs(startIdx, endIdx, inHigh, inLow, inClose, outReal, core));
   }
   return typpricePositionalJs(startIdx, endIdx, inHigh, inLow, inClose, outReal, core);
 }
@@ -69,6 +68,9 @@ function typpriceWasm(prices: { open?: ArrayLike<number> | undefined; high: Arra
   const n = seriesLength(inHighArg);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -102,6 +104,9 @@ function typpriceWasm(prices: { open?: ArrayLike<number> | undefined; high: Arra
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
+    return null;
+  }
   if (outReal !== undefined) {
     return typpriceBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, inCloseArg, outReal);
   }
@@ -116,21 +121,23 @@ function typpriceWasm(prices: { open?: ArrayLike<number> | undefined; high: Arra
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 24 + outLen * 8);
+  const w = wasmFrame(inStride * 24 + outStride * 8);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 16;
+  const inCloseAt = at + inStride * 16;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outRealAt = at + len * 24;
+  const outRealAt = at + inStride * 24;
   let count: number;
   try {
     count = w.x.typprice_batch(first - lo, last - lo, inHighAt, inLowAt, inCloseAt, len, outRealAt, outLen);
@@ -168,6 +175,9 @@ function typpricePositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayL
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -191,6 +201,9 @@ function typpricePositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayL
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inHigh, inLow, inClose], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -210,21 +223,23 @@ function typpricePositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayL
 function typpriceInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, outReal: Float64Array, room: number): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 24 + outLen * 8);
+  const w = wasmFrame(inStride * 24 + outStride * 8);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 16;
+  const inCloseAt = at + inStride * 16;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outRealAt = at + len * 24;
+  const outRealAt = at + inStride * 24;
   let count: number;
   try {
     count = w.x.typprice_batch(first - lo, last - lo, inHighAt, inLowAt, inCloseAt, len, outRealAt, outLen);

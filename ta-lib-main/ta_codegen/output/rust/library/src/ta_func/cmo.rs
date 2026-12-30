@@ -37,6 +37,43 @@
 // Import types from parent module
 use super::*;
 
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+use super::lanes::*;
+
+/// A pass of the function's last loop, on four lanes. A macro because
+/// `inline(always)` is not allowed beside `target_feature`, and a pass left
+/// as a call keeps its carried values in memory.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+macro_rules! lanes_pass {
+    ($c:ident, $k:ident, $x:ident, $bar:expr) => {{
+        let [prevGain, prevLoss] = $c;
+        let inReal = $x[0][$bar];
+        let inReal_1 = $x[0][$bar - 1];
+        let v2 = sub(inReal, inReal_1);
+        let v5 = larger(v2, all(0.0));
+        let v11 = add(prevGain, sub(mul(v5, $k[0]), mul(prevGain, $k[0])));
+        let v17 = add(prevLoss, sub(mul(sub(v5, v2), $k[0]), mul(prevLoss, $k[0])));
+        let v18 = add(v11, v17);
+        let v25 = keep(less_eq(all(2.2250738585072014e-308), v18), mul(all(100.0), div(sub(v11, v17), v18)));
+        ([v11, v17], v25)
+    }};
+}
+
+/// Four of them.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+#[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[inline]
+fn lanes_block(carried: &mut [V4; 2], k: &[V4; 1], x: &[[V4; 8]; 1]) -> [V4; 4] {
+    let c = *carried;
+    let (c, y0) = lanes_pass!(c, k, x, NEW);
+    let (c, y1) = lanes_pass!(c, k, x, NEW + 1);
+    let (c, y2) = lanes_pass!(c, k, x, NEW + 2);
+    let (c, y3) = lanes_pass!(c, k, x, NEW + 3);
+    *carried = c;
+    [y0, y1, y2, y3]
+}
+
 impl Core {
     /// Lookback period for [`Core::cmo`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -84,10 +121,171 @@ impl Core {
         }
         return Ok(0);
     }
+    /// [`Core::cmo_impl`] with four stretches of its last loop side by side, or
+    /// `None` where that is not faster. Kept out of it: its own code must stay as
+    /// it is without.
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    #[inline(never)]
+    fn cmo_long(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> Option<RetCode> {
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 14;
+        } else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+            return None;
+        }
+        let lookback = self.cmo_lookback(optInTimePeriod).ok()?;
+        if endIdx <= startIdx.max(lookback) || endIdx - startIdx.max(lookback) <= least(warm(if optInTimePeriod > 1 { 44 * optInTimePeriod } else { 0 }, false), 3) {
+            return None;
+        }
+        #[cfg(target_arch = "x86_64")]
+        return ta_lib_dispatch::try_fma!(self, cmo_long_packed, (startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal));
+        #[cfg(target_arch = "aarch64")]
+        return ta_lib_dispatch::try_neon!(self, cmo_long_packed, (startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal));
+    }
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
+    #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+    fn cmo_long_packed(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 14;
+        } else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.cmo_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inReal.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut startIdx = startIdx;
+        let mut outIdx: usize = 0_usize;
+        let mut today: usize = 0_usize;
+        let mut lookbackTotal: usize = 0_usize;
+        let mut i: usize = 0_usize;
+        let mut gainDelta: f64 = 0.0_f64;
+        let mut prevGain: f64 = 0.0_f64;
+        let mut prevLoss: f64 = 0.0_f64;
+        let mut invPeriod: f64 = 0.0_f64;
+        let mut prevValue: f64 = 0.0_f64;
+        let mut tempValue1: f64 = 0.0_f64;
+        let mut tempValue2: f64 = 0.0_f64;
+        *outBegIdx = 0;
+        *outNBElement = 0;
+        lookbackTotal = self.cmo_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
+        if startIdx > endIdx {
+            return RetCode::Success;
+        }
+        let inReal = &inReal[..=endIdx];
+        outIdx = 0;
+        invPeriod = settled!(1.0 / (optInTimePeriod as f64));
+        today = startIdx - lookbackTotal;
+        prevValue = inReal[today];
+        prevGain = 0.0;
+        prevLoss = 0.0;
+        today += 1;
+        i = optInTimePeriod as usize;
+        if i > 0 {
+            let _wn: usize = i;
+            let _w0 = &inReal[today..][.._wn];
+            for _wk in 0.._wn {
+                tempValue1 = _w0[_wk];
+                today += 1;
+                tempValue2 = tempValue1 - prevValue;
+                prevValue = tempValue1;
+                gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
+                prevGain += gainDelta;
+                prevLoss += gainDelta - tempValue2;
+            }
+        }
+        prevLoss /= optInTimePeriod as f64;
+        prevGain /= optInTimePeriod as f64;
+        if today > startIdx {
+            tempValue1 = prevGain + prevLoss;
+            if tempValue1 >= 2.2250738585072014e-308 {
+                outReal[outIdx] = 100.0 * ((prevGain - prevLoss) / tempValue1);
+                outIdx += 1;
+            } else {
+                outReal[outIdx] = 0.0;
+                outIdx += 1;
+            }
+        } else {
+            while today < startIdx {
+                tempValue1 = inReal[today];
+                tempValue2 = tempValue1 - prevValue;
+                prevValue = tempValue1;
+                gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
+                prevGain += gainDelta * invPeriod - prevGain * invPeriod;
+                prevLoss += (gainDelta - tempValue2) * invPeriod - prevLoss * invPeriod;
+                today += 1;
+            }
+        }
+        if today <= endIdx {
+            let bars = (endIdx - today + 1) as usize;
+            let warm = warm(if optInTimePeriod > 1 { 44 * optInTimePeriod } else { 0 }, false);
+            Lanes {
+                bars,
+                warm,
+                least: least(warm, 3),
+                inputs: [&inReal[today..]],
+                before: [[prevValue, 0.0, 0.0, 0.0]],
+                carried: [prevGain, prevLoss],
+                fixed: [invPeriod],
+                out: &mut outReal[outIdx..],
+            }
+            .run(|c, k, x| lanes_block(c, k, x));
+            outIdx += bars;
+        }
+        *outBegIdx = startIdx;
+        *outNBElement = outIdx;
+        return RetCode::Success;
+    }
     /// C-shaped body behind [`Core::cmo`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
     /// callers are that wrapper and the phantom-I/O sweep.
     pub(crate) fn cmo_impl(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+        if endIdx.saturating_sub(startIdx) >= LEAST {
+            if let Some(retCode) = self.cmo_long(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal) {
+                return retCode;
+            }
+        }
+        self.cmo_impl_plain(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal)
+    }
+    #[cfg_attr(any(target_arch = "x86_64", target_arch = "aarch64"), inline(never))]
+    fn cmo_impl_plain(
         &self,
         startIdx: usize,
         endIdx: usize,
@@ -352,7 +550,7 @@ impl Core {
 pub struct CmoStream {
     state: CmoStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -549,7 +747,7 @@ impl Core {
             #[cfg(target_arch = "aarch64")]
             _pad3: 0,
         };
-        Ok(CmoStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(CmoStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::cmo_open`] (composition seam).
@@ -674,8 +872,9 @@ impl CmoStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_CMO_Update")]
+    #[inline]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -699,6 +898,7 @@ impl CmoStream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_CMO_Peek")]
+    #[inline]
     pub fn peek(&self, inReal: f64) -> Result<f64, RetCode> {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
@@ -755,7 +955,7 @@ impl CmoStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_CMO_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -773,7 +973,7 @@ impl CmoStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_CMO_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

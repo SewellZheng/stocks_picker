@@ -54,6 +54,8 @@ public partial class Core
     *  122126 MF,CC  A window where no typical price moved by more than rounding
     *                from the one before is 0: prices equal on paper but an ulp
     *                apart left a residue above the band at long periods.
+    *  122926 MF,CC  #780 C and Rust batch sum the deviations of four bars a pass.
+    *                Bit-identical.
     */
    /// <summary>
    /// Number of leading input bars <c>Cci</c> consumes before it can produce its
@@ -822,7 +824,6 @@ public partial class Core
          periodPeak = MaxGt(tempReal, periodPeak);
          if( flatRun >= sp.optInTimePeriod - 1 ) {
             periodTotal = prevValue * sp.periodReal;
-            periodPeak = Math.Abs(periodTotal);
             theAverage = periodTotal / sp.periodReal;
          } else if( sp.circBuffer_Idx == sp.optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) ) {
             tempReal = 0;
@@ -833,7 +834,6 @@ public partial class Core
             for( j = sp.circBuffer_Idx + 1; j < sp.optInTimePeriod; j += 1 ) {
                tempReal += sp.cb_circBuffer[j];
             }
-            periodPeak = Math.Abs(tempReal);
             theAverage = tempReal / sp.periodReal;
          } else {
             theAverage = periodTotal / sp.periodReal;

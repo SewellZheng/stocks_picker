@@ -437,7 +437,7 @@ impl Core {
 pub struct MinmaxindexStream {
     state: MinmaxindexStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -654,7 +654,7 @@ impl Core {
             xMask: (physX - 1) as i32,
             x_inReal: x_inReal.into_boxed_slice(),
         };
-        Ok(MinmaxindexStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(MinmaxindexStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::minmaxindex_open`] (composition seam).
@@ -786,8 +786,9 @@ impl MinmaxindexStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_MINMAXINDEX_Update")]
+    #[inline]
     pub fn update(&mut self, inReal: f64) -> Result<(i32, i32), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -832,17 +833,23 @@ impl MinmaxindexStream {
             let mut pkVal0: f64 = 0.0_f64;
             pkSlot0 = (sp.today & sp.xMask) as usize;
             pkVal0 = inReal;
-            tmpHigh = if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(sp.today & sp.xMask) as usize] } else { pkVal0 };
+            tmpHigh = pkVal0;
             tmpLow = tmpHigh;
             if highestIdx < sp.trailingIdx {
                 highestIdx = sp.trailingIdx;
                 highest = if ((highestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(highestIdx & sp.xMask) as usize] } else { pkVal0 };
                 i = highestIdx;
-                while (({ i += 1; i }) as i32) <= sp.today {
-                    tmpHigh = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(i & sp.xMask) as usize] } else { pkVal0 };
+                while (({ i += 1; i }) as i32) < sp.today {
+                    tmpHigh = sp.x_inReal[(i & sp.xMask) as usize];
                     if tmpHigh >= highest {
                         highestIdx = i;
                         highest = tmpHigh;
+                    }
+                }
+                if i <= sp.today {
+                    tmpHigh = pkVal0;
+                    if tmpHigh >= highest {
+                        highestIdx = i;
                     }
                 }
             } else if tmpHigh >= highest {
@@ -852,11 +859,17 @@ impl MinmaxindexStream {
                 lowestIdx = sp.trailingIdx;
                 lowest = if ((lowestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(lowestIdx & sp.xMask) as usize] } else { pkVal0 };
                 i = lowestIdx;
-                while (({ i += 1; i }) as i32) <= sp.today {
-                    tmpLow = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(i & sp.xMask) as usize] } else { pkVal0 };
+                while (({ i += 1; i }) as i32) < sp.today {
+                    tmpLow = sp.x_inReal[(i & sp.xMask) as usize];
                     if tmpLow <= lowest {
                         lowestIdx = i;
                         lowest = tmpLow;
+                    }
+                }
+                if i <= sp.today {
+                    tmpLow = pkVal0;
+                    if tmpLow <= lowest {
+                        lowestIdx = i;
                     }
                 }
             } else if tmpLow <= lowest {
@@ -895,7 +908,7 @@ impl MinmaxindexStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_MINMAXINDEX_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -913,7 +926,7 @@ impl MinmaxindexStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_MINMAXINDEX_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

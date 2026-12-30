@@ -1,6 +1,7 @@
 // TA-LIB Copyright (c) 1999-2027, Mario Fortier
 // SPDX-License-Identifier: BSD-3-Clause
 
+import { candleRange } from '../../runtime/candle.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, overlaps, requireArgument, requireHistory, requireHistoryLength, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { CandleSettingType, Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
@@ -21,8 +22,6 @@ import type { cdlhighwave } from '../batch/cdlhighwave.ts';
  * [ta-lib.org/functions/cdlhighwave](https://ta-lib.org/functions/cdlhighwave).
  */
 export class CdlhighwaveStream {
-  /** @internal */
-  core: Core;
   /** @internal */
   BodyPeriodTotal: number = 0;
   /** @internal */
@@ -58,13 +57,11 @@ export class CdlhighwaveStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlhighwaveStream {
-    return new CdlhighwaveStream(core);
+  static of(): CdlhighwaveStream {
+    return new CdlhighwaveStream();
   }
 
   /**
@@ -126,25 +123,19 @@ export class CdlhighwaveStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLHIGHWAVE peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('CDLHIGHWAVE peek', !finite(open) ? 'open' : !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inOpen = open;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    let cur_outInteger = 0;
     const BodyShort_rangeType = sp.cs_BodyShort_rangeType;
     const BodyShort_avgPeriod = sp.cs_BodyShort_avgPeriod;
-    const BodyShort_factor = sp.cs_BodyShort_factor;
     const ShadowVeryLong_rangeType = sp.cs_ShadowVeryLong_rangeType;
     const ShadowVeryLong_avgPeriod = sp.cs_ShadowVeryLong_avgPeriod;
     const ShadowVeryLong_factor = sp.cs_ShadowVeryLong_factor;
-    if (Math.abs(inClose - inOpen) < ((BodyShort_factor * (((BodyShort_avgPeriod !== 0) ? (sp.BodyPeriodTotal / BodyShort_avgPeriod) : ((BodyShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyShort_rangeType === 1) ? (inHigh - inLow) : ((BodyShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((BodyShort_rangeType === 2) ? 2.0 : 1.0)))) && (inHigh - ((inClose >= inOpen) ? inClose : inOpen)) > ((ShadowVeryLong_factor * (((ShadowVeryLong_avgPeriod !== 0) ? (sp.ShadowPeriodTotal / ShadowVeryLong_avgPeriod) : ((ShadowVeryLong_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowVeryLong_rangeType === 1) ? (inHigh - inLow) : ((ShadowVeryLong_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((ShadowVeryLong_rangeType === 2) ? 2.0 : 1.0)))) && (((inClose >= inOpen) ? inOpen : inClose) - inLow) > ((ShadowVeryLong_factor * (((ShadowVeryLong_avgPeriod !== 0) ? (sp.ShadowPeriodTotal / ShadowVeryLong_avgPeriod) : ((ShadowVeryLong_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowVeryLong_rangeType === 1) ? (inHigh - inLow) : ((ShadowVeryLong_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((ShadowVeryLong_rangeType === 2) ? 2.0 : 1.0))))) {
-      cur_outInteger = ((((inClose >= inOpen) ? 1 : -1) * 100) | 0);
-    } else {
-      cur_outInteger = 0;
+    let cur_outInteger = 0;
+    if (Math.abs(close - open) < sp.cs_BodyShort_factor * ((BodyShort_avgPeriod !== 0 ? sp.BodyPeriodTotal / BodyShort_avgPeriod : candleRange(BodyShort_rangeType, open, high, low, close)) / (BodyShort_rangeType === 2 ? 2.0 : 1.0)) && high - (close >= open ? close : open) > ShadowVeryLong_factor * ((ShadowVeryLong_avgPeriod !== 0 ? sp.ShadowPeriodTotal / ShadowVeryLong_avgPeriod : candleRange(ShadowVeryLong_rangeType, open, high, low, close)) / (ShadowVeryLong_rangeType === 2 ? 2.0 : 1.0)) && (close >= open ? open : close) - low > ShadowVeryLong_factor * ((ShadowVeryLong_avgPeriod !== 0 ? sp.ShadowPeriodTotal / ShadowVeryLong_avgPeriod : candleRange(ShadowVeryLong_rangeType, open, high, low, close)) / (ShadowVeryLong_rangeType === 2 ? 2.0 : 1.0))) {
+      cur_outInteger = ((close >= open ? 1 : -1) * 100) | 0;
     }
     return cur_outInteger;
   }
@@ -156,12 +147,12 @@ export class CdlhighwaveStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlhighwaveStream {
-    const c = new CdlhighwaveStream(this.core);
+    const c = new CdlhighwaveStream();
     c.BodyPeriodTotal = this.BodyPeriodTotal;
     c.ShadowPeriodTotal = this.ShadowPeriodTotal;
     c.ringPos_BodyTrailingIdx = this.ringPos_BodyTrailingIdx;
@@ -222,6 +213,7 @@ function cdlhighwaveStepImpl(sp: CdlhighwaveStream, inOpen: number, inHigh: numb
 
 function cdlhighwaveOpenImpl(
   sp: CdlhighwaveStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -232,7 +224,6 @@ function cdlhighwaveOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyPeriodTotal = 0;
   let ShadowPeriodTotal = 0;
   let i = 0;
@@ -354,6 +345,7 @@ function cdlhighwaveOpenImpl(
 
 function cdlhighwaveOpenSinkFrame(
   sp: CdlhighwaveStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -363,7 +355,6 @@ function cdlhighwaveOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyPeriodTotal = 0;
   let ShadowPeriodTotal = 0;
   let i = 0;
@@ -506,8 +497,8 @@ export function cdlhighwaveOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlhighwaveStream {
-  const sp = CdlhighwaveStream.of(core);
-  const retCode = cdlhighwaveOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlhighwaveStream.of();
+  const retCode = cdlhighwaveOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -528,11 +519,11 @@ export function cdlhighwaveOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlhighwaveStream {
-  const sp = CdlhighwaveStream.of(core);
+  const sp = CdlhighwaveStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlhighwaveOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlhighwaveOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

@@ -13,7 +13,8 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/vortex.ts';
 export * from '../../func/batch/vortex.ts';
 
-const WASM_FROM_BARS = 250;
+const WASM_FROM_BARS = 2500;
+const WASM_TO_BARS = 10000;
 
 /** @internal */
 export function vortex(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: VortexOptions): VortexResult {
@@ -111,7 +112,7 @@ function vortexWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+  if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
     return null;
   }
   if (outPlusVI !== undefined || outMinusVI !== undefined) {
@@ -128,10 +129,12 @@ function vortexWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 24 + outLen * 16);
+  const w = wasmFrame(inStride * 24 + outStride * 16);
   if (w === null) {
     return null;
   }
@@ -141,12 +144,12 @@ function vortexWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 16;
+  const inCloseAt = at + inStride * 16;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outPlusVIAt = at + len * 24;
-  const outMinusVIAt = at + len * 24 + outLen * 8;
+  const outPlusVIAt = at + inStride * 24;
+  const outMinusVIAt = at + inStride * 24 + outStride * 8;
   let count: number;
   try {
     count = w.x.vortex_batch(first - lo, last - lo, inHighAt, inLowAt, inCloseAt, len, optInTimePeriod, outPlusVIAt, outMinusVIAt, outLen);
@@ -215,7 +218,7 @@ function vortexPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLik
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+  if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
     return null;
   }
   const room = outputRoom(startIdx, endIdx, lookback, [inHigh, inLow, inClose], [outPlusVI, outMinusVI], [Float64Array, Float64Array]);
@@ -237,10 +240,12 @@ function vortexPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLik
 function vortexInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, optInTimePeriod: number, outPlusVI: Float64Array, outMinusVI: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 24 + outLen * 16);
+  const w = wasmFrame(inStride * 24 + outStride * 16);
   if (w === null) {
     return null;
   }
@@ -250,12 +255,12 @@ function vortexInto(first: number, last: number, lo: number, inHigh: Float64Arra
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 16;
+  const inCloseAt = at + inStride * 16;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outPlusVIAt = at + len * 24;
-  const outMinusVIAt = at + len * 24 + outLen * 8;
+  const outPlusVIAt = at + inStride * 24;
+  const outMinusVIAt = at + inStride * 24 + outStride * 8;
   let count: number;
   try {
     count = w.x.vortex_batch(first - lo, last - lo, inHighAt, inLowAt, inCloseAt, len, optInTimePeriod, outPlusVIAt, outMinusVIAt, outLen);

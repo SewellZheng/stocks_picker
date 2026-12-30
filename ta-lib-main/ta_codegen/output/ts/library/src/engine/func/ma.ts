@@ -14,21 +14,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/ma.ts';
 export * from '../../func/batch/ma.ts';
 
+const WASM_FROM_BARS = 10000;
+
 /** @internal */
 export function ma(real: ArrayLike<number>, options?: MaOptions): MaResult {
-  if (engineRoute.mode !== 0) {
-    let routed: MaResult | null;
-    try {
-      routed = maWasm(real, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('MA', maJs(real, options));
-    }
+  let routed: MaResult | null;
+  try {
+    routed = maWasm(real, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('MA', maJs(real, options));
   }
   return maJs(real, options);
 }
@@ -43,19 +43,17 @@ export function maPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = maPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outReal, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('MA', maPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outReal, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = maPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outReal, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('MA', maPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outReal, core));
   }
   return maPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outReal, core);
 }
@@ -64,6 +62,9 @@ function maWasm(real: ArrayLike<number>, options: MaOptions | undefined): MaResu
   const n = seriesLength(real);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -104,6 +105,9 @@ function maWasm(real: ArrayLike<number>, options: MaOptions | undefined): MaResu
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outReal !== undefined) {
     return maBuffered(first, last, lo, lookback, n, real, optInTimePeriod, optInMAType, outReal, core);
   }
@@ -116,8 +120,10 @@ function maWasm(real: ArrayLike<number>, options: MaOptions | undefined): MaResu
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 8);
+  const w = wasmFrame(inStride * 8 + outStride * 8);
   if (w === null) {
     return null;
   }
@@ -127,7 +133,7 @@ function maWasm(real: ArrayLike<number>, options: MaOptions | undefined): MaResu
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const outRealAt = at + len * 8;
+  const outRealAt = at + inStride * 8;
   let count: number;
   try {
     count = w.x.ma_batch(first - lo, last - lo, inRealAt, len, optInTimePeriod, optInMAType, outRealAt, outLen);
@@ -163,6 +169,9 @@ function maPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<nu
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -189,6 +198,9 @@ function maPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<nu
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -206,8 +218,10 @@ function maPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<nu
 function maInto(first: number, last: number, lo: number, inReal: Float64Array, optInTimePeriod: number, optInMAType: number, outReal: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 8);
+  const w = wasmFrame(inStride * 8 + outStride * 8);
   if (w === null) {
     return null;
   }
@@ -217,7 +231,7 @@ function maInto(first: number, last: number, lo: number, inReal: Float64Array, o
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const outRealAt = at + len * 8;
+  const outRealAt = at + inStride * 8;
   let count: number;
   try {
     count = w.x.ma_batch(first - lo, last - lo, inRealAt, len, optInTimePeriod, optInMAType, outRealAt, outLen);

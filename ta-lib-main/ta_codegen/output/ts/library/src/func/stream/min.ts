@@ -24,10 +24,6 @@ import type { min } from '../batch/min.ts';
  */
 export class MinStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   lowest: number = 0;
   /** @internal */
   trailingIdx: number = 0;
@@ -48,13 +44,11 @@ export class MinStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): MinStream {
-    return new MinStream(core);
+  static of(): MinStream {
+    return new MinStream();
   }
 
   /**
@@ -124,15 +118,21 @@ export class MinStream {
     let pkVal0 = 0;
     pkSlot0 = sp.today & sp.xMask;
     pkVal0 = inReal;
-    tmp = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0;
+    tmp = pkVal0;
     if (lowestIdx < sp.trailingIdx) {
       lowestIdx = sp.trailingIdx;
       lowest = ((lowestIdx & sp.xMask) !== pkSlot0) ? sp.x_inReal[lowestIdx & sp.xMask] : pkVal0;
       i = lowestIdx;
-      while (++i <= sp.today) {
-        tmp = ((i & sp.xMask) !== pkSlot0) ? sp.x_inReal[i & sp.xMask] : pkVal0;
+      while (++i < sp.today) {
+        tmp = sp.x_inReal[i & sp.xMask];
         if (tmp < lowest) {
           lowestIdx = i;
+          lowest = tmp;
+        }
+      }
+      if (i <= sp.today) {
+        tmp = pkVal0;
+        if (tmp < lowest) {
           lowest = tmp;
         }
       }
@@ -150,13 +150,12 @@ export class MinStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): MinStream {
-    const c = new MinStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new MinStream();
     c.lowest = this.lowest;
     c.trailingIdx = this.trailingIdx;
     c.lowestIdx = this.lowestIdx;
@@ -300,7 +299,6 @@ function minOpenImpl(
   for (let fillJ = historyLen - capX; fillJ < historyLen; fillJ++) {
     capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.lowest = lowest;
   sp.trailingIdx = trailingIdx;
   sp.lowestIdx = lowestIdx;
@@ -322,7 +320,7 @@ export function minOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): MinStream {
-  const sp = MinStream.of(core);
+  const sp = MinStream.of();
   const retCode = minOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -345,7 +343,7 @@ export function minOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): MinStream {
-  const sp = MinStream.of(core);
+  const sp = MinStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

@@ -2,6 +2,7 @@ pub mod abstract_rows;
 pub mod builtins;
 pub mod c;
 pub mod c_hygiene;
+mod c_lanes;
 pub mod c_stream;
 pub mod cmake_lists;
 pub mod common;
@@ -48,12 +49,14 @@ pub mod go_select;
 pub mod go_stream;
 pub mod handle_layout;
 mod handle_trim;
+mod int_order;
 pub mod java;
 pub mod java_abstract;
 pub mod java_stream;
 pub mod java_doc;
 pub mod java_enums;
 pub(crate) mod java_kernel;
+pub(crate) mod java_scalars;
 pub(crate) mod java_keyscan;
 pub mod java_metadata;
 pub mod java_shipped;
@@ -61,6 +64,7 @@ pub mod makefile_am;
 pub(crate) mod open_frames;
 pub mod price_bundle;
 pub mod retcode;
+pub mod segments;
 pub mod select_chain;
 pub mod select_rule;
 pub mod runtime_info;
@@ -68,6 +72,7 @@ pub mod rust_abstract;
 pub mod rust_doc;
 pub mod rust_enums;
 pub mod rust_lang;
+mod rust_lanes;
 pub mod rust_phantom_io;
 pub mod rust_prune;
 pub mod rust_respell;
@@ -81,9 +86,11 @@ pub mod ta_defs;
 pub mod ctype;
 pub mod ts;
 pub mod ts_abstract;
+mod ts_abstract_stream;
 pub mod ts_doc;
 pub mod ts_engine;
 pub mod ts_enums;
+pub mod ts_peek;
 pub mod ts_phantom_io;
 pub mod ts_prune;
 pub mod ts_stream;
@@ -357,6 +364,7 @@ impl LanguageBackend for RustBackend {
         &[
             "types.rs",
             "c_math.rs",
+            "lanes.rs",
             "div_zero.rs",
             "scratch_election.rs",
             "stream_finite.rs",

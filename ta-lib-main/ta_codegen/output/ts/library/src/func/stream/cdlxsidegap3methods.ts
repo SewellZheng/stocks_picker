@@ -23,8 +23,6 @@ import type { cdlxsidegap3methods } from '../batch/cdlxsidegap3methods.ts';
  */
 export class Cdlxsidegap3methodsStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   lag1_inOpen: number = 0;
   /** @internal */
   lag2_inOpen: number = 0;
@@ -39,13 +37,11 @@ export class Cdlxsidegap3methodsStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): Cdlxsidegap3methodsStream {
-    return new Cdlxsidegap3methodsStream(core);
+  static of(): Cdlxsidegap3methodsStream {
+    return new Cdlxsidegap3methodsStream();
   }
 
   /**
@@ -107,27 +103,20 @@ export class Cdlxsidegap3methodsStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLXSIDEGAP3METHODS peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('CDLXSIDEGAP3METHODS peek', !finite(open) ? 'open' : !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inOpen = open;
-    const inClose = close;
+    const lag2_inClose = sp.lag2_inClose;
+    const lag2_inOpen = sp.lag2_inOpen;
+    const term: number = lag2_inClose >= lag2_inOpen ? 1 : -1;
+    const lag1_inClose = sp.lag1_inClose;
+    const lag1_inOpen = sp.lag1_inOpen;
+    const term2: number = lag1_inClose >= lag1_inOpen ? 1 : -1;
     let cur_outInteger = 0;
-    if (((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) === ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) && /* 1st and 2nd of same color */
-        ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === (-((inClose >= inOpen) ? 1 : -1) | 0) && /* 3rd opposite color */
-        inOpen < (sp.lag1_inClose > sp.lag1_inOpen ? sp.lag1_inClose : sp.lag1_inOpen) && /* 3rd opens within 2nd rb */
-        inOpen > (sp.lag1_inClose < sp.lag1_inOpen ? sp.lag1_inClose : sp.lag1_inOpen) &&
-        inClose < (sp.lag2_inClose > sp.lag2_inOpen ? sp.lag2_inClose : sp.lag2_inOpen) && /* 3rd closes within 1st rb */
-        inClose > (sp.lag2_inClose < sp.lag2_inOpen ? sp.lag2_inClose : sp.lag2_inOpen) &&
-        (((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) === 1 &&  /* when 1st is white */
-          ((sp.lag1_inOpen < sp.lag1_inClose ? sp.lag1_inOpen : sp.lag1_inClose) > (sp.lag2_inOpen > sp.lag2_inClose ? sp.lag2_inOpen : sp.lag2_inClose)) || /* upside gap */
-         ((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) === -1 && /* when 1st is black */
-          ((sp.lag1_inOpen > sp.lag1_inClose ? sp.lag1_inOpen : sp.lag1_inClose) < (sp.lag2_inOpen < sp.lag2_inClose ? sp.lag2_inOpen : sp.lag2_inClose)))) /* downside gap */
-    {
-      cur_outInteger = ((((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) * 100) | 0);
-    } else {
-      cur_outInteger = 0;
+    if (term === term2 && term2 === (-(close >= open ? 1 : -1) | 0) && open < (lag1_inClose > lag1_inOpen ? lag1_inClose : lag1_inOpen) && open > (lag1_inClose < lag1_inOpen ? lag1_inClose : lag1_inOpen) && close < (lag2_inClose > lag2_inOpen ? lag2_inClose : lag2_inOpen) && close > (lag2_inClose < lag2_inOpen ? lag2_inClose : lag2_inOpen) && ((term === 1 && (lag1_inOpen < lag1_inClose ? lag1_inOpen : lag1_inClose) > (lag2_inOpen > lag2_inClose ? lag2_inOpen : lag2_inClose)) || (term === -1 && (lag1_inOpen > lag1_inClose ? lag1_inOpen : lag1_inClose) < (lag2_inOpen < lag2_inClose ? lag2_inOpen : lag2_inClose)))) {
+      cur_outInteger = (term * 100) | 0;
     }
     return cur_outInteger;
   }
@@ -139,12 +128,12 @@ export class Cdlxsidegap3methodsStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): Cdlxsidegap3methodsStream {
-    const c = new Cdlxsidegap3methodsStream(this.core);
+    const c = new Cdlxsidegap3methodsStream();
     c.lag1_inOpen = this.lag1_inOpen;
     c.lag2_inOpen = this.lag2_inOpen;
     c.lag1_inClose = this.lag1_inClose;
@@ -183,6 +172,7 @@ function cdlxsidegap3methodsStepImpl(sp: Cdlxsidegap3methodsStream, inOpen: numb
 
 function cdlxsidegap3methodsOpenImpl(
   sp: Cdlxsidegap3methodsStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -193,7 +183,6 @@ function cdlxsidegap3methodsOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let outIdx = 0;
   let lookbackTotal = 0;
@@ -271,6 +260,7 @@ function cdlxsidegap3methodsOpenImpl(
 
 function cdlxsidegap3methodsOpenSinkFrame(
   sp: Cdlxsidegap3methodsStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -280,7 +270,6 @@ function cdlxsidegap3methodsOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let outIdx = 0;
   let lookbackTotal = 0;
@@ -375,8 +364,8 @@ export function cdlxsidegap3methodsOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): Cdlxsidegap3methodsStream {
-  const sp = Cdlxsidegap3methodsStream.of(core);
-  const retCode = cdlxsidegap3methodsOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = Cdlxsidegap3methodsStream.of();
+  const retCode = cdlxsidegap3methodsOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -397,11 +386,11 @@ export function cdlxsidegap3methodsOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): Cdlxsidegap3methodsStream {
-  const sp = Cdlxsidegap3methodsStream.of(core);
+  const sp = Cdlxsidegap3methodsStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlxsidegap3methodsOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlxsidegap3methodsOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

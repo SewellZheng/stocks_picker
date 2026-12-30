@@ -512,6 +512,31 @@ DEF_FUNCTION( SINH,
              );
 /* SINH END */
 
+/* SINWMA BEGIN */
+static const TA_InputParameterInfo    *TA_SINWMA_Inputs[]    =
+{
+  &TA_DEF_UI_Input_Real,
+  NULL
+};
+
+static const TA_OutputParameterInfo   *TA_SINWMA_Outputs[]   =
+{
+  &TA_DEF_UI_Output_Real,
+  NULL
+};
+
+static const TA_OptInputParameterInfo *TA_SINWMA_OptInputs[] =
+{ &TA_DEF_UI_TimePeriod_14,
+  NULL
+};
+
+DEF_FUNCTION( SINWMA,
+              TA_GroupId_OverlapStudies,
+              "Sine Weighted Moving Average",
+              TA_FUNC_FLG_OVERLAP | TA_FUNC_FLG_STREAM | TA_FUNC_FLG_PERIOD1_IDENTITY | TA_FUNC_FLG_USES_TRANSCENDENTAL
+             );
+/* SINWMA END */
+
 /* SKEW BEGIN */
 static const TA_IntegerRange TA_DEF_SKEW_TimePeriod =
 {
@@ -699,12 +724,13 @@ static const TA_OptInputParameterInfo *TA_SMI_OptInputs[] =
   NULL
 };
 
-DEF_FUNCTION_ATTRIBUTES( SMI,
-                         TA_GroupId_MomentumIndicators,
-                         "Stochastic Momentum Index",
-                         TA_FUNC_FLG_STREAM,
-                         "{\"outputs\":{\"outSMI\":{\"levels\":[-40,40]}}}"
-                       );
+DEF_FUNCTION_EX( SMI,
+                 TA_GroupId_MomentumIndicators,
+                 "Stochastic Momentum Index",
+                 TA_FUNC_FLG_STREAM,
+                 0,
+                 "{\"outputs\":{\"outSMI\":{\"levels\":[-40,40]}}}"
+               );
 /* SMI END */
 
 /* SORTINO BEGIN */
@@ -960,7 +986,7 @@ const TA_OutputParameterInfo TA_DEF_UI_Output_Real_SQZMOM_outMomentum =
                                { TA_Output_Real, "outMomentum", TA_OUT_HISTO | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
 
 const TA_OutputParameterInfo TA_DEF_UI_Output_Integer_SQZMOM_outSqueeze =
-                               { TA_Output_Integer, "outSqueeze", TA_OUT_LINE };
+                               { TA_Output_Integer, "outSqueeze", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
 
 static const TA_InputParameterInfo    *TA_SQZMOM_Inputs[]    =
 {
@@ -1114,12 +1140,13 @@ static const TA_OptInputParameterInfo *TA_STC_OptInputs[] =
   NULL
 };
 
-DEF_FUNCTION_ATTRIBUTES( STC,
-                         TA_GroupId_MomentumIndicators,
-                         "Schaff Trend Cycle",
-                         TA_FUNC_FLG_UNST_PER | TA_FUNC_FLG_STREAM,
-                         "{\"outputs\":{\"outReal\":{\"levels\":[25,75]}}}"
-                       );
+DEF_FUNCTION_EX( STC,
+                 TA_GroupId_MomentumIndicators,
+                 "Schaff Trend Cycle",
+                 TA_FUNC_FLG_UNST_PER | TA_FUNC_FLG_STREAM,
+                 0,
+                 "{\"outputs\":{\"outReal\":{\"levels\":[25,75]}}}"
+               );
 /* STC END */
 
 /* STDDEV BEGIN */
@@ -1268,12 +1295,13 @@ static const TA_OptInputParameterInfo *TA_STOCH_OptInputs[] =
   NULL
 };
 
-DEF_FUNCTION_ATTRIBUTES( STOCH,
-                         TA_GroupId_MomentumIndicators,
-                         "Stochastic",
-                         TA_FUNC_FLG_STREAM,
-                         "{\"outputs\":{\"outSlowK\":{\"levels\":[20,80]}}}"
-                       );
+DEF_FUNCTION_EX( STOCH,
+                 TA_GroupId_MomentumIndicators,
+                 "Stochastic",
+                 TA_FUNC_FLG_STREAM,
+                 0,
+                 "{\"outputs\":{\"outSlowK\":{\"levels\":[20,80]}}}"
+               );
 /* STOCH END */
 
 /* STOCHF BEGIN */
@@ -1354,12 +1382,13 @@ static const TA_OptInputParameterInfo *TA_STOCHF_OptInputs[] =
   NULL
 };
 
-DEF_FUNCTION_ATTRIBUTES( STOCHF,
-                         TA_GroupId_MomentumIndicators,
-                         "Stochastic Fast",
-                         TA_FUNC_FLG_STREAM,
-                         "{\"outputs\":{\"outFastK\":{\"levels\":[20,80]}}}"
-                       );
+DEF_FUNCTION_EX( STOCHF,
+                 TA_GroupId_MomentumIndicators,
+                 "Stochastic Fast",
+                 TA_FUNC_FLG_STREAM,
+                 0,
+                 "{\"outputs\":{\"outFastK\":{\"levels\":[20,80]}}}"
+               );
 /* STOCHF END */
 
 /* STOCHRSI BEGIN */
@@ -1441,12 +1470,13 @@ static const TA_OptInputParameterInfo *TA_STOCHRSI_OptInputs[] =
   NULL
 };
 
-DEF_FUNCTION_ATTRIBUTES( STOCHRSI,
-                         TA_GroupId_MomentumIndicators,
-                         "Stochastic Relative Strength Index",
-                         TA_FUNC_FLG_STREAM,
-                         "{\"outputs\":{\"outFastK\":{\"levels\":[20,80]}}}"
-                       );
+DEF_FUNCTION_EX( STOCHRSI,
+                 TA_GroupId_MomentumIndicators,
+                 "Stochastic Relative Strength Index",
+                 TA_FUNC_FLG_STREAM,
+                 0,
+                 "{\"outputs\":{\"outFastK\":{\"levels\":[20,80]}}}"
+               );
 /* STOCHRSI END */
 
 /* SUB BEGIN */
@@ -1875,6 +1905,7 @@ const TA_FuncDef *TA_DEF_TableS[] =
    ADD_TO_TABLE(SI),
    ADD_TO_TABLE(SIN),
    ADD_TO_TABLE(SINH),
+   ADD_TO_TABLE(SINWMA),
    ADD_TO_TABLE(SKEW),
    ADD_TO_TABLE(SMA),
    ADD_TO_TABLE(SMI),

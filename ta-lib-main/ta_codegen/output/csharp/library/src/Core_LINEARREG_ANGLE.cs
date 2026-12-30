@@ -32,6 +32,8 @@ public partial class Core
     *                 (outReal==inReal) calls stay correct. See issue #130.
     *  082426 MF,CC  Fix #254. Re-anchor the running sums: every 32*period bars,
     *                and on the bar a large value leaves the window.
+    *  122926 MF,CC  #780 C, Rust and TS batch take the divides and atan 64 bars at a
+    *                time, apart from the running sums. Bit-identical.
     */
    /// <summary>
    /// Number of leading input bars <c>LinearregAngle</c> consumes before it can
@@ -694,8 +696,8 @@ public partial class Core
          pkVal0 = inReal;
          weightedTrailing = (double)sp.optInTimePeriod * trailingValue;
          SumXY = SumXY + SumY - weightedTrailing;
-         SumY = SumY - trailingValue + (((sp.today & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0);
-         sumAbs = sumAbs - Math.Abs(trailingValue) + Math.Abs(((sp.today & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0);
+         SumY = SumY - trailingValue + pkVal0;
+         sumAbs = sumAbs - Math.Abs(trailingValue) + Math.Abs(pkVal0);
          /* Re-anchor: rebuild both sums from the window itself. #103 left them as
           * running totals that are never rebuilt, so each bar's rounding joins a
           * residue no later bar can subtract -- unbounded in the length of the

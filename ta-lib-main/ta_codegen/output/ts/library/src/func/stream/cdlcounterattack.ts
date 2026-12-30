@@ -23,8 +23,6 @@ import type { cdlcounterattack } from '../batch/cdlcounterattack.ts';
  */
 export class CdlcounterattackStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   EqualPeriodTotal: number = 0;
   /** @internal */
   BodyLongPeriodTotal: Float64Array = new Float64Array(2);
@@ -73,13 +71,11 @@ export class CdlcounterattackStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlcounterattackStream {
-    return new CdlcounterattackStream(core);
+  static of(): CdlcounterattackStream {
+    return new CdlcounterattackStream();
   }
 
   /**
@@ -141,30 +137,25 @@ export class CdlcounterattackStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLCOUNTERATTACK peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('CDLCOUNTERATTACK peek', !finite(open) ? 'open' : !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inOpen = open;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    let cur_outInteger = 0;
     const BodyLong_rangeType = sp.cs_BodyLong_rangeType;
     const BodyLong_avgPeriod = sp.cs_BodyLong_avgPeriod;
     const BodyLong_factor = sp.cs_BodyLong_factor;
     const Equal_rangeType = sp.cs_Equal_rangeType;
     const Equal_avgPeriod = sp.cs_Equal_avgPeriod;
     const Equal_factor = sp.cs_Equal_factor;
-    if (((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === (-((inClose >= inOpen) ? 1 : -1) | 0) && /* opposite candles */
-        Math.abs(sp.lag1_inClose - sp.lag1_inOpen) > ((BodyLong_factor * (((BodyLong_avgPeriod !== 0) ? (sp.BodyLongPeriodTotal[1] / BodyLong_avgPeriod) : ((BodyLong_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((BodyLong_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((BodyLong_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((BodyLong_rangeType === 2) ? 2.0 : 1.0)))) && /* 1st long */
-        Math.abs(inClose - inOpen) > ((BodyLong_factor * (((BodyLong_avgPeriod !== 0) ? (sp.BodyLongPeriodTotal[0] / BodyLong_avgPeriod) : ((BodyLong_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyLong_rangeType === 1) ? (inHigh - inLow) : ((BodyLong_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((BodyLong_rangeType === 2) ? 2.0 : 1.0)))) && /* 2nd long */
-        inClose <= sp.lag1_inClose + ((Equal_factor * (((Equal_avgPeriod !== 0) ? (sp.EqualPeriodTotal / Equal_avgPeriod) : ((Equal_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((Equal_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((Equal_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((Equal_rangeType === 2) ? 2.0 : 1.0)))) && /* equal closes */
-        inClose >= sp.lag1_inClose - ((Equal_factor * (((Equal_avgPeriod !== 0) ? (sp.EqualPeriodTotal / Equal_avgPeriod) : ((Equal_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((Equal_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((Equal_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((Equal_rangeType === 2) ? 2.0 : 1.0)))))
-    {
-      cur_outInteger = ((((inClose >= inOpen) ? 1 : -1) * 100) | 0);
-    } else {
-      cur_outInteger = 0;
+    const lag1_inClose = sp.lag1_inClose;
+    const lag1_inOpen = sp.lag1_inOpen;
+    const test = lag1_inClose >= lag1_inOpen;
+    const test2 = close >= open;
+    const term: number = test2 ? 1 : -1;
+    let cur_outInteger = 0;
+    if ((test ? 1 : -1) === (-term | 0) && Math.abs(lag1_inClose - lag1_inOpen) > BodyLong_factor * ((BodyLong_avgPeriod !== 0 ? sp.BodyLongPeriodTotal[1] / BodyLong_avgPeriod : BodyLong_rangeType === 0 ? Math.abs(lag1_inClose - lag1_inOpen) : BodyLong_rangeType === 1 ? sp.lag1_inHigh - sp.lag1_inLow : BodyLong_rangeType === 2 ? sp.lag1_inHigh - (test ? lag1_inClose : lag1_inOpen) + ((test ? lag1_inOpen : lag1_inClose) - sp.lag1_inLow) : 0.0) / (BodyLong_rangeType === 2 ? 2.0 : 1.0)) && Math.abs(close - open) > BodyLong_factor * ((BodyLong_avgPeriod !== 0 ? sp.BodyLongPeriodTotal[0] / BodyLong_avgPeriod : BodyLong_rangeType === 0 ? Math.abs(close - open) : BodyLong_rangeType === 1 ? high - low : BodyLong_rangeType === 2 ? high - (test2 ? close : open) + ((test2 ? open : close) - low) : 0.0) / (BodyLong_rangeType === 2 ? 2.0 : 1.0)) && close <= lag1_inClose + Equal_factor * ((Equal_avgPeriod !== 0 ? sp.EqualPeriodTotal / Equal_avgPeriod : Equal_rangeType === 0 ? Math.abs(lag1_inClose - lag1_inOpen) : Equal_rangeType === 1 ? sp.lag1_inHigh - sp.lag1_inLow : Equal_rangeType === 2 ? sp.lag1_inHigh - (test ? lag1_inClose : lag1_inOpen) + ((test ? lag1_inOpen : lag1_inClose) - sp.lag1_inLow) : 0.0) / (Equal_rangeType === 2 ? 2.0 : 1.0)) && close >= lag1_inClose - Equal_factor * ((Equal_avgPeriod !== 0 ? sp.EqualPeriodTotal / Equal_avgPeriod : Equal_rangeType === 0 ? Math.abs(lag1_inClose - lag1_inOpen) : Equal_rangeType === 1 ? sp.lag1_inHigh - sp.lag1_inLow : Equal_rangeType === 2 ? sp.lag1_inHigh - (test ? lag1_inClose : lag1_inOpen) + ((test ? lag1_inOpen : lag1_inClose) - sp.lag1_inLow) : 0.0) / (Equal_rangeType === 2 ? 2.0 : 1.0))) {
+      cur_outInteger = (term * 100) | 0;
     }
     return cur_outInteger;
   }
@@ -176,12 +167,12 @@ export class CdlcounterattackStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlcounterattackStream {
-    const c = new CdlcounterattackStream(this.core);
+    const c = new CdlcounterattackStream();
     c.EqualPeriodTotal = this.EqualPeriodTotal;
     c.BodyLongPeriodTotal = this.BodyLongPeriodTotal.slice();
     c.BodyLongPeriodTotalRange1 = this.BodyLongPeriodTotalRange1;
@@ -262,6 +253,7 @@ function cdlcounterattackStepImpl(sp: CdlcounterattackStream, inOpen: number, in
 
 function cdlcounterattackOpenImpl(
   sp: CdlcounterattackStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -272,7 +264,6 @@ function cdlcounterattackOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let EqualPeriodTotal = 0;
   const BodyLongPeriodTotal = new Float64Array(2);
   let BodyLongPeriodTotalRange0 = 0;
@@ -421,6 +412,7 @@ function cdlcounterattackOpenImpl(
 
 function cdlcounterattackOpenSinkFrame(
   sp: CdlcounterattackStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -430,7 +422,6 @@ function cdlcounterattackOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let EqualPeriodTotal = 0;
   const BodyLongPeriodTotal = new Float64Array(2);
   let BodyLongPeriodTotalRange0 = 0;
@@ -605,8 +596,8 @@ export function cdlcounterattackOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlcounterattackStream {
-  const sp = CdlcounterattackStream.of(core);
-  const retCode = cdlcounterattackOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlcounterattackStream.of();
+  const retCode = cdlcounterattackOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -627,11 +618,11 @@ export function cdlcounterattackOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlcounterattackStream {
-  const sp = CdlcounterattackStream.of(core);
+  const sp = CdlcounterattackStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlcounterattackOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlcounterattackOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

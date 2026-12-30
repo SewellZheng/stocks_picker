@@ -13,21 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/cpr.ts';
 export * from '../../func/batch/cpr.ts';
 
+const WASM_FROM_BARS = 2500;
+
 /** @internal */
 export function cpr(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CprOptions): CprResult {
-  if (engineRoute.mode !== 0) {
-    let routed: CprResult | null;
-    try {
-      routed = cprWasm(prices, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('CPR', cprJs(prices, options));
-    }
+  let routed: CprResult | null;
+  try {
+    routed = cprWasm(prices, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('CPR', cprJs(prices, options));
   }
   return cprJs(prices, options);
 }
@@ -44,19 +44,17 @@ export function cprPositional(
   outRealLowerBand: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = cprPositionalWasm(startIdx, endIdx, inHigh, inLow, inClose, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('CPR', cprPositionalJs(startIdx, endIdx, inHigh, inLow, inClose, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = cprPositionalWasm(startIdx, endIdx, inHigh, inLow, inClose, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('CPR', cprPositionalJs(startIdx, endIdx, inHigh, inLow, inClose, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core));
   }
   return cprPositionalJs(startIdx, endIdx, inHigh, inLow, inClose, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core);
 }
@@ -71,6 +69,9 @@ function cprWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   const n = seriesLength(inHighArg);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -106,6 +107,9 @@ function cprWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outRealUpperBand !== undefined || outRealMiddleBand !== undefined || outRealLowerBand !== undefined) {
     return cprBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, inCloseArg, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
   }
@@ -120,23 +124,25 @@ function cprWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 24 + outLen * 24);
+  const w = wasmFrame(inStride * 24 + outStride * 24);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 16;
+  const inCloseAt = at + inStride * 16;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outRealUpperBandAt = at + len * 24;
-  const outRealMiddleBandAt = at + len * 24 + outLen * 8;
-  const outRealLowerBandAt = at + len * 24 + outLen * 16;
+  const outRealUpperBandAt = at + inStride * 24;
+  const outRealMiddleBandAt = at + inStride * 24 + outStride * 8;
+  const outRealLowerBandAt = at + inStride * 24 + outStride * 16;
   let count: number;
   try {
     count = w.x.cpr_batch(first - lo, last - lo, inHighAt, inLowAt, inCloseAt, len, outRealUpperBandAt, outRealMiddleBandAt, outRealLowerBandAt, outLen);
@@ -177,6 +183,9 @@ function cprPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -200,6 +209,9 @@ function cprPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inHigh, inLow, inClose], [outRealUpperBand, outRealMiddleBand, outRealLowerBand], [Float64Array, Float64Array, Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -219,23 +231,25 @@ function cprPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
 function cprInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, outRealUpperBand: Float64Array, outRealMiddleBand: Float64Array, outRealLowerBand: Float64Array, room: number): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 24 + outLen * 24);
+  const w = wasmFrame(inStride * 24 + outStride * 24);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 16;
+  const inCloseAt = at + inStride * 16;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outRealUpperBandAt = at + len * 24;
-  const outRealMiddleBandAt = at + len * 24 + outLen * 8;
-  const outRealLowerBandAt = at + len * 24 + outLen * 16;
+  const outRealUpperBandAt = at + inStride * 24;
+  const outRealMiddleBandAt = at + inStride * 24 + outStride * 8;
+  const outRealLowerBandAt = at + inStride * 24 + outStride * 16;
   let count: number;
   try {
     count = w.x.cpr_batch(first - lo, last - lo, inHighAt, inLowAt, inCloseAt, len, outRealUpperBandAt, outRealMiddleBandAt, outRealLowerBandAt, outLen);

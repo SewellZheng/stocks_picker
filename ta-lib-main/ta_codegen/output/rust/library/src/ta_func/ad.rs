@@ -28,10 +28,14 @@
  *  111705 MF,JD  Fix#1359452 for handling properly start/end range.
  *  120926 MF,CC  #691 TS batch divides on every bar and adds the picked flow,
  *                -0.0 on a flat bar. Bit-identical.
+ *  122926 MF,CC  #780 C and Rust batch divide 16 bars at a time, apart from the
+ *                running sum. Bit-identical.
  */
 
 // Import types from parent module
 use super::*;
+
+/* Using ad_ALT2 for TA_ALT={BATCH,RUST} */
 
 impl Core {
     /// Lookback period for [`Core::ad`]: the number of leading input values consumed before the
@@ -89,52 +93,66 @@ impl Core {
         assert!(_assertStart > endIdx || endIdx < inClose.len());
         assert!(_assertStart > endIdx || endIdx < inVolume.len());
         assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
-        let mut nbBar: usize = 0_usize;
-        let mut currentBar: usize = 0_usize;
+        let mut i: usize = 0_usize;
+        let mut k: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
-        let mut high: f64 = 0.0_f64;
-        let mut low: f64 = 0.0_f64;
-        let mut close: f64 = 0.0_f64;
+        let mut nbBar: usize = 0_usize;
+        let mut nbBlock: usize = 0_usize;
         let mut tmp: f64 = 0.0_f64;
+        let mut flow: f64 = 0.0_f64;
         let mut ad: f64 = 0.0_f64;
+        let mut local_work: [f64; 16] = [0.0_f64; 16];
+        let mut heap_work: Vec<f64> = Vec::new();
+        let mut work: &mut [f64] = &mut [];
         let inHigh = &inHigh[..=endIdx];
         let inLow = &inLow[..=endIdx];
         let inClose = &inClose[..=endIdx];
         let inVolume = &inVolume[..=endIdx];
-        // Note: Results from this function might vary slightly
-        //       from Metastock outputs. The reason being that
-        //       Metastock use float instead of double and this
-        //       cause a different floating-point precision to
-        //       be used.
-        //
-        //       For most function, this is not an apparent difference
-        //       but for function using large cummulative values (like
-        //       this AD function), minor imprecision adds up and becomes
-        //       significative.
-        //
-        //       For better precision, TA-Lib use double in all its
-        //       its calculations.
-        // Default return values
         nbBar = endIdx - startIdx + 1;
         *outNBElement = nbBar;
         *outBegIdx = startIdx;
-        currentBar = startIdx;
+        i = startIdx;
         outIdx = 0;
         ad = 0.0;
-        while nbBar != 0 {
-            high = inHigh[currentBar];
-            low = inLow[currentBar];
-            tmp = high - low;
-            close = inClose[currentBar];
-            if tmp > 0.0 {
-                ad += (close - low - (high - close)) / tmp * (inVolume[currentBar] as f64);
-            } else {
-                cold_arm();
+        // Each block's flows, then their running sum. A block must stay short enough
+        // for the CPU to overlap the two loops: at 256 bars the gain is gone. Apart
+        // from outReal, or long series lose it.
+        if 16 < 1 { return RetCode::InternalError; }
+        if 16 as usize <= 16usize {
+            work = &mut local_work[..16 as usize];
+        } else {
+            heap_work = vec![0.0_f64; (16) as usize];
+            work = &mut heap_work;
+        }
+        while nbBar > 0 {
+            nbBlock = if nbBar < 16 { nbBar } else { 16 };
+            // for( k = 0; k < nbBlock; k += 1 )
+            k = 0;
+            while k < nbBlock {
+                tmp = inHigh[i + k] - inLow[i + k];
+                flow = (inClose[i + k] - inLow[i + k] - (inHigh[i + k] - inClose[i + k])) / tmp * inVolume[i + k];
+                // Stored, then replaced on a flat bar: gcc keeps a guarded divide
+                // scalar. Adding -0.0 leaves any sum as it is.
+                work[k] = flow;
+                if !(tmp > 0.0) {
+                    work[k] = -0.0;
+                }
+                k += 1;
             }
-            outReal[outIdx] = ad;
-            outIdx += 1;
-            currentBar += 1;
-            nbBar -= 1;
+            k = 0;
+            if k < nbBlock {
+                let _wn: usize = nbBlock - k;
+                let _w0 = &mut outReal[outIdx + k..][.._wn];
+                let _w1 = &work[k..][.._wn];
+                for _wk in 0.._wn {
+                    ad += _w1[_wk];
+                    _w0[_wk] = ad;
+                    k += 1;
+                }
+            }
+            i += nbBlock;
+            outIdx += nbBlock;
+            nbBar -= nbBlock;
         }
         return RetCode::Success;
     }
@@ -277,7 +295,7 @@ impl Core {
 pub struct AdStream {
     state: AdStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -386,7 +404,7 @@ impl Core {
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
         };
-        Ok(AdStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(AdStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::ad_open`] (composition seam).
@@ -532,8 +550,9 @@ impl AdStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_AD_Update")]
+    #[inline]
     pub fn update(&mut self, inHigh: f64, inLow: f64, inClose: f64, inVolume: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() || !inVolume.is_finite() {
@@ -557,6 +576,7 @@ impl AdStream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_AD_Peek")]
+    #[inline]
     pub fn peek(&self, inHigh: f64, inLow: f64, inClose: f64, inVolume: f64) -> Result<f64, RetCode> {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() || !inVolume.is_finite() {
             return Err(RetCode::BadParam);
@@ -611,7 +631,7 @@ impl AdStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_AD_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -629,7 +649,7 @@ impl AdStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_AD_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

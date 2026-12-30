@@ -141,7 +141,7 @@ fn spellings(lang: &str) -> (&'static str, &'static str) {
 fn ceiling_needle(lang: &str) -> &'static str {
     match lang {
         "c" => "stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX",
-        "rust" => "if self.out.beg_idx + self.out.count > Core::INDEX_MAX {",
+        "rust" => "if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {",
         "java" => "if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )",
         "csharp" => "if( outRangeBegIdx + outRangeCount > Core.IndexMax )",
         "ts" => "if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {",
@@ -688,7 +688,7 @@ fn only_an_accepted_bar_advances_the_range() {
         "only {ceilings} rule-U4 guards were checked"
     );
     assert!(
-        common::sweep_filtered() || inlined >= 48 && limits >= 2 && seeded == 1 && tested_once == 15 && signed == 11 && by_product == 1 && whole == 1,
+        common::sweep_filtered() || inlined >= 48 && limits >= 2 && seeded == 1 && tested_once == 16 && signed == 12 && by_product == 1 && whole == 1,
         "only {inlined} inline events, {limits} limits, {seeded} seeded steps, {tested_once} bars tested once, {by_product} by its product, {signed} signed counts and {whole} counts tested whole were checked"
     );
     println!(

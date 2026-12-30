@@ -1,7 +1,7 @@
 // TA-LIB Copyright (c) 1999-2027, Mario Fortier
 // SPDX-License-Identifier: BSD-3-Clause
 
-import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
+import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, nonFiniteBars, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -23,10 +23,6 @@ import type { willr } from '../batch/willr.ts';
  * [ta-lib.org/functions/willr](https://ta-lib.org/functions/willr).
  */
 export class WillrStream {
-  /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
   /** @internal */
   lowest: number = 0;
   /** @internal */
@@ -56,13 +52,11 @@ export class WillrStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): WillrStream {
-    return new WillrStream(core);
+  static of(): WillrStream {
+    return new WillrStream();
   }
 
   /**
@@ -122,68 +116,69 @@ export class WillrStream {
    *   finite.
    */
   peek(high: number, low: number, close: number): number {
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('WILLR peek', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBars('WILLR peek', 'high low close', high, low, close);
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    let tmp = 0;
-    let tempReal = 0;
-    let cur_outReal = 0;
     let highest = sp.highest;
     let highestIdx = sp.highestIdx;
-    let i = 0;
     let lowest = sp.lowest;
     let lowestIdx = sp.lowestIdx;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    let pkVal1 = 0;
-    let pkVal2 = 0;
-    pkSlot0 = sp.today & sp.xMask;
-    pkVal0 = inHigh;
-    pkVal1 = inLow;
-    pkVal2 = inClose;
-    /* Set the lowest low */
-    tmp = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
-    if (lowestIdx < sp.trailingIdx) {
-      lowestIdx = sp.trailingIdx;
-      lowest = ((lowestIdx & sp.xMask) !== pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
-      i = lowestIdx;
-      while (++i <= sp.today) {
-        tmp = ((i & sp.xMask) !== pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
+    const xMask = sp.xMask;
+    const today = sp.today;
+    const pkSlot0 = today & xMask;
+    const trailingIdx = sp.trailingIdx;
+    if (lowestIdx < trailingIdx) {
+      lowestIdx = trailingIdx;
+      const term = trailingIdx & xMask;
+      lowest = term !== pkSlot0 ? sp.x_inLow[term] : low;
+      let i = trailingIdx;
+      while (++i < today) {
+        const tmp = sp.x_inLow[i & xMask];
         if (tmp < lowest) {
           lowestIdx = i;
           lowest = tmp;
         }
       }
-    } else if (tmp <= lowest) {
-      lowest = tmp;
-    }
-    /* Set the highest high */
-    tmp = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inHigh[sp.today & sp.xMask] : pkVal0;
-    if (highestIdx < sp.trailingIdx) {
-      highestIdx = sp.trailingIdx;
-      highest = ((highestIdx & sp.xMask) !== pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
-      i = highestIdx;
-      while (++i <= sp.today) {
-        tmp = ((i & sp.xMask) !== pkSlot0) ? sp.x_inHigh[i & sp.xMask] : pkVal0;
-        if (tmp > highest) {
-          highestIdx = i;
-          highest = tmp;
+      if (i <= today) {
+        if (low < lowest) {
+          lowest = low;
         }
       }
-    } else if (tmp >= highest) {
-      highest = tmp;
+    } else if (low <= lowest) {
+      lowest = low;
     }
-    /* Same rule, band and clamp as the block scan above. */
-    if (!(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest)))) {
-      tempReal = (highest - (((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2)) / (highest - lowest) * -100.0;
+    if (highestIdx < trailingIdx) {
+      highestIdx = trailingIdx;
+      const term2 = trailingIdx & xMask;
+      highest = term2 !== pkSlot0 ? sp.x_inHigh[term2] : high;
+      let i = trailingIdx;
+      while (++i < today) {
+        const tmp2 = sp.x_inHigh[i & xMask];
+        if (tmp2 > highest) {
+          highestIdx = i;
+          highest = tmp2;
+        }
+      }
+      if (i <= today) {
+        if (high > highest) {
+          highest = high;
+        }
+      }
+    } else if (high >= highest) {
+      highest = high;
+    }
+    const abs = Math.abs;
+    const term3 = highest - lowest;
+    let cur_outReal = 0;
+    if (!(abs(term3) <= 0.00000000000001 * (abs(highest) + abs(lowest)))) {
+      const term4: number = -100.0;
+      let tempReal = (highest - close) / term3 * term4;
       if (tempReal > 0.0) {
         tempReal = 0.0;
-      } else if (tempReal < -100.0) {
-        tempReal = -100.0;
+      } else if (tempReal < term4) {
+        tempReal = term4;
       }
       cur_outReal = tempReal;
     } else {
@@ -199,13 +194,12 @@ export class WillrStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): WillrStream {
-    const c = new WillrStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new WillrStream();
     c.lowest = this.lowest;
     c.highest = this.highest;
     c.trailingIdx = this.trailingIdx;
@@ -437,7 +431,6 @@ function willrOpenImpl(
     capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
     capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.lowest = lowest;
   sp.highest = highest;
   sp.trailingIdx = trailingIdx;
@@ -465,7 +458,7 @@ export function willrOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): WillrStream {
-  const sp = WillrStream.of(core);
+  const sp = WillrStream.of();
   const retCode = willrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -490,7 +483,7 @@ export function willrOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): WillrStream {
-  const sp = WillrStream.of(core);
+  const sp = WillrStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

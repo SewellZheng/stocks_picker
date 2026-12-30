@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/supertrend.ts';
 export * from '../../func/batch/supertrend.ts';
 
-const WASM_FROM_BARS = 60;
+const WASM_FROM_BARS = 500;
 
 /** @internal */
 export function supertrend(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: SupertrendOptions): SupertrendResult {
@@ -131,10 +131,12 @@ function supertrendWasm(prices: { open?: ArrayLike<number> | undefined; high: Ar
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 24 + outLen * 12);
+  const w = wasmFrame(inStride * 24 + outStride * 12);
   if (w === null) {
     return null;
   }
@@ -144,12 +146,12 @@ function supertrendWasm(prices: { open?: ArrayLike<number> | undefined; high: Ar
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 16;
+  const inCloseAt = at + inStride * 16;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outSupertrendAt = at + len * 24;
-  const outTrendAt = at + len * 24 + outLen * 8;
+  const outSupertrendAt = at + inStride * 24;
+  const outTrendAt = at + inStride * 24 + outStride * 8;
   let count: number;
   try {
     count = w.x.supertrend_batch(first - lo, last - lo, inHighAt, inLowAt, inCloseAt, len, optInTimePeriod, optInMultiplier, outSupertrendAt, outTrendAt, outLen);
@@ -240,10 +242,12 @@ function supertrendPositionalWasm(startIdx: number, endIdx: number, inHigh: Arra
 function supertrendInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, optInTimePeriod: number, optInMultiplier: number, outSupertrend: Float64Array, outTrend: Int32Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 24 + outLen * 12);
+  const w = wasmFrame(inStride * 24 + outStride * 12);
   if (w === null) {
     return null;
   }
@@ -253,12 +257,12 @@ function supertrendInto(first: number, last: number, lo: number, inHigh: Float64
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 16;
+  const inCloseAt = at + inStride * 16;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outSupertrendAt = at + len * 24;
-  const outTrendAt = at + len * 24 + outLen * 8;
+  const outSupertrendAt = at + inStride * 24;
+  const outTrendAt = at + inStride * 24 + outStride * 8;
   let count: number;
   try {
     count = w.x.supertrend_batch(first - lo, last - lo, inHighAt, inLowAt, inCloseAt, len, optInTimePeriod, optInMultiplier, outSupertrendAt, outTrendAt, outLen);

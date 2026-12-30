@@ -13,21 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/qstick.ts';
 export * from '../../func/batch/qstick.ts';
 
+const WASM_FROM_BARS = 2500;
+
 /** @internal */
 export function qstick(prices: { open: ArrayLike<number>; high?: ArrayLike<number> | undefined; low?: ArrayLike<number> | undefined; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: QstickOptions): QstickResult {
-  if (engineRoute.mode !== 0) {
-    let routed: QstickResult | null;
-    try {
-      routed = qstickWasm(prices, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('QSTICK', qstickJs(prices, options));
-    }
+  let routed: QstickResult | null;
+  try {
+    routed = qstickWasm(prices, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('QSTICK', qstickJs(prices, options));
   }
   return qstickJs(prices, options);
 }
@@ -42,19 +42,17 @@ export function qstickPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = qstickPositionalWasm(startIdx, endIdx, inOpen, inClose, optInTimePeriod, outReal, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('QSTICK', qstickPositionalJs(startIdx, endIdx, inOpen, inClose, optInTimePeriod, outReal, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = qstickPositionalWasm(startIdx, endIdx, inOpen, inClose, optInTimePeriod, outReal, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('QSTICK', qstickPositionalJs(startIdx, endIdx, inOpen, inClose, optInTimePeriod, outReal, core));
   }
   return qstickPositionalJs(startIdx, endIdx, inOpen, inClose, optInTimePeriod, outReal, core);
 }
@@ -68,6 +66,9 @@ function qstickWasm(prices: { open: ArrayLike<number>; high?: ArrayLike<number> 
   const n = seriesLength(inOpenArg);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -106,6 +107,9 @@ function qstickWasm(prices: { open: ArrayLike<number>; high?: ArrayLike<number> 
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outReal !== undefined) {
     return qstickBuffered(first, last, lo, lookback, n, inOpenArg, inCloseArg, optInTimePeriod, outReal);
   }
@@ -119,18 +123,20 @@ function qstickWasm(prices: { open: ArrayLike<number>; high?: ArrayLike<number> 
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inOpenBars = seriesBars(inOpen, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 16 + outLen * 8);
+  const w = wasmFrame(inStride * 16 + outStride * 8);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inOpenAt = at;
   w.f64.set(inOpenBars, inOpenAt / 8);
-  const inCloseAt = at + len * 8;
+  const inCloseAt = at + inStride * 8;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outRealAt = at + len * 16;
+  const outRealAt = at + inStride * 16;
   let count: number;
   try {
     count = w.x.qstick_batch(first - lo, last - lo, inOpenAt, inCloseAt, len, optInTimePeriod, outRealAt, outLen);
@@ -167,6 +173,9 @@ function qstickPositionalWasm(startIdx: number, endIdx: number, inOpen: ArrayLik
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -193,6 +202,9 @@ function qstickPositionalWasm(startIdx: number, endIdx: number, inOpen: ArrayLik
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inOpen, inClose], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -211,18 +223,20 @@ function qstickPositionalWasm(startIdx: number, endIdx: number, inOpen: ArrayLik
 function qstickInto(first: number, last: number, lo: number, inOpen: Float64Array, inClose: Float64Array, optInTimePeriod: number, outReal: Float64Array, room: number): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inOpenBars = seriesBars(inOpen, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 16 + outLen * 8);
+  const w = wasmFrame(inStride * 16 + outStride * 8);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inOpenAt = at;
   w.f64.set(inOpenBars, inOpenAt / 8);
-  const inCloseAt = at + len * 8;
+  const inCloseAt = at + inStride * 8;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outRealAt = at + len * 16;
+  const outRealAt = at + inStride * 16;
   let count: number;
   try {
     count = w.x.qstick_batch(first - lo, last - lo, inOpenAt, inCloseAt, len, optInTimePeriod, outRealAt, outLen);

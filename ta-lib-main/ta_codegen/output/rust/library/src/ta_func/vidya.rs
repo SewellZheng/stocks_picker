@@ -208,15 +208,14 @@ impl Core {
         }
         let inReal = &inReal[..=endIdx];
         alpha = settled!(2.0 / ((optInTimePeriod + 1) as f64));
-        // The CMO below is TA_CMOU's loop, spelling and nullRun reset included, so
-        // that from the first full window on VIDYA equals the composite of TA_CMOU,
-        // capped at 100, bit for bit. The recursion is seeded on the window's first
-        // price and steps through the warm-up with the CMO of the changes seen so far. The
-        // unstable period enters it that many bars before startIdx.
+        // The sums below are TA_CMOU's loop, spelling and nullRun reset included, so
+        // that from the first full window on VIDYA follows TA_CMOU, capped at
+        // 100, to the last digits. The recursion is seeded on the window's first
+        // price and steps through the warm-up with the CMO of the changes seen so
+        // far. The unstable period enters it that many bars before startIdx.
         //
-        // |CMO| cannot exceed 100 in exact arithmetic, but the sums drift once the
-        // changes shrink below their rounding, so the ratio is capped at 1. While
-        // sum > |up - down| it needs no cap, and the hot arm pays no extra test.
+        // The divisor is |up| + |down|: rounding can leave a sum below 0, and over
+        // up + down the ratio then passes 1 and the recursion can diverge.
         today = startIdx - lookbackTotal;
         trailingIdx = today + 1;
         prevValue = inReal[today];
@@ -239,7 +238,7 @@ impl Core {
             nullRun = nullRun + 1 & live.wrapping_sub(1);
             sum = upSum + downSum;
             if sum > 0.0 {
-                k = alpha * ((100.0 * (upSum - downSum) / sum).abs() / 100.0);
+                k = alpha * ((upSum - downSum).abs() / sum);
             } else {
                 k = 0.0;
             }
@@ -266,26 +265,14 @@ impl Core {
             downSum += up - diff;
             live = if diff.abs() <= 0.0 { 0 } else { 1 };
             nullRun = nullRun + 1 & live.wrapping_sub(1);
+            k = 0.0;
             if nullRun >= (optInCMOPeriod as usize) {
                 unlikely_arm();
                 nullRun = optInCMOPeriod as usize;
                 upSum = 0.0;
                 downSum = 0.0;
-                k = 0.0;
-            } else {
-                sum = upSum + downSum;
-                diff = (upSum - downSum).abs();
-                if sum > diff {
-                    k = alpha * (100.0 * diff / sum / 100.0);
-                } else if sum > 0.0 {
-                    k = 100.0 * diff / sum / 100.0;
-                    if k > 1.0 {
-                        k = 1.0;
-                    }
-                    k = alpha * k;
-                } else {
-                    k = 0.0;
-                }
+            } else if upSum + downSum > 0.0 {
+                k = alpha * ((upSum - downSum).abs() / (upSum.abs() + downSum.abs()));
             }
             prevVIDYA = fmadd!(prevValue - prevVIDYA, k, prevVIDYA);
             tempReal = inReal[trailingIdx];
@@ -308,26 +295,14 @@ impl Core {
             downSum += up - diff;
             live = if diff.abs() <= 0.0 { 0 } else { 1 };
             nullRun = nullRun + 1 & live.wrapping_sub(1);
+            k = 0.0;
             if nullRun >= (optInCMOPeriod as usize) {
                 unlikely_arm();
                 nullRun = optInCMOPeriod as usize;
                 upSum = 0.0;
                 downSum = 0.0;
-                k = 0.0;
-            } else {
-                sum = upSum + downSum;
-                diff = (upSum - downSum).abs();
-                if sum > diff {
-                    k = alpha * (100.0 * diff / sum / 100.0);
-                } else if sum > 0.0 {
-                    k = 100.0 * diff / sum / 100.0;
-                    if k > 1.0 {
-                        k = 1.0;
-                    }
-                    k = alpha * k;
-                } else {
-                    k = 0.0;
-                }
+            } else if upSum + downSum > 0.0 {
+                k = alpha * ((upSum - downSum).abs() / (upSum.abs() + downSum.abs()));
             }
             prevVIDYA = fmadd!(prevValue - prevVIDYA, k, prevVIDYA);
             outReal[outIdx] = prevVIDYA;
@@ -479,24 +454,23 @@ pub struct VidyaStream {
 #[derive(Debug, Clone)]
 struct VidyaStreamState {
     alpha: f64,
-    nullRun: usize,
-    upSum: f64,
-    ringPos_trailingIdx: usize,
-    downSum: f64,
-    ringCap_trailingIdx: usize,
-    prevValue: f64,
     ring_trailingIdx_inReal: Box<[f64]>,
-    trailingValue: f64,
-    _pad0: u64,
-    prevVIDYA: f64,
-    _pad1: u64,
-    cur_outReal: f64,
+    upSum: f64,
+    optInCMOPeriod: i32,
+    nullRun: u32,
+    downSum: f64,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
+    prevValue: f64,
     /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
     /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
     left: i32,
     beg_idx: i32,
+    trailingValue: f64,
     optInTimePeriod: i32,
-    optInCMOPeriod: i32,
+    prevVIDYA: f64,
+    _pad0: u64,
+    cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -508,15 +482,15 @@ struct VidyaStreamState {
     beg_idx: i32,
     optInTimePeriod: i32,
     optInCMOPeriod: i32,
-    nullRun: usize,
+    nullRun: u32,
     upSum: f64,
     downSum: f64,
     prevValue: f64,
     trailingValue: f64,
     alpha: f64,
     prevVIDYA: f64,
-    ringPos_trailingIdx: usize,
-    ringCap_trailingIdx: usize,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
     ring_trailingIdx_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
@@ -527,7 +501,6 @@ impl Core {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
         let mut live: usize = 0_usize;
-        let mut sum: f64 = 0.0_f64;
         let mut diff: f64 = 0.0_f64;
         let mut up: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
@@ -541,45 +514,33 @@ impl Core {
         sp.upSum += up;
         sp.downSum += up - diff;
         live = if diff.abs() <= 0.0 { 0 } else { 1 };
-        sp.nullRun = sp.nullRun + 1 & live.wrapping_sub(1);
-        if sp.nullRun >= (sp.optInCMOPeriod as usize) {
+        sp.nullRun = ((sp.nullRun as usize) + 1 & live.wrapping_sub(1)) as u32;
+        k = 0.0;
+        if (sp.nullRun as usize) >= (sp.optInCMOPeriod as usize) {
             unlikely_arm();
-            sp.nullRun = sp.optInCMOPeriod as usize;
+            sp.nullRun = (sp.optInCMOPeriod as usize) as u32;
             sp.upSum = 0.0;
             sp.downSum = 0.0;
-            k = 0.0;
-        } else {
-            sum = sp.upSum + sp.downSum;
-            diff = (sp.upSum - sp.downSum).abs();
-            if sum > diff {
-                k = sp.alpha * (100.0 * diff / sum / 100.0);
-            } else if sum > 0.0 {
-                k = 100.0 * diff / sum / 100.0;
-                if k > 1.0 {
-                    k = 1.0;
-                }
-                k = sp.alpha * k;
-            } else {
-                k = 0.0;
-            }
+        } else if sp.upSum + sp.downSum > 0.0 {
+            k = sp.alpha * ((sp.upSum - sp.downSum).abs() / (sp.upSum.abs() + sp.downSum.abs()));
         }
         sp.prevVIDYA = fmadd!(sp.prevValue - sp.prevVIDYA, k, sp.prevVIDYA);
         *outReal = sp.prevVIDYA;
-        tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+        tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize];
         diff = tempReal - sp.trailingValue;
         sp.trailingValue = tempReal;
         up = (diff + diff.abs()) * 0.5;
         sp.upSum -= up;
         sp.downSum -= up - diff;
         sp.cur_outReal = *outReal;
-        ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-        ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+        ringCapL_trailingIdx = sp.ringCap_trailingIdx as usize;
+        ringPosL_trailingIdx = sp.ringPos_trailingIdx as usize;
         sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
         ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
         if ringPosL_trailingIdx >= ringCapL_trailingIdx {
             ringPosL_trailingIdx = 0;
         }
-        sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        sp.ringPos_trailingIdx = ringPosL_trailingIdx as u32;
         *outReal
     }
 
@@ -596,7 +557,6 @@ impl Core {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
         let mut live: usize = 0_usize;
-        let mut sum: f64 = 0.0_f64;
         let mut diff: f64 = 0.0_f64;
         let mut up: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
@@ -608,31 +568,19 @@ impl Core {
         sp.upSum += up;
         sp.downSum += up - diff;
         live = if diff.abs() <= 0.0 { 0 } else { 1 };
-        sp.nullRun = sp.nullRun + 1 & live.wrapping_sub(1);
-        if sp.nullRun >= (sp.optInCMOPeriod as usize) {
+        sp.nullRun = ((sp.nullRun as usize) + 1 & live.wrapping_sub(1)) as u32;
+        k = 0.0;
+        if (sp.nullRun as usize) >= (sp.optInCMOPeriod as usize) {
             unlikely_arm();
-            sp.nullRun = sp.optInCMOPeriod as usize;
+            sp.nullRun = (sp.optInCMOPeriod as usize) as u32;
             sp.upSum = 0.0;
             sp.downSum = 0.0;
-            k = 0.0;
-        } else {
-            sum = sp.upSum + sp.downSum;
-            diff = (sp.upSum - sp.downSum).abs();
-            if sum > diff {
-                k = sp.alpha * (100.0 * diff / sum / 100.0);
-            } else if sum > 0.0 {
-                k = 100.0 * diff / sum / 100.0;
-                if k > 1.0 {
-                    k = 1.0;
-                }
-                k = sp.alpha * k;
-            } else {
-                k = 0.0;
-            }
+        } else if sp.upSum + sp.downSum > 0.0 {
+            k = sp.alpha * ((sp.upSum - sp.downSum).abs() / (sp.upSum.abs() + sp.downSum.abs()));
         }
         sp.prevVIDYA = fmadd!(sp.prevValue - sp.prevVIDYA, k, sp.prevVIDYA);
         *outReal = sp.prevVIDYA;
-        tempReal = tape[(tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize];
+        tempReal = tape[(tapeBase - (sp.ringCap_trailingIdx as usize) & tapeMask) as usize];
         diff = tempReal - sp.trailingValue;
         sp.trailingValue = tempReal;
         up = (diff + diff.abs()) * 0.5;
@@ -698,20 +646,18 @@ impl Core {
                 cur_outReal: inReal[historyLen - 1],
                 optInTimePeriod: optInTimePeriod,
                 optInCMOPeriod: optInCMOPeriod,
-                nullRun: 0_usize,
+                nullRun: 0,
                 upSum: 0.0_f64,
                 downSum: 0.0_f64,
                 prevValue: 0.0_f64,
                 trailingValue: 0.0_f64,
                 alpha: 0.0_f64,
                 prevVIDYA: 0.0_f64,
-                ringPos_trailingIdx: 0_usize,
-                ringCap_trailingIdx: 0_usize,
+                ringPos_trailingIdx: 0,
+                ringCap_trailingIdx: 0,
                 ring_trailingIdx_inReal: vec![0.0_f64; 1].into_boxed_slice(),
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
-                #[cfg(target_arch = "aarch64")]
-                _pad1: 0,
             };
             *outBegIdx = fillLb;
             *outNBElement = historyLen - fillLb;
@@ -754,15 +700,14 @@ impl Core {
             return Err(RetCode::InsufficientHistory);
         }
         alpha = 2.0 / ((optInTimePeriod + 1) as f64);
-        // The CMO below is TA_CMOU's loop, spelling and nullRun reset included, so
-        // that from the first full window on VIDYA equals the composite of TA_CMOU,
-        // capped at 100, bit for bit. The recursion is seeded on the window's first
-        // price and steps through the warm-up with the CMO of the changes seen so far. The
-        // unstable period enters it that many bars before startIdx.
+        // The sums below are TA_CMOU's loop, spelling and nullRun reset included, so
+        // that from the first full window on VIDYA follows TA_CMOU, capped at
+        // 100, to the last digits. The recursion is seeded on the window's first
+        // price and steps through the warm-up with the CMO of the changes seen so
+        // far. The unstable period enters it that many bars before startIdx.
         //
-        // |CMO| cannot exceed 100 in exact arithmetic, but the sums drift once the
-        // changes shrink below their rounding, so the ratio is capped at 1. While
-        // sum > |up - down| it needs no cap, and the hot arm pays no extra test.
+        // The divisor is |up| + |down|: rounding can leave a sum below 0, and over
+        // up + down the ratio then passes 1 and the recursion can diverge.
         today = startIdx - lookbackTotal;
         trailingIdx = today + 1;
         prevValue = inReal[today];
@@ -785,7 +730,7 @@ impl Core {
             nullRun = nullRun + 1 & live.wrapping_sub(1);
             sum = upSum + downSum;
             if sum > 0.0 {
-                k = alpha * ((100.0 * (upSum - downSum) / sum).abs() / 100.0);
+                k = alpha * ((upSum - downSum).abs() / sum);
             } else {
                 k = 0.0;
             }
@@ -812,26 +757,14 @@ impl Core {
             downSum += up - diff;
             live = if diff.abs() <= 0.0 { 0 } else { 1 };
             nullRun = nullRun + 1 & live.wrapping_sub(1);
+            k = 0.0;
             if nullRun >= (optInCMOPeriod as usize) {
                 unlikely_arm();
                 nullRun = optInCMOPeriod as usize;
                 upSum = 0.0;
                 downSum = 0.0;
-                k = 0.0;
-            } else {
-                sum = upSum + downSum;
-                diff = (upSum - downSum).abs();
-                if sum > diff {
-                    k = alpha * (100.0 * diff / sum / 100.0);
-                } else if sum > 0.0 {
-                    k = 100.0 * diff / sum / 100.0;
-                    if k > 1.0 {
-                        k = 1.0;
-                    }
-                    k = alpha * k;
-                } else {
-                    k = 0.0;
-                }
+            } else if upSum + downSum > 0.0 {
+                k = alpha * ((upSum - downSum).abs() / (upSum.abs() + downSum.abs()));
             }
             prevVIDYA = fmadd!(prevValue - prevVIDYA, k, prevVIDYA);
             tempReal = inReal[trailingIdx];
@@ -854,26 +787,14 @@ impl Core {
             downSum += up - diff;
             live = if diff.abs() <= 0.0 { 0 } else { 1 };
             nullRun = nullRun + 1 & live.wrapping_sub(1);
+            k = 0.0;
             if nullRun >= (optInCMOPeriod as usize) {
                 unlikely_arm();
                 nullRun = optInCMOPeriod as usize;
                 upSum = 0.0;
                 downSum = 0.0;
-                k = 0.0;
-            } else {
-                sum = upSum + downSum;
-                diff = (upSum - downSum).abs();
-                if sum > diff {
-                    k = alpha * (100.0 * diff / sum / 100.0);
-                } else if sum > 0.0 {
-                    k = 100.0 * diff / sum / 100.0;
-                    if k > 1.0 {
-                        k = 1.0;
-                    }
-                    k = alpha * k;
-                } else {
-                    k = 0.0;
-                }
+            } else if upSum + downSum > 0.0 {
+                k = alpha * ((upSum - downSum).abs() / (upSum.abs() + downSum.abs()));
             }
             prevVIDYA = fmadd!(prevValue - prevVIDYA, k, prevVIDYA);
             outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = prevVIDYA;
@@ -903,7 +824,7 @@ impl Core {
             beg_idx: 0,
             optInTimePeriod,
             optInCMOPeriod,
-            nullRun,
+            nullRun: nullRun as u32,
             upSum,
             downSum,
             prevValue,
@@ -911,13 +832,11 @@ impl Core {
             alpha,
             prevVIDYA,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            ringPos_trailingIdx: 0_usize,
-            ringCap_trailingIdx: cap_trailingIdx as usize,
+            ringPos_trailingIdx: 0,
+            ringCap_trailingIdx: cap_trailingIdx as u32,
             ring_trailingIdx_inReal: ring_trailingIdx_inReal.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad1: 0,
         };
         Ok(VidyaStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }
@@ -1089,13 +1008,12 @@ impl VidyaStream {
             let sp = &self.state;
             let outReal = &mut outReal;
             let mut live: usize = 0_usize;
-            let mut sum: f64 = 0.0_f64;
             let mut diff: f64 = 0.0_f64;
             let mut up: f64 = 0.0_f64;
             let mut tempReal: f64 = 0.0_f64;
             let mut k: f64 = 0.0_f64;
             let mut downSum = sp.downSum;
-            let mut nullRun = sp.nullRun;
+            let mut nullRun = sp.nullRun as usize;
             let mut prevVIDYA = sp.prevVIDYA;
             let mut prevValue = sp.prevValue;
             let mut upSum = sp.upSum;
@@ -1111,22 +1029,10 @@ impl VidyaStream {
             downSum += up - diff;
             live = if diff.abs() <= 0.0 { 0 } else { 1 };
             nullRun = nullRun + 1 & live.wrapping_sub(1);
+            k = 0.0;
             if nullRun >= (sp.optInCMOPeriod as usize) {
-                k = 0.0;
-            } else {
-                sum = upSum + downSum;
-                diff = (upSum - downSum).abs();
-                if sum > diff {
-                    k = sp.alpha * (100.0 * diff / sum / 100.0);
-                } else if sum > 0.0 {
-                    k = 100.0 * diff / sum / 100.0;
-                    if k > 1.0 {
-                        k = 1.0;
-                    }
-                    k = sp.alpha * k;
-                } else {
-                    k = 0.0;
-                }
+            } else if upSum + downSum > 0.0 {
+                k = sp.alpha * ((upSum - downSum).abs() / (upSum.abs() + downSum.abs()));
             }
             prevVIDYA = fmadd!(prevValue - prevVIDYA, k, prevVIDYA);
             *outReal = prevVIDYA;
@@ -1210,13 +1116,12 @@ impl VidyaStream {
             let sp = &self.state;
             let outReal = &mut outReal;
             let mut live: usize = 0_usize;
-            let mut sum: f64 = 0.0_f64;
             let mut diff: f64 = 0.0_f64;
             let mut up: f64 = 0.0_f64;
             let mut tempReal: f64 = 0.0_f64;
             let mut k: f64 = 0.0_f64;
             let mut downSum = sp.downSum;
-            let mut nullRun = sp.nullRun;
+            let mut nullRun = sp.nullRun as usize;
             let mut prevVIDYA = sp.prevVIDYA;
             let mut prevValue = sp.prevValue;
             let mut upSum = sp.upSum;
@@ -1228,22 +1133,10 @@ impl VidyaStream {
             downSum += up - diff;
             live = if diff.abs() <= 0.0 { 0 } else { 1 };
             nullRun = nullRun + 1 & live.wrapping_sub(1);
+            k = 0.0;
             if nullRun >= (sp.optInCMOPeriod as usize) {
-                k = 0.0;
-            } else {
-                sum = upSum + downSum;
-                diff = (upSum - downSum).abs();
-                if sum > diff {
-                    k = sp.alpha * (100.0 * diff / sum / 100.0);
-                } else if sum > 0.0 {
-                    k = 100.0 * diff / sum / 100.0;
-                    if k > 1.0 {
-                        k = 1.0;
-                    }
-                    k = sp.alpha * k;
-                } else {
-                    k = 0.0;
-                }
+            } else if upSum + downSum > 0.0 {
+                k = sp.alpha * ((upSum - downSum).abs() / (upSum.abs() + downSum.abs()));
             }
             prevVIDYA = fmadd!(prevValue - prevVIDYA, k, prevVIDYA);
             *outReal = prevVIDYA;
@@ -1254,8 +1147,8 @@ impl VidyaStream {
     pub(crate) fn tape_detach(&mut self) -> usize {
         let mut reach: usize = 0;
         self.state.ring_trailingIdx_inReal = Box::default();
-        if self.state.ringCap_trailingIdx > reach {
-            reach = self.state.ringCap_trailingIdx;
+        if (self.state.ringCap_trailingIdx as usize) > reach {
+            reach = self.state.ringCap_trailingIdx as usize;
         }
         reach
     }

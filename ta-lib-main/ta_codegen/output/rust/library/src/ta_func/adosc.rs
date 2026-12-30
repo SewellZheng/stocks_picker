@@ -25,10 +25,14 @@
  *  120802 MF   Template creation.
  *  052603 MF   Adapt code to compile with .NET Managed C++
  *  100726 MF,CC  #492. Under an Auto level the bars its two EMAs' cancelling costs.
+ *  122926 MF,CC  #780 C and Rust batch divide 32 bars at a time, apart from the
+ *                running sums. Bit-identical.
  */
 
 // Import types from parent module
 use super::*;
+
+/* Using adosc_ALT1 for TA_ALT={BATCH,RUST} */
 
 impl Core {
     /// Lookback period for [`Core::adosc`]: the number of leading input values consumed before the
@@ -174,10 +178,14 @@ impl Core {
         let mut today: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
+        let mut k: usize = 0_usize;
+        let mut nbBar: usize = 0_usize;
+        let mut nbBlock: usize = 0_usize;
         let mut high: f64 = 0.0_f64;
         let mut low: f64 = 0.0_f64;
         let mut close: f64 = 0.0_f64;
         let mut tmp: f64 = 0.0_f64;
+        let mut flow: f64 = 0.0_f64;
         let mut slowEMA: f64 = 0.0_f64;
         let mut slowk: f64 = 0.0_f64;
         let mut one_minus_slowk: f64 = 0.0_f64;
@@ -185,33 +193,13 @@ impl Core {
         let mut fastk: f64 = 0.0_f64;
         let mut one_minus_fastk: f64 = 0.0_f64;
         let mut ad: f64 = 0.0_f64;
-        // Implementation Note:
-        //     The fastEMA varaible is not neceseraly the
-        //     fastest EMA.
-        //     In the same way, slowEMA is not neceseraly the
-        //     slowest EMA.
-        //
-        //     The ADOSC is always the (fastEMA - slowEMA) regardless
-        //     of the period specified. In other word:
-        //
-        //     ADOSC(3,10) = EMA(3,AD) - EMA(10,AD)
-        //
-        //        while
-        //
-        //     ADOSC(10,3) = EMA(10,AD)- EMA(3,AD)
-        //
-        //     In the first case the EMA(3) is truly a faster EMA,
-        //     while in the second case, the EMA(10) is still call
-        //     fastEMA in the algorithm, even if it is in fact slower.
-        //
-        //     This gives more flexibility to the user if they want to
-        //     experiment with unusual parameter settings.
-        // Adjust startIdx to account for the lookback period.
+        let mut local_work: [f64; 32] = [0.0_f64; 32];
+        let mut heap_work: Vec<f64> = Vec::new();
+        let mut work: &mut [f64] = &mut [];
         lookbackTotal = self.adosc_lookback(optInFastPeriod, optInSlowPeriod).unwrap_or(usize::MAX);
         if startIdx < lookbackTotal {
             startIdx = lookbackTotal;
         }
-        // Make sure there is still something to evaluate.
         if startIdx > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;
@@ -223,11 +211,7 @@ impl Core {
         let inVolume = &inVolume[..=endIdx];
         *outBegIdx = startIdx;
         today = startIdx - lookbackTotal;
-        // The following variables are used to
-        // calculate the "ad".
         ad = 0.0;
-        // Constants for EMA. Each pair must sum to exactly 1.0, or a flat A/D
-        // line drifts off its level.
         one_minus_fastk = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
         fastk = 1.0 - one_minus_fastk;
         if one_minus_fastk < 0.5 {
@@ -240,12 +224,6 @@ impl Core {
             guard_arm!();
             one_minus_slowk = 1.0 - slowk;
         }
-        // Initialize the two EMA
-        //
-        // Use the same range of initialization inputs for
-        // both EMA and simply seed with the first A/D value.
-        //
-        // Note: Metastock do the same.
         high = inHigh[today];
         low = inLow[today];
         tmp = high - low;
@@ -258,7 +236,6 @@ impl Core {
         today += 1;
         fastEMA = ad;
         slowEMA = ad;
-        // Initialize the EMA and skip the unstable period.
         carry!(let fastEMA_c = fastEMA);
         carry!(let slowEMA_c = slowEMA);
         while today < startIdx {
@@ -275,25 +252,46 @@ impl Core {
             fastEMA = fmadd!(one_minus_fastk, fastEMA @ fastEMA_c, fastk * ad);
             slowEMA = fmadd!(one_minus_slowk, slowEMA @ slowEMA_c, slowk * ad);
         }
-        // Perform the calculation for the requested range
         outIdx = 0;
-        carry!(let fastEMA_c = fastEMA);
-        carry!(let slowEMA_c = slowEMA);
-        while today <= endIdx {
-            high = inHigh[today];
-            low = inLow[today];
-            tmp = high - low;
-            close = inClose[today];
-            if tmp > 0.0 {
-                ad += (close - low - (high - close)) / tmp * (inVolume[today] as f64);
-            } else {
-                cold_arm();
+        if 32 < 1 { return RetCode::InternalError; }
+        if 32 as usize <= 32usize {
+            work = &mut local_work[..32 as usize];
+        } else {
+            heap_work = vec![0.0_f64; (32) as usize];
+            work = &mut heap_work;
+        }
+        nbBar = endIdx - startIdx + 1;
+        while nbBar > 0 {
+            nbBlock = if nbBar < 32 { nbBar } else { 32 };
+            // for( k = 0; k < nbBlock; k += 1 )
+            k = 0;
+            while k < nbBlock {
+                tmp = inHigh[today + k] - inLow[today + k];
+                flow = (inClose[today + k] - inLow[today + k] - (inHigh[today + k] - inClose[today + k])) / tmp * inVolume[today + k];
+                work[k] = flow;
+                if !(tmp > 0.0) {
+                    work[k] = -0.0;
+                }
+                k += 1;
             }
-            today += 1;
-            fastEMA = fmadd!(one_minus_fastk, fastEMA @ fastEMA_c, fastk * ad);
-            slowEMA = fmadd!(one_minus_slowk, slowEMA @ slowEMA_c, slowk * ad);
-            outReal[outIdx] = fastEMA - slowEMA;
-            outIdx += 1;
+            carry!(let fastEMA_c = fastEMA);
+            carry!(let slowEMA_c = slowEMA);
+            k = 0;
+            if k < nbBlock {
+                let _wn: usize = nbBlock - k;
+                let _w0 = &mut outReal[outIdx + k..][.._wn];
+                let _w1 = &work[k..][.._wn];
+                for _wk in 0.._wn {
+                    ad += _w1[_wk];
+                    fastEMA = fmadd!(one_minus_fastk, fastEMA @ fastEMA_c, fastk * ad);
+                    slowEMA = fmadd!(one_minus_slowk, slowEMA @ slowEMA_c, slowk * ad);
+                    _w0[_wk] = fastEMA - slowEMA;
+                    k += 1;
+                }
+            }
+            today += nbBlock;
+            outIdx += nbBlock;
+            nbBar -= nbBlock;
         }
         *outNBElement = outIdx;
         return RetCode::Success;
@@ -449,7 +447,7 @@ impl Core {
 pub struct AdoscStream {
     state: AdoscStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -694,7 +692,7 @@ impl Core {
             #[cfg(target_arch = "aarch64")]
             _pad3: 0,
         };
-        Ok(AdoscStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(AdoscStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::adosc_open`] (composition seam).
@@ -840,8 +838,9 @@ impl AdoscStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_ADOSC_Update")]
+    #[inline]
     pub fn update(&mut self, inHigh: f64, inLow: f64, inClose: f64, inVolume: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() || !inVolume.is_finite() {
@@ -865,6 +864,7 @@ impl AdoscStream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_ADOSC_Peek")]
+    #[inline]
     pub fn peek(&self, inHigh: f64, inLow: f64, inClose: f64, inVolume: f64) -> Result<f64, RetCode> {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() || !inVolume.is_finite() {
             return Err(RetCode::BadParam);
@@ -923,7 +923,7 @@ impl AdoscStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_ADOSC_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -941,7 +941,7 @@ impl AdoscStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_ADOSC_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

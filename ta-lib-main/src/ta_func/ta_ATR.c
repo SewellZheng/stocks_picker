@@ -10,6 +10,7 @@
 #include <math.h>
 #include "ta_func.h"
 #include "ta_utility.h"
+#include "ta_lanes.h"
 #include "ta_memory.h"
 #include "ta_func_stream_private.h"
 
@@ -57,6 +58,221 @@ TA_LIB_API int TA_ATR_DisplayShift( int optInTimePeriod, int outputIdx )
    return 0;
 }
 
+#if TA_LANES
+TA_LANES_INLINE TA_V4 TA_ATR_LaneStep( TA_V4 c[1], const TA_V4 k[2], TA_V4 inLow, TA_V4 inHigh, TA_V4 inClose )
+{
+   const TA_V4 prevATR = c[0];
+   const TA_V4 v3 = ta_v4_sub( inHigh, inLow );
+   const TA_V4 v5 = ta_v4_abs( ta_v4_sub( inClose, inHigh ) );
+   const TA_V4 v7 = ta_v4_max( v5, v3 );
+   const TA_V4 v9 = ta_v4_abs( ta_v4_sub( inClose, inLow ) );
+   const TA_V4 v16 = ta_v4_fma( k[0], prevATR, ta_v4_mul( k[1], ta_v4_max( v9, v7 ) ) );
+   c[0] = v16;
+   return v16;
+}
+
+/* The last loop of TA_ATR, nbBar passes: four stretches side by side while they last.
+ * c<n>: what the pass before left. b<n>: the bars before the first.
+ */
+TA_LANES_TARGET static void TA_ATR_Lanes( int nbBar,
+                                          int warm,
+                                          const double *inLow,
+                                          const double *inHigh,
+                                          const double *inClose,
+                                          double *outReal,
+                                          double c0,
+                                          double k0,
+                                          double k1 )
+{
+   const TA_V4 k[2] = { ta_v4_all( k0 ), ta_v4_all( k1 ) };
+   const int least = ta_lanes_least( warm, 8 );
+   TA_V4 c[1];
+   int done = 0;
+
+   while( nbBar - done >= least )
+   {
+      /* Lane 0 goes on from the bar before; a later one starts warm bars early, from zero. */
+      const int len = ((nbBar - done - warm) / 4) & ~3;
+      double start[1][4], end[1][4];
+      TA_V4 inLow4[4];
+      TA_V4 inHigh4[4];
+      TA_V4 inClose4[4];
+      TA_V4 out4[4];
+      int i, lane;
+
+      c[0] = ta_v4_of( c0, 0.0, 0.0, 0.0 );
+      for( i = 0; ; i += 4 )
+      {
+         if( i == warm )
+         {
+            ta_v4_store( start[0], c[0] );
+         }
+         if( i == warm + len )
+            break;
+         inLow4[0] = ta_v4_load( inLow + i );
+         inLow4[1] = ta_v4_load( inLow + len + i );
+         inLow4[2] = ta_v4_load( inLow + 2*len + i );
+         inLow4[3] = ta_v4_load( inLow + 3*len + i );
+         ta_v4_turn( inLow4 );
+         inHigh4[0] = ta_v4_load( inHigh + i );
+         inHigh4[1] = ta_v4_load( inHigh + len + i );
+         inHigh4[2] = ta_v4_load( inHigh + 2*len + i );
+         inHigh4[3] = ta_v4_load( inHigh + 3*len + i );
+         ta_v4_turn( inHigh4 );
+         inClose4[0] = ta_v4_load( inClose + i );
+         inClose4[1] = ta_v4_load( inClose + len + i );
+         inClose4[2] = ta_v4_load( inClose + 2*len + i );
+         inClose4[3] = ta_v4_load( inClose + 3*len + i );
+         ta_v4_turn( inClose4 );
+         out4[0] = TA_ATR_LaneStep( c, k, inLow4[0], inHigh4[0], inClose4[0] );
+         out4[1] = TA_ATR_LaneStep( c, k, inLow4[1], inHigh4[1], inClose4[1] );
+         out4[2] = TA_ATR_LaneStep( c, k, inLow4[2], inHigh4[2], inClose4[2] );
+         out4[3] = TA_ATR_LaneStep( c, k, inLow4[3], inHigh4[3], inClose4[3] );
+         ta_v4_turn( out4 );
+         /* What a lane writes while it warms up, the lane before it writes again later. */
+         ta_v4_store( outReal + i, out4[0] );
+         ta_v4_store( outReal + len + i, out4[1] );
+         ta_v4_store( outReal + 2*len + i, out4[2] );
+         ta_v4_store( outReal + 3*len + i, out4[3] );
+      }
+      ta_v4_store( end[0], c[0] );
+
+      lane = ta_lanes_joined( start, end, 1 );
+      c0 = end[0][lane-1];
+      i = warm + lane*len;
+      inLow += i;
+      inHigh += i;
+      inClose += i;
+      outReal += i;
+      done += i;
+   }
+
+   /* The bars left over, the same in every lane. */
+   c[0] = ta_v4_all( c0 );
+   for( ; done < nbBar; done++ )
+   {
+      double out4[4];
+      ta_v4_store( out4, TA_ATR_LaneStep( c, k, ta_v4_all( *inLow ), ta_v4_all( *inHigh ), ta_v4_all( *inClose ) ) );
+      *outReal++ = out4[0];
+      inLow++;
+      inHigh++;
+      inClose++;
+   }
+}
+
+/* Whether TA_ATR_Long gives what TA_ATR does, and sooner. */
+TA_LANES_NOINLINE static int TA_ATR_IsLong( int startIdx, int endIdx, const double inLow[], const double inHigh[], const double inClose[], int optInTimePeriod, const double outReal[] )
+{
+   const int lookback = TA_ATR_Lookback( optInTimePeriod );
+   return endIdx - max( startIdx, lookback ) > ta_lanes_least( ta_lanes_warm( (optInTimePeriod > 1) ? (44 * (2 * optInTimePeriod - 1) + 1) / 2 : 0, 0 ), 8 ) &&
+          TA_LANES_AVAILABLE &&
+          ta_lanes_unfused() &&
+          ta_lanes_apart( inLow, outReal, endIdx+1 ) &&
+          ta_lanes_apart( inHigh, outReal, endIdx+1 ) &&
+          ta_lanes_apart( inClose, outReal, endIdx+1 );
+}
+
+TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_ATR_Long( int    startIdx,
+                                                                 int    endIdx,
+                                                                 const double inHigh[],
+                                                                 const double inLow[],
+                                                                 const double inClose[],
+                                                                 int optInTimePeriod,
+                                                                 int          *outBegIdx,
+                                                                 int          *outNBElement,
+                                                                 double        outReal[] )
+{
+   int i;
+   int outIdx;
+   int today;
+   int lookbackTotal;
+   int nbATR;
+   double prevATR;
+   double periodTotal;
+   double wAlpha;
+   double wBeta;
+   double val2;
+   double val3;
+   double greatest;
+   double tempCY;
+   double tempLT;
+   double tempHT;
+   int nbBar;
+
+   *outBegIdx= 0;
+   *outNBElement= 0;
+   lookbackTotal = TA_ATR_Lookback(optInTimePeriod);
+   if( startIdx < lookbackTotal )
+   {
+      startIdx = lookbackTotal;
+   }
+   if( startIdx > endIdx )
+   {
+      return TA_SUCCESS;
+   }
+   wBeta = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
+   wAlpha = 1.0 - wBeta;
+   today = startIdx - lookbackTotal + 1;
+   periodTotal = 0.0;
+   i = optInTimePeriod;
+   while( i-- > 0 )
+   {
+      tempLT = inLow[today];
+      tempHT = inHigh[today];
+      tempCY = inClose[today - 1];
+      greatest = tempHT - tempLT;
+      val2 = fabs(tempCY - tempHT);
+      if( val2 > greatest )
+      {
+         greatest = val2;
+      }
+      val3 = fabs(tempCY - tempLT);
+      if( val3 > greatest )
+      {
+         greatest = val3;
+      }
+      periodTotal += greatest;
+      today += 1;
+   }
+   prevATR = periodTotal / optInTimePeriod;
+   i = lookbackTotal - optInTimePeriod;
+   while( i != 0 )
+   {
+      tempLT = inLow[today];
+      tempHT = inHigh[today];
+      tempCY = inClose[today - 1];
+      greatest = tempHT - tempLT;
+      val2 = fabs(tempCY - tempHT);
+      if( val2 > greatest )
+      {
+         greatest = val2;
+      }
+      val3 = fabs(tempCY - tempLT);
+      if( val3 > greatest )
+      {
+         greatest = val3;
+      }
+      prevATR = fma(wBeta, prevATR, wAlpha * greatest);
+      today += 1;
+      i -= 1;
+   }
+   outIdx = 1;
+   outReal[0] = prevATR;
+   nbATR = endIdx - startIdx + 1;
+   if( nbATR > 1 )
+   {
+      nbBar = (int)(nbATR - 1);
+      TA_ATR_Lanes( nbBar, ta_lanes_warm( (optInTimePeriod > 1) ? (44 * (2 * optInTimePeriod - 1) + 1) / 2 : 0, 0 ), &inLow[today], &inHigh[today], &inClose[today-1], &outReal[outIdx], prevATR, wBeta, wAlpha );
+      nbATR -= nbBar;
+      outIdx += nbBar;
+      today += nbBar;
+   }
+   *outBegIdx= startIdx;
+   *outNBElement= outIdx;
+   return TA_SUCCESS;
+}
+#endif
+
 TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_ATR( int    startIdx,
                               int    endIdx,
@@ -103,6 +319,11 @@ TA_LIB_API TA_RetCode TA_ATR( int    startIdx,
       return TA_BAD_PARAM;
    if( !outReal )
       return TA_BAD_PARAM;
+
+#if TA_LANES
+   if( endIdx - startIdx >= TA_LANES_LEAST && TA_ATR_IsLong( startIdx, endIdx, inLow, inHigh, inClose, optInTimePeriod, outReal ) )
+      return TA_ATR_Long( startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outReal );
+#endif
 
    /* Average True Range is the greatest of the following:
     *

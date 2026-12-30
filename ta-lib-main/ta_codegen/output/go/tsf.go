@@ -31,8 +31,8 @@ func (c *Core) tsfImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 	var SumY float64
 	var SumXSqr float64
 	var Divisor float64
-	var m float64
-	var b float64
+	var slopeScale float64
+	var fit float64
 	var i int32
 	var j int32
 	var windowStart int32
@@ -68,6 +68,7 @@ func (c *Core) tsfImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 	SumX = float64(float64(float64(optInTimePeriod)*float64(optInTimePeriod-1)) * 0.5)
 	SumXSqr = float64(float64(float64(optInTimePeriod)*float64(optInTimePeriod-1))*float64(2*optInTimePeriod-1)) / 6.0
 	Divisor = float64(SumX*SumX) - float64(float64(optInTimePeriod)*SumXSqr)
+	slopeScale = float64(0.5*float64(optInTimePeriod+1)) / Divisor
 	SumXY = 0.0
 	SumY = 0.0
 	sumAbs = 0.0
@@ -82,12 +83,11 @@ func (c *Core) tsfImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 		SumXY += float64(float64(i) * tempValue1)
 		sumAbs += math.Abs(tempValue1)
 	}
-	m = (float64(float64(optInTimePeriod)*SumXY) - float64(SumX*SumY)) / Divisor
-	b = (SumY - float64(m*SumX)) / float64(optInTimePeriod)
+	fit = math.FMA(slopeScale, float64(float64(optInTimePeriod)*SumXY)-float64(SumX*SumY), SumY/float64(optInTimePeriod))
 	barsSinceReseed = 32 * optInTimePeriod
 	trailingValue = inReal[trailingIdx]
 	trailingIdx += 1
-	outReal[outIdx] = math.FMA(m, float64(optInTimePeriod), b)
+	outReal[outIdx] = fit
 	outIdx++
 	today += 1
 	if _n1 := int(endIdx) - int(today) + 1; _n1 > 0 {
@@ -115,10 +115,9 @@ func (c *Core) tsfImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 					tempValue2 -= 1.0
 				}
 			}
-			m = (float64(float64(optInTimePeriod)*SumXY) - float64(SumX*SumY)) / Divisor
-			b = (SumY - float64(m*SumX)) / float64(optInTimePeriod)
+			fit = math.FMA(slopeScale, float64(float64(optInTimePeriod)*SumXY)-float64(SumX*SumY), SumY/float64(optInTimePeriod))
 			trailingValue = _r4[_k2]
-			_r5[_k2] = math.FMA(m, float64(optInTimePeriod), b)
+			_r5[_k2] = fit
 		}
 		outIdx += int32(_n1)
 	}
@@ -233,27 +232,27 @@ func (c *Core) TSF(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 type TSFStream struct {
 	optInTimePeriod int32
 	lookbackTotal   int32
-	trailingIdx     int32
 	SumX            float64
 	SumXY           float64
 	SumY            float64
-	Divisor         float64
+	slopeScale      float64
 	barsSinceReseed int32
 	trailingValue   float64
 	sumAbs          float64
 	j               int32
 	today           int32
 	xMask           int32
+	trailingIdx     int32
 	x_inReal        []float64
 	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
+	outRangeBegIdx  int32
+	outRangeCount   int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.TSF] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *TSFStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -278,8 +277,7 @@ func (sp *TSFStream) Update(inReal float64) (float64, error) {
 		return 0, BadParam
 	}
 	sp.outRangeCount++
-	var m float64
-	var b float64
+	var fit float64
 	var windowStart int32
 	var tempValue1 float64
 	var tempValue2 float64
@@ -323,11 +321,10 @@ func (sp *TSFStream) Update(inReal float64) (float64, error) {
 		sp.j = j
 		sp.sumAbs = sumAbs
 	}
-	m = (float64(float64(sp.optInTimePeriod)*sp.SumXY) - float64(sp.SumX*sp.SumY)) / sp.Divisor
-	b = (sp.SumY - float64(m*sp.SumX)) / float64(sp.optInTimePeriod)
+	fit = math.FMA(sp.slopeScale, float64(float64(sp.optInTimePeriod)*sp.SumXY)-float64(sp.SumX*sp.SumY), sp.SumY/float64(sp.optInTimePeriod))
 	sp.trailingValue = sp.x_inReal[sp.trailingIdx&sp.xMask]
 	sp.trailingIdx += 1
-	sp.cur_outReal = math.FMA(m, float64(sp.optInTimePeriod), b)
+	sp.cur_outReal = fit
 	sp.today += 1
 	return sp.cur_outReal, nil
 }
@@ -338,8 +335,7 @@ func (sp *TSFStream) Peek(inReal float64) (float64, error) {
 	if inReal-inReal != 0 {
 		return 0, BadParam
 	}
-	var m float64
-	var b float64
+	var fit float64
 	var windowStart int32
 	var tempValue1 float64
 	var tempValue2 float64
@@ -360,20 +356,8 @@ func (sp *TSFStream) Peek(inReal float64) (float64, error) {
 	pkVal0 = inReal
 	weightedTrailing = float64(float64(sp.optInTimePeriod) * trailingValue)
 	SumXY = SumXY + SumY - weightedTrailing
-	var _T0 float64
-	if sp.today&sp.xMask != pkSlot0 {
-		_T0 = sp.x_inReal[sp.today&sp.xMask]
-	} else {
-		_T0 = pkVal0
-	}
-	SumY = SumY - trailingValue + _T0
-	var _T1 float64
-	if sp.today&sp.xMask != pkSlot0 {
-		_T1 = sp.x_inReal[sp.today&sp.xMask]
-	} else {
-		_T1 = pkVal0
-	}
-	sumAbs = sumAbs - math.Abs(trailingValue) + math.Abs(_T1)
+	SumY = SumY - trailingValue + pkVal0
+	sumAbs = sumAbs - math.Abs(trailingValue) + math.Abs(pkVal0)
 	barsSinceReseed -= 1
 	if barsSinceReseed <= 0 || math.Abs(weightedTrailing) > float64(100.0*sumAbs) {
 		windowStart = sp.today - sp.lookbackTotal
@@ -385,22 +369,21 @@ func (sp *TSFStream) Peek(inReal float64) (float64, error) {
 		xMask = sp.xMask
 		x_inReal = sp.x_inReal
 		for j = windowStart; j <= today; j += 1 {
-			var _T2 float64
+			var _T0 float64
 			if j&xMask != pkSlot0 {
-				_T2 = x_inReal[j&xMask]
+				_T0 = x_inReal[j&xMask]
 			} else {
-				_T2 = pkVal0
+				_T0 = pkVal0
 			}
-			tempValue1 = _T2
+			tempValue1 = _T0
 			SumY += tempValue1
 			SumXY += float64(tempValue2 * tempValue1)
 			sumAbs += math.Abs(tempValue1)
 			tempValue2 -= 1.0
 		}
 	}
-	m = (float64(float64(sp.optInTimePeriod)*SumXY) - float64(sp.SumX*SumY)) / sp.Divisor
-	b = (SumY - float64(m*sp.SumX)) / float64(sp.optInTimePeriod)
-	cur_outReal = math.FMA(m, float64(sp.optInTimePeriod), b)
+	fit = math.FMA(sp.slopeScale, float64(float64(sp.optInTimePeriod)*SumXY)-float64(sp.SumX*SumY), SumY/float64(sp.optInTimePeriod))
+	cur_outReal = fit
 	return cur_outReal, nil
 }
 
@@ -427,8 +410,8 @@ func (c *Core) tsfOpenImpl(sp *TSFStream, inReal []float64, startIdx, optInTimeP
 	var SumY float64
 	var SumXSqr float64
 	var Divisor float64
-	var m float64
-	var b float64
+	var slopeScale float64
+	var fit float64
 	var i int32
 	var j int32
 	var windowStart int32
@@ -468,13 +451,14 @@ func (c *Core) tsfOpenImpl(sp *TSFStream, inReal []float64, startIdx, optInTimeP
 	SumX = float64(float64(float64(optInTimePeriod)*float64(optInTimePeriod-1)) * 0.5)
 	SumXSqr = float64(float64(float64(optInTimePeriod)*float64(optInTimePeriod-1))*float64(2*optInTimePeriod-1)) / 6.0
 	Divisor = float64(SumX*SumX) - float64(float64(optInTimePeriod)*SumXSqr)
+	slopeScale = float64(0.5*float64(optInTimePeriod+1)) / Divisor
 	SumXY = 0.0
 	SumY = 0.0
 	sumAbs = 0.0
 	for i = optInTimePeriod; ; {
-		_C3 := i != 0
+		_C1 := i != 0
 		i--
-		if !_C3 {
+		if !_C1 {
 			break
 		}
 		tempValue1 = inReal[today-i]
@@ -482,12 +466,11 @@ func (c *Core) tsfOpenImpl(sp *TSFStream, inReal []float64, startIdx, optInTimeP
 		SumXY += float64(float64(i) * tempValue1)
 		sumAbs += math.Abs(tempValue1)
 	}
-	m = (float64(float64(optInTimePeriod)*SumXY) - float64(SumX*SumY)) / Divisor
-	b = (SumY - float64(m*SumX)) / float64(optInTimePeriod)
+	fit = math.FMA(slopeScale, float64(float64(optInTimePeriod)*SumXY)-float64(SumX*SumY), SumY/float64(optInTimePeriod))
 	barsSinceReseed = 32 * optInTimePeriod
 	trailingValue = inReal[trailingIdx]
 	trailingIdx += 1
-	outReal[outIdx*outStride] = math.FMA(m, float64(optInTimePeriod), b)
+	outReal[outIdx*outStride] = fit
 	outIdx++
 	today += 1
 	for today <= endIdx {
@@ -511,11 +494,10 @@ func (c *Core) tsfOpenImpl(sp *TSFStream, inReal []float64, startIdx, optInTimeP
 				tempValue2 -= 1.0
 			}
 		}
-		m = (float64(float64(optInTimePeriod)*SumXY) - float64(SumX*SumY)) / Divisor
-		b = (SumY - float64(m*SumX)) / float64(optInTimePeriod)
+		fit = math.FMA(slopeScale, float64(float64(optInTimePeriod)*SumXY)-float64(SumX*SumY), SumY/float64(optInTimePeriod))
 		trailingValue = inReal[trailingIdx]
 		trailingIdx += 1
-		outReal[outIdx*outStride] = math.FMA(m, float64(optInTimePeriod), b)
+		outReal[outIdx*outStride] = fit
 		outIdx++
 		today += 1
 	}
@@ -539,7 +521,7 @@ func (c *Core) tsfOpenImpl(sp *TSFStream, inReal []float64, startIdx, optInTimeP
 	sp.SumX = SumX
 	sp.SumXY = SumXY
 	sp.SumY = SumY
-	sp.Divisor = Divisor
+	sp.slopeScale = slopeScale
 	sp.barsSinceReseed = barsSinceReseed
 	sp.trailingValue = trailingValue
 	sp.sumAbs = sumAbs
@@ -556,8 +538,8 @@ func (c *Core) tsfOpenAndFillInternal(inReal []float64, startIdx, optInTimePerio
 	if retCode := c.tsfOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -568,8 +550,8 @@ func (c *Core) tsfOpenInternal(inReal []float64, startIdx, optInTimePeriod int32
 	if retCode := c.tsfOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

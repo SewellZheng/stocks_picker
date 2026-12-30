@@ -2431,7 +2431,7 @@ static TA_RangeStability stability_class(const TA_FuncInfo *funcInfo)
         "MIN", "MAX", "MINMAX", "MIDPOINT", "MIDPRICE", "WILLR", "AROON", "AROONOSC",
         "ICHIMOKU",
         /* fresh per-bar rescan (window re-summed in bar-absolute order each output) */
-        "AVGDEV", "ALMA", "ULCER_ROLL", "SWMA",
+        "AVGDEV", "ALMA", "ULCER_ROLL", "SWMA", "SINWMA",
         /* running sums held exactly, so no rounding is carried across bars */
         "CG",
         /* fresh per-bar rescan, integer count -- no FP total carried across bars */
@@ -8037,7 +8037,7 @@ int codegen_call_is_transcendental(const TA_FuncHandle *handle,
  * `codegen_output_field`, which ranks per type. A longer output is truncated
  * and fails as a count mismatch, so keep this above the longest call either
  * gate makes. */
-#define CODEGEN_TOL_MAX_OUT 4096
+#define CODEGEN_TOL_MAX_OUT 8192
 CTolVerdict codegen_compare_tol(const char *resp,
                                 unsigned int nbOutput, const int *outIsInteger,
                                 const void *const *outBufs,

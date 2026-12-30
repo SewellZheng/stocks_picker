@@ -465,6 +465,9 @@ pub fn generate(
             "#if defined(__GNUC__) && !defined(__clang__)\n#pragma GCC optimize(\"no-split-paths\")\n#endif\n\n",
         );
     }
+    if out.contains("#if TA_LANES\n") {
+        out = out.replacen("#include \"ta_utility.h\"\n", "#include \"ta_utility.h\"\n#include \"ta_lanes.h\"\n", 1);
+    }
     // Last, over the finished file: the emitters above place their `(void)x;`
     // before they know what the body will read (see `c_hygiene`).
     super::c_hygiene::scrub_void_casts(&out)
@@ -514,7 +517,7 @@ fn circbuf_fields(id: &str, layout: &CircBufLayout) -> Vec<(String, VarType)> {
 
 /// The C type of an optional input parameter (`double` / `int` / `TA_<Enum>`),
 /// shared by the lookback and function signature builders.
-fn c_opt_param_type(param_type: &ParamType) -> String {
+pub(super) fn c_opt_param_type(param_type: &ParamType) -> String {
     match param_type {
         ParamType::Real => "double".to_string(),
         ParamType::Integer => "int".to_string(),
@@ -813,7 +816,7 @@ fn gen_private(
     helpers: &HelperRegistry,
 ) -> String {
     let name_override = format!("TA_{}_Private", func.name);
-    gen_func_inner(func, single_precision, Some(&name_override), enums, registry, helpers)
+    gen_func_inner(func, single_precision, Some(&name_override), false, enums, registry, helpers)
 }
 
 #[allow(clippy::too_many_lines)]
@@ -824,7 +827,7 @@ fn gen_func(
     registry: &Registry,
     helpers: &HelperRegistry,
 ) -> String {
-    gen_func_inner(func, single_precision, None, enums, registry, helpers)
+    gen_func_inner(func, single_precision, None, false, enums, registry, helpers)
 }
 
 /// Split `body` into its range-type copies, recording for the file's pragma
@@ -890,6 +893,9 @@ fn gen_func_inner(
     func: &FuncDef,
     single_precision: bool,
     name_override: Option<&str>,
+    // `TA_<NAME>_Long`: the kernel of `segments` in the last loop's place, and no
+    // validation, which its one caller has done.
+    long: bool,
     enums: &HashMap<String, EnumDef>,
     registry: &Registry,
     helpers: &HelperRegistry,
@@ -898,6 +904,8 @@ fn gen_func_inner(
 
     let prefix = if let Some(name) = name_override {
         name.to_string()
+    } else if long {
+        format!("TA_{}_Long", func.name)
     } else if single_precision {
         format!("TA_S_{}", func.name)
     } else {
@@ -910,6 +918,8 @@ fn gen_func_inner(
     // survives the single-TU server/bench builds.
     let ret_type = if name_override.is_some() {
         "static TA_RetCode"
+    } else if long {
+        "TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode"
     } else if single_precision {
         "TA_RetCode"
     } else {
@@ -992,7 +1002,7 @@ fn gen_func_inner(
     // guarded `TA_*` and (for explicit-private functions) the `TA_*_Private`
     // that holds the algorithm. Strip them from the single-precision (`TA_S_*`)
     // copy so they appear once.
-    let keep_comments = !single_precision;
+    let keep_comments = !single_precision && !long;
     let body_stripped;
     let body: &[Statement] = if keep_comments {
         body
@@ -1003,12 +1013,6 @@ fn gen_func_inner(
     let selected = super::eager_select::rewrite(body, &super::eager_select::Declared::of(func), &func.outputs, helpers);
     let body: &[Statement] = &selected;
 
-    // Declare local variables from body (deduplicated)
-    let mut declared_vars: Vec<String> = Vec::new();
-    for stmt in body {
-        emit_c_var_decls(stmt, &mut out, &mut declared_vars);
-    }
-
     let inline_counter = Cell::new(0);
     // FMA fusion sites for this body (same detector Rust/Java use → identical
     // sites → cross-language bit-parity). The index-param seeds don't affect any
@@ -1016,6 +1020,30 @@ fn gen_func_inner(
     // across variants.
     let fma_sets = fma::build_fma_var_sets(body, &func.outputs, &fma::INDEX_PARAM_SEEDS);
     let reload = super::common::reload_coefficient_assigns(body);
+    let lanes = if single_precision { None } else { super::segments::plan(func, body, &fma_sets, helpers) };
+
+    // Declare local variables from body (deduplicated)
+    let mut declared_vars: Vec<String> = Vec::new();
+    if let Some(plan) = lanes.as_ref().filter(|_| long) {
+        // Not the ones only the loop used.
+        let mut used = plan.locals();
+        for (k, stmt) in body.iter().enumerate() {
+            if k != plan.at && !matches!(stmt, Statement::VarDecl { .. }) {
+                used.extend(super::local_init::names_in(std::slice::from_ref(stmt)));
+            }
+        }
+        for stmt in body {
+            if !matches!(stmt, Statement::VarDecl { name, .. } if !used.contains(name)) {
+                emit_c_var_decls(stmt, &mut out, &mut declared_vars);
+            }
+        }
+        out.push_str("   int nbBar;\n");
+    } else {
+        for stmt in body {
+            emit_c_var_decls(stmt, &mut out, &mut declared_vars);
+        }
+    }
+
     let ctx = &CRenderCtx {
         single_precision,
         inline_counter: &inline_counter,
@@ -1055,7 +1083,7 @@ fn gen_func_inner(
 
     // Validation prologue. Omitted for the `_Private` variant, whose callers are
     // the guarded bodies that have already validated.
-    if name_override.is_none() {
+    if name_override.is_none() && !long {
         out.push_str("   if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )\n");
         out.push_str("      return TA_OUT_OF_RANGE_START_INDEX;\n");
         out.push_str("   if( (endIdx < 0) || (endIdx > TA_INDEX_MAX) || (endIdx < startIdx) )\n");
@@ -1112,6 +1140,9 @@ fn gen_func_inner(
             }
         }
         out.push('\n');
+        if let Some(plan) = &lanes {
+            out.push_str(&super::c_lanes::enter(func, plan));
+        }
     }
 
     // Now that any sentinel has been substituted, derive the private extra params.
@@ -1239,6 +1270,10 @@ fn gen_func_inner(
             render_top(&arm.body, &mut body_seen.clone(), &mut out);
             out.push_str("   }\n");
         }
+    } else if let Some(plan) = lanes.as_ref().filter(|_| long) {
+        render_top(&body[..plan.at], &mut body_seen, &mut out);
+        out.push_str(&super::c_lanes::call(&func.name, plan, &|e| render_expr(e, ctx, registry, helpers)));
+        render_top(&body[plan.at + 1..], &mut body_seen, &mut out);
     } else {
         render_top(body, &mut body_seen, &mut out);
     }
@@ -1252,8 +1287,12 @@ fn gen_func_inner(
     // fma() with TA_FMA_MULTIVERSION (see ta_utility.h). Detect by the `fma(` call
     // site — the trailing "(" excludes fmax/fmin/fmaf. `out` starts with the
     // signature, so prepend there. EMIT_FMA-gated (pre-FMA output byte-stable).
-    if fma::EMIT_FMA && out.contains("fma(") {
+    if fma::EMIT_FMA && !long && out.contains("fma(") {
         out.insert_str(0, "TA_FMA_MULTIVERSION\n");
+    }
+    if let Some(plan) = lanes.as_ref().filter(|_| !long) {
+        let long = gen_func_inner(func, false, None, true, enums, registry, helpers);
+        out.insert_str(0, &super::c_lanes::above(func, plan, &|e| render_expr(e, ctx, registry, helpers), &long));
     }
 
     out
@@ -1882,6 +1921,15 @@ impl StatementEmitter for CStmt<'_> {
                     args.iter().map(|e| render_expr(e, self.ctx, self.registry, self.helpers)).collect();
                 let step = if self.ctx.looped { "TA_ORDER_STEP" } else { "TA_ORDER_STEP_ONCE" };
                 return format!("{pad}{target}= {step}({});\n", args.join(", "));
+            }
+        }
+        if let (Some(sets), Some((max, args))) = (self.ctx.fma, super::select_rule::released_clamp(condition, then_body, else_body, self.ctx.looped)) {
+            let fs = sets.view();
+            if cond_comments.is_empty() && args.iter().all(|e| !fma::is_definitely_integer(e, &fs) && fma::expr_is_float_typed(e, Some(&fs))) {
+                let target = render_assign_target(args[1], self.ctx, self.registry, self.helpers);
+                let args = args.map(|e| render_expr(e, self.ctx, self.registry, self.helpers));
+                let name = if max { "TA_RELEASED_MAX" } else { "TA_RELEASED_MIN" };
+                return format!("{pad}{target}= {name}({});\n", args.join(", "));
             }
         }
         // Split `if(A && B)` into nested `if(A) { if(B)` when either side

@@ -13,21 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/lrsi.ts';
 export * from '../../func/batch/lrsi.ts';
 
+const WASM_FROM_BARS = 125;
+
 /** @internal */
 export function lrsi(real: ArrayLike<number>, options?: LrsiOptions): LrsiResult {
-  if (engineRoute.mode !== 0) {
-    let routed: LrsiResult | null;
-    try {
-      routed = lrsiWasm(real, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('LRSI', lrsiJs(real, options));
-    }
+  let routed: LrsiResult | null;
+  try {
+    routed = lrsiWasm(real, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('LRSI', lrsiJs(real, options));
   }
   return lrsiJs(real, options);
 }
@@ -41,19 +41,17 @@ export function lrsiPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = lrsiPositionalWasm(startIdx, endIdx, inReal, optInGamma, outReal, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('LRSI', lrsiPositionalJs(startIdx, endIdx, inReal, optInGamma, outReal, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = lrsiPositionalWasm(startIdx, endIdx, inReal, optInGamma, outReal, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('LRSI', lrsiPositionalJs(startIdx, endIdx, inReal, optInGamma, outReal, core));
   }
   return lrsiPositionalJs(startIdx, endIdx, inReal, optInGamma, outReal, core);
 }
@@ -62,6 +60,9 @@ function lrsiWasm(real: ArrayLike<number>, options: LrsiOptions | undefined): Lr
   const n = seriesLength(real);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -97,6 +98,9 @@ function lrsiWasm(real: ArrayLike<number>, options: LrsiOptions | undefined): Lr
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outReal !== undefined) {
     return lrsiBuffered(first, last, lo, lookback, n, real, optInGamma, outReal, core);
   }
@@ -109,8 +113,10 @@ function lrsiWasm(real: ArrayLike<number>, options: LrsiOptions | undefined): Lr
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 8);
+  const w = wasmFrame(inStride * 8 + outStride * 8);
   if (w === null) {
     return null;
   }
@@ -120,7 +126,7 @@ function lrsiWasm(real: ArrayLike<number>, options: LrsiOptions | undefined): Lr
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const outRealAt = at + len * 8;
+  const outRealAt = at + inStride * 8;
   let count: number;
   try {
     count = w.x.lrsi_batch(first - lo, last - lo, inRealAt, len, optInGamma, outRealAt, outLen);
@@ -156,6 +162,9 @@ function lrsiPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -179,6 +188,9 @@ function lrsiPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -196,8 +208,10 @@ function lrsiPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<
 function lrsiInto(first: number, last: number, lo: number, inReal: Float64Array, optInGamma: number, outReal: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 8);
+  const w = wasmFrame(inStride * 8 + outStride * 8);
   if (w === null) {
     return null;
   }
@@ -207,7 +221,7 @@ function lrsiInto(first: number, last: number, lo: number, inReal: Float64Array,
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const outRealAt = at + len * 8;
+  const outRealAt = at + inStride * 8;
   let count: number;
   try {
     count = w.x.lrsi_batch(first - lo, last - lo, inRealAt, len, optInGamma, outRealAt, outLen);

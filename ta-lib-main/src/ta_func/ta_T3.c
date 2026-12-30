@@ -10,6 +10,7 @@
 #include <math.h>
 #include "ta_func.h"
 #include "ta_utility.h"
+#include "ta_lanes.h"
 #include "ta_memory.h"
 #include "ta_func_stream_private.h"
 
@@ -68,6 +69,280 @@ TA_LIB_API int TA_T3_DisplayShift( int optInTimePeriod, double optInVFactor, int
    return 0;
 }
 
+#if TA_LANES
+TA_LANES_INLINE TA_V4 TA_T3_LaneStep( TA_V4 c[6], const TA_V4 k[6], TA_V4 inReal )
+{
+   const TA_V4 e1 = c[0];
+   const TA_V4 e2 = c[1];
+   const TA_V4 e3 = c[2];
+   const TA_V4 e4 = c[3];
+   const TA_V4 e5 = c[4];
+   const TA_V4 e6 = c[5];
+   const TA_V4 v5 = ta_v4_fma( k[0], e1, ta_v4_mul( k[1], inReal ) );
+   const TA_V4 v8 = ta_v4_fma( k[0], e2, ta_v4_mul( k[1], v5 ) );
+   const TA_V4 v11 = ta_v4_fma( k[0], e3, ta_v4_mul( k[1], v8 ) );
+   const TA_V4 v14 = ta_v4_fma( k[0], e4, ta_v4_mul( k[1], v11 ) );
+   const TA_V4 v17 = ta_v4_fma( k[0], e5, ta_v4_mul( k[1], v14 ) );
+   const TA_V4 v20 = ta_v4_fma( k[0], e6, ta_v4_mul( k[1], v17 ) );
+   const TA_V4 v28 = ta_v4_fma( k[2], v11, ta_v4_fma( k[3], v14, ta_v4_fma( k[4], v20, ta_v4_mul( k[5], v17 ) ) ) );
+   c[0] = v5;
+   c[1] = v8;
+   c[2] = v11;
+   c[3] = v14;
+   c[4] = v17;
+   c[5] = v20;
+   return v28;
+}
+
+/* The last loop of TA_T3, nbBar passes: four stretches side by side while they last.
+ * c<n>: what the pass before left. b<n>: the bars before the first.
+ */
+TA_LANES_TARGET static void TA_T3_Lanes( int nbBar,
+                                         int warm,
+                                         const double *inReal,
+                                         double *outReal,
+                                         double c0,
+                                         double c1,
+                                         double c2,
+                                         double c3,
+                                         double c4,
+                                         double c5,
+                                         double k0,
+                                         double k1,
+                                         double k2,
+                                         double k3,
+                                         double k4,
+                                         double k5 )
+{
+   const TA_V4 k[6] = { ta_v4_all( k0 ), ta_v4_all( k1 ), ta_v4_all( k2 ), ta_v4_all( k3 ), ta_v4_all( k4 ), ta_v4_all( k5 ) };
+   const int least = ta_lanes_least( warm, 9 );
+   TA_V4 c[6];
+   int done = 0;
+
+   while( nbBar - done >= least )
+   {
+      /* Lane 0 goes on from the bar before; a later one starts warm bars early, from zero. */
+      const int len = ((nbBar - done - warm) / 4) & ~3;
+      double start[6][4], end[6][4];
+      TA_V4 inReal4[4];
+      TA_V4 out4[4];
+      int i, lane;
+
+      c[0] = ta_v4_of( c0, 0.0, 0.0, 0.0 );
+      c[1] = ta_v4_of( c1, 0.0, 0.0, 0.0 );
+      c[2] = ta_v4_of( c2, 0.0, 0.0, 0.0 );
+      c[3] = ta_v4_of( c3, 0.0, 0.0, 0.0 );
+      c[4] = ta_v4_of( c4, 0.0, 0.0, 0.0 );
+      c[5] = ta_v4_of( c5, 0.0, 0.0, 0.0 );
+      for( i = 0; ; i += 4 )
+      {
+         if( i == warm )
+         {
+            ta_v4_store( start[0], c[0] );
+            ta_v4_store( start[1], c[1] );
+            ta_v4_store( start[2], c[2] );
+            ta_v4_store( start[3], c[3] );
+            ta_v4_store( start[4], c[4] );
+            ta_v4_store( start[5], c[5] );
+         }
+         if( i == warm + len )
+            break;
+         inReal4[0] = ta_v4_load( inReal + i );
+         inReal4[1] = ta_v4_load( inReal + len + i );
+         inReal4[2] = ta_v4_load( inReal + 2*len + i );
+         inReal4[3] = ta_v4_load( inReal + 3*len + i );
+         ta_v4_turn( inReal4 );
+         out4[0] = TA_T3_LaneStep( c, k, inReal4[0] );
+         out4[1] = TA_T3_LaneStep( c, k, inReal4[1] );
+         out4[2] = TA_T3_LaneStep( c, k, inReal4[2] );
+         out4[3] = TA_T3_LaneStep( c, k, inReal4[3] );
+         ta_v4_turn( out4 );
+         /* What a lane writes while it warms up, the lane before it writes again later. */
+         ta_v4_store( outReal + i, out4[0] );
+         ta_v4_store( outReal + len + i, out4[1] );
+         ta_v4_store( outReal + 2*len + i, out4[2] );
+         ta_v4_store( outReal + 3*len + i, out4[3] );
+      }
+      ta_v4_store( end[0], c[0] );
+      ta_v4_store( end[1], c[1] );
+      ta_v4_store( end[2], c[2] );
+      ta_v4_store( end[3], c[3] );
+      ta_v4_store( end[4], c[4] );
+      ta_v4_store( end[5], c[5] );
+
+      lane = ta_lanes_joined( start, end, 6 );
+      c0 = end[0][lane-1];
+      c1 = end[1][lane-1];
+      c2 = end[2][lane-1];
+      c3 = end[3][lane-1];
+      c4 = end[4][lane-1];
+      c5 = end[5][lane-1];
+      i = warm + lane*len;
+      inReal += i;
+      outReal += i;
+      done += i;
+   }
+
+   /* The bars left over, the same in every lane. */
+   c[0] = ta_v4_all( c0 );
+   c[1] = ta_v4_all( c1 );
+   c[2] = ta_v4_all( c2 );
+   c[3] = ta_v4_all( c3 );
+   c[4] = ta_v4_all( c4 );
+   c[5] = ta_v4_all( c5 );
+   for( ; done < nbBar; done++ )
+   {
+      double out4[4];
+      ta_v4_store( out4, TA_T3_LaneStep( c, k, ta_v4_all( *inReal ) ) );
+      *outReal++ = out4[0];
+      inReal++;
+   }
+}
+
+/* Whether TA_T3_Long gives what TA_T3 does, and sooner. */
+TA_LANES_NOINLINE static int TA_T3_IsLong( int startIdx, int endIdx, const double inReal[], int optInTimePeriod, double optInVFactor, const double outReal[] )
+{
+   const int lookback = TA_T3_Lookback( optInTimePeriod, optInVFactor );
+   return endIdx - max( startIdx, lookback ) > ta_lanes_least( ta_lanes_warm( (optInTimePeriod > 1) ? (11 * (19 + 4) * optInTimePeriod + 7) / 8 : 0, 0 ), 9 ) &&
+          TA_LANES_AVAILABLE &&
+          ta_lanes_unfused() &&
+          ta_lanes_apart( inReal, outReal, endIdx+1 );
+}
+
+TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_T3_Long( int    startIdx,
+                                                                int    endIdx,
+                                                                const double inReal[],
+                                                                int optInTimePeriod,
+                                                                double optInVFactor,
+                                                                int          *outBegIdx,
+                                                                int          *outNBElement,
+                                                                double        outReal[] )
+{
+   int outIdx;
+   int lookbackTotal;
+   int today;
+   int i;
+   double k;
+   double one_minus_k;
+   double e1;
+   double e2;
+   double e3;
+   double e4;
+   double e5;
+   double e6;
+   double c1;
+   double c2;
+   double c3;
+   double c4;
+   double tempReal;
+   int nbBar;
+
+   lookbackTotal = TA_T3_Lookback(optInTimePeriod,optInVFactor);
+   if( startIdx <= lookbackTotal )
+   {
+      startIdx = lookbackTotal;
+   }
+   if( startIdx > endIdx )
+   {
+      *outNBElement= 0;
+      *outBegIdx= 0;
+      return TA_SUCCESS;
+   }
+   if( optInTimePeriod == 1 )
+   {
+      *outBegIdx= startIdx;
+      outIdx = 0;
+      today = startIdx;
+      while( today <= endIdx )
+      {
+         outReal[outIdx++] = inReal[today++];
+      }
+      *outNBElement= outIdx;
+      return TA_SUCCESS;
+   }
+   *outBegIdx= startIdx;
+   today = startIdx - lookbackTotal;
+   k = 2.0 / (optInTimePeriod + 1.0);
+   one_minus_k = TA_RELOAD(1.0 - k);
+   tempReal = inReal[today++];
+   for( i = optInTimePeriod - 1; i > 0; i -= 1 )
+   {
+      tempReal += inReal[today++];
+   }
+   e1 = tempReal / optInTimePeriod;
+   tempReal = e1;
+   for( i = optInTimePeriod - 1; i > 0; i -= 1 )
+   {
+      e1 = fma(one_minus_k, e1, k * inReal[today++]);
+      tempReal += e1;
+   }
+   e2 = tempReal / optInTimePeriod;
+   tempReal = e2;
+   for( i = optInTimePeriod - 1; i > 0; i -= 1 )
+   {
+      e1 = fma(one_minus_k, e1, k * inReal[today++]);
+      e2 = fma(one_minus_k, e2, k * e1);
+      tempReal += e2;
+   }
+   e3 = tempReal / optInTimePeriod;
+   tempReal = e3;
+   for( i = optInTimePeriod - 1; i > 0; i -= 1 )
+   {
+      e1 = fma(one_minus_k, e1, k * inReal[today++]);
+      e2 = fma(one_minus_k, e2, k * e1);
+      e3 = fma(one_minus_k, e3, k * e2);
+      tempReal += e3;
+   }
+   e4 = tempReal / optInTimePeriod;
+   tempReal = e4;
+   for( i = optInTimePeriod - 1; i > 0; i -= 1 )
+   {
+      e1 = fma(one_minus_k, e1, k * inReal[today++]);
+      e2 = fma(one_minus_k, e2, k * e1);
+      e3 = fma(one_minus_k, e3, k * e2);
+      e4 = fma(one_minus_k, e4, k * e3);
+      tempReal += e4;
+   }
+   e5 = tempReal / optInTimePeriod;
+   tempReal = e5;
+   for( i = optInTimePeriod - 1; i > 0; i -= 1 )
+   {
+      e1 = fma(one_minus_k, e1, k * inReal[today++]);
+      e2 = fma(one_minus_k, e2, k * e1);
+      e3 = fma(one_minus_k, e3, k * e2);
+      e4 = fma(one_minus_k, e4, k * e3);
+      e5 = fma(one_minus_k, e5, k * e4);
+      tempReal += e5;
+   }
+   e6 = tempReal / optInTimePeriod;
+   while( today <= startIdx )
+   {
+      e1 = fma(one_minus_k, e1, k * inReal[today++]);
+      e2 = fma(one_minus_k, e2, k * e1);
+      e3 = fma(one_minus_k, e3, k * e2);
+      e4 = fma(one_minus_k, e4, k * e3);
+      e5 = fma(one_minus_k, e5, k * e4);
+      e6 = fma(one_minus_k, e6, k * e5);
+   }
+   tempReal = optInVFactor * optInVFactor;
+   c1 = -(tempReal * optInVFactor);
+   c2 = 3.0 * (tempReal - c1);
+   c3 = -6.0 * tempReal - 3.0 * (optInVFactor - c1);
+   c4 = fma(3.0, tempReal, fma(3.0, optInVFactor, 1.0) - c1);
+   outIdx = 0;
+   outReal[outIdx++] = fma(c4, e3, fma(c3, e4, fma(c1, e6, c2 * e5)));
+   if( today <= endIdx )
+   {
+      nbBar = (int)(endIdx - today + 1);
+      TA_T3_Lanes( nbBar, ta_lanes_warm( (optInTimePeriod > 1) ? (11 * (19 + 4) * optInTimePeriod + 7) / 8 : 0, 0 ), &inReal[today], &outReal[outIdx], e1, e2, e3, e4, e5, e6, one_minus_k, k, c4, c3, c1, c2 );
+      outIdx += nbBar;
+      today += nbBar;
+   }
+   *outNBElement= outIdx;
+   return TA_SUCCESS;
+}
+#endif
+
 TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_T3( int    startIdx,
                              int    endIdx,
@@ -115,6 +390,11 @@ TA_LIB_API TA_RetCode TA_T3( int    startIdx,
       return TA_BAD_PARAM;
    if( !outReal )
       return TA_BAD_PARAM;
+
+#if TA_LANES
+   if( endIdx - startIdx >= TA_LANES_LEAST && TA_T3_IsLong( startIdx, endIdx, inReal, optInTimePeriod, optInVFactor, outReal ) )
+      return TA_T3_Long( startIdx, endIdx, inReal, optInTimePeriod, optInVFactor, outBegIdx, outNBElement, outReal );
+#endif
 
    /* For an explanation of this function, please read:
     *

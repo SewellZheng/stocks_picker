@@ -23,10 +23,6 @@ import type { rvi } from '../batch/rvi.ts';
  */
 export class RviStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   optInStdDevPeriod: number = 0;
   /** @internal */
   shift: number = 0;
@@ -59,8 +55,6 @@ export class RviStream {
   /** @internal */
   today: number = 0;
   /** @internal */
-  lag1_inReal: number = 0;
-  /** @internal */
   xMask: number = 0;
   /** @internal */
   x_inReal: Float64Array = new Float64Array(1);
@@ -71,13 +65,11 @@ export class RviStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): RviStream {
-    return new RviStream(core);
+  static of(): RviStream {
+    return new RviStream();
   }
 
   /**
@@ -139,95 +131,69 @@ export class RviStream {
       throw nonFiniteBar('RVI peek', 'real');
     }
     const sp = this;
-    const inReal = real;
-    let tempReal = 0;
-    let meanValue1 = 0;
-    let variance = 0;
-    let sigma = 0;
-    let delta = 0;
-    let upValue = 0;
-    let dnValue = 0;
-    let total = 0;
-    let barsSinceReseed = sp.barsSinceReseed;
-    let cur_outReal = 0;
-    let j = 0;
-    let peakTotal2 = sp.peakTotal2;
-    let periodTotal1 = sp.periodTotal1;
-    let periodTotal2 = sp.periodTotal2;
-    let prevDn = sp.prevDn;
-    let prevUp = sp.prevUp;
+    const peakTotal2 = sp.peakTotal2;
     let shift = sp.shift;
-    let trailingIdx = sp.trailingIdx;
-    let windowStart = 0;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    pkSlot0 = sp.today & sp.xMask;
-    pkVal0 = inReal;
-    tempReal = (((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0) - shift;
-    periodTotal1 += tempReal;
-    tempReal *= tempReal;
-    periodTotal2 += tempReal;
-    peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
-    meanValue1 = periodTotal1 * sp.invPeriod;
-    variance = periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
-    tempReal = (((trailingIdx & sp.xMask) !== pkSlot0) ? sp.x_inReal[trailingIdx & sp.xMask] : pkVal0) - shift;
-    periodTotal1 -= tempReal;
-    tempReal *= tempReal;
-    periodTotal2 -= tempReal;
-    trailingIdx += 1;
-    barsSinceReseed -= 1;
-    if (variance < 1e-6 * (peakTotal2 * sp.invPeriod) || barsSinceReseed <= 0) {
-      windowStart = sp.today - sp.nbInitialElementNeeded;
-      tempReal = 0.0;
-      for (j = windowStart; j <= sp.today; j += 1) {
-        tempReal += ((j & sp.xMask) !== pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0;
+    const today = sp.today;
+    const xMask = sp.xMask;
+    const pkSlot0 = today & xMask;
+    const tempReal = real - shift;
+    const periodTotal2 = sp.periodTotal2 + tempReal * tempReal;
+    const invPeriod = sp.invPeriod;
+    let meanValue1 = (sp.periodTotal1 + tempReal) * invPeriod;
+    let variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+    if (variance < 1e-6 * ((periodTotal2 > peakTotal2 ? periodTotal2 : peakTotal2) * invPeriod) || sp.barsSinceReseed - 1 <= 0) {
+      const windowStart = today - sp.nbInitialElementNeeded;
+      let tempReal2 = 0.0;
+      let j = 0;
+      for (j = windowStart; j <= today; j += 1) {
+        const term = j & xMask;
+        tempReal2 += term !== pkSlot0 ? sp.x_inReal[term] : real;
       }
-      shift = tempReal * sp.invPeriod;
-      periodTotal1 = 0.0;
-      periodTotal2 = 0.0;
-      for (j = windowStart; j <= sp.today; j += 1) {
-        tempReal = (((j & sp.xMask) !== pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0) - shift;
-        periodTotal1 += tempReal;
-        tempReal *= tempReal;
-        periodTotal2 += tempReal;
+      shift = tempReal2 * invPeriod;
+      let periodTotal1 = 0.0;
+      let periodTotal2_2 = 0.0;
+      for (j = windowStart; j <= today; j += 1) {
+        const term2 = j & xMask;
+        tempReal2 = (term2 !== pkSlot0 ? sp.x_inReal[term2] : real) - shift;
+        periodTotal1 += tempReal2;
+        tempReal2 *= tempReal2;
+        periodTotal2_2 += tempReal2;
       }
-      meanValue1 = periodTotal1 * sp.invPeriod;
-      variance = periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
-      if (variance < 1e-6 * (periodTotal2 * sp.invPeriod)) {
-        shift = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0;
+      meanValue1 = periodTotal1 * invPeriod;
+      const term3 = periodTotal2_2 * invPeriod;
+      variance = term3 - meanValue1 * meanValue1;
+      if (variance < 1e-6 * term3) {
         periodTotal1 = 0.0;
-        periodTotal2 = 0.0;
-        for (j = windowStart; j <= sp.today; j += 1) {
-          tempReal = (((j & sp.xMask) !== pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0) - shift;
-          periodTotal1 += tempReal;
-          tempReal *= tempReal;
-          periodTotal2 += tempReal;
+        periodTotal2_2 = 0.0;
+        for (j = windowStart; j <= today; j += 1) {
+          const term4 = j & xMask;
+          tempReal2 = (term4 !== pkSlot0 ? sp.x_inReal[term4] : real) - real;
+          periodTotal1 += tempReal2;
+          tempReal2 *= tempReal2;
+          periodTotal2_2 += tempReal2;
         }
-        meanValue1 = periodTotal1 * sp.invPeriod;
-        variance = periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
+        meanValue1 = periodTotal1 * invPeriod;
+        variance = periodTotal2_2 * invPeriod - meanValue1 * meanValue1;
       }
-      if (variance < 1e-12 * (periodTotal2 * sp.invPeriod)) {
+      if (variance < 1e-12 * (periodTotal2_2 * invPeriod)) {
         variance = 0.0;
       }
-      tempReal = (((windowStart & sp.xMask) !== pkSlot0) ? sp.x_inReal[windowStart & sp.xMask] : pkVal0) - shift;
-      periodTotal1 -= tempReal;
-      tempReal *= tempReal;
-      periodTotal2 -= tempReal;
     }
-    sigma = Math.sqrt(variance);
-    delta = (((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0) - ((((sp.today - 1) & sp.xMask) !== pkSlot0) ? sp.x_inReal[(sp.today - 1) & sp.xMask] : pkVal0);
-    upValue = 0.0;
-    dnValue = 0.0;
+    const sigma = Math.sqrt(variance);
+    const term5 = (today - 1) & xMask;
+    const delta = real - (term5 !== pkSlot0 ? sp.x_inReal[term5] : real);
+    let upValue = 0.0;
+    let dnValue = 0.0;
     if (delta > 0.0) {
       upValue = sigma;
     } else if (delta < 0.0) {
       dnValue = sigma;
     }
-    prevUp = fma(sp.wBeta, prevUp, sp.wAlpha * upValue);
-    prevDn = fma(sp.wBeta, prevDn, sp.wAlpha * dnValue);
-    total = prevUp + prevDn;
-    cur_outReal = (total === 0.0) ? 50.0 : 100.0 * (prevUp / total);
-    return cur_outReal;
+    const wAlpha = sp.wAlpha;
+    const wBeta = sp.wBeta;
+    const prevUp = fma(wBeta, sp.prevUp, wAlpha * upValue);
+    const total = prevUp + fma(wBeta, sp.prevDn, wAlpha * dnValue);
+    return total === 0.0 ? 50.0 : 100.0 * (prevUp / total);
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */
@@ -237,13 +203,12 @@ export class RviStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): RviStream {
-    const c = new RviStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new RviStream();
     c.optInStdDevPeriod = this.optInStdDevPeriod;
     c.shift = this.shift;
     c.periodTotal1 = this.periodTotal1;
@@ -260,7 +225,6 @@ export class RviStream {
     c.j = this.j;
     c.windowStart = this.windowStart;
     c.today = this.today;
-    c.lag1_inReal = this.lag1_inReal;
     c.xMask = this.xMask;
     c.x_inReal = this.x_inReal.slice();
     c.cur_outReal = this.cur_outReal;
@@ -347,11 +311,11 @@ function rviStepImpl(sp: RviStream, inReal: number): void {
   total = sp.prevUp + sp.prevDn;
   sp.cur_outReal = (total === 0.0) ? 50.0 : 100.0 * (sp.prevUp / total);
   sp.today += 1;
-  sp.lag1_inReal = inReal;
 }
 
 function rviOpenImpl(
   sp: RviStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -361,7 +325,6 @@ function rviOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let tempReal = 0;
   let shift = 0;
   let periodTotal1 = 0;
@@ -737,7 +700,6 @@ function rviOpenImpl(
   for (let fillJ = historyLen - capX; fillJ < historyLen; fillJ++) {
     capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.optInStdDevPeriod = optInStdDevPeriod;
   sp.shift = shift;
   sp.periodTotal1 = periodTotal1;
@@ -754,7 +716,6 @@ function rviOpenImpl(
   sp.j = j;
   sp.windowStart = windowStart;
   sp.today = today;
-  sp.lag1_inReal = inReal[historyLen - 1];
   sp.xMask = physX - 1;
   sp.x_inReal = capX_inReal;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
@@ -772,8 +733,8 @@ export function rviOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): RviStream {
-  const sp = RviStream.of(core);
-  const retCode = rviOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = RviStream.of();
+  const retCode = rviOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -796,11 +757,11 @@ export function rviOpenInternal(
   optInTimePeriod: number,
   optInStdDevPeriod: number,
 ): RviStream {
-  const sp = RviStream.of(core);
+  const sp = RviStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = rviOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = rviOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

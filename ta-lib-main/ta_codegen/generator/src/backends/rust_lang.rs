@@ -687,6 +687,7 @@ fn fma_dispatch_wrap(text: String, fn_name: &str, vis: &str) -> String {
     out
 }
 
+#[allow(clippy::too_many_lines)]
 fn gen_impl_block(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &Registry, helpers: &HelperRegistry) -> String {
     let mut out = String::new();
     let snake = super::common::snake_words(&func.name);
@@ -705,6 +706,7 @@ fn gen_impl_block(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &R
     // the same admission test the renderer uses -- see its doc for why it is not
     // shared with Java and C#.
     let admits = |f: &str, args: &[Expr]| cross_call_split(f, args, registry).is_some();
+    let mut lanes = None;
     for body in [&mut elected.body, &mut elected.private_body] {
         *body = ir_cleanup::drop_answered_cross_call_guards(body, &admits, None);
         *body = ir_cleanup::drop_answered_lookback_guards(body);
@@ -712,6 +714,9 @@ fn gen_impl_block(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &R
         *body = ir_cleanup::drop_inert_guards(body);
         *body = super::eager_select::rewrite(body, &super::eager_select::Declared::of(func), &func.outputs, helpers);
         let sets = super::fma::build_fma_var_sets(body, &func.outputs, &super::fma::INDEX_PARAM_SEEDS);
+        if !func.has_explicit_private && lanes.is_none() {
+            lanes = super::segments::plan(func, body, &sets, helpers);
+        }
         *body = super::rust_respell::rewrite(body, &sets.view(), helpers, &sets.recurrent_select_targets, &sets.ordered_step_targets, true);
     }
     let func = &elected;
@@ -725,11 +730,19 @@ fn gen_impl_block(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &R
 
     // Guarded public entry: validates params, then either renders the algorithm
     // inline or delegates to `_private`.
-    out.push_str(&fma_dispatch_wrap(
-        gen_guarded_func(func, &snake, enums, registry, helpers),
-        &format!("{snake}_impl"),
-        "pub(crate) ",
-    ));
+    let plain = fma_dispatch_wrap(gen_guarded_func(func, &snake, None, enums, registry, helpers), &format!("{snake}_impl"), "pub(crate) ");
+    if let Some(plan) = &mut lanes {
+        out.insert_str(0, &super::rust_lanes::step(plan));
+        // The comments are the plain one's. This and the rewrites above move
+        // statements, never the last loop.
+        let mut bare = func.clone();
+        bare.body = super::stmt_walk::strip_comments(&func.body);
+        plan.at = bare.body.iter().rposition(|s| matches!(s, Statement::While { .. })).unwrap_or_else(|| panic!("{}: the loop its kernel stands for is gone", func.name));
+        let long = gen_guarded_func(&bare, &snake, Some(plan), enums, registry, helpers);
+        out.push_str(&super::rust_lanes::pair(func, &snake, plan, &plain, &long, enums));
+    } else {
+        out.push_str(&plain);
+    }
     out.push_str(&gen_public_entry(func, &snake, enums, registry));
 
     // Build a temporary FuncDef with private_body for the `_private` variant
@@ -1115,6 +1128,8 @@ fn gen_argument_checks(func: &FuncDef, snake: &str) -> String {
 fn gen_guarded_func(
     func: &FuncDef,
     snake: &str,
+    // The kernel to put in the last loop's place.
+    lanes: Option<&super::segments::Plan>,
     enums: &HashMap<String, EnumDef>,
     registry: &Registry,
     helpers: &HelperRegistry,
@@ -1529,6 +1544,10 @@ fn gen_guarded_func(
                 render_top(&arm.body, 12, &mut out);
             }
             out.push_str("        }\n");
+        } else if let Some(plan) = lanes {
+            render_top(&func.body[..plan.at], 8, &mut out);
+            out.push_str(&super::rust_lanes::call(plan, &|e| render_expr(e, &g_ctx, &g_opt_real_params, registry, helpers)));
+            render_top(&func.body[plan.at + 1..], 8, &mut out);
         } else {
             render_top(&func.body, 8, &mut out);
         }
@@ -4477,6 +4496,16 @@ impl StatementEmitter for RustStmt<'_, '_> {
         // Skip post-allocation null-check blocks (dead code in Rust — Vec::new() never fails)
         if contains_alloc_err_return(then_body) {
             return String::new();
+        }
+        // Handle fields only: in a batch loop LLVM compiles the `if` without a
+        // branch, on a shorter chain than the macro's.
+        if let Some((max, args)) = super::select_rule::released_clamp(condition, then_body, else_body, false) {
+            if cond_comments.is_empty() && !unlikely && args.iter().all(|e| expr_is_float_typed_ctx(e, Some(self.ctx))) {
+                let target = render_assign_target(args[1], self.ctx, self.opt_real_params, self.registry, self.helpers);
+                let args = args.map(|e| render_expr(e, self.ctx, self.opt_real_params, self.registry, self.helpers));
+                let name = if max { "released_max" } else { "released_min" };
+                return format!("{pad}{target} = {name}!({});\n", args.join(", "));
+            }
         }
         let cold_else = super::divisor_guard::is_divisor_guard(condition, then_body, else_body);
         let then_hint = if unlikely {

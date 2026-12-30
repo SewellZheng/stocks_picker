@@ -158,12 +158,8 @@ func (c *Core) supertrendImpl(startIdx, endIdx int32, inHigh, inLow, inClose []f
 			band = float64(optInMultiplier * prevATR)
 			basicUpper = medianPrice + band
 			basicLower = medianPrice - band
-			if basicUpper < finalUpper || prevClose > finalUpper {
-				finalUpper = basicUpper
-			}
-			if basicLower > finalLower || prevClose < finalLower {
-				finalLower = basicLower
-			}
+			finalUpper = selF2(basicUpper < finalUpper, basicUpper, prevClose > finalUpper, basicUpper, finalUpper)
+			finalLower = selF2(basicLower > finalLower, basicLower, prevClose < finalLower, basicLower, finalLower)
 			closeToday = _r11[_k7]
 			if isUptrend != 0 {
 				if closeToday < finalLower {
@@ -313,24 +309,24 @@ func (c *Core) SUPERTREND(startIdx, endIdx int, inHigh, inLow, inClose []float64
 type SUPERTRENDStream struct {
 	prevClose         float64
 	lag1_inClose      float64
-	outRangeBegIdx    int
-	outRangeCount     int
+	outRangeBegIdx    int32
+	outRangeCount     int32
 	optInMultiplier   float64
 	isUptrend         int32
+	cur_outTrend      int32
 	prevATR           float64
 	wAlpha            float64
 	wBeta             float64
 	finalUpper        float64
 	finalLower        float64
 	cur_outSupertrend float64
-	cur_outTrend      int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.SUPERTREND]
 // reports them over the same bars; each Update and each Advance adds one to
 // NBElement.
 func (sp *SUPERTRENDStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -384,12 +380,8 @@ func (sp *SUPERTRENDStream) Update(inHigh, inLow, inClose float64) (float64, int
 	band = float64(sp.optInMultiplier * sp.prevATR)
 	basicUpper = medianPrice + band
 	basicLower = medianPrice - band
-	if basicUpper < sp.finalUpper || sp.prevClose > sp.finalUpper {
-		sp.finalUpper = basicUpper
-	}
-	if basicLower > sp.finalLower || sp.prevClose < sp.finalLower {
-		sp.finalLower = basicLower
-	}
+	sp.finalUpper = selF2(basicUpper < sp.finalUpper, basicUpper, sp.prevClose > sp.finalUpper, basicUpper, sp.finalUpper)
+	sp.finalLower = selF2(basicLower > sp.finalLower, basicLower, sp.prevClose < sp.finalLower, basicLower, sp.finalLower)
 	closeToday = inClose
 	if sp.isUptrend != 0 {
 		if closeToday < sp.finalLower {
@@ -613,12 +605,8 @@ func (c *Core) supertrendOpenImpl(sp *SUPERTRENDStream, inHigh, inLow, inClose [
 		band = float64(optInMultiplier * prevATR)
 		basicUpper = medianPrice + band
 		basicLower = medianPrice - band
-		if basicUpper < finalUpper || prevClose > finalUpper {
-			finalUpper = basicUpper
-		}
-		if basicLower > finalLower || prevClose < finalLower {
-			finalLower = basicLower
-		}
+		finalUpper = selF2(basicUpper < finalUpper, basicUpper, prevClose > finalUpper, basicUpper, finalUpper)
+		finalLower = selF2(basicLower > finalLower, basicLower, prevClose < finalLower, basicLower, finalLower)
 		closeToday = inClose[today]
 		if isUptrend != 0 {
 			if closeToday < finalLower {
@@ -659,8 +647,8 @@ func (c *Core) supertrendOpenAndFillInternal(inHigh, inLow, inClose []float64, s
 	if retCode := c.supertrendOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outSupertrend, outTrend, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -672,8 +660,8 @@ func (c *Core) supertrendOpenInternal(inHigh, inLow, inClose []float64, startIdx
 	if retCode := c.supertrendOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, &outBegIdx, &outNBElement, sink_outSupertrend[:], sink_outTrend[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

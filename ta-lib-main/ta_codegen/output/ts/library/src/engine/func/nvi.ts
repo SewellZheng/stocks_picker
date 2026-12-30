@@ -13,21 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/nvi.ts';
 export * from '../../func/batch/nvi.ts';
 
-const WASM_FROM_BARS = 2500;
-
 /** @internal */
 export function nvi(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLike<number> | undefined; low?: ArrayLike<number> | undefined; close: ArrayLike<number>; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: NviOptions): NviResult {
-  let routed: NviResult | null;
-  try {
-    routed = nviWasm(prices, options);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('NVI', nviJs(prices, options));
+  if (engineRoute.mode !== 0) {
+    let routed: NviResult | null;
+    try {
+      routed = nviWasm(prices, options);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('NVI', nviJs(prices, options));
+    }
   }
   return nviJs(prices, options);
 }
@@ -41,17 +41,19 @@ export function nviPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  let routed: OutRange | null;
-  try {
-    routed = nviPositionalWasm(startIdx, endIdx, inClose, inVolume, outReal, core);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('NVI', nviPositionalJs(startIdx, endIdx, inClose, inVolume, outReal, core));
+  if (engineRoute.mode !== 0) {
+    let routed: OutRange | null;
+    try {
+      routed = nviPositionalWasm(startIdx, endIdx, inClose, inVolume, outReal, core);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('NVI', nviPositionalJs(startIdx, endIdx, inClose, inVolume, outReal, core));
+    }
   }
   return nviPositionalJs(startIdx, endIdx, inClose, inVolume, outReal, core);
 }
@@ -65,9 +67,6 @@ function nviWasm(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLik
   const n = seriesLength(inCloseArg);
   if (n < 1) {
     return fellThrough('input');
-  }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
   }
   if (engineDown()) {
     return null;
@@ -101,9 +100,6 @@ function nviWasm(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLik
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
-    return null;
-  }
   if (outReal !== undefined) {
     return nviBuffered(first, last, lo, lookback, n, inCloseArg, inVolumeArg, outReal);
   }
@@ -117,18 +113,20 @@ function nviWasm(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLik
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inCloseBars = seriesBars(inClose, lo, len);
   const inVolumeBars = seriesBars(inVolume, lo, len);
-  const w = wasmFrame(len * 16 + outLen * 8);
+  const w = wasmFrame(inStride * 16 + outStride * 8);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inCloseAt = at;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const inVolumeAt = at + len * 8;
+  const inVolumeAt = at + inStride * 8;
   w.f64.set(inVolumeBars, inVolumeAt / 8);
-  const outRealAt = at + len * 16;
+  const outRealAt = at + inStride * 16;
   let count: number;
   try {
     count = w.x.nvi_batch(first - lo, last - lo, inCloseAt, inVolumeAt, len, outRealAt, outLen);
@@ -165,9 +163,6 @@ function nviPositionalWasm(startIdx: number, endIdx: number, inClose: ArrayLike<
   if (n < 1) {
     return fellThrough('input');
   }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
-  }
   if (engineDown()) {
     return null;
   }
@@ -191,9 +186,6 @@ function nviPositionalWasm(startIdx: number, endIdx: number, inClose: ArrayLike<
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
-    return null;
-  }
   const room = outputRoom(startIdx, endIdx, lookback, [inClose, inVolume], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -212,18 +204,20 @@ function nviPositionalWasm(startIdx: number, endIdx: number, inClose: ArrayLike<
 function nviInto(first: number, last: number, lo: number, inClose: Float64Array, inVolume: Float64Array, outReal: Float64Array, room: number): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inCloseBars = seriesBars(inClose, lo, len);
   const inVolumeBars = seriesBars(inVolume, lo, len);
-  const w = wasmFrame(len * 16 + outLen * 8);
+  const w = wasmFrame(inStride * 16 + outStride * 8);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inCloseAt = at;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const inVolumeAt = at + len * 8;
+  const inVolumeAt = at + inStride * 8;
   w.f64.set(inVolumeBars, inVolumeAt / 8);
-  const outRealAt = at + len * 16;
+  const outRealAt = at + inStride * 16;
   let count: number;
   try {
     count = w.x.nvi_batch(first - lo, last - lo, inCloseAt, inVolumeAt, len, outRealAt, outLen);

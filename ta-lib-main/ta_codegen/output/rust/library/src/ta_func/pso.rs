@@ -597,7 +597,7 @@ impl Core {
 pub struct PsoStream {
     state: PsoStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -612,16 +612,14 @@ struct PsoStreamState {
     lowest: f64,
     x_inClose: Box<[f64]>,
     ema1: f64,
-    _pad0: u64,
-    ema2: f64,
-    _pad1: u64,
-    cur_outReal: f64,
-    trailingIdx: i32,
-    highestIdx: i32,
-    lowestIdx: i32,
-    i: i32,
     today: i32,
     xMask: i32,
+    ema2: f64,
+    trailingIdx: i32,
+    highestIdx: i32,
+    cur_outReal: f64,
+    lowestIdx: i32,
+    i: i32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -1068,12 +1066,8 @@ impl Core {
             x_inHigh: x_inHigh.into_boxed_slice(),
             x_inLow: x_inLow.into_boxed_slice(),
             x_inClose: x_inClose.into_boxed_slice(),
-            #[cfg(target_arch = "aarch64")]
-            _pad0: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad1: 0,
         };
-        Ok(PsoStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(PsoStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::pso_open`] (composition seam).
@@ -1213,8 +1207,9 @@ impl PsoStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_PSO_Update")]
+    #[inline]
     pub fn update(&mut self, inHigh: f64, inLow: f64, inClose: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -1265,13 +1260,19 @@ impl PsoStream {
             pkVal1 = inLow;
             pkVal2 = inClose;
             // Set the lowest low
-            tmp = if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(sp.today & sp.xMask) as usize] } else { pkVal1 };
+            tmp = pkVal1;
             if lowestIdx < sp.trailingIdx {
                 lowestIdx = sp.trailingIdx;
                 lowest = if ((lowestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(lowestIdx & sp.xMask) as usize] } else { pkVal1 };
                 i = lowestIdx;
-                while (({ i += 1; i }) as i32) <= sp.today {
-                    tmp = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(i & sp.xMask) as usize] } else { pkVal1 };
+                while (({ i += 1; i }) as i32) < sp.today {
+                    tmp = sp.x_inLow[(i & sp.xMask) as usize];
+                    if tmp < lowest {
+                        lowest = tmp;
+                    }
+                }
+                if i <= sp.today {
+                    tmp = pkVal1;
                     if tmp < lowest {
                         lowest = tmp;
                     }
@@ -1280,13 +1281,19 @@ impl PsoStream {
                 lowest = tmp;
             }
             // Set the highest high
-            tmp = if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(sp.today & sp.xMask) as usize] } else { pkVal0 };
+            tmp = pkVal0;
             if highestIdx < sp.trailingIdx {
                 highestIdx = sp.trailingIdx;
                 highest = if ((highestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(highestIdx & sp.xMask) as usize] } else { pkVal0 };
                 i = highestIdx;
-                while (({ i += 1; i }) as i32) <= sp.today {
-                    tmp = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(i & sp.xMask) as usize] } else { pkVal0 };
+                while (({ i += 1; i }) as i32) < sp.today {
+                    tmp = sp.x_inHigh[(i & sp.xMask) as usize];
+                    if tmp > highest {
+                        highest = tmp;
+                    }
+                }
+                if i <= sp.today {
+                    tmp = pkVal0;
                     if tmp > highest {
                         highest = tmp;
                     }
@@ -1295,7 +1302,7 @@ impl PsoStream {
                 highest = tmp;
             }
             if !((highest - lowest).abs() <= 1e-14 * (highest.abs() + lowest.abs())) {
-                fastK = ((if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inClose[(sp.today & sp.xMask) as usize] } else { pkVal2 }) - lowest) / (highest - lowest) * 100.0;
+                fastK = (pkVal2 - lowest) / (highest - lowest) * 100.0;
             } else {
                 fastK = 50.0;
             }
@@ -1334,7 +1341,7 @@ impl PsoStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_PSO_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1352,7 +1359,7 @@ impl PsoStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_PSO_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

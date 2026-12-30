@@ -24,10 +24,6 @@ import type { sarext } from '../batch/sarext.ts';
  */
 export class SarextStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInStartValue: number = 0;
-  /** @internal */
   optInOffsetOnReverse: number = 0;
   /** @internal */
   optInAccelerationInitLong: number = 0;
@@ -62,13 +58,11 @@ export class SarextStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): SarextStream {
-    return new SarextStream(core);
+  static of(): SarextStream {
+    return new SarextStream();
   }
 
   /**
@@ -126,170 +120,48 @@ export class SarextStream {
    *   finite.
    */
   peek(high: number, low: number): number {
-    if (!Number.isFinite(high) || !Number.isFinite(low)) {
-      throw nonFiniteBar('SAREXT peek', !Number.isFinite(high) ? 'high' : 'low');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low)) {
+      throw nonFiniteBar('SAREXT peek', !finite(high) ? 'high' : 'low');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    let prevHigh = 0;
-    let prevLow = 0;
-    let afLong = sp.afLong;
-    let afShort = sp.afShort;
-    let cur_outReal = 0;
-    let ep = sp.ep;
-    let isLong = sp.isLong;
-    let newHigh = sp.newHigh;
-    let newLow = sp.newLow;
+    const ep = sp.ep;
+    const newHigh = sp.newHigh;
+    const newLow = sp.newLow;
     let sar = sp.sar;
-    prevLow = newLow;
-    prevHigh = newHigh;
-    newLow = inLow;
-    newHigh = inHigh;
-    if (isLong === 1) {
-      /* Switch to short if the low penetrates the SAR value. */
-      if (newLow <= sar) {
-        /* Switch and Overide the SAR with the ep */
+    let cur_outReal = 0;
+    if (sp.isLong === 1) {
+      if (low <= sar) {
         sar = ep;
-        /* Make sure the overide SAR is within
-         * yesterday's and today's range.
-         */
-        if (sar < prevHigh) {
-          sar = prevHigh;
-        }
-        if (sar < newHigh) {
+        if (ep < newHigh) {
           sar = newHigh;
         }
-        /* Output the overide SAR */
-        if (sp.optInOffsetOnReverse !== 0.0) {
-          sar += sar * sp.optInOffsetOnReverse;
+        if (sar < high) {
+          sar = high;
+        }
+        const optInOffsetOnReverse = sp.optInOffsetOnReverse;
+        if (optInOffsetOnReverse !== 0.0) {
+          sar += sar * optInOffsetOnReverse;
         }
         cur_outReal = -sar;
-        /* Adjust afShort and ep */
-        afShort = sp.optInAccelerationInitShort;
-        ep = newLow;
-        /* Calculate the new SAR */
-        {
-          const _a: number = afShort, _b: number = ep - sar, _c: number = sar;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          sar = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
-        /* Make sure the new SAR is within
-         * yesterday's and today's range.
-         */
       } else {
-        /* No switch */
-        /* Output the SAR (was calculated in the previous iteration) */
         cur_outReal = sar;
-        /* Adjust afLong and ep. */
-        if (newHigh > ep) {
-          ep = newHigh;
-          afLong += sp.optInAccelerationLong;
-          if (afLong > sp.optInAccelerationMaxLong) {
-            afLong = sp.optInAccelerationMaxLong;
-          }
-        }
-        /* Calculate the new SAR */
-        {
-          const _a: number = afLong, _b: number = ep - sar, _c: number = sar;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          sar = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
-        /* Make sure the new SAR is within
-         * yesterday's and today's range.
-         */
       }
-    /* Switch to long if the high penetrates the SAR value. */
-    } else if (newHigh >= sar) {
-      /* Switch and Overide the SAR with the ep */
+    } else if (high >= sar) {
       sar = ep;
-      /* Make sure the overide SAR is within
-       * yesterday's and today's range.
-       */
-      if (sar > prevLow) {
-        sar = prevLow;
-      }
-      if (sar > newLow) {
+      if (ep > newLow) {
         sar = newLow;
       }
-      /* Output the overide SAR */
-      if (sp.optInOffsetOnReverse !== 0.0) {
-        sar -= sar * sp.optInOffsetOnReverse;
+      if (sar > low) {
+        sar = low;
+      }
+      const optInOffsetOnReverse2 = sp.optInOffsetOnReverse;
+      if (optInOffsetOnReverse2 !== 0.0) {
+        sar -= sar * optInOffsetOnReverse2;
       }
       cur_outReal = sar;
-      /* Adjust afLong and ep */
-      afLong = sp.optInAccelerationInitLong;
-      ep = newHigh;
-      /* Calculate the new SAR */
-      {
-        const _a: number = afLong, _b: number = ep - sar, _c: number = sar;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        sar = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
-      /* Make sure the new SAR is within
-       * yesterday's and today's range.
-       */
     } else {
-      /* No switch */
-      /* Output the SAR (was calculated in the previous iteration) */
       cur_outReal = -sar;
-      /* Adjust afShort and ep. */
-      if (newLow < ep) {
-        ep = newLow;
-        afShort += sp.optInAccelerationShort;
-        if (afShort > sp.optInAccelerationMaxShort) {
-          afShort = sp.optInAccelerationMaxShort;
-        }
-      }
-      /* Calculate the new SAR */
-      {
-        const _a: number = afShort, _b: number = ep - sar, _c: number = sar;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        sar = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
-      /* Make sure the new SAR is within
-       * yesterday's and today's range.
-       */
     }
     return cur_outReal;
   }
@@ -301,13 +173,12 @@ export class SarextStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): SarextStream {
-    const c = new SarextStream(this.core);
-    c.optInStartValue = this.optInStartValue;
+    const c = new SarextStream();
     c.optInOffsetOnReverse = this.optInOffsetOnReverse;
     c.optInAccelerationInitLong = this.optInAccelerationInitLong;
     c.optInAccelerationLong = this.optInAccelerationLong;
@@ -511,6 +382,7 @@ function sarextStepImpl(sp: SarextStream, inHigh: number, inLow: number): void {
 
 function sarextOpenImpl(
   sp: SarextStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   startIdx: number,
@@ -527,7 +399,6 @@ function sarextOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let isLong = 0;
   let todayIdx = 0;
   let outIdx = 0;
@@ -918,7 +789,6 @@ function sarextOpenImpl(
     }
   }
   outNBElement.value = outIdx;
-  sp.optInStartValue = optInStartValue;
   sp.optInOffsetOnReverse = optInOffsetOnReverse;
   sp.optInAccelerationInitLong = optInAccelerationInitLong;
   sp.optInAccelerationLong = optInAccelerationLong;
@@ -955,8 +825,8 @@ export function sarextOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): SarextStream {
-  const sp = SarextStream.of(core);
-  const retCode = sarextOpenImpl(sp, inHigh, inLow, startIdx, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outBegIdx, outNBElement, outReal, 1);
+  const sp = SarextStream.of();
+  const retCode = sarextOpenImpl(sp, core, inHigh, inLow, startIdx, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -986,11 +856,11 @@ export function sarextOpenInternal(
   optInAccelerationShort: number,
   optInAccelerationMaxShort: number,
 ): SarextStream {
-  const sp = SarextStream.of(core);
+  const sp = SarextStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = sarextOpenImpl(sp, inHigh, inLow, startIdx, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = sarextOpenImpl(sp, core, inHigh, inLow, startIdx, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

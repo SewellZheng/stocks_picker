@@ -20,6 +20,10 @@ whichever of two compiled clones — one built with
 `#[target_feature(enable = "fma")]`, one without — matches the CPU. Both
 produce identical, correctly-rounded results; only speed changes.
 
+`try_fma!` and, on AArch64, `try_neon!` do the same for a clone written with
+vectors, which has no other version: they answer `None` where the CPU lacks
+them. `store` writes such a vector to an array.
+
 ## Vector math
 
 On macOS on Apple Silicon, the `vmath` module gives slice-to-slice `sin`,

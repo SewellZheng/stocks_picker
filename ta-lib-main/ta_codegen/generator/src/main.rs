@@ -1827,6 +1827,14 @@ fn build_ts_library(root: &Path, bin_dir: &Path) -> bool {
     if !report(&bytes, true) {
         return false;
     }
+    let bundles = run_build_step(
+        "Bundling the Abstract API entries for Node into dist/node/",
+        "node",
+        std::process::Command::new("node").arg(root.join("scripts/ts_node_bundles.mjs")).arg(&lib_dir),
+    );
+    if !report(&bundles, true) {
+        return false;
+    }
     if !check_dist_comments(&lib_dir.join("dist")) {
         return false;
     }
@@ -3441,7 +3449,7 @@ fn csharp_tfms(csproj: &Path) -> Vec<String> {
 /// #241). All are listed in the Rust backend's `clean_keep`, so `generate` never
 /// deletes them.
 const RUST_TEMPLATE_MODULES: &[&str] =
-    &["types", "c_math", "div_zero", "scratch_election", "stream_finite", "stream_out_range"];
+    &["types", "c_math", "lanes", "div_zero", "scratch_election", "stream_finite", "stream_out_range"];
 
 /// Of [`RUST_TEMPLATE_MODULES`], the ones that exist only for `cargo test` and so
 /// are declared `#[cfg(test)]` in the generated `mod.rs`.
@@ -3555,6 +3563,23 @@ assert_eq!(sma[0], 12.0); // (11 + 12 + 13) / 3"#,
 /// The builder. The read-back is what makes it an assertion rather than a
 /// syntax demonstration: `build()` is the tier that can reject, so a sample
 /// that stops at `build()?` proves only that the call compiles.
+const EXAMPLE_PAD: FrontPageExample = FrontPageExample {
+    uses: &["Core", "RetCode"],
+    body: r#"let close = [11.0, 12.0, 13.0, 14.0, 15.0, 16.0];
+let last = close.len() - 1;
+let core = Core::new();
+let mut fast = vec![0.0; close.len()];
+let mut slow = vec![0.0; close.len()];
+
+core.sma(0, last, &close, 2, &mut fast)?.pad(&mut fast, f64::NAN)?;
+core.sma(0, last, &close, 4, &mut slow)?.pad(&mut slow, f64::NAN)?;
+
+// fast: [NaN, 11.5, 12.5, 13.5, 14.5, 15.5]
+// slow: [NaN,  NaN,  NaN, 12.5, 13.5, 14.5]
+assert!(slow[2].is_nan());
+assert_eq!((fast[3], slow[3]), (13.5, 12.5)); // both for bar 3"#,
+};
+
 const EXAMPLE_CONFIGURATION: FrontPageExample = FrontPageExample {
     uses: &["Core", "FuncUnstId"],
     body: r#"let core = Core::builder()
@@ -3641,6 +3666,7 @@ fn generate_rust_crate_scaffolding(
             .replace("$EX_QUICK_START_DOC", &EXAMPLE_QUICK_START.as_doc("//!"))
             .replace("$EX_QUICK_START_MD", &EXAMPLE_QUICK_START.as_readme())
             .replace("$EX_CONFIGURATION_DOC", &EXAMPLE_CONFIGURATION.as_doc("//!"))
+            .replace("$EX_PAD_MD", &EXAMPLE_PAD.as_readme())
             .replace("$EX_CONFIGURATION_MD", &EXAMPLE_CONFIGURATION.as_readme())
             .replace("$EX_LIVE_DATA_DOC", &EXAMPLE_LIVE_DATA.as_doc("//!"))
             .replace("$EX_LIVE_DATA_MD", &EXAMPLE_LIVE_DATA.as_readme())
@@ -3717,6 +3743,10 @@ whichever of two compiled clones — one built with
 `#[target_feature(enable = "fma")]`, one without — matches the CPU. Both
 produce identical, correctly-rounded results; only speed changes.
 
+`try_fma!` and, on AArch64, `try_neon!` do the same for a clone written with
+vectors, which has no other version: they answer `None` where the CPU lacks
+them. `store` writes such a vector to an array.
+
 ## Vector math
 
 On macOS on Apple Silicon, the `vmath` module gives slice-to-slice `sin`,
@@ -3766,6 +3796,50 @@ macro_rules! dispatch_fma {
             $core.$plain($($arg),*)
         }
     };
+}
+
+/// `Some` of the call to a clone whose only `#[target_feature]` requirement is
+/// `fma`, or `None` where the CPU has none.
+#[macro_export]
+macro_rules! try_fma {
+    ($core:expr, $fma:ident, ( $($arg:expr),* $(,)? )) => {
+        if std::arch::is_x86_feature_detected!("fma") {
+            // SAFETY: $fma's only target_feature requirement is "fma", proven
+            // present on this CPU by the guard above.
+            Some(unsafe { $core.$fma($($arg),*) })
+        } else {
+            None
+        }
+    };
+}
+
+/// The same on AArch64, where the only requirement is `neon`.
+#[macro_export]
+macro_rules! try_neon {
+    ($core:expr, $neon:ident, ( $($arg:expr),* $(,)? )) => {
+        if std::arch::is_aarch64_feature_detected!("neon") {
+            // SAFETY: $neon's only target_feature requirement is "neon", proven
+            // present on this CPU by the guard above.
+            Some(unsafe { $core.$neon($($arg),*) })
+        } else {
+            None
+        }
+    };
+}
+
+/// Writes four values at once, where `Cell::set` for each leaves LLVM with two
+/// writes of two.
+///
+/// # Safety
+///
+/// The CPU must have AVX, which the compiler asks of the caller.
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx")]
+#[inline]
+pub fn store(to: &[core::cell::Cell<f64>; 4], values: core::arch::x86_64::__m256d) {
+    // SAFETY: `to` is four consecutive doubles, writable through their cells,
+    // and the instruction needs no alignment.
+    unsafe { core::arch::x86_64::_mm256_storeu_pd(to.as_ptr().cast::<f64>().cast_mut(), values) }
 }
 "#;
     write_if_changed(dispatch_src.join("lib.rs"), format!("{}{dispatch_lib}", ta_codegen_lib::backends::ta_abstract_c::LICENSE)).unwrap();
@@ -4052,6 +4126,13 @@ consumes before the first one exists.
 A range that ends before the lookback is a **success with no values** (`count == 0`),
 not an error — the same contract as C, Java and C#.
 
+## One value per bar
+
+`OutRange::pad` lines an output up with its input, so that indicators with different
+lookbacks share one index:
+
+$EX_PAD_MD
+
 ## Configuration
 
 `Core` is immutable after construction. The value-affecting settings — unstable
@@ -4128,6 +4209,8 @@ mod types;
 pub use types::*;
 mod c_math;
 pub(crate) use c_math::*;
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+mod lanes;
 "#,
     );
 

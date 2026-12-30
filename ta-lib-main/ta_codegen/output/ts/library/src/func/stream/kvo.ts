@@ -23,14 +23,6 @@ import type { kvo } from '../batch/kvo.ts';
  */
 export class KvoStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInFastPeriod: number = 0;
-  /** @internal */
-  optInSlowPeriod: number = 0;
-  /** @internal */
-  optInSignalPeriod: number = 0;
-  /** @internal */
   kFast: number = 0;
   /** @internal */
   kSlow: number = 0;
@@ -65,13 +57,11 @@ export class KvoStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): KvoStream {
-    return new KvoStream(core);
+  static of(): KvoStream {
+    return new KvoStream();
   }
 
   /**
@@ -149,27 +139,18 @@ export class KvoStream {
     if (out !== undefined && (typeof out !== 'object' || out === null)) {
       throw badSink('KVO peek', 'KvoOut');
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close) || !Number.isFinite(volume)) {
-      throw nonFiniteBar('KVO peek', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : !Number.isFinite(close) ? 'close' : 'volume');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low) || !finite(close) || !finite(volume)) {
+      throw nonFiniteBar('KVO peek', !finite(high) ? 'high' : !finite(low) ? 'low' : !finite(close) ? 'close' : 'volume');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    const inVolume = volume;
-    let hlc = 0;
-    let dmToday = 0;
-    let vf = 0;
-    let trend = 0;
-    let kvoValue = 0;
     let cm = sp.cm;
-    let cur_outKVO = 0;
-    let cur_outKVOSignal = 0;
-    let emaFast = sp.emaFast;
-    let emaSlow = sp.emaSlow;
-    let signalValue = sp.signalValue;
-    hlc = inHigh + inLow + inClose;
-    dmToday = inHigh - inLow;
+    const emaFast = sp.emaFast;
+    const emaSlow = sp.emaSlow;
+    const signalValue = sp.signalValue;
+    const hlc = high + low + close;
+    const dmToday = high - low;
+    let trend = 0;
     if (hlc > sp.prevHlc) {
       trend = 1.0;
     } else if (hlc < sp.prevHlc) {
@@ -182,64 +163,66 @@ export class KvoStream {
     } else {
       cm = cm + dmToday;
     }
-    if (cm === 0.0) {
-      vf = 0.0;
-    } else {
-      vf = inVolume * Math.abs(2.0 * (dmToday / cm) - 1.0) * 100.0 * trend;
+    let vf = 0;
+    if (cm !== 0.0) {
+      vf = volume * Math.abs(2.0 * (dmToday / cm) - 1.0) * 100.0 * trend;
     }
-    {
-      const _a: number = sp.betaFast, _b: number = emaFast, _c: number = sp.kFast * vf;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      emaFast = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = sp.betaSlow, _b: number = emaSlow, _c: number = sp.kSlow * vf;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      emaSlow = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    kvoValue = emaFast - emaSlow;
-    {
-      const _a: number = sp.betaSignal, _b: number = signalValue, _c: number = sp.kSignal * kvoValue;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      signalValue = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    cur_outKVO = kvoValue;
-    cur_outKVOSignal = signalValue;
+    const _a: number = sp.betaFast;
+    const _c: number = sp.kFast * vf;
+    const _p = _a * emaFast;
+    const _t = 134217729 * _a;
+    const _ah = _t - (_t - _a);
+    const _al = _a - _ah;
+    const _t2 = 134217729 * emaFast;
+    const _bh = _t2 - (_t2 - emaFast);
+    const _bl = emaFast - _bh;
+    const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
+    const _th = _c + _p;
+    const _z = _th - _c;
+    const _tl = _c - (_th - _z) + (_p - _z);
+    const _v = _tl + _pl;
+    const _v2 = _v + _v;
+    const term = 2 ** 1000;
+    const _w = _a * _a + emaFast * emaFast + _c * _c < term && _p * _p > 2 ** -1000;
+    const _a2: number = sp.betaSlow;
+    const _c2: number = sp.kSlow * vf;
+    const _p2 = _a2 * emaSlow;
+    const _t3 = 134217729 * _a2;
+    const _ah2 = _t3 - (_t3 - _a2);
+    const _al2 = _a2 - _ah2;
+    const _t4 = 134217729 * emaSlow;
+    const _bh2 = _t4 - (_t4 - emaSlow);
+    const _bl2 = emaSlow - _bh2;
+    const _pl2 = _ah2 * _bh2 - _p2 + _ah2 * _bl2 + _al2 * _bh2 + _al2 * _bl2;
+    const _th2 = _c2 + _p2;
+    const _z2 = _th2 - _c2;
+    const _tl2 = _c2 - (_th2 - _z2) + (_p2 - _z2);
+    const _v3 = _tl2 + _pl2;
+    const _v2_2 = _v3 + _v3;
+    const _w2 = _a2 * _a2 + emaSlow * emaSlow + _c2 * _c2 < term && _p2 * _p2 > 2 ** -1000;
+    const kvoValue = (_w && (_pl === 0 || _v === 0) ? _th : _w && _v2 !== _th + _v2 - _th ? _th + _v : _a === 0 || emaFast === 0 ? _p + _c : fmaSlow(_a, emaFast, _c, _th, _tl, _pl)) - (_w2 && (_pl2 === 0 || _v3 === 0) ? _th2 : _w2 && _v2_2 !== _th2 + _v2_2 - _th2 ? _th2 + _v3 : _a2 === 0 || emaSlow === 0 ? _p2 + _c2 : fmaSlow(_a2, emaSlow, _c2, _th2, _tl2, _pl2));
+    const _a3: number = sp.betaSignal;
+    const _c3: number = sp.kSignal * kvoValue;
+    const _p3 = _a3 * signalValue;
+    const _t5 = 134217729 * _a3;
+    const _ah3 = _t5 - (_t5 - _a3);
+    const _al3 = _a3 - _ah3;
+    const _t6 = 134217729 * signalValue;
+    const _bh3 = _t6 - (_t6 - signalValue);
+    const _bl3 = signalValue - _bh3;
+    const _pl3 = _ah3 * _bh3 - _p3 + _ah3 * _bl3 + _al3 * _bh3 + _al3 * _bl3;
+    const _th3 = _c3 + _p3;
+    const _z3 = _th3 - _c3;
+    const _tl3 = _c3 - (_th3 - _z3) + (_p3 - _z3);
+    const _v4 = _tl3 + _pl3;
+    const _v2_3 = _v4 + _v4;
+    const _w3 = _a3 * _a3 + signalValue * signalValue + _c3 * _c3 < term && _p3 * _p3 > 2 ** -1000;
+    const signalValue2 = _w3 && (_pl3 === 0 || _v4 === 0) ? _th3 : _w3 && _v2_3 !== _th3 + _v2_3 - _th3 ? _th3 + _v4 : _a3 === 0 || signalValue === 0 ? _p3 + _c3 : fmaSlow(_a3, signalValue, _c3, _th3, _tl3, _pl3);
     if (out === undefined) {
       out = new KvoOut();
     }
-    out.outKvo = cur_outKVO;
-    out.outKvoSignal = cur_outKVOSignal;
+    out.outKvo = kvoValue;
+    out.outKvoSignal = signalValue2;
     return out;
   }
 
@@ -266,15 +249,12 @@ export class KvoStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): KvoStream {
-    const c = new KvoStream(this.core);
-    c.optInFastPeriod = this.optInFastPeriod;
-    c.optInSlowPeriod = this.optInSlowPeriod;
-    c.optInSignalPeriod = this.optInSignalPeriod;
+    const c = new KvoStream();
     c.kFast = this.kFast;
     c.kSlow = this.kSlow;
     c.kSignal = this.kSignal;
@@ -389,6 +369,7 @@ function kvoStepImpl(sp: KvoStream, inHigh: number, inLow: number, inClose: numb
 
 function kvoOpenImpl(
   sp: KvoStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -403,7 +384,6 @@ function kvoOpenImpl(
   outKVOSignal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let kFast = 0;
   let kSlow = 0;
   let kSignal = 0;
@@ -686,9 +666,6 @@ function kvoOpenImpl(
   }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
-  sp.optInFastPeriod = optInFastPeriod;
-  sp.optInSlowPeriod = optInSlowPeriod;
-  sp.optInSignalPeriod = optInSignalPeriod;
   sp.kFast = kFast;
   sp.kSlow = kSlow;
   sp.kSignal = kSignal;
@@ -723,8 +700,8 @@ export function kvoOpenAndFillInternal(
   outKVO: Float64Array,
   outKVOSignal: Float64Array,
 ): KvoStream {
-  const sp = KvoStream.of(core);
-  const retCode = kvoOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outKVO, outKVOSignal, 1);
+  const sp = KvoStream.of();
+  const retCode = kvoOpenImpl(sp, core, inHigh, inLow, inClose, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outKVO, outKVOSignal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -751,12 +728,12 @@ export function kvoOpenInternal(
   optInSlowPeriod: number,
   optInSignalPeriod: number,
 ): KvoStream {
-  const sp = KvoStream.of(core);
+  const sp = KvoStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outKVO = new Float64Array(1);
   const sink_outKVOSignal = new Float64Array(1);
-  const retCode = kvoOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, sink_outKVO, sink_outKVOSignal, 0);
+  const retCode = kvoOpenImpl(sp, core, inHigh, inLow, inClose, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, sink_outKVO, sink_outKVOSignal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

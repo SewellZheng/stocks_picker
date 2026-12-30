@@ -24,15 +24,11 @@ import type { vwma } from '../batch/vwma.ts';
  */
 export class VwmaStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   sumPV: number = 0;
   /** @internal */
   sumV: number = 0;
-  /** @internal */
-  lookbackTotal: number = 0;
   /** @internal */
   zeroCount: number = 0;
   /** @internal */
@@ -58,13 +54,11 @@ export class VwmaStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): VwmaStream {
-    return new VwmaStream(core);
+  static of(): VwmaStream {
+    return new VwmaStream();
   }
 
   /**
@@ -169,16 +163,15 @@ export class VwmaStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): VwmaStream {
-    const c = new VwmaStream(this.core);
+    const c = new VwmaStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.sumPV = this.sumPV;
     c.sumV = this.sumV;
-    c.lookbackTotal = this.lookbackTotal;
     c.zeroCount = this.zeroCount;
     c.resumIntervalMask = this.resumIntervalMask;
     c.advancedCount = this.advancedCount;
@@ -242,7 +235,7 @@ function vwmaRefresh(sp: VwmaStream): number {
   u1 = 0.0;
   u2 = 0.0;
   u3 = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
-  for (j = sp.lookbackTotal; j >= 1; j -= 1) {
+  for (j = sp.optInTimePeriod - 1; j >= 1; j -= 1) {
     pv = sp.ring_trailingIdx_inReal[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] * sp.ring_trailingIdx_inVolume[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
     tempReal = t0 + pv;
     t0 = t1;
@@ -278,7 +271,7 @@ function vwmaRefresh2(sp: VwmaStream): number {
   u1 = 0.0;
   u2 = 0.0;
   u3 = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
-  for (j = sp.lookbackTotal; j >= 1; j -= 1) {
+  for (j = sp.optInTimePeriod - 1; j >= 1; j -= 1) {
     pv = sp.ring_trailingIdx_inReal[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] * sp.ring_trailingIdx_inVolume[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
     tempReal = t0 + pv;
     t0 = t1;
@@ -335,6 +328,7 @@ function vwmaStepImpl(sp: VwmaStream, inReal: number, inVolume: number): void {
 
 function vwmaOpenImpl(
   sp: VwmaStream,
+  core: Core,
   inReal: Float64Array,
   inVolume: Float64Array,
   startIdx: number,
@@ -344,7 +338,6 @@ function vwmaOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let sumPV = 0;
   let sumV = 0;
   let tempReal = 0;
@@ -398,7 +391,6 @@ function vwmaOpenImpl(
     sp.optInTimePeriod = optInTimePeriod;
     sp.sumPV = 0;
     sp.sumV = 0;
-    sp.lookbackTotal = 0;
     sp.zeroCount = 0;
     sp.resumIntervalMask = 0;
     sp.advancedCount = 0;
@@ -466,7 +458,7 @@ function vwmaOpenImpl(
       u1 = 0.0;
       u2 = 0.0;
       u3 = inVolume[trailingIdx];
-      for (j = i - lookbackTotal; j < i; j += 1) {
+      for (j = i - (optInTimePeriod - 1); j < i; j += 1) {
         pv = inReal[j] * inVolume[j];
         tempReal = t0 + pv;
         t0 = t1;
@@ -507,7 +499,7 @@ function vwmaOpenImpl(
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
   const cap_trailingIdx = i - trailingIdx;
-  if (cap_trailingIdx < 1 || cap_trailingIdx > historyLen || cap_trailingIdx < lookbackTotal) {
+  if (cap_trailingIdx < 1 || cap_trailingIdx > historyLen || cap_trailingIdx < optInTimePeriod - 1) {
     return RetCode.INTERNAL_ERROR;
   }
   const allocN_trailingIdx = cap_trailingIdx > 0 ? cap_trailingIdx : 1;
@@ -518,7 +510,6 @@ function vwmaOpenImpl(
   sp.optInTimePeriod = optInTimePeriod;
   sp.sumPV = sumPV;
   sp.sumV = sumV;
-  sp.lookbackTotal = lookbackTotal;
   sp.zeroCount = zeroCount;
   sp.resumIntervalMask = (resumInterval - 1) | 0;
   sp.advancedCount = 0;
@@ -541,8 +532,8 @@ export function vwmaOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): VwmaStream {
-  const sp = VwmaStream.of(core);
-  const retCode = vwmaOpenImpl(sp, inReal, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = VwmaStream.of();
+  const retCode = vwmaOpenImpl(sp, core, inReal, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -566,11 +557,11 @@ export function vwmaOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): VwmaStream {
-  const sp = VwmaStream.of(core);
+  const sp = VwmaStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = vwmaOpenImpl(sp, inReal, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = vwmaOpenImpl(sp, core, inReal, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

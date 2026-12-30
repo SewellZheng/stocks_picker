@@ -25,16 +25,6 @@ import type { kst } from '../batch/kst.ts';
  */
 export class KstStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInROC1Period: number = 0;
-  /** @internal */
-  optInROC2Period: number = 0;
-  /** @internal */
-  optInROC3Period: number = 0;
-  /** @internal */
-  optInROC4Period: number = 0;
-  /** @internal */
   optInSMA1Period: number = 0;
   /** @internal */
   optInSMA2Period: number = 0;
@@ -141,13 +131,11 @@ export class KstStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): KstStream {
-    return new KstStream(core);
+  static of(): KstStream {
+    return new KstStream();
   }
 
   /**
@@ -229,94 +217,71 @@ export class KstStream {
       throw nonFiniteBar('KST peek', 'real');
     }
     const sp = this;
-    const inReal = real;
-    let prior = 0;
-    let roc = 0;
-    let kst = 0;
-    let sig = 0;
-    let sum = 0;
-    let rcma1 = 0;
-    let rcma2 = 0;
-    let rcma3 = 0;
-    let rcma4 = 0;
-    let cur_outKST = 0;
-    let cur_outKSTSignal = 0;
-    let ring1_Idx = sp.ring1_Idx;
-    let ring2_Idx = sp.ring2_Idx;
-    let ring3_Idx = sp.ring3_Idx;
-    let ring4_Idx = sp.ring4_Idx;
-    let sigRing_Idx = sp.sigRing_Idx;
-    let sigTotal = sp.sigTotal;
-    let total1 = sp.total1;
-    let total2 = sp.total2;
-    let total3 = sp.total3;
-    let total4 = sp.total4;
-    let pkSlot0 = -1;
+    const term: number = -1;
+    let pkSlot0 = term;
+    let pkSlot1 = term;
+    let pkSlot2 = term;
+    let pkSlot3 = term;
     let pkVal0 = 0;
-    let pkSlot1 = -1;
-    let pkVal1 = 0;
-    let pkSlot2 = -1;
-    let pkVal2 = 0;
-    let pkSlot3 = -1;
-    let pkVal3 = 0;
     if (sp.ringCap_den1 === 0) {
       pkSlot0 = 0;
-      pkVal0 = inReal;
+      pkVal0 = real;
     }
+    let pkVal1 = 0;
     if (sp.ringCap_den2 === 0) {
       pkSlot1 = 0;
-      pkVal1 = inReal;
+      pkVal1 = real;
     }
+    let pkVal2 = 0;
     if (sp.ringCap_den3 === 0) {
       pkSlot2 = 0;
-      pkVal2 = inReal;
+      pkVal2 = real;
     }
+    let pkVal3 = 0;
     if (sp.ringCap_den4 === 0) {
       pkSlot3 = 0;
-      pkVal3 = inReal;
+      pkVal3 = real;
     }
-    prior = (sp.ringPos_den1 !== pkSlot0) ? sp.ring_den1_inReal[sp.ringPos_den1] : pkVal0;
-    roc = (prior !== 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
-    sum = total1 + (roc - sp.cb_ring1[ring1_Idx]);
-    rcma1 = (sp.optInSMA1Period === 1) ? roc : sum / sp.optInSMA1Period;
-    prior = (sp.ringPos_den2 !== pkSlot1) ? sp.ring_den2_inReal[sp.ringPos_den2] : pkVal1;
-    roc = (prior !== 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
-    sum = total2 + (roc - sp.cb_ring2[ring2_Idx]);
-    rcma2 = (sp.optInSMA2Period === 1) ? roc : sum / sp.optInSMA2Period;
-    prior = (sp.ringPos_den3 !== pkSlot2) ? sp.ring_den3_inReal[sp.ringPos_den3] : pkVal2;
-    roc = (prior !== 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
-    sum = total3 + (roc - sp.cb_ring3[ring3_Idx]);
-    rcma3 = (sp.optInSMA3Period === 1) ? roc : sum / sp.optInSMA3Period;
-    prior = (sp.ringPos_den4 !== pkSlot3) ? sp.ring_den4_inReal[sp.ringPos_den4] : pkVal3;
-    roc = (prior !== 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
-    sum = total4 + (roc - sp.cb_ring4[ring4_Idx]);
-    rcma4 = (sp.optInSMA4Period === 1) ? roc : sum / sp.optInSMA4Period;
-    let _fma0: number;
-    {
-      const _a: number = 3.0, _b: number = rcma3, _c: number = rcma1 + 2.0 * rcma2;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      _fma0 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    kst = _fma0 + 4.0 * rcma4;
-    sum = sigTotal + (kst - sp.cb_sigRing[sigRing_Idx]);
-    sig = (sp.optInSignalPeriod === 1) ? kst : sum / sp.optInSignalPeriod;
-    cur_outKST = kst;
-    cur_outKSTSignal = sig;
+    const ringPos_den1 = sp.ringPos_den1;
+    const prior = ringPos_den1 !== pkSlot0 ? sp.ring_den1_inReal[ringPos_den1] : pkVal0;
+    const roc: number = prior !== 0.0 ? (real / prior - 1.0) * 100.0 : 0.0;
+    const ringPos_den2 = sp.ringPos_den2;
+    const prior2 = ringPos_den2 !== pkSlot1 ? sp.ring_den2_inReal[ringPos_den2] : pkVal1;
+    const roc2: number = prior2 !== 0.0 ? (real / prior2 - 1.0) * 100.0 : 0.0;
+    const ringPos_den3 = sp.ringPos_den3;
+    const prior3 = ringPos_den3 !== pkSlot2 ? sp.ring_den3_inReal[ringPos_den3] : pkVal2;
+    const roc3: number = prior3 !== 0.0 ? (real / prior3 - 1.0) * 100.0 : 0.0;
+    const optInSMA3Period = sp.optInSMA3Period;
+    const rcma3 = optInSMA3Period === 1 ? roc3 : (sp.total3 + (roc3 - sp.cb_ring3[sp.ring3_Idx])) / optInSMA3Period;
+    const ringPos_den4 = sp.ringPos_den4;
+    const prior4 = ringPos_den4 !== pkSlot3 ? sp.ring_den4_inReal[ringPos_den4] : pkVal3;
+    const roc4: number = prior4 !== 0.0 ? (real / prior4 - 1.0) * 100.0 : 0.0;
+    const optInSMA2Period = sp.optInSMA2Period;
+    const optInSMA1Period = sp.optInSMA1Period;
+    const _c: number = (optInSMA1Period === 1 ? roc : (sp.total1 + (roc - sp.cb_ring1[sp.ring1_Idx])) / optInSMA1Period) + 2.0 * (optInSMA2Period === 1 ? roc2 : (sp.total2 + (roc2 - sp.cb_ring2[sp.ring2_Idx])) / optInSMA2Period);
+    const _p = 3.0 * rcma3;
+    const _t = 134217729 * 3.0;
+    const _ah = _t - (_t - 3.0);
+    const _al = 3.0 - _ah;
+    const _t2 = 134217729 * rcma3;
+    const _bh = _t2 - (_t2 - rcma3);
+    const _bl = rcma3 - _bh;
+    const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
+    const _th = _c + _p;
+    const _z = _th - _c;
+    const _tl = _c - (_th - _z) + (_p - _z);
+    const _v = _tl + _pl;
+    const _v2 = _v + _v;
+    const _w = 3.0 * 3.0 + rcma3 * rcma3 + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+    const optInSMA4Period = sp.optInSMA4Period;
+    const kst = (_w && (_pl === 0 || _v === 0) ? _th : _w && _v2 !== _th + _v2 - _th ? _th + _v : rcma3 === 0 ? _p + _c : fmaSlow(3.0, rcma3, _c, _th, _tl, _pl)) + 4.0 * (optInSMA4Period === 1 ? roc4 : (sp.total4 + (roc4 - sp.cb_ring4[sp.ring4_Idx])) / optInSMA4Period);
+    const optInSignalPeriod = sp.optInSignalPeriod;
+    const sig = optInSignalPeriod === 1 ? kst : (sp.sigTotal + (kst - sp.cb_sigRing[sp.sigRing_Idx])) / optInSignalPeriod;
     if (out === undefined) {
       out = new KstOut();
     }
-    out.outKst = cur_outKST;
-    out.outKstSignal = cur_outKSTSignal;
+    out.outKst = kst;
+    out.outKstSignal = sig;
     return out;
   }
 
@@ -343,16 +308,12 @@ export class KstStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): KstStream {
-    const c = new KstStream(this.core);
-    c.optInROC1Period = this.optInROC1Period;
-    c.optInROC2Period = this.optInROC2Period;
-    c.optInROC3Period = this.optInROC3Period;
-    c.optInROC4Period = this.optInROC4Period;
+    const c = new KstStream();
     c.optInSMA1Period = this.optInSMA1Period;
     c.optInSMA2Period = this.optInSMA2Period;
     c.optInSMA3Period = this.optInSMA3Period;
@@ -910,6 +871,7 @@ function kstStepImpl(sp: KstStream, inReal: number): void {
 
 function kstOpenImpl(
   sp: KstStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInROC1Period: number,
@@ -927,7 +889,6 @@ function kstOpenImpl(
   outKSTSignal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let outIdx = 0;
   let inIdx = 0;
   let lookbackTotal = 0;
@@ -1891,10 +1852,6 @@ function kstOpenImpl(
   if (capCb_sigRing > historyLen + 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  sp.optInROC1Period = optInROC1Period;
-  sp.optInROC2Period = optInROC2Period;
-  sp.optInROC3Period = optInROC3Period;
-  sp.optInROC4Period = optInROC4Period;
   sp.optInSMA1Period = optInSMA1Period;
   sp.optInSMA2Period = optInSMA2Period;
   sp.optInSMA3Period = optInSMA3Period;
@@ -1966,8 +1923,8 @@ export function kstOpenAndFillInternal(
   outKST: Float64Array,
   outKSTSignal: Float64Array,
 ): KstStream {
-  const sp = KstStream.of(core);
-  const retCode = kstOpenImpl(sp, inReal, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outBegIdx, outNBElement, outKST, outKSTSignal, 1);
+  const sp = KstStream.of();
+  const retCode = kstOpenImpl(sp, core, inReal, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outBegIdx, outNBElement, outKST, outKSTSignal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -1998,12 +1955,12 @@ export function kstOpenInternal(
   optInSMA4Period: number,
   optInSignalPeriod: number,
 ): KstStream {
-  const sp = KstStream.of(core);
+  const sp = KstStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outKST = new Float64Array(1);
   const sink_outKSTSignal = new Float64Array(1);
-  const retCode = kstOpenImpl(sp, inReal, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outBegIdx, outNBElement, sink_outKST, sink_outKSTSignal, 0);
+  const retCode = kstOpenImpl(sp, core, inReal, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outBegIdx, outNBElement, sink_outKST, sink_outKSTSignal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

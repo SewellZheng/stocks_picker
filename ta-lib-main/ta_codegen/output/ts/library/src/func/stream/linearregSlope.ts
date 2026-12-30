@@ -23,8 +23,6 @@ import type { linearregSlope } from '../batch/linearregSlope.ts';
  */
 export class LinearregSlopeStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   lookbackTotal: number = 0;
@@ -59,13 +57,11 @@ export class LinearregSlopeStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): LinearregSlopeStream {
-    return new LinearregSlopeStream(core);
+  static of(): LinearregSlopeStream {
+    return new LinearregSlopeStream();
   }
 
   /**
@@ -143,8 +139,8 @@ export class LinearregSlopeStream {
     pkVal0 = inReal;
     weightedTrailing = sp.optInTimePeriod * trailingValue;
     SumXY = SumXY + SumY - weightedTrailing;
-    SumY = SumY - trailingValue + (((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0);
-    sumAbs = sumAbs - Math.abs(trailingValue) + Math.abs(((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0);
+    SumY = SumY - trailingValue + pkVal0;
+    sumAbs = sumAbs - Math.abs(trailingValue) + Math.abs(pkVal0);
     /* Re-anchor: rebuild both sums from the window itself. #103 left them as
      * running totals that are never rebuilt, so each bar's rounding joins a
      * residue no later bar can subtract -- unbounded in the length of the
@@ -229,12 +225,12 @@ export class LinearregSlopeStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): LinearregSlopeStream {
-    const c = new LinearregSlopeStream(this.core);
+    const c = new LinearregSlopeStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.lookbackTotal = this.lookbackTotal;
     c.trailingIdx = this.trailingIdx;
@@ -348,6 +344,7 @@ function linearregSlopeStepImpl(sp: LinearregSlopeStream, inReal: number): void 
 
 function linearregSlopeOpenImpl(
   sp: LinearregSlopeStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -356,7 +353,6 @@ function linearregSlopeOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let outIdx = 0;
   let today = 0;
   let lookbackTotal = 0;
@@ -578,8 +574,8 @@ export function linearregSlopeOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): LinearregSlopeStream {
-  const sp = LinearregSlopeStream.of(core);
-  const retCode = linearregSlopeOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = LinearregSlopeStream.of();
+  const retCode = linearregSlopeOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -601,11 +597,11 @@ export function linearregSlopeOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): LinearregSlopeStream {
-  const sp = LinearregSlopeStream.of(core);
+  const sp = LinearregSlopeStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = linearregSlopeOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = linearregSlopeOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

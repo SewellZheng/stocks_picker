@@ -17,9 +17,47 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
   - ROOFING: Ehlers' Roofing Filter, the band between a high-pass and a SuperSmoother (#750)
   - UNIOSC: Ehlers' Universal Oscillator, the smoothed two-bar change over its recent peak (#751)
   - USF: Ehlers' Ultimate Smoother, the price minus a two-pole high-pass (#752)
+  - SINWMA: Sine Weighted Moving Average, a symmetric window with a half-sine weight profile (#743)
 
 - New MAType (for MA, BBANDS, STOCH etc...):
   - TA_MAType_USF Ultimate Smoother (#752)
+
+- Rust, Java and C#: `OutRange` has a `pad` method that lines an output up with its input, one value
+  per bar, with NaN (or a value of your choice) where there is none. (#649)
+
+- Abstract API: `TA_GetFuncCandleSettings` reports which candle settings a function reads. Also in
+  every language's metadata. (#781)
+
+### Faster
+Batch calls, with factors measured in C:
+- Long series (10,000 bars or more), same values: RMA ~4x, RSI ~3.5x, ADX ~2.5x, ATR ~2x.
+  Also CMO, DX, PLUS_DI, MINUS_DI, PLUS_DM, MINUS_DM, NATR, T3, SSF and Ehlers' SWAK filters
+  (HP, GAUSS, BUTTER, 2PHP). (#748)
+- ~3x to 4x: AROON, AROONOSC, DONCHIAN and MINMAXINDEX (b77b698293)
+- ~3x: ALLIGATOR and GATOR (a8b6c2a5bc)
+- ~2x: HT_DCPHASE, HT_SINE and HT_TRENDMODE (b3b2114975)
+- ~2x: C built with gcc: BOP, MARKETFI, ROC, ROCP, ROCR and ROCR100 (#696)
+- ~1.9x: SMA (#690)
+- ~1.9x on x86-64: SUPERTREND. Its stream updates are ~1.8x faster, on Apple Silicon too. (#774)
+- ~1.5x: EMA, EFI and ZLEMA (#690, #776)
+- STOCH, OBV, VAR, STDDEV and BBANDS (#691)
+- WMA: ~2.3x on Apple Silicon, about level on Intel. Also HMA and COPPOCK. (#692)
+- TRIMA ~1.6x, AVGDEV ~1.5x, FOSC ~1.5x, LINEARREG and TSF ~1.35x, LINEARREG_INTERCEPT ~1.2x.
+  Less on Apple Silicon for the regression functions. (#780)
+- C and Rust, same values: AD, ADOSC and CCI. Also LINEARREG_ANGLE, in TypeScript too. (#780)
+- C built with gcc 11 to 13: CPR (#629). Thanks @Kartikmaheshwari080205 !
+
+npm package, batch calls in the WebAssembly engine: CDLXSIDEGAP3METHODS, CDL3OUTSIDE, CDLENGULFING
+and PERCENTRANK ~2x or more on x86-64. Also MOM, the ROC family, SQRT and others. (#661)
+
+Rust streams, built as a dependency with cargo's default release profile:
+- `update` is at least 10% faster for about a third of the functions, `peek` for about a quarter (#777)
+
+Stream calls, in C built with clang for x86-64: LINEARREG_ANGLE update ~1.6x. With AVX2 also DOSC
+peek ~4x, LINEARREG and TSF update ~2.5x. (#778)
+
+TypeScript streams: `peek` is about 2x faster for 45 functions, most of them candlestick patterns.
+VORTEX ~4x, SAR and SAREXT ~3x. (#779)
 
 ### Numerical Changes
 Values move in the last digits, from floating-point re-ordering (#692):
@@ -29,8 +67,21 @@ Values move in the last digits, from floating-point re-ordering (#692):
 - With an MAType set to `TA_MAType_WMA` or `TA_MAType_HMA`: MA, MAVP, MAENV, BBANDS, BBW,
   PERCENTB, APO, PPO, PVO, MACDEXT, STOCH, STOCHF, STOCHRSI, KDJ and KSTEXT.
 
+SMA and EMA use a faster running arithmetic, so values also move in the last digits (#690):
+- SMA, AC, ACCBANDS, ADR, AO, APO, BBANDS, BBW, DOSC, DPO, KST, MA, MAVP, PERCENTB, PPO, PVO,
+  QSTICK, RVOL, SQZMOM, VWMA and WAVETREND. More accurate on long series.
+- EMA, EFI, KC, TEMA, TRIX, TSI and ZLEMA.
+- With an MAType set to `TA_MAType_SMA`, `TA_MAType_EMA`, `TA_MAType_TEMA` or `TA_MAType_ZLEMA`:
+  the functions listed above for WMA. APO, PPO, PVO and MACDEXT are unchanged at `TA_MAType_EMA`.
+
 Rust on Apple Silicon: batch SIN, COS, TAN, ASIN, ACOS, ATAN, SINH, COSH, TANH, EXP, LN and LOG10
 now use Apple's vForce, as C does. Values can differ in the last digits. (#701)
+
+VIDYA, and any function with an MAType set to `TA_MAType_VIDYA`: values move in the last digits. (#761)
+
+Values move in the last digits, from floating-point re-ordering (#780):
+- LINEARREG, LINEARREG_INTERCEPT, TSF, FOSC, SQZMOM and TRIMA.
+- With an MAType set to `TA_MAType_TRIMA`: the functions listed above for WMA.
 
 EMV: a bad tick no longer makes the values after it less accurate. Other values can differ in the
 last digits. (#742)
@@ -44,6 +95,8 @@ of 0: 50, -50 for WILLR, and 0.5 for each period of ULTOSC. (#763)
 ### Fixed
 - (#735) PLUS_DI and MINUS_DI at a period of 1 return a percentage, as every other period does, instead of a ratio.
 - (#738) NATR at a period of 1 returns a percentage, as every other period does, instead of the raw true range.
+- (#761) VIDYA, and STOCH, STOCHF, STOCHRSI or KDJ smoothed with it, could diverge on a long flat stretch.
+- (#765, #766) Abstract API: SQZMOM, ULCER, ULCER_ROLL and HT_TRENDMODE declare the signs of their output. Values are unchanged. Thanks @henrivalle and @KangW1201 !
 
 ## [0.8.4] 2026-12-04
 ### Added

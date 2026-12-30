@@ -1,7 +1,8 @@
 // TA-LIB Copyright (c) 1999-2027, Mario Fortier
 // SPDX-License-Identifier: BSD-3-Clause
 
-import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, overlaps, requireArgument, requireHistory, requireHistoryLength, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
+import { candleRange } from '../../runtime/candle.ts';
+import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, nonFiniteBars, openFillCount, overlaps, requireArgument, requireHistory, requireHistoryLength, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { CandleSettingType, Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -22,8 +23,6 @@ import type { cdlhikkakemod } from '../batch/cdlhikkakemod.ts';
  * [ta-lib.org/functions/cdlhikkakemod](https://ta-lib.org/functions/cdlhikkakemod).
  */
 export class CdlhikkakemodStream {
-  /** @internal */
-  core: Core;
   /** @internal */
   NearPeriodTotal: number = 0;
   /** @internal */
@@ -75,13 +74,11 @@ export class CdlhikkakemodStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlhikkakemodStream {
-    return new CdlhikkakemodStream(core);
+  static of(): CdlhikkakemodStream {
+    return new CdlhikkakemodStream();
   }
 
   /**
@@ -143,43 +140,22 @@ export class CdlhikkakemodStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLHIKKAKEMOD peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBars('CDLHIKKAKEMOD peek', 'open high low close', open, high, low, close);
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    let cur_outInteger = 0;
-    let patternCount = sp.patternCount;
-    let patternHigh = sp.patternHigh;
-    let patternLow = sp.patternLow;
     let patternResult = sp.patternResult;
     const Near_rangeType = sp.cs_Near_rangeType;
     const Near_avgPeriod = sp.cs_Near_avgPeriod;
     const Near_factor = sp.cs_Near_factor;
-    if (sp.lag2_inHigh < sp.lag3_inHigh &&
-        sp.lag2_inLow > sp.lag3_inLow &&   /* 2nd: lower high and higher low than 1st */
-        sp.lag1_inHigh < sp.lag2_inHigh &&
-        sp.lag1_inLow > sp.lag2_inLow &&   /* 3rd: lower high and higher low than 2nd */
-        (inHigh < sp.lag1_inHigh &&
-          inLow < sp.lag1_inLow &&         /* (bull) 4th: lower high and lower low */
-          sp.lag2_inClose <= sp.lag2_inLow + ((Near_factor * (((Near_avgPeriod !== 0) ? (sp.NearPeriodTotal / Near_avgPeriod) : ((Near_rangeType === 0) ? (Math.abs(sp.lag2_inClose - sp.lag2_inOpen)) : ((Near_rangeType === 1) ? (sp.lag2_inHigh - sp.lag2_inLow) : ((Near_rangeType === 2) ? ((sp.lag2_inHigh - (((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inClose) : (sp.lag2_inOpen))) + ((((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inOpen) : (sp.lag2_inClose)) - sp.lag2_inLow)) : 0.0)))) / ((Near_rangeType === 2) ? 2.0 : 1.0)))) || /* (bull) 2nd: close near the low */
-         inHigh > sp.lag1_inHigh &&
-          inLow > sp.lag1_inLow &&         /* (bear) 4th: higher high and higher low */
-          sp.lag2_inClose >= sp.lag2_inHigh - ((Near_factor * (((Near_avgPeriod !== 0) ? (sp.NearPeriodTotal / Near_avgPeriod) : ((Near_rangeType === 0) ? (Math.abs(sp.lag2_inClose - sp.lag2_inOpen)) : ((Near_rangeType === 1) ? (sp.lag2_inHigh - sp.lag2_inLow) : ((Near_rangeType === 2) ? ((sp.lag2_inHigh - (((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inClose) : (sp.lag2_inOpen))) + ((((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inOpen) : (sp.lag2_inClose)) - sp.lag2_inLow)) : 0.0)))) / ((Near_rangeType === 2) ? 2.0 : 1.0)))))) /* (bull) 2nd: close near the top */
-    {
-      patternResult = ((100 * ((inHigh < sp.lag1_inHigh) ? 1 : -1)) | 0);
+    const lag2_inHigh = sp.lag2_inHigh;
+    let cur_outInteger = 0;
+    if (lag2_inHigh < sp.lag3_inHigh && sp.lag2_inLow > sp.lag3_inLow && sp.lag1_inHigh < lag2_inHigh && sp.lag1_inLow > sp.lag2_inLow && ((high < sp.lag1_inHigh && low < sp.lag1_inLow && sp.lag2_inClose <= sp.lag2_inLow + Near_factor * ((Near_avgPeriod !== 0 ? sp.NearPeriodTotal / Near_avgPeriod : candleRange(Near_rangeType, sp.lag2_inOpen, lag2_inHigh, sp.lag2_inLow, sp.lag2_inClose)) / (Near_rangeType === 2 ? 2.0 : 1.0))) || (high > sp.lag1_inHigh && low > sp.lag1_inLow && sp.lag2_inClose >= lag2_inHigh - Near_factor * ((Near_avgPeriod !== 0 ? sp.NearPeriodTotal / Near_avgPeriod : candleRange(Near_rangeType, sp.lag2_inOpen, lag2_inHigh, sp.lag2_inLow, sp.lag2_inClose)) / (Near_rangeType === 2 ? 2.0 : 1.0))))) {
+      patternResult = (100 * (high < sp.lag1_inHigh ? 1 : -1)) | 0;
       cur_outInteger = patternResult;
-    } else if (patternCount > 0 &&
-        (patternResult > 0 &&      /* search for confirmation if modified hikkake was no more than 3 bars ago */
-          inClose > patternHigh || /* close higher than the high of 3rd */
-         patternResult < 0 &&
-          inClose < patternLow))   /* close lower than the low of 3rd */
-    {
-      cur_outInteger = patternResult + ((100 * ((patternResult > 0) ? 1 : -1)) | 0);
-    } else {
-      cur_outInteger = 0;
+    } else if (sp.patternCount > 0 && ((patternResult > 0 && close > sp.patternHigh) || (patternResult < 0 && close < sp.patternLow))) {
+      cur_outInteger = patternResult + ((100 * (patternResult > 0 ? 1 : -1)) | 0);
     }
     return cur_outInteger;
   }
@@ -191,12 +167,12 @@ export class CdlhikkakemodStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlhikkakemodStream {
-    const c = new CdlhikkakemodStream(this.core);
+    const c = new CdlhikkakemodStream();
     c.NearPeriodTotal = this.NearPeriodTotal;
     c.patternResult = this.patternResult;
     c.patternCount = this.patternCount;
@@ -281,6 +257,7 @@ function cdlhikkakemodStepImpl(sp: CdlhikkakemodStream, inOpen: number, inHigh: 
 
 function cdlhikkakemodOpenImpl(
   sp: CdlhikkakemodStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -291,7 +268,6 @@ function cdlhikkakemodOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let NearPeriodTotal = 0;
   let i = 0;
   let outIdx = 0;
@@ -480,8 +456,8 @@ export function cdlhikkakemodOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlhikkakemodStream {
-  const sp = CdlhikkakemodStream.of(core);
-  const retCode = cdlhikkakemodOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlhikkakemodStream.of();
+  const retCode = cdlhikkakemodOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -502,11 +478,11 @@ export function cdlhikkakemodOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlhikkakemodStream {
-  const sp = CdlhikkakemodStream.of(core);
+  const sp = CdlhikkakemodStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlhikkakemodOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger, 0);
+  const retCode = cdlhikkakemodOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

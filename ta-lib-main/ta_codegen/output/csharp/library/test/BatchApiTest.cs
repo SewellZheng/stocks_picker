@@ -630,6 +630,103 @@ public static class BatchApiTest
     /// parameter — the sentinel contract Core's class doc promises. Pinned
     /// against the explicit period so a change to either side shows up.
     /// </summary>
+    private static void PadLinesTheOutputUpWithTheInput()
+    {
+        // Every range that fits, and every one that does not, for both output types.
+        const int len = 6;
+        for (int beg = -1; beg <= len + 1; beg++)
+        {
+            for (int count = -1; count <= len + 1; count++)
+            {
+                var r = new OutRange(beg, count);
+                double[] d = [1, 2, 3, 4, 5, 6];
+                int[] n = [1, 2, 3, 4, 5, 6];
+                var wantD = (double[])d.Clone();
+                var wantN = (int[])n.Clone();
+                if (beg < 0 || count < 0 || beg + count > len)
+                {
+                    CheckCode(RetCode.BadParam, () => r.Pad(d, double.NaN), $"Pad double refuses {r}");
+                    CheckCode(RetCode.BadParam, () => r.Pad(n, 0), $"Pad int refuses {r}");
+                }
+                else
+                {
+                    for (int i = 0; i < len; i++)
+                    {
+                        bool inRange = i >= beg && i < beg + count;
+                        wantD[i] = inRange ? i - beg + 1 : double.NaN;
+                        wantN[i] = inRange ? i - beg + 1 : 0;
+                    }
+                    r.Pad(d, double.NaN);
+                    r.Pad(n, 0);
+                }
+                Check(d.AsSpan().SequenceEqual(wantD), $"Pad double {r}");
+                Check(n.AsSpan().SequenceEqual(wantN), $"Pad int {r}");
+            }
+        }
+        CheckCode(RetCode.BadParam, () => new OutRange(int.MaxValue, 1).Pad(new double[1], 0.0),
+            "Pad: a range whose end overflows an int");
+
+        // On real calls: two lookbacks share one index.
+        double[] input = [11, 12, 13, 14, 15, 16];
+        var fast = new double[len];
+        var slow = new double[len];
+        Core.Default.Sma(0, len - 1, input, 2, fast).Pad(fast, double.NaN);
+        Core.Default.Sma(0, len - 1, input, 4, slow).Pad(slow, double.NaN);
+        Check(double.IsNaN(fast[0]) && fast[1] == 11.5 && fast[5] == 15.5, "Pad: SMA(2)");
+        Check(double.IsNaN(slow[2]) && slow[3] == 12.5 && slow[5] == 14.5, "Pad: SMA(4)");
+    }
+
+    /// <summary>Each padded bar against a call for that bar alone, which needs no padding.</summary>
+    private static void PadPutsRealOutputsOnTheirBars()
+    {
+        const int n = 40;
+        double[] open = new double[n], high = new double[n], low = new double[n], close = new double[n];
+        for (int i = 0; i < n; i++)
+        {
+            close[i] = 100.0 + (i * 37) % 23;
+            open[i] = i % 3 == 0 ? close[i] : close[i] - 2.0;
+            high[i] = close[i] + 3.0;
+            low[i] = close[i] - 3.0;
+        }
+        // The whole series, a range inside it, and one that ends before the lookback.
+        foreach ((int start, int end) in new[] { (0, n - 1), (25, 33), (0, 3) })
+        {
+            double[][] bands = [new double[n], new double[n], new double[n]];
+            OutRange r = Core.Default.Bbands(start, end, close, 20, 2.0, 2.0, MAType.SMA, bands[0], bands[1], bands[2]);
+            foreach (double[] band in bands)
+            {
+                r.Pad(band, double.NaN);
+            }
+            var doji = new int[n];
+            Core.Default.Cdldoji(start, end, open, high, low, close, doji).Pad(doji, -1);
+            for (int bar = 0; bar < n; bar++)
+            {
+                string where = $" {start}..{end}, bar {bar}";
+                bool asked = bar >= start && bar <= end;
+                double[][] one = [new double[1], new double[1], new double[1]];
+                bool hasValue = asked && !Core.Default.Bbands(bar, bar, close, 20, 2.0, 2.0, MAType.SMA,
+                    one[0], one[1], one[2]).IsEmpty;
+                for (int k = 0; k < 3; k++)
+                {
+                    Check(hasValue ? Math.Abs(bands[k][bar] - one[k][0]) < 1e-9 : double.IsNaN(bands[k][bar]),
+                        $"Pad: BBANDS output {k}{where}");
+                }
+                int[] single = [-1];
+                if (asked)
+                {
+                    Core.Default.Cdldoji(bar, bar, open, high, low, close, single);
+                }
+                Check(doji[bar] == single[0], "Pad: CDLDOJI" + where);
+            }
+            Check(end < n - 1 || (doji.AsSpan().Contains(100) && doji.AsSpan().Contains(0) && doji.AsSpan().Contains(-1)),
+                "Pad: CDLDOJI has a hit, a miss and a padded bar");
+        }
+        // An output sized to a range that starts late has no room for the bars before it.
+        var tight = new double[9];
+        OutRange late = Core.Default.Sma(25, 33, close, 5, tight);
+        CheckCode(RetCode.BadParam, () => late.Pad(tight, double.NaN), "Pad: an output sized to a late range");
+    }
+
     private static void IntegerSentinelSelectsTheDocumentedDefault()
     {
         var core = new Core();
@@ -1180,6 +1277,8 @@ public static class BatchApiTest
         NoUnguardedTierOnThePublicSurface();
         FloatOverloadHasTheSameShape();
         OutRangeValueSemantics();
+        PadLinesTheOutputUpWithTheInput();
+        PadPutsRealOutputsOnTheirBars();
         IntegerSentinelSelectsTheDocumentedDefault();
         EveryFailureCarriesItsCode();
         AnEmptyOutputIsAnAbsentOne();

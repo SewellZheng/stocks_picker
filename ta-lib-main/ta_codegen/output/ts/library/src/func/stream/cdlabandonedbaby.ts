@@ -24,8 +24,6 @@ import type { cdlabandonedbaby } from '../batch/cdlabandonedbaby.ts';
  */
 export class CdlabandonedbabyStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInPenetration: number = 0;
   /** @internal */
   BodyDojiPeriodTotal: number = 0;
@@ -92,13 +90,11 @@ export class CdlabandonedbabyStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlabandonedbabyStream {
-    return new CdlabandonedbabyStream(core);
+  static of(): CdlabandonedbabyStream {
+    return new CdlabandonedbabyStream();
   }
 
   /**
@@ -160,15 +156,11 @@ export class CdlabandonedbabyStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLABANDONEDBABY peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('CDLABANDONEDBABY peek', !finite(open) ? 'open' : !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inOpen = open;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    let cur_outInteger = 0;
     const BodyDoji_rangeType = sp.cs_BodyDoji_rangeType;
     const BodyDoji_avgPeriod = sp.cs_BodyDoji_avgPeriod;
     const BodyDoji_factor = sp.cs_BodyDoji_factor;
@@ -178,36 +170,29 @@ export class CdlabandonedbabyStream {
     const BodyShort_rangeType = sp.cs_BodyShort_rangeType;
     const BodyShort_avgPeriod = sp.cs_BodyShort_avgPeriod;
     const BodyShort_factor = sp.cs_BodyShort_factor;
-    if ((sp.lag1_inLow > sp.lag2_inHigh) &&                     /* upside gap between 1st and 2nd */
-        (inHigh < sp.lag1_inLow) &&                             /* downside gap between 2nd and 3rd */
-        ((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) === 1 && /* 1st white */
-        ((inClose >= inOpen) ? 1 : -1) === -1)                  /* 3rd black */
-    {
-      if (Math.abs(sp.lag2_inClose - sp.lag2_inOpen) > ((BodyLong_factor * (((BodyLong_avgPeriod !== 0) ? (sp.BodyLongPeriodTotal / BodyLong_avgPeriod) : ((BodyLong_rangeType === 0) ? (Math.abs(sp.lag2_inClose - sp.lag2_inOpen)) : ((BodyLong_rangeType === 1) ? (sp.lag2_inHigh - sp.lag2_inLow) : ((BodyLong_rangeType === 2) ? ((sp.lag2_inHigh - (((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inClose) : (sp.lag2_inOpen))) + ((((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inOpen) : (sp.lag2_inClose)) - sp.lag2_inLow)) : 0.0)))) / ((BodyLong_rangeType === 2) ? 2.0 : 1.0)))) && /* 1st: long */
-          Math.abs(sp.lag1_inClose - sp.lag1_inOpen) <= ((BodyDoji_factor * (((BodyDoji_avgPeriod !== 0) ? (sp.BodyDojiPeriodTotal / BodyDoji_avgPeriod) : ((BodyDoji_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((BodyDoji_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((BodyDoji_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((BodyDoji_rangeType === 2) ? 2.0 : 1.0)))) && /* 2nd: doji */
-          Math.abs(inClose - inOpen) > ((BodyShort_factor * (((BodyShort_avgPeriod !== 0) ? (sp.BodyShortPeriodTotal / BodyShort_avgPeriod) : ((BodyShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyShort_rangeType === 1) ? (inHigh - inLow) : ((BodyShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((BodyShort_rangeType === 2) ? 2.0 : 1.0)))) && /* 3rd: longer than short */
-          inClose < sp.lag2_inClose - Math.abs(sp.lag2_inClose - sp.lag2_inOpen) * sp.optInPenetration) /* 3rd closes well within 1st rb */
-      {
-        cur_outInteger = ((((inClose >= inOpen) ? 1 : -1) * 100) | 0);
-      } else {
-        cur_outInteger = 0;
-      }
-    } else if ((sp.lag1_inHigh < sp.lag2_inLow) &&                      /* downside gap between 1st and 2nd */
-        (inLow > sp.lag1_inHigh) &&                              /* upside gap between 2nd and 3rd */
-        ((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) === -1 && /* 1st black */
-        ((inClose >= inOpen) ? 1 : -1) === 1)                    /* 3rd white */
-    {
-      if (Math.abs(sp.lag2_inClose - sp.lag2_inOpen) > ((BodyLong_factor * (((BodyLong_avgPeriod !== 0) ? (sp.BodyLongPeriodTotal / BodyLong_avgPeriod) : ((BodyLong_rangeType === 0) ? (Math.abs(sp.lag2_inClose - sp.lag2_inOpen)) : ((BodyLong_rangeType === 1) ? (sp.lag2_inHigh - sp.lag2_inLow) : ((BodyLong_rangeType === 2) ? ((sp.lag2_inHigh - (((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inClose) : (sp.lag2_inOpen))) + ((((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inOpen) : (sp.lag2_inClose)) - sp.lag2_inLow)) : 0.0)))) / ((BodyLong_rangeType === 2) ? 2.0 : 1.0)))) && /* 1st: long */
-          Math.abs(sp.lag1_inClose - sp.lag1_inOpen) <= ((BodyDoji_factor * (((BodyDoji_avgPeriod !== 0) ? (sp.BodyDojiPeriodTotal / BodyDoji_avgPeriod) : ((BodyDoji_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((BodyDoji_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((BodyDoji_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((BodyDoji_rangeType === 2) ? 2.0 : 1.0)))) && /* 2nd: doji */
-          Math.abs(inClose - inOpen) > ((BodyShort_factor * (((BodyShort_avgPeriod !== 0) ? (sp.BodyShortPeriodTotal / BodyShort_avgPeriod) : ((BodyShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyShort_rangeType === 1) ? (inHigh - inLow) : ((BodyShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((BodyShort_rangeType === 2) ? 2.0 : 1.0)))) && /* 3rd: longer than short */
-          inClose > fma(Math.abs(sp.lag2_inClose - sp.lag2_inOpen), sp.optInPenetration, sp.lag2_inClose)) /* 3rd closes well within 1st rb */
-      {
-        cur_outInteger = ((((inClose >= inOpen) ? 1 : -1) * 100) | 0);
-      } else {
-        cur_outInteger = 0;
+    const lag2_inHigh = sp.lag2_inHigh;
+    const lag1_inLow = sp.lag1_inLow;
+    let cur_outInteger = 0;
+    if (lag1_inLow > lag2_inHigh && high < lag1_inLow && (sp.lag2_inClose >= sp.lag2_inOpen ? 1 : -1) === 1 && (close >= open ? 1 : -1) === -1) {
+      const abs = Math.abs;
+      const lag2_inClose = sp.lag2_inClose;
+      const lag2_inOpen = sp.lag2_inOpen;
+      const term = abs(lag2_inClose - lag2_inOpen);
+      if (term > BodyLong_factor * ((BodyLong_avgPeriod !== 0 ? sp.BodyLongPeriodTotal / BodyLong_avgPeriod : BodyLong_rangeType === 0 ? term : BodyLong_rangeType === 1 ? lag2_inHigh - sp.lag2_inLow : BodyLong_rangeType === 2 ? lag2_inHigh - (lag2_inClose >= lag2_inOpen ? lag2_inClose : lag2_inOpen) + ((lag2_inClose >= lag2_inOpen ? lag2_inOpen : lag2_inClose) - sp.lag2_inLow) : 0.0) / (BodyLong_rangeType === 2 ? 2.0 : 1.0)) && abs(sp.lag1_inClose - sp.lag1_inOpen) <= BodyDoji_factor * ((BodyDoji_avgPeriod !== 0 ? sp.BodyDojiPeriodTotal / BodyDoji_avgPeriod : BodyDoji_rangeType === 0 ? abs(sp.lag1_inClose - sp.lag1_inOpen) : BodyDoji_rangeType === 1 ? sp.lag1_inHigh - lag1_inLow : BodyDoji_rangeType === 2 ? sp.lag1_inHigh - (sp.lag1_inClose >= sp.lag1_inOpen ? sp.lag1_inClose : sp.lag1_inOpen) + ((sp.lag1_inClose >= sp.lag1_inOpen ? sp.lag1_inOpen : sp.lag1_inClose) - lag1_inLow) : 0.0) / (BodyDoji_rangeType === 2 ? 2.0 : 1.0)) && abs(close - open) > BodyShort_factor * ((BodyShort_avgPeriod !== 0 ? sp.BodyShortPeriodTotal / BodyShort_avgPeriod : BodyShort_rangeType === 0 ? abs(close - open) : BodyShort_rangeType === 1 ? high - low : BodyShort_rangeType === 2 ? high - (close >= open ? close : open) + ((close >= open ? open : close) - low) : 0.0) / (BodyShort_rangeType === 2 ? 2.0 : 1.0)) && close < lag2_inClose - term * sp.optInPenetration) {
+        cur_outInteger = ((close >= open ? 1 : -1) * 100) | 0;
       }
     } else {
-      cur_outInteger = 0;
+      const lag1_inHigh = sp.lag1_inHigh;
+      const lag2_inLow = sp.lag2_inLow;
+      if (lag1_inHigh < lag2_inLow && low > lag1_inHigh && (sp.lag2_inClose >= sp.lag2_inOpen ? 1 : -1) === -1 && (close >= open ? 1 : -1) === 1) {
+        const abs2 = Math.abs;
+        const lag2_inClose2 = sp.lag2_inClose;
+        const lag2_inOpen2 = sp.lag2_inOpen;
+        const term2 = abs2(lag2_inClose2 - lag2_inOpen2);
+        if (term2 > BodyLong_factor * ((BodyLong_avgPeriod !== 0 ? sp.BodyLongPeriodTotal / BodyLong_avgPeriod : BodyLong_rangeType === 0 ? term2 : BodyLong_rangeType === 1 ? lag2_inHigh - lag2_inLow : BodyLong_rangeType === 2 ? lag2_inHigh - (lag2_inClose2 >= lag2_inOpen2 ? lag2_inClose2 : lag2_inOpen2) + ((lag2_inClose2 >= lag2_inOpen2 ? lag2_inOpen2 : lag2_inClose2) - lag2_inLow) : 0.0) / (BodyLong_rangeType === 2 ? 2.0 : 1.0)) && abs2(sp.lag1_inClose - sp.lag1_inOpen) <= BodyDoji_factor * ((BodyDoji_avgPeriod !== 0 ? sp.BodyDojiPeriodTotal / BodyDoji_avgPeriod : BodyDoji_rangeType === 0 ? abs2(sp.lag1_inClose - sp.lag1_inOpen) : BodyDoji_rangeType === 1 ? lag1_inHigh - lag1_inLow : BodyDoji_rangeType === 2 ? lag1_inHigh - (sp.lag1_inClose >= sp.lag1_inOpen ? sp.lag1_inClose : sp.lag1_inOpen) + ((sp.lag1_inClose >= sp.lag1_inOpen ? sp.lag1_inOpen : sp.lag1_inClose) - lag1_inLow) : 0.0) / (BodyDoji_rangeType === 2 ? 2.0 : 1.0)) && abs2(close - open) > BodyShort_factor * ((BodyShort_avgPeriod !== 0 ? sp.BodyShortPeriodTotal / BodyShort_avgPeriod : BodyShort_rangeType === 0 ? abs2(close - open) : BodyShort_rangeType === 1 ? high - low : BodyShort_rangeType === 2 ? high - (close >= open ? close : open) + ((close >= open ? open : close) - low) : 0.0) / (BodyShort_rangeType === 2 ? 2.0 : 1.0)) && close > fma(term2, sp.optInPenetration, lag2_inClose2)) {
+          cur_outInteger = ((close >= open ? 1 : -1) * 100) | 0;
+        }
+      }
     }
     return cur_outInteger;
   }
@@ -219,12 +204,12 @@ export class CdlabandonedbabyStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlabandonedbabyStream {
-    const c = new CdlabandonedbabyStream(this.core);
+    const c = new CdlabandonedbabyStream();
     c.optInPenetration = this.optInPenetration;
     c.BodyDojiPeriodTotal = this.BodyDojiPeriodTotal;
     c.BodyLongPeriodTotal = this.BodyLongPeriodTotal;
@@ -348,6 +333,7 @@ function cdlabandonedbabyStepImpl(sp: CdlabandonedbabyStream, inOpen: number, in
 
 function cdlabandonedbabyOpenImpl(
   sp: CdlabandonedbabyStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -359,7 +345,6 @@ function cdlabandonedbabyOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyDojiPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let BodyShortPeriodTotal = 0;
@@ -558,6 +543,7 @@ function cdlabandonedbabyOpenImpl(
 
 function cdlabandonedbabyOpenSinkFrame(
   sp: CdlabandonedbabyStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -568,7 +554,6 @@ function cdlabandonedbabyOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyDojiPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let BodyShortPeriodTotal = 0;
@@ -794,8 +779,8 @@ export function cdlabandonedbabyOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlabandonedbabyStream {
-  const sp = CdlabandonedbabyStream.of(core);
-  const retCode = cdlabandonedbabyOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlabandonedbabyStream.of();
+  const retCode = cdlabandonedbabyOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -820,11 +805,11 @@ export function cdlabandonedbabyOpenInternal(
   startIdx: number,
   optInPenetration: number,
 ): CdlabandonedbabyStream {
-  const sp = CdlabandonedbabyStream.of(core);
+  const sp = CdlabandonedbabyStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlabandonedbabyOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlabandonedbabyOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

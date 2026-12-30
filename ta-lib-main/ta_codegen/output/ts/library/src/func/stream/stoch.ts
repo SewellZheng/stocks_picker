@@ -28,18 +28,6 @@ import type { stoch } from '../batch/stoch.ts';
  */
 export class StochStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInFastK_Period: number = 0;
-  /** @internal */
-  optInSlowK_Period: number = 0;
-  /** @internal */
-  optInSlowK_MAType: number = 0;
-  /** @internal */
-  optInSlowD_Period: number = 0;
-  /** @internal */
-  optInSlowD_MAType: number = 0;
-  /** @internal */
   lowest: number = 0;
   /** @internal */
   highest: number = 0;
@@ -74,13 +62,11 @@ export class StochStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): StochStream {
-    return new StochStream(core);
+  static of(): StochStream {
+    return new StochStream();
   }
 
   /**
@@ -156,84 +142,67 @@ export class StochStream {
     if (out !== undefined && (typeof out !== 'object' || out === null)) {
       throw badSink('STOCH peek', 'StochOut');
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('STOCH peek', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('STOCH peek', !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    let cur_tempBuffer = 0;
-    let cur_outSlowD = 0;
-    let cur_outSlowK = 0;
-    let tmp = 0;
     let highest = sp.highest;
     let highestIdx = sp.highestIdx;
-    let i = 0;
     let lowest = sp.lowest;
     let lowestIdx = sp.lowestIdx;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    let pkVal1 = 0;
-    let pkVal2 = 0;
-    pkSlot0 = sp.today & sp.xMask;
-    pkVal0 = inHigh;
-    pkVal1 = inLow;
-    pkVal2 = inClose;
-    /* Set the lowest low */
-    tmp = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
-    if (lowestIdx < sp.trailingIdx) {
-      lowestIdx = sp.trailingIdx;
-      lowest = ((lowestIdx & sp.xMask) !== pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
-      i = lowestIdx;
-      while (++i <= sp.today) {
-        tmp = ((i & sp.xMask) !== pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
+    const xMask = sp.xMask;
+    const today = sp.today;
+    const pkSlot0 = today & xMask;
+    const trailingIdx = sp.trailingIdx;
+    if (lowestIdx < trailingIdx) {
+      lowestIdx = trailingIdx;
+      const term = trailingIdx & xMask;
+      lowest = term !== pkSlot0 ? sp.x_inLow[term] : low;
+      let i = trailingIdx;
+      while (++i < today) {
+        const tmp = sp.x_inLow[i & xMask];
         if (tmp < lowest) {
           lowestIdx = i;
           lowest = tmp;
         }
       }
-    } else if (tmp <= lowest) {
-      lowest = tmp;
-    }
-    /* Set the highest high */
-    tmp = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inHigh[sp.today & sp.xMask] : pkVal0;
-    if (highestIdx < sp.trailingIdx) {
-      highestIdx = sp.trailingIdx;
-      highest = ((highestIdx & sp.xMask) !== pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
-      i = highestIdx;
-      while (++i <= sp.today) {
-        tmp = ((i & sp.xMask) !== pkSlot0) ? sp.x_inHigh[i & sp.xMask] : pkVal0;
-        if (tmp > highest) {
-          highestIdx = i;
-          highest = tmp;
+      if (i <= today) {
+        if (low < lowest) {
+          lowest = low;
         }
       }
-    } else if (tmp >= highest) {
-      highest = tmp;
+    } else if (low <= lowest) {
+      lowest = low;
     }
-    /* Divide by the range itself and scale after: the guard has to test the
-     * very expression the division uses, or a scaling step can carry a
-     * guarded-non-zero into a zero divisor.
-     *
-     * The band is the range against ITS OWN two extremes, not a fixed
-     * constant: the range carries the quote unit, so a constant answers
-     * "flat" for every window of an instrument quoted below it (issue #253).
-     * It absorbs the machine-flat window an exact test would divide into
-     * [0,100] noise (issue #107 / STOCHRSI).
-     */
-    if (!(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest)))) {
-      cur_tempBuffer = ((((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2) - lowest) / (highest - lowest) * 100.0;
-    } else {
-      cur_tempBuffer = 50.0;
+    if (highestIdx < trailingIdx) {
+      highestIdx = trailingIdx;
+      const term2 = trailingIdx & xMask;
+      highest = term2 !== pkSlot0 ? sp.x_inHigh[term2] : high;
+      let i = trailingIdx;
+      while (++i < today) {
+        const tmp2 = sp.x_inHigh[i & xMask];
+        if (tmp2 > highest) {
+          highestIdx = i;
+          highest = tmp2;
+        }
+      }
+      if (i <= today) {
+        if (high > highest) {
+          highest = high;
+        }
+      }
+    } else if (high >= highest) {
+      highest = high;
     }
-    cur_tempBuffer = sp.sub0.peek(cur_tempBuffer);
-    cur_outSlowD = sp.sub1.peek(cur_tempBuffer);
-    cur_outSlowK = cur_tempBuffer;
+    const abs = Math.abs;
+    const term3 = highest - lowest;
+    const cur_tempBuffer = sp.sub0.peek(!(abs(term3) <= 0.00000000000001 * (abs(highest) + abs(lowest))) ? (close - lowest) / term3 * 100.0 : 50.0);
+    const cur_outSlowD = sp.sub1.peek(cur_tempBuffer);
     if (out === undefined) {
       out = new StochOut();
     }
-    out.outSlowK = cur_outSlowK;
+    out.outSlowK = cur_tempBuffer;
     out.outSlowD = cur_outSlowD;
     return out;
   }
@@ -261,17 +230,12 @@ export class StochStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): StochStream {
-    const c = new StochStream(this.core);
-    c.optInFastK_Period = this.optInFastK_Period;
-    c.optInSlowK_Period = this.optInSlowK_Period;
-    c.optInSlowK_MAType = this.optInSlowK_MAType;
-    c.optInSlowD_Period = this.optInSlowD_Period;
-    c.optInSlowD_MAType = this.optInSlowD_MAType;
+    const c = new StochStream();
     c.lowest = this.lowest;
     c.highest = this.highest;
     c.lowestIdx = this.lowestIdx;
@@ -372,6 +336,7 @@ function stochStepImpl(sp: StochStream, inHigh: number, inLow: number, inClose: 
 
 function stochOpenImpl(
   sp: StochStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -387,7 +352,6 @@ function stochOpenImpl(
   outSlowD: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let lowest = 0;
   let highest = 0;
   let tmp = 0;
@@ -620,11 +584,6 @@ function stochOpenImpl(
     capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
     capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
   }
-  sp.optInFastK_Period = optInFastK_Period;
-  sp.optInSlowK_Period = optInSlowK_Period;
-  sp.optInSlowK_MAType = optInSlowK_MAType;
-  sp.optInSlowD_Period = optInSlowD_Period;
-  sp.optInSlowD_MAType = optInSlowD_MAType;
   sp.lowest = lowest;
   sp.highest = highest;
   sp.lowestIdx = lowestIdx;
@@ -660,8 +619,8 @@ export function stochOpenAndFillInternal(
   outSlowK: Float64Array,
   outSlowD: Float64Array,
 ): StochStream {
-  const sp = StochStream.of(core);
-  const retCode = stochOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, outSlowK, outSlowD, 1);
+  const sp = StochStream.of();
+  const retCode = stochOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, outSlowK, outSlowD, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -689,12 +648,12 @@ export function stochOpenInternal(
   optInSlowD_Period: number,
   optInSlowD_MAType: number,
 ): StochStream {
-  const sp = StochStream.of(core);
+  const sp = StochStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outSlowK = new Float64Array(1);
   const sink_outSlowD = new Float64Array(1);
-  const retCode = stochOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, sink_outSlowK, sink_outSlowD, 0);
+  const retCode = stochOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, sink_outSlowK, sink_outSlowD, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

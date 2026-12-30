@@ -43,6 +43,25 @@ That is the whole pattern. Every indicator is one function that takes:
 It returns `begIdx`, the index of the first bar that has a value, and the output arrays.
 `values` when there is one output, named arrays when there are several.
 
+## Which import to use
+
+Most projects need only `ta-lib`. The other entries load less.
+
+**Calling functions directly**
+
+| You want | Import | Without WebAssembly |
+|---|---|---|
+| Everything (supports tree shaking) | `ta-lib` | `ta-lib/js` |
+| One function, batch | `ta-lib/batch/sma` | `ta-lib/js/batch/sma` |
+| One function, streaming | `ta-lib/stream/sma` | `ta-lib/js/stream/sma` |
+
+**Abstract API: metadata and calls by name**
+
+| You want | Import | Without WebAssembly |
+|---|---|---|
+| Every function, batch | `ta-lib/abstract` | `ta-lib/js/abstract` |
+| Every function, streaming | `ta-lib/abstract/stream` | `ta-lib/js/abstract/stream` |
+
 ## Common indicators
 
 ```ts
@@ -84,12 +103,12 @@ TA-Lib names in lower case; your editor lists every option with its default and 
 A bad argument throws a `TALibError`. Check its `code`:
 
 ```ts
-import { sma, type TALibError } from 'ta-lib';
+import { sma, TALibError } from 'ta-lib';
 
 try {
   sma(close, { timePeriod: 0 });
 } catch (e) {
-  if ((e as TALibError)?.code === 'TA_BAD_PARAM') {
+  if (e instanceof TALibError && e.code === 'TA_BAD_PARAM') {
     // handle it
   }
 }
@@ -140,6 +159,8 @@ WebAssembly, when bundle size matters more than speed, or when you want one code
 `ta-lib/js/abstract` is the matching form of `ta-lib/abstract`.
 
 ## One function per import
+
+Node loads only the functions you import this way, so a program starts faster than with `ta-lib`.
 
 Metro does not tree-shake by default, so an import from `ta-lib` or `ta-lib/js` keeps every
 function in a React Native bundle. Import each function's batch or streaming half from its own
@@ -198,7 +219,23 @@ const { values } = ema(close, { timePeriod: 30, core });
 **A sub-range.** `startIdx` and `endIdx` (inclusive) compute part of the input only.
 
 **Calling by name.** `ta-lib/abstract` describes every function and calls it by name, for
-tools that build their indicator list at run time.
+tools that build their indicator list at run time. `ta-lib/abstract/stream` opens a stream by name:
+
+```ts
+import { Functions } from 'ta-lib/abstract/stream';
+
+const info = Functions.byName('MACD'); // undefined for a name it does not know
+if (info) {
+  const macd = info.newStream()
+    .setInput(0, close) // the history
+    .setOptInput('fastPeriod', 12)
+    .open();
+  const [line, signal, hist] = macd.update([101.5]); // one entry per input, one per output
+}
+```
+
+Price inputs take objects: `setPriceInput(0, { high, low, close })` for the history, then
+`update([{ high: 102, low: 100, close: 101 }])`. The object may be your whole candle.
 
 **Exactness.** Results are bit-identical to the C library, except where a calculation calls a
 transcendental function such as `exp` or `log`: JavaScript's `Math` may round the last bit
@@ -208,7 +245,8 @@ differently.
 
 - TypeScript 5.7 or later reads the types. A CommonJS TypeScript project needs 5.8 or later with
   `module: nodenext`, or 5.9 or later with `module: node20`.
-- Jest needs its ESM mode.
+- Jest needs Node's `--experimental-vm-modules` flag, for example in `NODE_OPTIONS`. A test that
+  loads `ta-lib` with `require` also needs Node 24.9 or later; on Node 22, write it as an ES module.
 - A library that depends on `ta-lib` should declare it a peer dependency, so the application holds
   one copy: a call rejects a `Core` built by another copy.
 - Versions 0.9.0 to 0.11.0 of this package name were an earlier package by another author, with

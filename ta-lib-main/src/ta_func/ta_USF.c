@@ -10,6 +10,7 @@
 #include <math.h>
 #include "ta_func.h"
 #include "ta_utility.h"
+#include "ta_lanes.h"
 #include "ta_memory.h"
 #include "ta_func_stream_private.h"
 
@@ -56,6 +57,200 @@ TA_LIB_API int TA_USF_DisplayShift( int optInTimePeriod, int outputIdx )
    return 0;
 }
 
+#if TA_LANES
+TA_LANES_INLINE TA_V4 TA_USF_LaneStep( TA_V4 c[2], const TA_V4 k[3], TA_V4 inReal, TA_V4 inReal_1, TA_V4 inReal_2 )
+{
+   const TA_V4 hp1 = c[0];
+   const TA_V4 hp2 = c[1];
+   const TA_V4 v12 = ta_v4_mul( k[2], ta_v4_add( ta_v4_sub( inReal, ta_v4_mul( ta_v4_all( 2.0 ), inReal_1 ) ), inReal_2 ) );
+   const TA_V4 v14 = ta_v4_fma( k[0], hp1, ta_v4_fma( k[1], hp2, v12 ) );
+   const TA_V4 v15 = ta_v4_sub( inReal, v14 );
+   c[0] = v14;
+   c[1] = hp1;
+   return v15;
+}
+
+/* The last loop of TA_USF, nbBar passes: four stretches side by side while they last.
+ * c<n>: what the pass before left. b<n>: the bars before the first.
+ */
+TA_LANES_TARGET static void TA_USF_Lanes( int nbBar,
+                                          int warm,
+                                          const double *inReal,
+                                          double *outReal,
+                                          double c0,
+                                          double c1,
+                                          double b0,
+                                          double b1,
+                                          double k0,
+                                          double k1,
+                                          double k2 )
+{
+   const TA_V4 k[3] = { ta_v4_all( k0 ), ta_v4_all( k1 ), ta_v4_all( k2 ) };
+   const int least = ta_lanes_least( warm, 4 );
+   TA_V4 c[2];
+   int done = 0;
+
+   while( nbBar - done >= least )
+   {
+      /* Lane 0 goes on from the bar before; a later one starts warm bars early, from zero. */
+      const int len = ((nbBar - done - warm) / 4) & ~3;
+      double start[2][4], end[2][4];
+      TA_V4 inReal4[4];
+      TA_V4 inReal_1 = ta_v4_of( b0, inReal[len-1], inReal[2*len-1], inReal[3*len-1] );
+      TA_V4 inReal_2 = ta_v4_of( b1, inReal[len-2], inReal[2*len-2], inReal[3*len-2] );
+      TA_V4 out4[4];
+      int i, lane;
+
+      c[0] = ta_v4_of( c0, 0.0, 0.0, 0.0 );
+      c[1] = ta_v4_of( c1, 0.0, 0.0, 0.0 );
+      for( i = 0; ; i += 4 )
+      {
+         if( i == warm )
+         {
+            ta_v4_store( start[0], c[0] );
+            ta_v4_store( start[1], c[1] );
+         }
+         if( i == warm + len )
+            break;
+         inReal4[0] = ta_v4_load( inReal + i );
+         inReal4[1] = ta_v4_load( inReal + len + i );
+         inReal4[2] = ta_v4_load( inReal + 2*len + i );
+         inReal4[3] = ta_v4_load( inReal + 3*len + i );
+         ta_v4_turn( inReal4 );
+         out4[0] = TA_USF_LaneStep( c, k, inReal4[0], inReal_1, inReal_2 );
+         out4[1] = TA_USF_LaneStep( c, k, inReal4[1], inReal4[0], inReal_1 );
+         out4[2] = TA_USF_LaneStep( c, k, inReal4[2], inReal4[1], inReal4[0] );
+         out4[3] = TA_USF_LaneStep( c, k, inReal4[3], inReal4[2], inReal4[1] );
+         inReal_1 = inReal4[3];
+         inReal_2 = inReal4[2];
+         ta_v4_turn( out4 );
+         /* What a lane writes while it warms up, the lane before it writes again later. */
+         ta_v4_store( outReal + i, out4[0] );
+         ta_v4_store( outReal + len + i, out4[1] );
+         ta_v4_store( outReal + 2*len + i, out4[2] );
+         ta_v4_store( outReal + 3*len + i, out4[3] );
+      }
+      ta_v4_store( end[0], c[0] );
+      ta_v4_store( end[1], c[1] );
+
+      lane = ta_lanes_joined( start, end, 2 );
+      c0 = end[0][lane-1];
+      c1 = end[1][lane-1];
+      i = warm + lane*len;
+      inReal += i;
+      outReal += i;
+      b0 = inReal[-1];
+      b1 = inReal[-2];
+      done += i;
+   }
+
+   /* The bars left over, the same in every lane. */
+   c[0] = ta_v4_all( c0 );
+   c[1] = ta_v4_all( c1 );
+   for( ; done < nbBar; done++ )
+   {
+      double out4[4];
+      ta_v4_store( out4, TA_USF_LaneStep( c, k, ta_v4_all( *inReal ), ta_v4_all( inReal[-1] ), ta_v4_all( inReal[-2] ) ) );
+      *outReal++ = out4[0];
+      inReal++;
+   }
+}
+
+/* Whether TA_USF_Long gives what TA_USF does, and sooner. */
+TA_LANES_NOINLINE static int TA_USF_IsLong( int startIdx, int endIdx, const double inReal[], int optInTimePeriod, const double outReal[] )
+{
+   const int lookback = TA_USF_Lookback( optInTimePeriod );
+   return endIdx - max( startIdx, lookback ) > ta_lanes_least( ta_lanes_warm( (optInTimePeriod > 1) ? (7 * (44 + 2) * optInTimePeriod + 30) / 31 : 0, 1 ), 4 ) &&
+          TA_LANES_AVAILABLE &&
+          ta_lanes_unfused() &&
+          ta_lanes_apart( inReal, outReal, endIdx+1 );
+}
+
+TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_USF_Long( int    startIdx,
+                                                                 int    endIdx,
+                                                                 const double inReal[],
+                                                                 int optInTimePeriod,
+                                                                 int          *outBegIdx,
+                                                                 int          *outNBElement,
+                                                                 double        outReal[] )
+{
+   int i;
+   int outIdx;
+   int today;
+   int lookbackTotal;
+   double a1;
+   double s;
+   double x0;
+   double hp;
+   double hp1;
+   double c2;
+   double hp2;
+   double c3;
+   double c1;
+   double x1;
+   double x2;
+   int nbBar;
+
+   *outBegIdx= 0;
+   *outNBElement= 0;
+   lookbackTotal = TA_USF_Lookback(optInTimePeriod);
+   if( startIdx < lookbackTotal )
+   {
+      startIdx = lookbackTotal;
+   }
+   if( startIdx > endIdx )
+   {
+      return TA_SUCCESS;
+   }
+   if( optInTimePeriod == 1 )
+   {
+      *outBegIdx= startIdx;
+      outIdx = 0;
+      today = startIdx;
+      while( today <= endIdx )
+      {
+         outReal[outIdx++] = inReal[today++];
+      }
+      *outNBElement= outIdx;
+      return TA_SUCCESS;
+   }
+   a1 = exp(-1.414 * 3.14159 / (double)optInTimePeriod);
+   s = sin(1.414 * 3.141592653589793 / (2.0 * (double)optInTimePeriod));
+   c2 = 2.0 * a1 * (1.0 - 2.0 * s * s);
+   c3 = -(a1 * a1);
+   c1 = (1.0 + c2 - c3) / 4.0;
+   today = startIdx - lookbackTotal;
+   x2 = inReal[today + 1];
+   x1 = inReal[today + 2];
+   hp1 = 0.0;
+   hp2 = 0.0;
+   today += 3;
+   i = lookbackTotal - 3;
+   while( i != 0 )
+   {
+      x0 = inReal[today];
+      hp = fma(c2, hp1, fma(c3, hp2, c1 * (x0 - 2.0 * x1 + x2)));
+      x2 = x1;
+      x1 = x0;
+      hp2 = hp1;
+      hp1 = hp;
+      today += 1;
+      i -= 1;
+   }
+   outIdx = 0;
+   if( today <= endIdx )
+   {
+      nbBar = (int)(endIdx - today + 1);
+      TA_USF_Lanes( nbBar, ta_lanes_warm( (optInTimePeriod > 1) ? (7 * (44 + 2) * optInTimePeriod + 30) / 31 : 0, 1 ), &inReal[today], &outReal[outIdx], hp1, hp2, x1, x2, c2, c3, c1 );
+      outIdx += nbBar;
+      today += nbBar;
+   }
+   *outNBElement= outIdx;
+   *outBegIdx= startIdx;
+   return TA_SUCCESS;
+}
+#endif
+
 TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_USF( int    startIdx,
                               int    endIdx,
@@ -96,6 +291,11 @@ TA_LIB_API TA_RetCode TA_USF( int    startIdx,
       return TA_BAD_PARAM;
    if( !outReal )
       return TA_BAD_PARAM;
+
+#if TA_LANES
+   if( endIdx - startIdx >= TA_LANES_LEAST && TA_USF_IsLong( startIdx, endIdx, inReal, optInTimePeriod, outReal ) )
+      return TA_USF_Long( startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal );
+#endif
 
    /* hp1 and hp2 are declared between constants for the C stream
     * handle: side by side, gcc stores them as one vector, and the next bar's
