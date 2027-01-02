@@ -21,7 +21,6 @@
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
@@ -135,8 +134,8 @@ export function ckspImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    hhBuf = cksp_hhBuf_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    hhBuf = cksp_hhBuf_slot ?? new Float64Array(256);
     cksp_hhBuf_slot = null;
   } else {
     hhBuf = new Float64Array(optInTimePeriod);
@@ -149,8 +148,8 @@ export function ckspImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    llBuf = cksp_llBuf_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    llBuf = cksp_llBuf_slot ?? new Float64Array(256);
     cksp_llBuf_slot = null;
   } else {
     llBuf = new Float64Array(optInTimePeriod);
@@ -161,8 +160,8 @@ export function ckspImpl(
   if (optInStopPeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInStopPeriod <= 30) {
-    hsBuf = cksp_hsBuf_slot ?? new Float64Array(30);
+  if (optInStopPeriod <= 256) {
+    hsBuf = cksp_hsBuf_slot ?? new Float64Array(256);
     cksp_hsBuf_slot = null;
   } else {
     hsBuf = new Float64Array(optInStopPeriod);
@@ -175,8 +174,8 @@ export function ckspImpl(
   if (optInStopPeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInStopPeriod <= 30) {
-    lsBuf = cksp_lsBuf_slot ?? new Float64Array(30);
+  if (optInStopPeriod <= 256) {
+    lsBuf = cksp_lsBuf_slot ?? new Float64Array(256);
     cksp_lsBuf_slot = null;
   } else {
     lsBuf = new Float64Array(optInStopPeriod);
@@ -238,21 +237,7 @@ export function ckspImpl(
     if (val3 > greatest) {
       greatest = val3;
     }
-    {
-      const _a: number = wBeta, _b: number = prevATR, _c: number = wAlpha * greatest;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevATR = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevATR = wAlpha * greatest + wBeta * prevATR;
     today += 1;
     i -= 1;
   }
@@ -310,21 +295,7 @@ export function ckspImpl(
     if (val3 > greatest) {
       greatest = val3;
     }
-    {
-      const _a: number = wBeta, _b: number = prevATR, _c: number = wAlpha * greatest;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevATR = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevATR = wAlpha * greatest + wBeta * prevATR;
     /* Keep this shape: the prefix extreme selected in a local, the
      * block-start override after it, one store. A store made only when the
      * bar sets a new extreme, or the override ahead of the select, compiles
@@ -432,21 +403,7 @@ export function ckspImpl(
     if (val3 > greatest) {
       greatest = val3;
     }
-    {
-      const _a: number = wBeta, _b: number = prevATR, _c: number = wAlpha * greatest;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevATR = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevATR = wAlpha * greatest + wBeta * prevATR;
     highest = hhPre;
     lowest = llPre;
     if (tempHT > highest) {
@@ -555,16 +512,16 @@ export function ckspImpl(
     outIdx += 1;
     today += 1;
   }
-  if (hhBuf.length === 30) {
+  if (hhBuf.length === 256) {
     cksp_hhBuf_slot = hhBuf;
   }
-  if (llBuf.length === 30) {
+  if (llBuf.length === 256) {
     cksp_llBuf_slot = llBuf;
   }
-  if (hsBuf.length === 30) {
+  if (hsBuf.length === 256) {
     cksp_hsBuf_slot = hsBuf;
   }
-  if (lsBuf.length === 30) {
+  if (lsBuf.length === 256) {
     cksp_lsBuf_slot = lsBuf;
   }
   outBegIdx.value = startIdx;

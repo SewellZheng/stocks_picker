@@ -68,6 +68,13 @@
    #define TA_OPEN_INLINE
 #endif
 
+/* First in a loop body, keeps gcc from vectorizing the loop. */
+#if defined( __GNUC__ ) && !defined( __clang__ )
+   #define TA_SCALAR_LOOP() __asm__( "" )
+#else
+   #define TA_SCALAR_LOOP() ((void)0)
+#endif
+
 /* A step with a rare arm: the arm counts against the size at which a compiler
  * stops inlining the step into Update, though it hardly runs. A hint only. */
 #if defined( __GNUC__ )
@@ -459,8 +466,23 @@ static inline unsigned long long taBitsOf( double v )
    #define TA_KEEP_IF_LT(a, b, x) (((a) < (b)) ? (x) : 0.0)
    #define TA_ZERO_IF_GT(a, b, x) (((a) > (b)) ? 0.0 : (x))
    #define TA_ZERO_IF_LT(a, b, x) (((a) < (b)) ? 0.0 : (x))
-   #define TA_ORDER_STEP(a, b, acc, up, dn) ((acc) + (((a) < (b)) ? (up) : (((b) < (a)) ? -(dn) : -0.0)))
-   #define TA_ORDER_STEP_ONCE(a, b, acc, up, dn) (((a) < (b)) ? (acc) + (up) : (((b) < (a)) ? (acc) - (dn) : (acc)))
+   /* A function, so that `up` and `dn` are read before the picks: clang keeps
+    * a branch around a load that only one arm of a ternary makes.
+    */
+   static __inline double ta_order_step( double a, double b, double acc, double up, double dn )
+   {
+      double step = (b < a) ? -dn : -0.0;
+      step = (a < b) ? up : step;
+      return acc + step;
+   }
+   #define TA_ORDER_STEP(a, b, acc, up, dn) ta_order_step( (a), (b), (acc), (up), (dn) )
+   static __inline double ta_order_step_once( double a, double b, double acc, double up, double dn )
+   {
+      double above = acc + up, below = acc - dn;
+      double next = (b < a) ? below : acc;
+      return (a < b) ? above : next;
+   }
+   #define TA_ORDER_STEP_ONCE(a, b, acc, up, dn) ta_order_step_once( (a), (b), (acc), (up), (dn) )
 #endif
 
 /* TA_MAX_GT_UNPREDICTABLE(a, b) is `a > b ? a : b`, MIN the same with `<`, for
@@ -485,6 +507,23 @@ static inline unsigned long long taBitsOf( double v )
 #else
    #define TA_MAX_GT_UNPREDICTABLE(a, b) (((b) < (a)) ? (a) : (b))
    #define TA_MIN_LT_UNPREDICTABLE(a, b) (((a) < (b)) ? (a) : (b))
+#endif
+
+/* TA_DIVIDE_DIFF(a, p, b, q) is `a / p - b / q`, bit for bit. gcc on x86 divides
+ * the pair in one DIVPD, which costs what one DIVSD does; clang keeps the
+ * plain form: where it packs the running totals too (AO), this one undoes that.
+ */
+#ifdef TA_ZERO_PICK_ASM
+   typedef double ta_pair __attribute__((vector_size(16)));
+   static __inline__ __attribute__((always_inline)) double ta_divide_diff( double a, double p, double b, double q )
+   {
+      ta_pair n = { a, b }, d = { p, q };
+      n /= d;
+      return n[0] - n[1];
+   }
+   #define TA_DIVIDE_DIFF(a, p, b, q) ta_divide_diff( (a), (p), (b), (q) )
+#else
+   #define TA_DIVIDE_DIFF(a, p, b, q) ((a) / (p) - (b) / (q))
 #endif
 
 /* TA_RELEASED_MIN(fresh, bound, x) is `fresh < bound || x > bound ? fresh :

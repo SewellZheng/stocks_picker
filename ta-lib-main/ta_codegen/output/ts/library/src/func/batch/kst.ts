@@ -21,7 +21,6 @@
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
@@ -182,8 +181,8 @@ export function kstImpl(
   if (optInSMA1Period < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInSMA1Period <= 30) {
-    ring1 = kst_ring1_slot ?? new Float64Array(30);
+  if (optInSMA1Period <= 256) {
+    ring1 = kst_ring1_slot ?? new Float64Array(256);
     kst_ring1_slot = null;
   } else {
     ring1 = new Float64Array(optInSMA1Period);
@@ -196,8 +195,8 @@ export function kstImpl(
   if (optInSMA2Period < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInSMA2Period <= 30) {
-    ring2 = kst_ring2_slot ?? new Float64Array(30);
+  if (optInSMA2Period <= 256) {
+    ring2 = kst_ring2_slot ?? new Float64Array(256);
     kst_ring2_slot = null;
   } else {
     ring2 = new Float64Array(optInSMA2Period);
@@ -210,8 +209,8 @@ export function kstImpl(
   if (optInSMA3Period < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInSMA3Period <= 30) {
-    ring3 = kst_ring3_slot ?? new Float64Array(30);
+  if (optInSMA3Period <= 256) {
+    ring3 = kst_ring3_slot ?? new Float64Array(256);
     kst_ring3_slot = null;
   } else {
     ring3 = new Float64Array(optInSMA3Period);
@@ -224,8 +223,8 @@ export function kstImpl(
   if (optInSMA4Period < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInSMA4Period <= 30) {
-    ring4 = kst_ring4_slot ?? new Float64Array(30);
+  if (optInSMA4Period <= 256) {
+    ring4 = kst_ring4_slot ?? new Float64Array(256);
     kst_ring4_slot = null;
   } else {
     ring4 = new Float64Array(optInSMA4Period);
@@ -238,8 +237,8 @@ export function kstImpl(
   if (optInSignalPeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInSignalPeriod <= 30) {
-    sigRing = kst_sigRing_slot ?? new Float64Array(30);
+  if (optInSignalPeriod <= 256) {
+    sigRing = kst_sigRing_slot ?? new Float64Array(256);
     kst_sigRing_slot = null;
   } else {
     sigRing = new Float64Array(optInSignalPeriod);
@@ -399,23 +398,7 @@ export function kstImpl(
       if (ring4_Idx > maxIdx_ring4) {
         ring4_Idx = 0;
       }
-      let _fma0: number;
-      {
-        const _a: number = 3.0, _b: number = rcma3, _c: number = rcma1 + 2.0 * rcma2;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        _fma0 = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
-      kst = _fma0 + 4.0 * rcma4;
+      kst = rcma1 + 2.0 * rcma2 + 3.0 * rcma3 + 4.0 * rcma4;
       sigTotal += kst;
       sigRing[sigRing_Idx] = kst;
       sigRing_Idx++;
@@ -710,23 +693,7 @@ export function kstImpl(
         if (ring4_Idx > maxIdx_ring4) {
           ring4_Idx = 0;
         }
-        let _fma1: number;
-        {
-          const _a: number = 3.0, _b: number = rcma3, _c: number = rcma1 + 2.0 * rcma2;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          _fma1 = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
-        kst = _fma1 + 4.0 * rcma4;
+        kst = rcma1 + 2.0 * rcma2 + 3.0 * rcma3 + 4.0 * rcma4;
         sigTotal += kst - sigRing[sigRing_Idx];
         sig = (optInSignalPeriod === 1) ? kst : sigTotal / optInSignalPeriod;
         sigRing[sigRing_Idx] = kst;
@@ -1079,23 +1046,7 @@ export function kstImpl(
         if (ring4_Idx > maxIdx_ring4) {
           ring4_Idx = 0;
         }
-        let _fma2: number;
-        {
-          const _a: number = 3.0, _b: number = rcma3, _c: number = rcma1 + 2.0 * rcma2;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          _fma2 = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
-        kst = _fma2 + 4.0 * rcma4;
+        kst = rcma1 + 2.0 * rcma2 + 3.0 * rcma3 + 4.0 * rcma4;
         sigTotal += kst - sigRing[sigRing_Idx];
         sig = sigTotal / optInSignalPeriod;
         sigRing[sigRing_Idx] = kst;
@@ -1390,19 +1341,19 @@ export function kstImpl(
       }
     }
   }
-  if (ring1.length === 30) {
+  if (ring1.length === 256) {
     kst_ring1_slot = ring1;
   }
-  if (ring2.length === 30) {
+  if (ring2.length === 256) {
     kst_ring2_slot = ring2;
   }
-  if (ring3.length === 30) {
+  if (ring3.length === 256) {
     kst_ring3_slot = ring3;
   }
-  if (ring4.length === 30) {
+  if (ring4.length === 256) {
     kst_ring4_slot = ring4;
   }
-  if (sigRing.length === 30) {
+  if (sigRing.length === 256) {
     kst_sigRing_slot = sigRing;
   }
   outBegIdx.value = startIdx;

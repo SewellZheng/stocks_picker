@@ -19,19 +19,22 @@
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  *  120226 MF,CC  0 once the denominator decays below the smallest normal double
  *                (#633).
+ *  122926 MF,CC  Block-scan the batch window extremes past the warm-up, except
+ *                where smi_ALT1 keeps the rescan.
  */
 
 import { EMAVariation } from '../../enums.ts';
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { emaLookbackPositional } from '../shared/ema.ts';
 import { PARAM_RANGES, smiLookbackPositional, smiOptionsOf } from '../shared/smi.ts';
 import type { SmiOptions, SmiResult, smiLookback } from '../shared/smi.ts';
+
+/* Using smi_ALT1 for TA_ALT={BATCH,TS} */
 
 /** @internal */
 export function smiImpl(
@@ -130,8 +133,8 @@ export function smiImpl(
   outBegIdx.value = startIdx;
   /* Blau's pipeline in one pass. A composed form is not available: the
    * streaming producer model carries exactly one intermediate series
-   * (streaming.rs:2076) and SMI has two, the numerator and the denominator,
-   * which must be smoothed separately before they are divided.
+   * and SMI has two, the numerator and the denominator, which must be smoothed
+   * separately before they are divided.
    *
    * Each of the three stages seeds the way ema.c does -- by default a simple
    * average of that stage's first 'period' inputs -- so the result
@@ -223,72 +226,16 @@ export function smiImpl(
         emaSlowNum = num;
         emaSlowDen = den;
       } else {
-        {
-          const _a: number = betaSlow, _b: number = emaSlowNum, _c: number = kSlow * num;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          emaSlowNum = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
-        {
-          const _a: number = betaSlow, _b: number = emaSlowDen, _c: number = kSlow * den;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          emaSlowDen = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
+        emaSlowNum = kSlow * num + betaSlow * emaSlowNum;
+        emaSlowDen = kSlow * den + betaSlow * emaSlowDen;
       }
       if (nBar >= startIdx - lookbackTotal + lookbackSlow) {
         if (nBar === startIdx - lookbackTotal + lookbackSlow) {
           emaFastNum = emaSlowNum;
           emaFastDen = emaSlowDen;
         } else {
-          {
-            const _a: number = betaFast, _b: number = emaFastNum, _c: number = kFast * emaSlowNum;
-            const _p = _a * _b;
-            let _t = 134217729 * _a;
-            const _ah = _t - (_t - _a), _al = _a - _ah;
-            _t = 134217729 * _b;
-            const _bh = _t - (_t - _b), _bl = _b - _bh;
-            const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-            const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-            const _v = _tl + _pl, _v2 = _v + _v;
-            const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-            emaFastNum = _w && (_pl === 0 || _v === 0) ? _th
-              : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-              : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-          }
-          {
-            const _a: number = betaFast, _b: number = emaFastDen, _c: number = kFast * emaSlowDen;
-            const _p = _a * _b;
-            let _t = 134217729 * _a;
-            const _ah = _t - (_t - _a), _al = _a - _ah;
-            _t = 134217729 * _b;
-            const _bh = _t - (_t - _b), _bl = _b - _bh;
-            const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-            const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-            const _v = _tl + _pl, _v2 = _v + _v;
-            const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-            emaFastDen = _w && (_pl === 0 || _v === 0) ? _th
-              : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-              : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-          }
+          emaFastNum = kFast * emaSlowNum + betaFast * emaFastNum;
+          emaFastDen = kFast * emaSlowDen + betaFast * emaFastDen;
         }
       }
       if (nBar >= startIdx - lookbackTotal + lookbackSlow + lookbackFast) {
@@ -301,21 +248,7 @@ export function smiImpl(
         if (nBar === startIdx - lookbackTotal + lookbackSlow + lookbackFast) {
           prevSignal = smiValue;
         } else {
-          {
-            const _a: number = betaSignal, _b: number = prevSignal, _c: number = kSignal * smiValue;
-            const _p = _a * _b;
-            let _t = 134217729 * _a;
-            const _ah = _t - (_t - _a), _al = _a - _ah;
-            _t = 134217729 * _b;
-            const _bh = _t - (_t - _b), _bl = _b - _bh;
-            const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-            const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-            const _v = _tl + _pl, _v2 = _v + _v;
-            const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-            prevSignal = _w && (_pl === 0 || _v === 0) ? _th
-              : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-              : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-          }
+          prevSignal = kSignal * smiValue + betaSignal * prevSignal;
         }
       }
       nBar = nBar + 1;
@@ -376,36 +309,8 @@ export function smiImpl(
           emaSlowDen = sumSlowDen / optInSlowPeriod;
         }
       } else {
-        {
-          const _a: number = betaSlow, _b: number = emaSlowNum, _c: number = kSlow * num;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          emaSlowNum = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
-        {
-          const _a: number = betaSlow, _b: number = emaSlowDen, _c: number = kSlow * den;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          emaSlowDen = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
+        emaSlowNum = kSlow * num + betaSlow * emaSlowNum;
+        emaSlowDen = kSlow * den + betaSlow * emaSlowDen;
       }
       /* Stage 2: the fast EMA, over what stage 1 publishes.
        *
@@ -429,36 +334,8 @@ export function smiImpl(
             emaFastDen = sumFastDen / optInFastPeriod;
           }
         } else {
-          {
-            const _a: number = betaFast, _b: number = emaFastNum, _c: number = kFast * emaSlowNum;
-            const _p = _a * _b;
-            let _t = 134217729 * _a;
-            const _ah = _t - (_t - _a), _al = _a - _ah;
-            _t = 134217729 * _b;
-            const _bh = _t - (_t - _b), _bl = _b - _bh;
-            const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-            const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-            const _v = _tl + _pl, _v2 = _v + _v;
-            const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-            emaFastNum = _w && (_pl === 0 || _v === 0) ? _th
-              : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-              : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-          }
-          {
-            const _a: number = betaFast, _b: number = emaFastDen, _c: number = kFast * emaSlowDen;
-            const _p = _a * _b;
-            let _t = 134217729 * _a;
-            const _ah = _t - (_t - _a), _al = _a - _ah;
-            _t = 134217729 * _b;
-            const _bh = _t - (_t - _b), _bl = _b - _bh;
-            const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-            const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-            const _v = _tl + _pl, _v2 = _v + _v;
-            const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-            emaFastDen = _w && (_pl === 0 || _v === 0) ? _th
-              : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-              : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-          }
+          emaFastNum = kFast * emaSlowNum + betaFast * emaFastNum;
+          emaFastDen = kFast * emaSlowDen + betaFast * emaFastDen;
         }
       }
       /* Stage 3: the SMI line, then the signal EMA over it. */
@@ -476,21 +353,7 @@ export function smiImpl(
             prevSignal = sumSignal / optInSignalPeriod;
           }
         } else {
-          {
-            const _a: number = betaSignal, _b: number = prevSignal, _c: number = kSignal * smiValue;
-            const _p = _a * _b;
-            let _t = 134217729 * _a;
-            const _ah = _t - (_t - _a), _al = _a - _ah;
-            _t = 134217729 * _b;
-            const _bh = _t - (_t - _b), _bl = _b - _bh;
-            const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-            const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-            const _v = _tl + _pl, _v2 = _v + _v;
-            const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-            prevSignal = _w && (_pl === 0 || _v === 0) ? _th
-              : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-              : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-          }
+          prevSignal = kSignal * smiValue + betaSignal * prevSignal;
         }
       }
       nBar = nBar + 1;
@@ -539,66 +402,10 @@ export function smiImpl(
     }
     den = highest - lowest;
     num = inClose[today] - (highest + lowest) * 0.5;
-    {
-      const _a: number = betaSlow, _b: number = emaSlowNum, _c: number = kSlow * num;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      emaSlowNum = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = betaSlow, _b: number = emaSlowDen, _c: number = kSlow * den;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      emaSlowDen = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = betaFast, _b: number = emaFastNum, _c: number = kFast * emaSlowNum;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      emaFastNum = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = betaFast, _b: number = emaFastDen, _c: number = kFast * emaSlowDen;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      emaFastDen = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    emaSlowNum = kSlow * num + betaSlow * emaSlowNum;
+    emaSlowDen = kSlow * den + betaSlow * emaSlowDen;
+    emaFastNum = kFast * emaSlowNum + betaFast * emaFastNum;
+    emaFastDen = kFast * emaSlowDen + betaFast * emaFastDen;
     /* A denominator of zero means every range that reached it was zero, and
      * so is num: 0/0, reported as the neutral 0.0 by the CCI (#7) and IMI
      * (#112) convention. The test is against the smallest normal double, not
@@ -613,21 +420,7 @@ export function smiImpl(
     } else {
       smiValue = 0.0;
     }
-    {
-      const _a: number = betaSignal, _b: number = prevSignal, _c: number = kSignal * smiValue;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevSignal = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevSignal = kSignal * smiValue + betaSignal * prevSignal;
     outSMI[outIdx] = smiValue;
     outSMISignal[outIdx] = prevSignal;
     outIdx = outIdx + 1;

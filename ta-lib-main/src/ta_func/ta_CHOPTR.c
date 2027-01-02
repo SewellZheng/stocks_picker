@@ -25,7 +25,10 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092926 MF,CC  Initial version (#469).
+ *  123126 MF,CC  Batch takes each true range once for four bars.
  */
+
+/* Using choptr_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
 TA_LIB_API int TA_CHOPTR_Lookback( int optInTimePeriod )
 {
@@ -59,6 +62,7 @@ TA_LIB_API TA_RetCode TA_CHOPTR( int    startIdx,
    int outIdx;
    int lookbackTotal;
    int i;
+   int b;
    double highest;
    double lowest;
    double sumTR;
@@ -68,6 +72,25 @@ TA_LIB_API TA_RetCode TA_CHOPTR( int    startIdx,
    double prevClose;
    double trueHigh;
    double trueLow;
+   double tr0;
+   double tr1;
+   double tr2;
+   double hi0;
+   double hi1;
+   double hi2;
+   double lo0;
+   double lo1;
+   double lo2;
+   double sum0;
+   double sum1;
+   double sum2;
+   double sum3;
+   double high0;
+   double high1;
+   double high2;
+   double low0;
+   double low1;
+   double low2;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -104,6 +127,236 @@ TA_LIB_API TA_RetCode TA_CHOPTR( int    startIdx,
    logPeriod = log10((double)optInTimePeriod);
    outIdx = 0;
    today = startIdx;
+   /* 4 bars a pass. Each bar their windows share gives one true range, added to
+    * all 4 sums oldest first, as the base adds it: the same bits. From period 4
+    * on, today is always a shared bar. A pass reads its windows before it writes
+    * their outputs, and the next pass reads past them, so outReal may alias an
+    * input.
+    */
+   if( optInTimePeriod >= 4 )
+   {
+      while( today + 3 <= endIdx )
+      {
+         b = today - optInTimePeriod + 1;
+         prevClose = inClose[b - 1];
+         tempHT = inHigh[b];
+         tempLT = inLow[b];
+         trueHigh = tempHT;
+         if( prevClose > trueHigh )
+         {
+            trueHigh = prevClose;
+         }
+         trueLow = tempLT;
+         if( prevClose < trueLow )
+         {
+            trueLow = prevClose;
+         }
+         prevClose = inClose[b];
+         tr0 = trueHigh - trueLow;
+         hi0 = trueHigh;
+         lo0 = trueLow;
+         tempHT = inHigh[b + 1];
+         tempLT = inLow[b + 1];
+         trueHigh = tempHT;
+         if( prevClose > trueHigh )
+         {
+            trueHigh = prevClose;
+         }
+         trueLow = tempLT;
+         if( prevClose < trueLow )
+         {
+            trueLow = prevClose;
+         }
+         prevClose = inClose[b + 1];
+         tr1 = trueHigh - trueLow;
+         hi1 = trueHigh;
+         lo1 = trueLow;
+         tempHT = inHigh[b + 2];
+         tempLT = inLow[b + 2];
+         trueHigh = tempHT;
+         if( prevClose > trueHigh )
+         {
+            trueHigh = prevClose;
+         }
+         trueLow = tempLT;
+         if( prevClose < trueLow )
+         {
+            trueLow = prevClose;
+         }
+         prevClose = inClose[b + 2];
+         tr2 = trueHigh - trueLow;
+         hi2 = trueHigh;
+         lo2 = trueLow;
+         sum0 = tr0 + tr1 + tr2;
+         sum1 = tr1 + tr2;
+         sum2 = tr2;
+         sum3 = 0.0;
+         highest = inHigh[today];
+         lowest = inLow[today];
+         for( i = b + 3; i <= today; i += 1 )
+         {
+            tempHT = inHigh[i];
+            tempLT = inLow[i];
+            trueHigh = tempHT;
+            if( prevClose > trueHigh )
+            {
+               trueHigh = prevClose;
+            }
+            trueLow = tempLT;
+            if( prevClose < trueLow )
+            {
+               trueLow = prevClose;
+            }
+            prevClose = inClose[i];
+            tr0 = trueHigh - trueLow;
+            sum0 += tr0;
+            sum1 += tr0;
+            sum2 += tr0;
+            sum3 += tr0;
+            if( trueHigh > highest )
+            {
+               highest = trueHigh;
+            }
+            if( trueLow < lowest )
+            {
+               lowest = trueLow;
+            }
+         }
+         /* Window k drops the k oldest bars and gains the k newest. */
+         high2 = (hi2 > highest) ? hi2 : highest;
+         low2 = (lo2 < lowest) ? lo2 : lowest;
+         high1 = (hi1 > high2) ? hi1 : high2;
+         low1 = (lo1 < low2) ? lo1 : low2;
+         high0 = (hi0 > high1) ? hi0 : high1;
+         low0 = (lo0 < low1) ? lo0 : low1;
+         tempHT = inHigh[today + 1];
+         tempLT = inLow[today + 1];
+         trueHigh = tempHT;
+         if( prevClose > trueHigh )
+         {
+            trueHigh = prevClose;
+         }
+         trueLow = tempLT;
+         if( prevClose < trueLow )
+         {
+            trueLow = prevClose;
+         }
+         prevClose = inClose[today + 1];
+         tr0 = trueHigh - trueLow;
+         sum1 += tr0;
+         sum2 += tr0;
+         sum3 += tr0;
+         if( trueHigh > high1 )
+         {
+            high1 = trueHigh;
+         }
+         if( trueLow < low1 )
+         {
+            low1 = trueLow;
+         }
+         if( trueHigh > high2 )
+         {
+            high2 = trueHigh;
+         }
+         if( trueLow < low2 )
+         {
+            low2 = trueLow;
+         }
+         if( trueHigh > highest )
+         {
+            highest = trueHigh;
+         }
+         if( trueLow < lowest )
+         {
+            lowest = trueLow;
+         }
+         tempHT = inHigh[today + 2];
+         tempLT = inLow[today + 2];
+         trueHigh = tempHT;
+         if( prevClose > trueHigh )
+         {
+            trueHigh = prevClose;
+         }
+         trueLow = tempLT;
+         if( prevClose < trueLow )
+         {
+            trueLow = prevClose;
+         }
+         prevClose = inClose[today + 2];
+         tr0 = trueHigh - trueLow;
+         sum2 += tr0;
+         sum3 += tr0;
+         if( trueHigh > high2 )
+         {
+            high2 = trueHigh;
+         }
+         if( trueLow < low2 )
+         {
+            low2 = trueLow;
+         }
+         if( trueHigh > highest )
+         {
+            highest = trueHigh;
+         }
+         if( trueLow < lowest )
+         {
+            lowest = trueLow;
+         }
+         tempHT = inHigh[today + 3];
+         tempLT = inLow[today + 3];
+         trueHigh = tempHT;
+         if( prevClose > trueHigh )
+         {
+            trueHigh = prevClose;
+         }
+         trueLow = tempLT;
+         if( prevClose < trueLow )
+         {
+            trueLow = prevClose;
+         }
+         prevClose = inClose[today + 3];
+         tr0 = trueHigh - trueLow;
+         sum3 += tr0;
+         if( trueHigh > highest )
+         {
+            highest = trueHigh;
+         }
+         if( trueLow < lowest )
+         {
+            lowest = trueLow;
+         }
+         if( sum0 <= 0.0 )
+         {
+            outReal[outIdx] = 100.0;
+         } else 
+         {
+            outReal[outIdx] = 100.0 * (log10(sum0 / (high0 - low0)) / logPeriod);
+         }
+         if( sum1 <= 0.0 )
+         {
+            outReal[outIdx + 1] = 100.0;
+         } else 
+         {
+            outReal[outIdx + 1] = 100.0 * (log10(sum1 / (high1 - low1)) / logPeriod);
+         }
+         if( sum2 <= 0.0 )
+         {
+            outReal[outIdx + 2] = 100.0;
+         } else 
+         {
+            outReal[outIdx + 2] = 100.0 * (log10(sum2 / (high2 - low2)) / logPeriod);
+         }
+         if( sum3 <= 0.0 )
+         {
+            outReal[outIdx + 3] = 100.0;
+         } else 
+         {
+            outReal[outIdx + 3] = 100.0 * (log10(sum3 / (highest - lowest)) / logPeriod);
+         }
+         outIdx += 4;
+         today += 4;
+      }
+   }
    while( today <= endIdx )
    {
       /* Re-summed oldest to newest every bar, never a running total: a
@@ -180,6 +433,7 @@ TA_RetCode TA_S_CHOPTR( int    startIdx,
    int outIdx;
    int lookbackTotal;
    int i;
+   int b;
    double highest;
    double lowest;
    double sumTR;
@@ -189,6 +443,25 @@ TA_RetCode TA_S_CHOPTR( int    startIdx,
    double prevClose;
    double trueHigh;
    double trueLow;
+   double tr0;
+   double tr1;
+   double tr2;
+   double hi0;
+   double hi1;
+   double hi2;
+   double lo0;
+   double lo1;
+   double lo2;
+   double sum0;
+   double sum1;
+   double sum2;
+   double sum3;
+   double high0;
+   double high1;
+   double high2;
+   double low0;
+   double low1;
+   double low2;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -224,6 +497,229 @@ TA_RetCode TA_S_CHOPTR( int    startIdx,
    logPeriod = log10((double)optInTimePeriod);
    outIdx = 0;
    today = startIdx;
+   if( optInTimePeriod >= 4 )
+   {
+      while( today + 3 <= endIdx )
+      {
+         b = today - optInTimePeriod + 1;
+         prevClose = (double)inClose[b - 1];
+         tempHT = (double)inHigh[b];
+         tempLT = (double)inLow[b];
+         trueHigh = tempHT;
+         if( prevClose > trueHigh )
+         {
+            trueHigh = prevClose;
+         }
+         trueLow = tempLT;
+         if( prevClose < trueLow )
+         {
+            trueLow = prevClose;
+         }
+         prevClose = (double)inClose[b];
+         tr0 = trueHigh - trueLow;
+         hi0 = trueHigh;
+         lo0 = trueLow;
+         tempHT = (double)inHigh[b + 1];
+         tempLT = (double)inLow[b + 1];
+         trueHigh = tempHT;
+         if( prevClose > trueHigh )
+         {
+            trueHigh = prevClose;
+         }
+         trueLow = tempLT;
+         if( prevClose < trueLow )
+         {
+            trueLow = prevClose;
+         }
+         prevClose = (double)inClose[b + 1];
+         tr1 = trueHigh - trueLow;
+         hi1 = trueHigh;
+         lo1 = trueLow;
+         tempHT = (double)inHigh[b + 2];
+         tempLT = (double)inLow[b + 2];
+         trueHigh = tempHT;
+         if( prevClose > trueHigh )
+         {
+            trueHigh = prevClose;
+         }
+         trueLow = tempLT;
+         if( prevClose < trueLow )
+         {
+            trueLow = prevClose;
+         }
+         prevClose = (double)inClose[b + 2];
+         tr2 = trueHigh - trueLow;
+         hi2 = trueHigh;
+         lo2 = trueLow;
+         sum0 = tr0 + tr1 + tr2;
+         sum1 = tr1 + tr2;
+         sum2 = tr2;
+         sum3 = 0.0;
+         highest = (double)inHigh[today];
+         lowest = (double)inLow[today];
+         for( i = b + 3; i <= today; i += 1 )
+         {
+            tempHT = (double)inHigh[i];
+            tempLT = (double)inLow[i];
+            trueHigh = tempHT;
+            if( prevClose > trueHigh )
+            {
+               trueHigh = prevClose;
+            }
+            trueLow = tempLT;
+            if( prevClose < trueLow )
+            {
+               trueLow = prevClose;
+            }
+            prevClose = (double)inClose[i];
+            tr0 = trueHigh - trueLow;
+            sum0 += tr0;
+            sum1 += tr0;
+            sum2 += tr0;
+            sum3 += tr0;
+            if( trueHigh > highest )
+            {
+               highest = trueHigh;
+            }
+            if( trueLow < lowest )
+            {
+               lowest = trueLow;
+            }
+         }
+         high2 = (hi2 > highest) ? hi2 : highest;
+         low2 = (lo2 < lowest) ? lo2 : lowest;
+         high1 = (hi1 > high2) ? hi1 : high2;
+         low1 = (lo1 < low2) ? lo1 : low2;
+         high0 = (hi0 > high1) ? hi0 : high1;
+         low0 = (lo0 < low1) ? lo0 : low1;
+         tempHT = (double)inHigh[today + 1];
+         tempLT = (double)inLow[today + 1];
+         trueHigh = tempHT;
+         if( prevClose > trueHigh )
+         {
+            trueHigh = prevClose;
+         }
+         trueLow = tempLT;
+         if( prevClose < trueLow )
+         {
+            trueLow = prevClose;
+         }
+         prevClose = (double)inClose[today + 1];
+         tr0 = trueHigh - trueLow;
+         sum1 += tr0;
+         sum2 += tr0;
+         sum3 += tr0;
+         if( trueHigh > high1 )
+         {
+            high1 = trueHigh;
+         }
+         if( trueLow < low1 )
+         {
+            low1 = trueLow;
+         }
+         if( trueHigh > high2 )
+         {
+            high2 = trueHigh;
+         }
+         if( trueLow < low2 )
+         {
+            low2 = trueLow;
+         }
+         if( trueHigh > highest )
+         {
+            highest = trueHigh;
+         }
+         if( trueLow < lowest )
+         {
+            lowest = trueLow;
+         }
+         tempHT = (double)inHigh[today + 2];
+         tempLT = (double)inLow[today + 2];
+         trueHigh = tempHT;
+         if( prevClose > trueHigh )
+         {
+            trueHigh = prevClose;
+         }
+         trueLow = tempLT;
+         if( prevClose < trueLow )
+         {
+            trueLow = prevClose;
+         }
+         prevClose = (double)inClose[today + 2];
+         tr0 = trueHigh - trueLow;
+         sum2 += tr0;
+         sum3 += tr0;
+         if( trueHigh > high2 )
+         {
+            high2 = trueHigh;
+         }
+         if( trueLow < low2 )
+         {
+            low2 = trueLow;
+         }
+         if( trueHigh > highest )
+         {
+            highest = trueHigh;
+         }
+         if( trueLow < lowest )
+         {
+            lowest = trueLow;
+         }
+         tempHT = (double)inHigh[today + 3];
+         tempLT = (double)inLow[today + 3];
+         trueHigh = tempHT;
+         if( prevClose > trueHigh )
+         {
+            trueHigh = prevClose;
+         }
+         trueLow = tempLT;
+         if( prevClose < trueLow )
+         {
+            trueLow = prevClose;
+         }
+         prevClose = (double)inClose[today + 3];
+         tr0 = trueHigh - trueLow;
+         sum3 += tr0;
+         if( trueHigh > highest )
+         {
+            highest = trueHigh;
+         }
+         if( trueLow < lowest )
+         {
+            lowest = trueLow;
+         }
+         if( sum0 <= 0.0 )
+         {
+            outReal[outIdx] = 100.0;
+         } else 
+         {
+            outReal[outIdx] = 100.0 * (log10(sum0 / (high0 - low0)) / logPeriod);
+         }
+         if( sum1 <= 0.0 )
+         {
+            outReal[outIdx + 1] = 100.0;
+         } else 
+         {
+            outReal[outIdx + 1] = 100.0 * (log10(sum1 / (high1 - low1)) / logPeriod);
+         }
+         if( sum2 <= 0.0 )
+         {
+            outReal[outIdx + 2] = 100.0;
+         } else 
+         {
+            outReal[outIdx + 2] = 100.0 * (log10(sum2 / (high2 - low2)) / logPeriod);
+         }
+         if( sum3 <= 0.0 )
+         {
+            outReal[outIdx + 3] = 100.0;
+         } else 
+         {
+            outReal[outIdx + 3] = 100.0 * (log10(sum3 / (highest - lowest)) / logPeriod);
+         }
+         outIdx += 4;
+         today += 4;
+      }
+   }
    while( today <= endIdx )
    {
       highest = (double)inHigh[today];
@@ -313,9 +809,9 @@ static void TA_CHOPTR_StepImpl( struct TA_CHOPTR_Stream *sp, double inHigh, doub
    double trueHigh;
    double trueLow;
 
-   sp->win_i_inHigh[sp->winPos_i] = inHigh;
-   sp->win_i_inLow[sp->winPos_i] = inLow;
-   sp->win_i_inClose[sp->winPos_i] = inClose;
+   sp->win_i_inHigh[sp->winPos_i + sp->winCap_i] = inHigh;
+   sp->win_i_inLow[sp->winPos_i + sp->winCap_i] = inLow;
+   sp->win_i_inClose[sp->winPos_i + sp->winCap_i] = inClose;
    /* Re-summed oldest to newest every bar, never a running total: a
     * running total leaves a residue on a window of zero true ranges, which
     * the exact guard below would then read as a trend.
@@ -328,8 +824,8 @@ static void TA_CHOPTR_StepImpl( struct TA_CHOPTR_Stream *sp, double inHigh, doub
    {
       if( i < sp->optInTimePeriod )
       {
-         tempHT = sp->win_i_inHigh[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i];
-         tempLT = sp->win_i_inLow[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i];
+         tempHT = sp->win_i_inHigh[sp->winPos_i + sp->winCap_i - i];
+         tempLT = sp->win_i_inLow[sp->winPos_i + sp->winCap_i - i];
          trueHigh = tempHT;
          if( prevClose > trueHigh )
          {
@@ -350,7 +846,7 @@ static void TA_CHOPTR_StepImpl( struct TA_CHOPTR_Stream *sp, double inHigh, doub
             lowest = trueLow;
          }
       }
-      prevClose = sp->win_i_inClose[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i];
+      prevClose = sp->win_i_inClose[sp->winPos_i + sp->winCap_i - i];
    }
    /* The seeds are the raw extrema of today's bar, which its own true
     * high and low always enclose, so they never outrun the true box.
@@ -369,6 +865,9 @@ static void TA_CHOPTR_StepImpl( struct TA_CHOPTR_Stream *sp, double inHigh, doub
       *outReal= 100.0 * (log10(sumTR / (highest - lowest)) / sp->logPeriod);
    }
    sp->cur_outReal = *outReal;
+   sp->win_i_inHigh[sp->winPos_i] = inHigh;
+   sp->win_i_inLow[sp->winPos_i] = inLow;
+   sp->win_i_inClose[sp->winPos_i] = inClose;
    sp->winPos_i = sp->winPos_i + 1;
    if( sp->winPos_i >= sp->winCap_i )
    {
@@ -480,15 +979,18 @@ static TA_OPEN_INLINE TA_RetCode TA_CHOPTR_OpenBody( struct TA_CHOPTR_Stream **s
       sp->logPeriod = logPeriod;
       sp->winCap_i = (int)(optInTimePeriod + 1);
       if( sp->winCap_i < 1 || sp->winCap_i > historyLen ) { TA_CHOPTR_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(457); }
-      sp->win_i_inHigh = (double *)TA_Malloc( sizeof(double) * (size_t)sp->winCap_i );
+      sp->win_i_inHigh = (double *)TA_Malloc( sizeof(double) * 2 * (size_t)sp->winCap_i );
       if( !sp->win_i_inHigh ) { TA_CHOPTR_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       memcpy( sp->win_i_inHigh, inHigh + (historyLen - sp->winCap_i), sizeof(double) * (size_t)sp->winCap_i );
-      sp->win_i_inLow = (double *)TA_Malloc( sizeof(double) * (size_t)sp->winCap_i );
+      memcpy( sp->win_i_inHigh + sp->winCap_i, sp->win_i_inHigh, sizeof(double) * (size_t)sp->winCap_i );
+      sp->win_i_inLow = (double *)TA_Malloc( sizeof(double) * 2 * (size_t)sp->winCap_i );
       if( !sp->win_i_inLow ) { TA_CHOPTR_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       memcpy( sp->win_i_inLow, inLow + (historyLen - sp->winCap_i), sizeof(double) * (size_t)sp->winCap_i );
-      sp->win_i_inClose = (double *)TA_Malloc( sizeof(double) * (size_t)sp->winCap_i );
+      memcpy( sp->win_i_inLow + sp->winCap_i, sp->win_i_inLow, sizeof(double) * (size_t)sp->winCap_i );
+      sp->win_i_inClose = (double *)TA_Malloc( sizeof(double) * 2 * (size_t)sp->winCap_i );
       if( !sp->win_i_inClose ) { TA_CHOPTR_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       memcpy( sp->win_i_inClose, inClose + (historyLen - sp->winCap_i), sizeof(double) * (size_t)sp->winCap_i );
+      memcpy( sp->win_i_inClose + sp->winCap_i, sp->win_i_inClose, sizeof(double) * (size_t)sp->winCap_i );
       sp->winPos_i = 0;
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
@@ -601,7 +1103,6 @@ TA_LIB_API TA_RetCode TA_CHOPTR_Peek( const TA_CHOPTR_Stream *stream, double inH
    double *win_i_inClose;
    double *win_i_inHigh;
    double *win_i_inLow;
-   int pkSlot0 = -1;
    double pkVal0 = 0.0;
    double pkVal1 = 0.0;
    double pkVal2 = 0.0;
@@ -611,7 +1112,6 @@ TA_LIB_API TA_RetCode TA_CHOPTR_Peek( const TA_CHOPTR_Stream *stream, double inH
    win_i_inClose = sp->win_i_inClose;
    win_i_inHigh = sp->win_i_inHigh;
    win_i_inLow = sp->win_i_inLow;
-   pkSlot0 = sp->winPos_i;
    pkVal0 = inHigh;
    pkVal1 = inLow;
    pkVal2 = inClose;
@@ -627,8 +1127,8 @@ TA_LIB_API TA_RetCode TA_CHOPTR_Peek( const TA_CHOPTR_Stream *stream, double inH
    {
       if( i < sp->optInTimePeriod )
       {
-         tempHT = (((sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i) != pkSlot0) ? win_i_inHigh[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i] : pkVal0;
-         tempLT = (((sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i) != pkSlot0) ? win_i_inLow[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i] : pkVal1;
+         tempHT = (i != 0) ? win_i_inHigh[sp->winPos_i + sp->winCap_i - i] : pkVal0;
+         tempLT = (i != 0) ? win_i_inLow[sp->winPos_i + sp->winCap_i - i] : pkVal1;
          trueHigh = tempHT;
          if( prevClose > trueHigh )
          {
@@ -649,7 +1149,7 @@ TA_LIB_API TA_RetCode TA_CHOPTR_Peek( const TA_CHOPTR_Stream *stream, double inH
             lowest = trueLow;
          }
       }
-      prevClose = (((sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i) != pkSlot0) ? win_i_inClose[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i] : pkVal2;
+      prevClose = (i != 0) ? win_i_inClose[sp->winPos_i + sp->winCap_i - i] : pkVal2;
    }
    /* The seeds are the raw extrema of today's bar, which its own true
     * high and low always enclose, so they never outrun the true box.
@@ -714,17 +1214,17 @@ TA_LIB_API TA_RetCode TA_CHOPTR_Clone( const TA_CHOPTR_Stream *stream, TA_CHOPTR
    sp->win_i_inLow = NULL;
    sp->win_i_inClose = NULL;
    if( stream->win_i_inHigh )
-   { size_t copyN = (size_t)(sp->winCap_i);
+   { size_t copyN = (size_t)(2 * sp->winCap_i);
      sp->win_i_inHigh = (double *)TA_Malloc( sizeof(double) * copyN );
      if( !sp->win_i_inHigh ) { TA_CHOPTR_Close( sp ); return TA_ALLOC_ERR; }
      memcpy( sp->win_i_inHigh, stream->win_i_inHigh, sizeof(double) * copyN ); }
    if( stream->win_i_inLow )
-   { size_t copyN = (size_t)(sp->winCap_i);
+   { size_t copyN = (size_t)(2 * sp->winCap_i);
      sp->win_i_inLow = (double *)TA_Malloc( sizeof(double) * copyN );
      if( !sp->win_i_inLow ) { TA_CHOPTR_Close( sp ); return TA_ALLOC_ERR; }
      memcpy( sp->win_i_inLow, stream->win_i_inLow, sizeof(double) * copyN ); }
    if( stream->win_i_inClose )
-   { size_t copyN = (size_t)(sp->winCap_i);
+   { size_t copyN = (size_t)(2 * sp->winCap_i);
      sp->win_i_inClose = (double *)TA_Malloc( sizeof(double) * copyN );
      if( !sp->win_i_inClose ) { TA_CHOPTR_Close( sp ); return TA_ALLOC_ERR; }
      memcpy( sp->win_i_inClose, stream->win_i_inClose, sizeof(double) * copyN ); }

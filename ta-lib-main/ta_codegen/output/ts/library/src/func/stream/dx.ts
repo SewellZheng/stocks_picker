@@ -12,6 +12,8 @@ import type { dx } from '../batch/dx.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live DX stream: one value per closed bar, bit-identical to {@link dx} over the
  * same series. Open it with {@link dxOpen} or {@link dxOpenAndFill}; there is
@@ -26,23 +28,22 @@ export class DxStream {
   /** @internal */
   prevLow: number = 0;
   /** @internal */
-  invPeriod: number = 0;
-  /** @internal */
-  prevClose: number = 0;
-  /** @internal */
   prevMinusDM: number = 0;
   /** @internal */
-  prevPlusDM: number = 0;
+  kept: number = 0;
   /** @internal */
-  prevTR: number = 0;
+  prevPlusDM: number = 0;
   /** @internal */
   lastOut_outReal: number = 0;
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -57,7 +58,7 @@ export class DxStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -68,10 +69,10 @@ export class DxStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('DX advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -86,15 +87,31 @@ export class DxStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('DX update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return +dxUpdateEvent(this, high, low, close);
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('DX update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const diffP = high - this.prevHigh;
+    this.prevHigh = high;
+    const diffM = this.prevLow - low;
+    this.prevLow = low;
+    const minusDM1: number = diffM > diffP && diffM > 0.0 ? diffM : 0.0;
+    const plusDM1: number = diffP > diffM && diffP > 0.0 ? diffP : 0.0;
+    const prevMinusDM = this.prevMinusDM * this.kept + minusDM1;
+    this.prevMinusDM = prevMinusDM;
+    const prevPlusDM = this.prevPlusDM * this.kept + plusDM1;
+    this.prevPlusDM = prevPlusDM;
+    const tempReal = prevMinusDM + prevPlusDM;
+    if (tempReal >= 2.2250738585072014e-308) {
+      this.cur_outReal = 100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal);
+    } else {
+      this.cur_outReal = this.lastOut_outReal;
     }
-    dxStepImpl(this, high, low, close);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const cur_outReal = this.cur_outReal;
+    this.lastOut_outReal = cur_outReal;
+    this.left = left - 1;
+    return cur_outReal;
   }
 
   /**
@@ -108,41 +125,45 @@ export class DxStream {
    *   finite.
    */
   peek(high: number, low: number, close: number): number {
-    const finite = Number.isFinite;
-    if (!finite(high) || !finite(low) || !finite(close)) {
-      throw nonFiniteBar('DX peek', !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
+    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+      throw nonFiniteBar('DX peek', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const prevClose = sp.prevClose;
-    const prevMinusDM = sp.prevMinusDM;
-    const prevPlusDM = sp.prevPlusDM;
-    const prevTR = sp.prevTR;
-    const diffP = high - sp.prevHigh;
-    const diffM = sp.prevLow - low;
-    const invPeriod = sp.invPeriod;
-    const prevMinusDM2 = prevMinusDM - prevMinusDM * invPeriod + (diffM > 0.0 ? (diffM - diffP > 0.0 ? diffM : 0.0) : 0.0);
-    const prevPlusDM2 = prevPlusDM - prevPlusDM * invPeriod + (diffP > 0.0 ? (diffP - diffM > 0.0 ? diffP : 0.0) : 0.0);
-    let range_0 = high - low;
-    const abs = Math.abs;
-    const tmp_0 = abs(high - prevClose);
-    if (tmp_0 > range_0) {
-      range_0 = tmp_0;
-    }
-    const tmp_0_2 = abs(low - prevClose);
-    if (tmp_0_2 > range_0) {
-      range_0 = tmp_0_2;
-    }
-    const prevTR2 = prevTR - prevTR * invPeriod + range_0;
+    const inHigh = high;
+    const inLow = low;
+    let price = 0;
+    let tempReal = 0;
+    let diffP = 0;
+    let diffM = 0;
+    let minusSel = 0;
+    let plusSel = 0;
+    let minusDM1 = 0;
+    let plusDM1 = 0;
+    let heldMinusDM = 0;
+    let heldPlusDM = 0;
     let cur_outReal = 0;
-    if (prevTR2 >= 2.2250738585072014e-308) {
-      const minusDI = 100.0 * (prevMinusDM2 / prevTR2);
-      const plusDI = 100.0 * (prevPlusDM2 / prevTR2);
-      const tempReal = minusDI + plusDI;
-      if (!(-0.00000000000001 < tempReal && tempReal < 0.00000000000001)) {
-        cur_outReal = 100.0 * (abs(minusDI - plusDI) / tempReal);
-      } else {
-        cur_outReal = sp.lastOut_outReal;
-      }
+    let prevHigh = sp.prevHigh;
+    let prevLow = sp.prevLow;
+    let prevMinusDM = sp.prevMinusDM;
+    let prevPlusDM = sp.prevPlusDM;
+    /* Calculate the prevMinusDM and prevPlusDM */
+    price = inHigh;
+    diffP = price - prevHigh;
+    /* Plus Delta */
+    price = inLow;
+    diffM = prevLow - price;
+    /* Minus Delta */
+    minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
+    plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
+    minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
+    plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+    heldMinusDM = prevMinusDM * sp.kept;
+    prevMinusDM = heldMinusDM + minusDM1;
+    heldPlusDM = prevPlusDM * sp.kept;
+    prevPlusDM = heldPlusDM + plusDM1;
+    tempReal = prevMinusDM + prevPlusDM;
+    if (tempReal >= 2.2250738585072014e-308) {
+      cur_outReal = (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
     } else {
       cur_outReal = sp.lastOut_outReal;
     }
@@ -164,72 +185,44 @@ export class DxStream {
     const c = new DxStream();
     c.prevHigh = this.prevHigh;
     c.prevLow = this.prevLow;
-    c.invPeriod = this.invPeriod;
-    c.prevClose = this.prevClose;
     c.prevMinusDM = this.prevMinusDM;
+    c.kept = this.kept;
     c.prevPlusDM = this.prevPlusDM;
-    c.prevTR = this.prevTR;
     c.lastOut_outReal = this.lastOut_outReal;
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
-function dxStepImpl(sp: DxStream, inHigh: number, inLow: number, inClose: number): void {
-  let tempReal = 0;
-  let diffP = 0;
-  let diffM = 0;
-  let minusSel = 0;
-  let plusSel = 0;
-  let minusDM1 = 0;
-  let plusDM1 = 0;
-  let minusDI = 0;
-  let plusDI = 0;
-  /* Calculate the prevMinusDM and prevPlusDM */
-  tempReal = inHigh;
-  diffP = tempReal - sp.prevHigh;
-  /* Plus Delta */
-  sp.prevHigh = tempReal;
-  tempReal = inLow;
-  diffM = sp.prevLow - tempReal;
-  /* Minus Delta */
-  sp.prevLow = tempReal;
-  sp.prevMinusDM -= sp.prevMinusDM * sp.invPeriod;
-  sp.prevPlusDM -= sp.prevPlusDM * sp.invPeriod;
-  minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
-  plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
-  minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
-  plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
-  sp.prevMinusDM += minusDM1;
-  sp.prevPlusDM += plusDM1;
-  /* Calculate the prevTR */
-  let _true_range_1 = 0;
-  let range_1 = sp.prevHigh - sp.prevLow;
-  let tmp_1 = Math.abs(sp.prevHigh - sp.prevClose);
-  if (tmp_1 > range_1) {
-    range_1 = tmp_1;
+function dxUpdateEvent(sp: DxStream, high: number, low: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('DX update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
-  tmp_1 = Math.abs(sp.prevLow - sp.prevClose);
-  if (tmp_1 > range_1) {
-    range_1 = tmp_1;
+  if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('DX update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
   }
-  _true_range_1 = range_1;
-  tempReal = _true_range_1;
-  sp.prevTR = sp.prevTR - sp.prevTR * sp.invPeriod + tempReal;
-  sp.prevClose = inClose;
-  /* Calculate the DX. The value is rounded (see Wilder book). */
-  if (sp.prevTR >= 2.2250738585072014e-308) {
-    minusDI = (100.0 * (sp.prevMinusDM / sp.prevTR));
-    plusDI = (100.0 * (sp.prevPlusDM / sp.prevTR));
-    /* This loop is just to accumulate the initial DX */
-    tempReal = minusDI + plusDI;
-    if (!((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001))) {
-      sp.cur_outReal = (100.0 * (Math.abs(minusDI - plusDI) / tempReal));
-    } else {
-      sp.cur_outReal = sp.lastOut_outReal;
-    }
+  dxStepImpl(sp, high, low, close);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
+function dxStepImpl(sp: DxStream, inHigh: number, inLow: number, _inClose: number): void {
+  const diffP = inHigh - sp.prevHigh;
+  sp.prevHigh = inHigh;
+  const diffM = sp.prevLow - inLow;
+  sp.prevLow = inLow;
+  const minusDM1: number = diffM > diffP && diffM > 0.0 ? diffM : 0.0;
+  const plusDM1: number = diffP > diffM && diffP > 0.0 ? diffP : 0.0;
+  const prevMinusDM = sp.prevMinusDM * sp.kept + minusDM1;
+  sp.prevMinusDM = prevMinusDM;
+  const prevPlusDM = sp.prevPlusDM * sp.kept + plusDM1;
+  sp.prevPlusDM = prevPlusDM;
+  const tempReal = prevMinusDM + prevPlusDM;
+  if (tempReal >= 2.2250738585072014e-308) {
+    sp.cur_outReal = 100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal);
   } else {
     sp.cur_outReal = sp.lastOut_outReal;
   }
@@ -254,11 +247,10 @@ function dxOpenImpl(
   let outIdx = 0;
   let prevHigh = 0;
   let prevLow = 0;
-  let invPeriod = 0;
-  let prevClose = 0;
   let prevMinusDM = 0;
+  let kept = 0;
   let prevPlusDM = 0;
-  let prevTR = 0;
+  let price = 0;
   let tempReal = 0;
   let diffP = 0;
   let diffM = 0;
@@ -266,8 +258,8 @@ function dxOpenImpl(
   let plusSel = 0;
   let minusDM1 = 0;
   let plusDM1 = 0;
-  let minusDI = 0;
-  let plusDI = 0;
+  let heldMinusDM = 0;
+  let heldPlusDM = 0;
   let i = 0;
   const historyLen = inHigh.length;
   let endIdx = historyLen - 1;
@@ -383,8 +375,7 @@ function dxOpenImpl(
    * For a computer, rounding is unnecessary (and even problematic when inputs
    * are close to 1).
    *
-   * TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-   * you can comment out the following #undef/#define and rebuild the library.
+   * TA-Lib does not do the rounding.
    */
   lookbackTotal = dxLookbackPositional(optInTimePeriod, core);
   /* Adjust startIdx to account for the lookback period. */
@@ -397,33 +388,26 @@ function dxOpenImpl(
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  /* Process the initial DM and TR */
+  /* Process the initial DM */
   today = startIdx;
   outBegIdx.value = today;
   prevMinusDM = 0.0;
   prevPlusDM = 0.0;
-  prevTR = 0.0;
-  /* The declaration order above sets invPeriod's place in the stream state,
-   * and that place is load-bearing: a layout that lets Update load it paired
-   * with a field the previous bar stored stalls every call. Re-measure Update
-   * in C and Rust before reordering those declarations.
-   */
-  invPeriod = 1.0 / optInTimePeriod;
+  kept = (optInTimePeriod - 1) / optInTimePeriod;
   today = startIdx - lookbackTotal;
   prevHigh = inHigh[today];
   prevLow = inLow[today];
-  prevClose = inClose[today];
   i = optInTimePeriod - 1;
   while (i-- > 0) {
     today += 1;
-    tempReal = inHigh[today];
-    diffP = tempReal - prevHigh;
+    price = inHigh[today];
+    diffP = price - prevHigh;
     /* Plus Delta */
-    prevHigh = tempReal;
-    tempReal = inLow[today];
-    diffM = prevLow - tempReal;
+    prevHigh = price;
+    price = inLow[today];
+    diffM = prevLow - price;
     /* Minus Delta */
-    prevLow = tempReal;
+    prevLow = price;
     /* Gate on the leg subtraction first, then on the sign: comparing diffM > diffP
      * directly, or testing the sign first, lets gcc thread the selects back into
      * branches. a-b > 0.0 is exactly a > b for any in-domain difference.
@@ -434,77 +418,43 @@ function dxOpenImpl(
     plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
     prevMinusDM += minusDM1;
     prevPlusDM += plusDM1;
-    let _true_range_2 = 0;
-    let range_2 = prevHigh - prevLow;
-    let tmp_2 = Math.abs(prevHigh - prevClose);
-    if (tmp_2 > range_2) {
-      range_2 = tmp_2;
-    }
-    tmp_2 = Math.abs(prevLow - prevClose);
-    if (tmp_2 > range_2) {
-      range_2 = tmp_2;
-    }
-    _true_range_2 = range_2;
-    tempReal = _true_range_2;
-    prevTR += tempReal;
-    prevClose = inClose[today];
   }
   /* Skip the unstable period. Note that this loop must be executed
-   * at least ONCE to calculate the first DI.
+   * at least ONCE to calculate the first DX.
    */
   while (today < startIdx) {
     /* Calculate the prevMinusDM and prevPlusDM */
     today += 1;
-    tempReal = inHigh[today];
-    diffP = tempReal - prevHigh;
+    price = inHigh[today];
+    diffP = price - prevHigh;
     /* Plus Delta */
-    prevHigh = tempReal;
-    tempReal = inLow[today];
-    diffM = prevLow - tempReal;
+    prevHigh = price;
+    price = inLow[today];
+    diffM = prevLow - price;
     /* Minus Delta */
-    prevLow = tempReal;
-    prevMinusDM -= prevMinusDM * invPeriod;
-    prevPlusDM -= prevPlusDM * invPeriod;
+    prevLow = price;
     minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
     plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
     minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
     plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
-    prevMinusDM += minusDM1;
-    prevPlusDM += plusDM1;
-    /* Calculate the prevTR */
-    let _true_range_3 = 0;
-    let range_3 = prevHigh - prevLow;
-    let tmp_3 = Math.abs(prevHigh - prevClose);
-    if (tmp_3 > range_3) {
-      range_3 = tmp_3;
-    }
-    tmp_3 = Math.abs(prevLow - prevClose);
-    if (tmp_3 > range_3) {
-      range_3 = tmp_3;
-    }
-    _true_range_3 = range_3;
-    tempReal = _true_range_3;
-    prevTR = prevTR - prevTR * invPeriod + tempReal;
-    prevClose = inClose[today];
+    heldMinusDM = prevMinusDM * kept;
+    prevMinusDM = heldMinusDM + minusDM1;
+    heldPlusDM = prevPlusDM * kept;
+    prevPlusDM = heldPlusDM + plusDM1;
   }
-  /* Write the first DX output.
+  /* Each DI is 100 times a DM total over the same true-range total, which
+   * cancels in the DX: |-DI - +DI| / (-DI + +DI) is the same ratio of the two
+   * DM totals.
    *
-   * prevTR is tested against the smallest normal double, not a band: a true
-   * range carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index
-   * for any instrument quoted below it (issue #253). Not against 0 either: in
-   * a flat run prevTR and the DM sums only decay, and on their subnormal floor
-   * the DI legs are rounding noise. The legs are ratios, so the fixed band on
-   * THEIR sum is scale-invariant and stays.
+   * Their sum is tested against the smallest normal double, not a band: it
+   * carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index for any
+   * instrument quoted below it (issue #253). Not against 0 either: in a flat
+   * run both totals only decay, and on their subnormal floor the ratio is
+   * rounding noise.
    */
-  if (prevTR >= 2.2250738585072014e-308) {
-    minusDI = (100.0 * (prevMinusDM / prevTR));
-    plusDI = (100.0 * (prevPlusDM / prevTR));
-    tempReal = minusDI + plusDI;
-    if (!((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001))) {
-      outReal[((0 * outStride) | 0)] = (100.0 * (Math.abs(minusDI - plusDI) / tempReal));
-    } else {
-      outReal[((0 * outStride) | 0)] = 0.0;
-    }
+  tempReal = prevMinusDM + prevPlusDM;
+  if (tempReal >= 2.2250738585072014e-308) {
+    outReal[((0 * outStride) | 0)] = (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
   } else {
     outReal[((0 * outStride) | 0)] = 0.0;
   }
@@ -512,48 +462,25 @@ function dxOpenImpl(
   while (today < endIdx) {
     /* Calculate the prevMinusDM and prevPlusDM */
     today += 1;
-    tempReal = inHigh[today];
-    diffP = tempReal - prevHigh;
+    price = inHigh[today];
+    diffP = price - prevHigh;
     /* Plus Delta */
-    prevHigh = tempReal;
-    tempReal = inLow[today];
-    diffM = prevLow - tempReal;
+    prevHigh = price;
+    price = inLow[today];
+    diffM = prevLow - price;
     /* Minus Delta */
-    prevLow = tempReal;
-    prevMinusDM -= prevMinusDM * invPeriod;
-    prevPlusDM -= prevPlusDM * invPeriod;
+    prevLow = price;
     minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
     plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
     minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
     plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
-    prevMinusDM += minusDM1;
-    prevPlusDM += plusDM1;
-    /* Calculate the prevTR */
-    let _true_range_4 = 0;
-    let range_4 = prevHigh - prevLow;
-    let tmp_4 = Math.abs(prevHigh - prevClose);
-    if (tmp_4 > range_4) {
-      range_4 = tmp_4;
-    }
-    tmp_4 = Math.abs(prevLow - prevClose);
-    if (tmp_4 > range_4) {
-      range_4 = tmp_4;
-    }
-    _true_range_4 = range_4;
-    tempReal = _true_range_4;
-    prevTR = prevTR - prevTR * invPeriod + tempReal;
-    prevClose = inClose[today];
-    /* Calculate the DX. The value is rounded (see Wilder book). */
-    if (prevTR >= 2.2250738585072014e-308) {
-      minusDI = (100.0 * (prevMinusDM / prevTR));
-      plusDI = (100.0 * (prevPlusDM / prevTR));
-      /* This loop is just to accumulate the initial DX */
-      tempReal = minusDI + plusDI;
-      if (!((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001))) {
-        outReal[((outIdx * outStride) | 0)] = (100.0 * (Math.abs(minusDI - plusDI) / tempReal));
-      } else {
-        outReal[((outIdx * outStride) | 0)] = outReal[(((outIdx - 1) * outStride) | 0)];
-      }
+    heldMinusDM = prevMinusDM * kept;
+    prevMinusDM = heldMinusDM + minusDM1;
+    heldPlusDM = prevPlusDM * kept;
+    prevPlusDM = heldPlusDM + plusDM1;
+    tempReal = prevMinusDM + prevPlusDM;
+    if (tempReal >= 2.2250738585072014e-308) {
+      outReal[((outIdx * outStride) | 0)] = (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
     } else {
       outReal[((outIdx * outStride) | 0)] = outReal[(((outIdx - 1) * outStride) | 0)];
     }
@@ -562,11 +489,9 @@ function dxOpenImpl(
   outNBElement.value = outIdx;
   sp.prevHigh = prevHigh;
   sp.prevLow = prevLow;
-  sp.invPeriod = invPeriod;
-  sp.prevClose = prevClose;
   sp.prevMinusDM = prevMinusDM;
+  sp.kept = kept;
   sp.prevPlusDM = prevPlusDM;
-  sp.prevTR = prevTR;
   sp.lastOut_outReal = outReal[(outNBElement.value - 1) * outStride];
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;
@@ -587,7 +512,8 @@ export function dxOpenAndFillInternal(
   const sp = DxStream.of();
   const retCode = dxOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -615,7 +541,8 @@ export function dxOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = dxOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

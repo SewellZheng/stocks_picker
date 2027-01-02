@@ -8,12 +8,16 @@ import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { maLookbackPositional } from '../shared/ma.ts';
-import { MaStream, maOpenAndFillInternal } from '../stream/ma.ts';
+import { MaStream, maOpenAndFillInternal, maStepTarget } from '../stream/ma.ts';
 import { PARAM_RANGES, stochfLookbackPositional, stochfOptionsOf } from '../shared/stochf.ts';
 import type { StochfOptions, StochfResult } from '../shared/stochf.ts';
 import type { stochf } from '../batch/stochf.ts';
 
 /**** Streaming API *****/
+
+/* Using stochf_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
+const finite = Number.isFinite;
 
 /**
  * A live STOCHF stream: one value per closed bar, bit-identical to {@link stochf}
@@ -35,8 +39,6 @@ export class StochfStream {
   /** @internal */
   trailingIdx: number = 0;
   /** @internal */
-  i: number = 0;
-  /** @internal */
   today: number = 0;
   /** @internal */
   xMask: number = 0;
@@ -45,17 +47,18 @@ export class StochfStream {
   /** @internal */
   x_inLow: Float64Array = new Float64Array(1);
   /** @internal */
-  x_inClose: Float64Array = new Float64Array(1);
-  /** @internal */
   cur_outFastK: number = 0;
   /** @internal */
   cur_outFastD: number = 0;
   /** @internal */
   sub0!: MaStream;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -70,7 +73,7 @@ export class StochfStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -81,10 +84,10 @@ export class StochfStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('STOCHF advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -102,17 +105,13 @@ export class StochfStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number, out?: StochfOut): StochfOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('STOCHF update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('STOCHF update', 'StochfOut');
-    }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('STOCHF update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return stochfUpdateEvent(this, high, low, close, out);
     }
     stochfStepImpl(this, high, low, close);
-    this.outRangeCount++;
+    this.left = left - 1;
     if (out === undefined) {
       out = new StochfOut();
     }
@@ -236,17 +235,16 @@ export class StochfStream {
     c.lowestIdx = this.lowestIdx;
     c.highestIdx = this.highestIdx;
     c.trailingIdx = this.trailingIdx;
-    c.i = this.i;
     c.today = this.today;
     c.xMask = this.xMask;
     c.x_inHigh = this.x_inHigh.slice();
     c.x_inLow = this.x_inLow.slice();
-    c.x_inClose = this.x_inClose.slice();
     c.cur_outFastK = this.cur_outFastK;
     c.cur_outFastD = this.cur_outFastD;
     c.sub0 = this.sub0.clone();
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -264,65 +262,79 @@ export class StochfOut {
   outFastD: number = NaN;
 }
 
+function stochfUpdateEvent(sp: StochfStream, high: number, low: number, close: number, out?: StochfOut): StochfOut {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('STOCHF update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('STOCHF update', 'StochfOut');
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('STOCHF update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  stochfStepImpl(sp, high, low, close);
+  sp.left--;
+  if (out === undefined) {
+    out = new StochfOut();
+  }
+  out.outFastK = sp.cur_outFastK;
+  out.outFastD = sp.cur_outFastD;
+  return out;
+}
+
 function stochfStepImpl(sp: StochfStream, inHigh: number, inLow: number, inClose: number): void {
-  let tmp = 0;
-  let cur_tempBuffer = 0;
-  let cur_outFastD = 0;
-  sp.x_inHigh[sp.today & sp.xMask] = inHigh;
-  sp.x_inLow[sp.today & sp.xMask] = inLow;
-  sp.x_inClose[sp.today & sp.xMask] = inClose;
-  /* Set the lowest low */
-  tmp = sp.x_inLow[sp.today & sp.xMask];
-  if (sp.lowestIdx < sp.trailingIdx) {
-    sp.lowestIdx = sp.trailingIdx;
-    sp.lowest = sp.x_inLow[sp.lowestIdx & sp.xMask];
-    sp.i = sp.lowestIdx;
-    while (++sp.i <= sp.today) {
-      tmp = sp.x_inLow[sp.i & sp.xMask];
-      if (tmp < sp.lowest) {
-        sp.lowestIdx = sp.i;
-        sp.lowest = tmp;
+  const today = sp.today;
+  const x_inHigh = sp.x_inHigh;
+  const xMask = sp.xMask;
+  const term = today & xMask;
+  x_inHigh[term] = inHigh;
+  const x_inLow = sp.x_inLow;
+  x_inLow[term] = inLow;
+  const trailingIdx = sp.trailingIdx;
+  if (sp.lowestIdx < trailingIdx) {
+    const lowest_ = x_inLow[trailingIdx & xMask];
+    let i = trailingIdx;
+    let lowest = lowest_;
+    let lowestIdx = trailingIdx;
+    while (++i <= today) {
+      const tmp = x_inLow[i & xMask];
+      if (tmp < lowest) {
+        lowestIdx = i;
+        lowest = tmp;
       }
     }
-  } else if (tmp <= sp.lowest) {
-    sp.lowestIdx = sp.today;
-    sp.lowest = tmp;
+    sp.lowest = lowest;
+    sp.lowestIdx = lowestIdx;
+  } else if (inLow <= sp.lowest) {
+    sp.lowestIdx = today;
+    sp.lowest = inLow;
   }
-  /* Set the highest high */
-  tmp = sp.x_inHigh[sp.today & sp.xMask];
-  if (sp.highestIdx < sp.trailingIdx) {
-    sp.highestIdx = sp.trailingIdx;
-    sp.highest = sp.x_inHigh[sp.highestIdx & sp.xMask];
-    sp.i = sp.highestIdx;
-    while (++sp.i <= sp.today) {
-      tmp = sp.x_inHigh[sp.i & sp.xMask];
-      if (tmp > sp.highest) {
-        sp.highestIdx = sp.i;
-        sp.highest = tmp;
+  if (sp.highestIdx < trailingIdx) {
+    const highest_ = x_inHigh[trailingIdx & xMask];
+    let highest = highest_;
+    let highestIdx = trailingIdx;
+    let i_ = trailingIdx;
+    while (++i_ <= today) {
+      const tmp2 = x_inHigh[i_ & xMask];
+      if (tmp2 > highest) {
+        highestIdx = i_;
+        highest = tmp2;
       }
     }
-  } else if (tmp >= sp.highest) {
-    sp.highestIdx = sp.today;
-    sp.highest = tmp;
+    sp.highest = highest;
+    sp.highestIdx = highestIdx;
+  } else if (inHigh >= sp.highest) {
+    sp.highestIdx = today;
+    sp.highest = inHigh;
   }
-  /* Divide by the range itself and scale after: the guard has to test the
-   * very expression the division uses, or a scaling step can carry a
-   * guarded-non-zero into a zero divisor.
-   *
-   * The band is the range against ITS OWN two extremes, not a fixed
-   * constant: the range carries the quote unit, so a constant answers
-   * "flat" for every window of an instrument quoted below it (issue #253).
-   * It absorbs the machine-flat window an exact test would divide into
-   * [0,100] noise (issue #107 / STOCHRSI).
-   */
-  if (!(Math.abs(sp.highest - sp.lowest) <= 0.00000000000001 * (Math.abs(sp.highest) + Math.abs(sp.lowest)))) {
-    cur_tempBuffer = (sp.x_inClose[sp.today & sp.xMask] - sp.lowest) / (sp.highest - sp.lowest) * 100.0;
-  } else {
-    cur_tempBuffer = 50.0;
-  }
-  sp.trailingIdx += 1;
-  sp.today += 1;
-  cur_outFastD = sp.sub0.update(cur_tempBuffer);
+  const abs = Math.abs;
+  const highest2 = sp.highest;
+  const lowest2 = sp.lowest;
+  const term2 = highest2 - lowest2;
+  const cur_tempBuffer: number = !(abs(term2) <= 0.00000000000001 * (abs(highest2) + abs(lowest2))) ? (inClose - lowest2) / term2 * 100.0 : 50.0;
+  sp.trailingIdx = trailingIdx + 1;
+  sp.today = today + 1;
+  const cur_outFastD = sp.sub0.update(cur_tempBuffer);
   sp.cur_outFastK = cur_tempBuffer;
   sp.cur_outFastD = cur_outFastD;
 }
@@ -391,36 +403,6 @@ function stochfOpenImpl(
   const sc_outFastK = outStride === 1 ? outFastK : new Float64Array(historyLen);
   const sc_outFastD = outStride === 1 ? outFastD : new Float64Array(historyLen);
   i = 0;
-  /* With stochastic, there is a total of 4 different lines that
-   * are defined: FASTK, FASTD, SLOWK and SLOWD.
-   *
-   * The D is the signal line usually drawn over its
-   * corresponding K function.
-   *
-   *                    (Today's Close - LowestLow)
-   *  FASTK(Kperiod) =  --------------------------- * 100
-   *                     (HighestHigh - LowestLow)
-   *
-   *  FASTD(FastDperiod, MA type) = MA Smoothed FASTK over FastDperiod
-   *
-   *  SLOWK(SlowKperiod, MA type) = MA Smoothed FASTK over SlowKperiod
-   *
-   *  SLOWD(SlowDperiod, MA Type) = MA Smoothed SLOWK over SlowDperiod
-   *
-   * The HighestHigh and LowestLow are the extreme values among the
-   * last 'Kperiod'.
-   *
-   * SLOWK and FASTD are equivalent when using the same period.
-   *
-   * The following shows how these four lines are made available in TA-LIB:
-   *
-   *  TA_STOCH  : Returns the SLOWK and SLOWD
-   *  TA_STOCHF : Returns the FASTK and FASTD
-   *
-   * The TA_STOCH function correspond to the more widely implemented version
-   * found in many software/charting package. The TA_STOCHF is more rarely
-   * used because its higher volatility cause often whipsaws.
-   */
   /* Identify the lookback needed. */
   lookbackK = optInFastK_Period - 1;
   lookbackFastD = maLookbackPositional(optInFastD_Period, (optInFastD_MAType as MAType), core);
@@ -576,24 +558,20 @@ function stochfOpenImpl(
   }
   const capX_inHigh = new Float64Array(physX);
   const capX_inLow = new Float64Array(physX);
-  const capX_inClose = new Float64Array(physX);
   for (let fillJ = historyLen - capX; fillJ < historyLen; fillJ++) {
     capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
     capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
-    capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
   }
   sp.lowest = lowest;
   sp.highest = highest;
   sp.lowestIdx = lowestIdx;
   sp.highestIdx = highestIdx;
   sp.trailingIdx = trailingIdx;
-  sp.i = i;
   sp.today = today;
   sp.xMask = physX - 1;
   sp.x_inHigh = capX_inHigh;
   sp.x_inLow = capX_inLow;
-  sp.x_inClose = capX_inClose;
-  sp.sub0 = sub0;
+  sp.sub0 = maStepTarget(sub0);
   sp.cur_outFastK = sc_outFastK[outNBElement.value - 1];
   sp.cur_outFastD = sc_outFastD[outNBElement.value - 1];
   return RetCode.SUCCESS;
@@ -617,7 +595,8 @@ export function stochfOpenAndFillInternal(
   const sp = StochfStream.of();
   const retCode = stochfOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -648,7 +627,8 @@ export function stochfOpenInternal(
   const sink_outFastD = new Float64Array(1);
   const retCode = stochfOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, sink_outFastK, sink_outFastD, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

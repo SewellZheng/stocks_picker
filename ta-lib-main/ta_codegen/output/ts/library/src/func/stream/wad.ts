@@ -1,6 +1,7 @@
 // TA-LIB Copyright (c) 1999-2027, Mario Fortier
 // SPDX-License-Identifier: BSD-3-Clause
 
+import { orderStepPick } from '../../runtime/bits.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, overlaps, requireArgument, requireHistory, requireHistoryLength, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
@@ -11,6 +12,8 @@ import type { WadOptions, WadResult } from '../shared/wad.ts';
 import type { wad } from '../batch/wad.ts';
 
 /**** Streaming API *****/
+
+const finite = Number.isFinite;
 
 /**
  * A live WAD stream: one value per closed bar, bit-identical to {@link wad} over
@@ -27,10 +30,13 @@ export class WadStream {
   prevClose: number = 0;
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -45,7 +51,7 @@ export class WadStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -56,10 +62,10 @@ export class WadStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('WAD advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -74,15 +80,29 @@ export class WadStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('WAD update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return +wadUpdateEvent(this, high, low, close);
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('WAD update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    let trueLow = low;
+    const prevClose = this.prevClose;
+    if (prevClose < low) {
+      trueLow = prevClose;
     }
-    wadStepImpl(this, high, low, close);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    let trueHigh = high;
+    if (prevClose > high) {
+      trueHigh = prevClose;
+    }
+    orderStepPick[0] = -0.0;
+    orderStepPick[1] = close - trueLow;
+    orderStepPick[2] = -(trueHigh - close);
+    const sum = this.sum + orderStepPick[+(prevClose < close) | (+(close < prevClose) << 1)];
+    this.sum = sum;
+    this.cur_outReal = sum;
+    this.prevClose = close;
+    this.left = left - 1;
+    return sum;
   }
 
   /**
@@ -105,22 +125,27 @@ export class WadStream {
     const inClose = close;
     {
       let close = 0;
-      let trueExtreme = 0;
+      let trueLow = 0;
+      let trueHigh = 0;
+      let rise = 0;
+      let fall = 0;
       let cur_outReal = 0;
       let sum = sp.sum;
       close = inClose;
+      trueLow = inLow;
+      if (sp.prevClose < trueLow) {
+        trueLow = sp.prevClose;
+      }
+      trueHigh = inHigh;
+      if (sp.prevClose > trueHigh) {
+        trueHigh = sp.prevClose;
+      }
+      rise = close - trueLow;
+      fall = trueHigh - close;
       if (close > sp.prevClose) {
-        trueExtreme = inLow;
-        if (sp.prevClose < trueExtreme) {
-          trueExtreme = sp.prevClose;
-        }
-        sum += close - trueExtreme;
+        sum += rise;
       } else if (close < sp.prevClose) {
-        trueExtreme = inHigh;
-        if (sp.prevClose > trueExtreme) {
-          trueExtreme = sp.prevClose;
-        }
-        sum += close - trueExtreme;
+        sum -= fall;
       }
       cur_outReal = sum;
       return cur_outReal;
@@ -143,31 +168,42 @@ export class WadStream {
     c.sum = this.sum;
     c.prevClose = this.prevClose;
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
-function wadStepImpl(sp: WadStream, inHigh: number, inLow: number, inClose: number): void {
-  let close = 0;
-  let trueExtreme = 0;
-  close = inClose;
-  if (close > sp.prevClose) {
-    trueExtreme = inLow;
-    if (sp.prevClose < trueExtreme) {
-      trueExtreme = sp.prevClose;
-    }
-    sp.sum += close - trueExtreme;
-  } else if (close < sp.prevClose) {
-    trueExtreme = inHigh;
-    if (sp.prevClose > trueExtreme) {
-      trueExtreme = sp.prevClose;
-    }
-    sp.sum += close - trueExtreme;
+function wadUpdateEvent(sp: WadStream, high: number, low: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('WAD update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
-  sp.cur_outReal = sp.sum;
-  sp.prevClose = close;
+  if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('WAD update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  wadStepImpl(sp, high, low, close);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
+function wadStepImpl(sp: WadStream, inHigh: number, inLow: number, inClose: number): void {
+  let trueLow = inLow;
+  const prevClose = sp.prevClose;
+  if (prevClose < inLow) {
+    trueLow = prevClose;
+  }
+  let trueHigh = inHigh;
+  if (prevClose > inHigh) {
+    trueHigh = prevClose;
+  }
+  orderStepPick[0] = -0.0;
+  orderStepPick[1] = inClose - trueLow;
+  orderStepPick[2] = -(trueHigh - inClose);
+  const sum = sp.sum + orderStepPick[+(prevClose < inClose) | (+(inClose < prevClose) << 1)];
+  sp.sum = sum;
+  sp.cur_outReal = sum;
+  sp.prevClose = inClose;
 }
 
 function wadOpenImpl(
@@ -184,7 +220,10 @@ function wadOpenImpl(
   let sum = 0;
   let prevClose = 0;
   let close = 0;
-  let trueExtreme = 0;
+  let trueLow = 0;
+  let trueHigh = 0;
+  let rise = 0;
+  let fall = 0;
   let i = 0;
   let outIdx = 0;
   const historyLen = inHigh.length;
@@ -243,19 +282,20 @@ function wadOpenImpl(
   prevClose = inClose[startIdx];
   for (i = startIdx; i <= endIdx; i += 1) {
     close = inClose[i];
-    if (close > prevClose) {
-      trueExtreme = inLow[i];
-      if (prevClose < trueExtreme) {
-        trueExtreme = prevClose;
-      }
-      sum += close - trueExtreme;
-    } else if (close < prevClose) {
-      trueExtreme = inHigh[i];
-      if (prevClose > trueExtreme) {
-        trueExtreme = prevClose;
-      }
-      sum += close - trueExtreme;
+    trueLow = inLow[i];
+    if (prevClose < trueLow) {
+      trueLow = prevClose;
     }
+    trueHigh = inHigh[i];
+    if (prevClose > trueHigh) {
+      trueHigh = prevClose;
+    }
+    rise = close - trueLow;
+    fall = trueHigh - close;
+    orderStepPick[0] = -0.0;
+    orderStepPick[1] = rise;
+    orderStepPick[2] = -fall;
+    sum = sum + orderStepPick[+(prevClose < close) | (+(close < prevClose) << 1)];
     outReal[((outIdx * outStride) | 0)] = sum;
     outIdx = outIdx + 1;
     prevClose = close;
@@ -282,7 +322,8 @@ export function wadOpenAndFillInternal(
   const sp = WadStream.of();
   const retCode = wadOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -306,7 +347,8 @@ export function wadOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = wadOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

@@ -8,6 +8,8 @@ package talib
 
 import "math"
 
+// Using choptr_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES}
+
 // float64(x*y) and float64(<literal>) round where C rounds: without the
 // conversion Go may fuse a product into a multiply-add, or fold a constant
 // expression exactly, and the last bit then differs from C's.
@@ -26,6 +28,7 @@ func (c *Core) choptrImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float
 	var outIdx int32
 	var lookbackTotal int32
 	var i int32
+	var b int32
 	var highest float64
 	var lowest float64
 	var sumTR float64
@@ -35,6 +38,25 @@ func (c *Core) choptrImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float
 	var prevClose float64
 	var trueHigh float64
 	var trueLow float64
+	var tr0 float64
+	var tr1 float64
+	var tr2 float64
+	var hi0 float64
+	var hi1 float64
+	var hi2 float64
+	var lo0 float64
+	var lo1 float64
+	var lo2 float64
+	var sum0 float64
+	var sum1 float64
+	var sum2 float64
+	var sum3 float64
+	var high0 float64
+	var high1 float64
+	var high2 float64
+	var low0 float64
+	var low1 float64
+	var low2 float64
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -58,21 +80,163 @@ func (c *Core) choptrImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float
 	logPeriod = math.Log10(float64(optInTimePeriod))
 	outIdx = 0
 	today = startIdx
-	if _n0 := int(endIdx) - int(today) + 1; _n0 > 0 {
+	if optInTimePeriod >= 4 {
+		for today+3 <= endIdx {
+			b = today - optInTimePeriod + 1
+			prevClose = inClose[b-1]
+			tempHT = inHigh[b]
+			tempLT = inLow[b]
+			trueHigh = tempHT
+			trueHigh = selF(prevClose > trueHigh, prevClose, trueHigh)
+			trueLow = tempLT
+			trueLow = selF(prevClose < trueLow, prevClose, trueLow)
+			prevClose = inClose[b]
+			tr0 = trueHigh - trueLow
+			hi0 = trueHigh
+			lo0 = trueLow
+			tempHT = inHigh[b+1]
+			tempLT = inLow[b+1]
+			trueHigh = tempHT
+			trueHigh = selF(prevClose > trueHigh, prevClose, trueHigh)
+			trueLow = tempLT
+			trueLow = selF(prevClose < trueLow, prevClose, trueLow)
+			prevClose = inClose[b+1]
+			tr1 = trueHigh - trueLow
+			hi1 = trueHigh
+			lo1 = trueLow
+			tempHT = inHigh[b+2]
+			tempLT = inLow[b+2]
+			trueHigh = tempHT
+			trueHigh = selF(prevClose > trueHigh, prevClose, trueHigh)
+			trueLow = tempLT
+			trueLow = selF(prevClose < trueLow, prevClose, trueLow)
+			prevClose = inClose[b+2]
+			tr2 = trueHigh - trueLow
+			hi2 = trueHigh
+			lo2 = trueLow
+			sum0 = tr0 + tr1 + tr2
+			sum1 = tr1 + tr2
+			sum2 = tr2
+			sum3 = 0.0
+			highest = inHigh[today]
+			lowest = inLow[today]
+			i = b + 3
+			if _n0 := int(today) - int(i) + 1; _n0 > 0 {
+				_r2 := inHigh[i:][:_n0]
+				_r3 := inLow[i:][:_n0]
+				_r4 := inClose[i:][:_n0]
+				for _k1 := range _r2 {
+					tempHT = _r2[_k1]
+					tempLT = _r3[_k1]
+					trueHigh = tempHT
+					if prevClose > trueHigh {
+						trueHigh = prevClose
+					}
+					trueLow = tempLT
+					if prevClose < trueLow {
+						trueLow = prevClose
+					}
+					prevClose = _r4[_k1]
+					tr0 = trueHigh - trueLow
+					sum0 += tr0
+					sum1 += tr0
+					sum2 += tr0
+					sum3 += tr0
+					if trueHigh > highest {
+						highest = trueHigh
+					}
+					if trueLow < lowest {
+						lowest = trueLow
+					}
+				}
+			}
+			high2 = selF(hi2 > highest, hi2, highest)
+			low2 = selF(lo2 < lowest, lo2, lowest)
+			high1 = selF(hi1 > high2, hi1, high2)
+			low1 = selF(lo1 < low2, lo1, low2)
+			high0 = selF(hi0 > high1, hi0, high1)
+			low0 = selF(lo0 < low1, lo0, low1)
+			tempHT = inHigh[today+1]
+			tempLT = inLow[today+1]
+			trueHigh = tempHT
+			trueHigh = selF(prevClose > trueHigh, prevClose, trueHigh)
+			trueLow = tempLT
+			trueLow = selF(prevClose < trueLow, prevClose, trueLow)
+			prevClose = inClose[today+1]
+			tr0 = trueHigh - trueLow
+			sum1 += tr0
+			sum2 += tr0
+			sum3 += tr0
+			high1 = selF(trueHigh > high1, trueHigh, high1)
+			low1 = selF(trueLow < low1, trueLow, low1)
+			high2 = selF(trueHigh > high2, trueHigh, high2)
+			low2 = selF(trueLow < low2, trueLow, low2)
+			highest = selF(trueHigh > highest, trueHigh, highest)
+			lowest = selF(trueLow < lowest, trueLow, lowest)
+			tempHT = inHigh[today+2]
+			tempLT = inLow[today+2]
+			trueHigh = tempHT
+			trueHigh = selF(prevClose > trueHigh, prevClose, trueHigh)
+			trueLow = tempLT
+			trueLow = selF(prevClose < trueLow, prevClose, trueLow)
+			prevClose = inClose[today+2]
+			tr0 = trueHigh - trueLow
+			sum2 += tr0
+			sum3 += tr0
+			high2 = selF(trueHigh > high2, trueHigh, high2)
+			low2 = selF(trueLow < low2, trueLow, low2)
+			highest = selF(trueHigh > highest, trueHigh, highest)
+			lowest = selF(trueLow < lowest, trueLow, lowest)
+			tempHT = inHigh[today+3]
+			tempLT = inLow[today+3]
+			trueHigh = tempHT
+			trueHigh = selF(prevClose > trueHigh, prevClose, trueHigh)
+			trueLow = tempLT
+			trueLow = selF(prevClose < trueLow, prevClose, trueLow)
+			prevClose = inClose[today+3]
+			tr0 = trueHigh - trueLow
+			sum3 += tr0
+			highest = selF(trueHigh > highest, trueHigh, highest)
+			lowest = selF(trueLow < lowest, trueLow, lowest)
+			if sum0 <= 0.0 {
+				outReal[outIdx] = 100.0
+			} else {
+				outReal[outIdx] = float64(100.0 * (math.Log10(sum0/(high0-low0)) / logPeriod))
+			}
+			if sum1 <= 0.0 {
+				outReal[outIdx+1] = 100.0
+			} else {
+				outReal[outIdx+1] = float64(100.0 * (math.Log10(sum1/(high1-low1)) / logPeriod))
+			}
+			if sum2 <= 0.0 {
+				outReal[outIdx+2] = 100.0
+			} else {
+				outReal[outIdx+2] = float64(100.0 * (math.Log10(sum2/(high2-low2)) / logPeriod))
+			}
+			if sum3 <= 0.0 {
+				outReal[outIdx+3] = 100.0
+			} else {
+				outReal[outIdx+3] = float64(100.0 * (math.Log10(sum3/(highest-lowest)) / logPeriod))
+			}
+			outIdx += 4
+			today += 4
+		}
+	}
+	if _n5 := int(endIdx) - int(today) + 1; _n5 > 0 {
 		*outBegIdx = startIdx
-		*outNBElement = outIdx + int32(_n0)
-		_r2 := inHigh[today:][:_n0]
-		_r3 := inLow[today:][:_n0]
-		_r4 := outReal[outIdx:][:_n0]
-		for _k1 := range _r2 {
-			highest = _r2[_k1]
-			lowest = _r3[_k1]
+		*outNBElement = outIdx + int32(_n5)
+		_r7 := inHigh[today:][:_n5]
+		_r8 := inLow[today:][:_n5]
+		_r9 := outReal[outIdx:][:_n5]
+		for _k6 := range _r7 {
+			highest = _r7[_k6]
+			lowest = _r8[_k6]
 			sumTR = 0.0
 			prevClose = 0.0
 			for i = optInTimePeriod; i >= 0; i -= 1 {
 				if i < optInTimePeriod {
-					tempHT = inHigh[today+int32(_k1)-i]
-					tempLT = inLow[today+int32(_k1)-i]
+					tempHT = inHigh[today+int32(_k6)-i]
+					tempLT = inLow[today+int32(_k6)-i]
 					trueHigh = tempHT
 					if prevClose > trueHigh {
 						trueHigh = prevClose
@@ -89,12 +253,12 @@ func (c *Core) choptrImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float
 						lowest = trueLow
 					}
 				}
-				prevClose = inClose[today+int32(_k1)-i]
+				prevClose = inClose[today+int32(_k6)-i]
 			}
 			if sumTR <= 0.0 {
-				_r4[_k1] = 100.0
+				_r9[_k6] = 100.0
 			} else {
-				_r4[_k1] = float64(100.0 * (math.Log10(sumTR/(highest-lowest)) / logPeriod))
+				_r9[_k6] = float64(100.0 * (math.Log10(sumTR/(highest-lowest)) / logPeriod))
 			}
 		}
 		return Success
@@ -277,9 +441,9 @@ func (sp *CHOPTRStream) Update(inHigh, inLow, inClose float64) (float64, error) 
 	var win_i_inClose []float64
 	var win_i_inHigh []float64
 	var win_i_inLow []float64
-	sp.win_i_inHigh[sp.winPos_i] = inHigh
-	sp.win_i_inLow[sp.winPos_i] = inLow
-	sp.win_i_inClose[sp.winPos_i] = inClose
+	sp.win_i_inHigh[sp.winPos_i+sp.winCap_i] = inHigh
+	sp.win_i_inLow[sp.winPos_i+sp.winCap_i] = inLow
+	sp.win_i_inClose[sp.winPos_i+sp.winCap_i] = inClose
 	highest = inHigh
 	lowest = inLow
 	sumTR = 0.0
@@ -292,20 +456,8 @@ func (sp *CHOPTRStream) Update(inHigh, inLow, inClose float64) (float64, error) 
 	win_i_inLow = sp.win_i_inLow
 	for i = optInTimePeriod; i >= 0; i -= 1 {
 		if i < optInTimePeriod {
-			var _T9 int32
-			if winPos_i+winCap_i-i >= winCap_i {
-				_T9 = winPos_i + winCap_i - i - winCap_i
-			} else {
-				_T9 = winPos_i + winCap_i - i
-			}
-			tempHT = win_i_inHigh[_T9]
-			var _T10 int32
-			if winPos_i+winCap_i-i >= winCap_i {
-				_T10 = winPos_i + winCap_i - i - winCap_i
-			} else {
-				_T10 = winPos_i + winCap_i - i
-			}
-			tempLT = win_i_inLow[_T10]
+			tempHT = win_i_inHigh[winPos_i+winCap_i-i]
+			tempLT = win_i_inLow[winPos_i+winCap_i-i]
 			trueHigh = tempHT
 			if prevClose > trueHigh {
 				trueHigh = prevClose
@@ -322,19 +474,16 @@ func (sp *CHOPTRStream) Update(inHigh, inLow, inClose float64) (float64, error) 
 				lowest = trueLow
 			}
 		}
-		var _T11 int32
-		if winPos_i+winCap_i-i >= winCap_i {
-			_T11 = winPos_i + winCap_i - i - winCap_i
-		} else {
-			_T11 = winPos_i + winCap_i - i
-		}
-		prevClose = win_i_inClose[_T11]
+		prevClose = win_i_inClose[winPos_i+winCap_i-i]
 	}
 	if sumTR <= 0.0 {
 		sp.cur_outReal = 100.0
 	} else {
 		sp.cur_outReal = float64(100.0 * (math.Log10(sumTR/(highest-lowest)) / sp.logPeriod))
 	}
+	sp.win_i_inHigh[sp.winPos_i] = inHigh
+	sp.win_i_inLow[sp.winPos_i] = inLow
+	sp.win_i_inClose[sp.winPos_i] = inClose
 	sp.winPos_i = sp.winPos_i + 1
 	if sp.winPos_i >= sp.winCap_i {
 		sp.winPos_i = 0
@@ -365,11 +514,9 @@ func (sp *CHOPTRStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 	var win_i_inHigh []float64
 	var win_i_inLow []float64
 	var cur_outReal float64
-	var pkSlot0 int32
 	var pkVal0 float64
 	var pkVal1 float64
 	var pkVal2 float64
-	pkSlot0 = sp.winPos_i
 	pkVal0 = inHigh
 	pkVal1 = inLow
 	pkVal2 = inClose
@@ -385,44 +532,20 @@ func (sp *CHOPTRStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 	win_i_inLow = sp.win_i_inLow
 	for i = optInTimePeriod; i >= 0; i -= 1 {
 		if i < optInTimePeriod {
-			var _T0 int32
-			if winPos_i+winCap_i-i >= winCap_i {
-				_T0 = winPos_i + winCap_i - i - winCap_i
+			var _T0 float64
+			if i != 0 {
+				_T0 = win_i_inHigh[winPos_i+winCap_i-i]
 			} else {
-				_T0 = winPos_i + winCap_i - i
+				_T0 = pkVal0
 			}
-			var _T2 float64
-			if _T0 != pkSlot0 {
-				var _T1 int32
-				if winPos_i+winCap_i-i >= winCap_i {
-					_T1 = winPos_i + winCap_i - i - winCap_i
-				} else {
-					_T1 = winPos_i + winCap_i - i
-				}
-				_T2 = win_i_inHigh[_T1]
+			tempHT = _T0
+			var _T1 float64
+			if i != 0 {
+				_T1 = win_i_inLow[winPos_i+winCap_i-i]
 			} else {
-				_T2 = pkVal0
+				_T1 = pkVal1
 			}
-			tempHT = _T2
-			var _T3 int32
-			if winPos_i+winCap_i-i >= winCap_i {
-				_T3 = winPos_i + winCap_i - i - winCap_i
-			} else {
-				_T3 = winPos_i + winCap_i - i
-			}
-			var _T5 float64
-			if _T3 != pkSlot0 {
-				var _T4 int32
-				if winPos_i+winCap_i-i >= winCap_i {
-					_T4 = winPos_i + winCap_i - i - winCap_i
-				} else {
-					_T4 = winPos_i + winCap_i - i
-				}
-				_T5 = win_i_inLow[_T4]
-			} else {
-				_T5 = pkVal1
-			}
-			tempLT = _T5
+			tempLT = _T1
 			trueHigh = tempHT
 			if prevClose > trueHigh {
 				trueHigh = prevClose
@@ -439,25 +562,13 @@ func (sp *CHOPTRStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 				lowest = trueLow
 			}
 		}
-		var _T6 int32
-		if winPos_i+winCap_i-i >= winCap_i {
-			_T6 = winPos_i + winCap_i - i - winCap_i
+		var _T2 float64
+		if i != 0 {
+			_T2 = win_i_inClose[winPos_i+winCap_i-i]
 		} else {
-			_T6 = winPos_i + winCap_i - i
+			_T2 = pkVal2
 		}
-		var _T8 float64
-		if _T6 != pkSlot0 {
-			var _T7 int32
-			if winPos_i+winCap_i-i >= winCap_i {
-				_T7 = winPos_i + winCap_i - i - winCap_i
-			} else {
-				_T7 = winPos_i + winCap_i - i
-			}
-			_T8 = win_i_inClose[_T7]
-		} else {
-			_T8 = pkVal2
-		}
-		prevClose = _T8
+		prevClose = _T2
 	}
 	if sumTR <= 0.0 {
 		cur_outReal = 100.0
@@ -567,11 +678,11 @@ func (c *Core) choptrOpenImpl(sp *CHOPTRStream, inHigh, inLow, inClose []float64
 	if cap_i < 1 || cap_i > historyLen {
 		return InternalError
 	}
-	capWin_i_inHigh := make([]float64, cap_i)
+	capWin_i_inHigh := make([]float64, 2*cap_i)
 	copy(capWin_i_inHigh, inHigh[historyLen-cap_i:historyLen])
-	capWin_i_inLow := make([]float64, cap_i)
+	capWin_i_inLow := make([]float64, 2*cap_i)
 	copy(capWin_i_inLow, inLow[historyLen-cap_i:historyLen])
-	capWin_i_inClose := make([]float64, cap_i)
+	capWin_i_inClose := make([]float64, 2*cap_i)
 	copy(capWin_i_inClose, inClose[historyLen-cap_i:historyLen])
 	sp.optInTimePeriod = optInTimePeriod
 	sp.logPeriod = logPeriod

@@ -21,7 +21,6 @@
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
@@ -111,8 +110,8 @@ export function fisherImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    sufHighest = fisher_sufHighest_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    sufHighest = fisher_sufHighest_slot ?? new Float64Array(256);
     fisher_sufHighest_slot = null;
   } else {
     sufHighest = new Float64Array(optInTimePeriod);
@@ -123,8 +122,8 @@ export function fisherImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    preHighest = fisher_preHighest_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    preHighest = fisher_preHighest_slot ?? new Float64Array(256);
     fisher_preHighest_slot = null;
   } else {
     preHighest = new Float64Array(optInTimePeriod);
@@ -135,8 +134,8 @@ export function fisherImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    sufLowest = fisher_sufLowest_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    sufLowest = fisher_sufLowest_slot ?? new Float64Array(256);
     fisher_sufLowest_slot = null;
   } else {
     sufLowest = new Float64Array(optInTimePeriod);
@@ -147,8 +146,8 @@ export function fisherImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    preLowest = fisher_preLowest_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    preLowest = fisher_preLowest_slot ?? new Float64Array(256);
     fisher_preLowest_slot = null;
   } else {
     preLowest = new Float64Array(optInTimePeriod);
@@ -232,14 +231,14 @@ export function fisherImpl(
       } else {
         ratio = 0.5;
       }
-      smoothed = fma(0.67, smoothed, 0.33 * 2.0 * (ratio - 0.5));
+      smoothed = 0.33 * 2.0 * (ratio - 0.5) + 0.67 * smoothed;
       if (smoothed > 0.99) {
         smoothed = 0.999;
       }
       if (smoothed < -0.99) {
         smoothed = -0.999;
       }
-      fish = fma(0.5, Math.log((1.0 + smoothed) / (1.0 - smoothed)), 0.5 * prevFish);
+      fish = 0.5 * Math.log((1.0 + smoothed) / (1.0 - smoothed)) + 0.5 * prevFish;
       if (today + m >= startIdx) {
         outFisher[outIdx] = fish;
         outTrigger[outIdx] = prevFish;
@@ -251,16 +250,16 @@ export function fisherImpl(
     today = today + nAvail + 1;
     blockStart = blockNext;
   }
-  if (sufHighest.length === 30) {
+  if (sufHighest.length === 256) {
     fisher_sufHighest_slot = sufHighest;
   }
-  if (preHighest.length === 30) {
+  if (preHighest.length === 256) {
     fisher_preHighest_slot = preHighest;
   }
-  if (sufLowest.length === 30) {
+  if (sufLowest.length === 256) {
     fisher_sufLowest_slot = sufLowest;
   }
-  if (preLowest.length === 30) {
+  if (preLowest.length === 256) {
     fisher_preLowest_slot = preLowest;
   }
   outNBElement.value = outIdx;

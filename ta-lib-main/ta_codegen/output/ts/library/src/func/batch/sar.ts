@@ -17,22 +17,22 @@
  *  122104 MF,CF  Fix#1089506 for out-of-bound access to ep_temp.
  *  082726 MF,CC  Answer a rejected minus_dm before reading ep_temp, not after:
  *                the read was of an uninitialised local.
+ *  123126 MF,CC  Read the first direction from the two bars instead of
+ *                calling minus_dm.
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
-import { minusDmPositional } from '../batch/minusDm.ts';
 import { PARAM_RANGES, sarLookbackPositional, sarOptionsOf } from '../shared/sar.ts';
 import type { SarOptions, SarResult, sarLookback } from '../shared/sar.ts';
 
 /** @internal */
 export function sarImpl(
-  core: Core,
+  _core: Core,
   startIdx: number,
   endIdx: number,
   inHigh: Float64Array,
@@ -46,7 +46,6 @@ export function sarImpl(
   let isLong = 0;
   let todayIdx = 0;
   let outIdx = 0;
-  const tempInt = new MInteger();
   let newHigh = 0;
   let newLow = 0;
   let prevHigh = 0;
@@ -54,7 +53,8 @@ export function sarImpl(
   let af = 0;
   let ep = 0;
   let sar = 0;
-  const ep_temp = new Float64Array(1);
+  let diffP = 0;
+  let diffM = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -135,14 +135,12 @@ export function sarImpl(
     optInAcceleration = optInMaximum;
     af = optInAcceleration;
   }
-  /* Identify if the initial direction is long or short.
-   * (ep is just used as a temp buffer here, the name
-   *  of the parameter is not significant).
-   */
-  const _xr0 = minusDmPositional(startIdx, startIdx, inHigh, inLow, 1, ep_temp, core);
-  tempInt.value = _xr0.begIdx;
-  tempInt.value = _xr0.count;
-  if (ep_temp[0] > 0) {
+  /* Identify if the initial direction is long or short. */
+  diffP = inHigh[startIdx] - inHigh[startIdx - 1];
+  /* Plus Delta */
+  diffM = inLow[startIdx - 1] - inLow[startIdx];
+  /* Minus Delta */
+  if (diffM > 0 && diffP < diffM) {
     isLong = 0;
   } else {
     isLong = 1;
@@ -192,21 +190,7 @@ export function sarImpl(
         af = optInAcceleration;
         ep = newLow;
         /* Calculate the new SAR */
-        {
-          const _a: number = af, _b: number = ep - sar, _c: number = sar;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          sar = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
+        sar = sar + af * (ep - sar);
         /* Make sure the new SAR is within
          * yesterday's and today's range.
          */
@@ -229,21 +213,7 @@ export function sarImpl(
           }
         }
         /* Calculate the new SAR */
-        {
-          const _a: number = af, _b: number = ep - sar, _c: number = sar;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          sar = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
+        sar = sar + af * (ep - sar);
         /* Make sure the new SAR is within
          * yesterday's and today's range.
          */
@@ -274,21 +244,7 @@ export function sarImpl(
       af = optInAcceleration;
       ep = newHigh;
       /* Calculate the new SAR */
-      {
-        const _a: number = af, _b: number = ep - sar, _c: number = sar;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        sar = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
+      sar = sar + af * (ep - sar);
       /* Make sure the new SAR is within
        * yesterday's and today's range.
        */
@@ -311,21 +267,7 @@ export function sarImpl(
         }
       }
       /* Calculate the new SAR */
-      {
-        const _a: number = af, _b: number = ep - sar, _c: number = sar;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        sar = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
+      sar = sar + af * (ep - sar);
       /* Make sure the new SAR is within
        * yesterday's and today's range.
        */

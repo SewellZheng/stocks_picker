@@ -220,6 +220,7 @@ generator recognizes and maps per language:
 | Construct | Meaning |
 |---|---|
 | `TA_IS_ZERO(x)` / `TA_IS_ZERO_OR_NEG(x)` | epsilon comparison against zero |
+| `TA_SIGN_BIT(x)` | the sign bit of a real as 0 or 1, `-0.0` giving 1. Go only: use it in an alternate that claims just Go |
 | `if( TA_UNLIKELY(c) )` | `c`, marked rarely true, as the whole condition of an `if` in a loop: C lays the guarded block out of line, Rust opens it with a call to a cold function, and Java, C# and every peek frame render `c`. See [Branches in a bar loop](#branches-in-a-bar-loop) |
 | `TA_UNSTABLE( TA_FUNC_UNST_<NAME>, <count> )` | this function's unstable period: the stored count, or under an Auto level `<count>`, written with the free names `K` and `X` that each level supplies. Only in the owner's lookback, once per path |
 | `TA_UNSTABLE_AUTO( TA_FUNC_UNST_<ID>, <offset> )` | `<offset>`, written from the function's parameters, `K`, `X` and constants only, while `<ID>` is on an Auto level, and 0 while it holds a count. For an id the function inherits: only in a lookback that calls that owner's lookback. The body must take its lookback from its own lookback function, or its first output and the lookback disagree |
@@ -284,7 +285,7 @@ decorations:
 TA_RetCode <name>_ALT<n>( /* the same parameters as <name> */ )
 
 <api>  ::= BATCH | STREAM | ALL_API
-<lang> ::= C | RUST | JAVA | CSHARP | TS | GO | ALL_LANGUAGES
+<lang> ::= C | RUST | JAVA | CSHARP | TS | GO | WASM | ALL_LANGUAGES
 ```
 
 An alternate claims the union of its decorations, so `{ALL_API,JAVA}` plus
@@ -298,6 +299,10 @@ already cover, or one a later alternate overrides), a second claim on one line, 
 claim with no `=`, an unrecognized directive name, a `PRAGMA TA_ALT` on the base,
 an `_ALT<n>` with no decoration, numbering that is not ascending and contiguous
 from 1 in file order, and a signature that differs from the base's.
+
+`{BATCH,WASM}` claims the npm package's WASM engine, which otherwise runs the RUST
+body and which `ALL_LANGUAGES` does not reach. It is for a TS body that does not give
+C's bits: the two engines of one package must agree, so claim both.
 
 An alternate must be **strictly functionally identical** to the base (some may
 differ within `TA_STABLE_EPSILON`; none may compute something else), and the

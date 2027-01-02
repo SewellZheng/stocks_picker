@@ -18,7 +18,6 @@
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
@@ -114,8 +113,8 @@ export function ceImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    hhBuf = ce_hhBuf_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    hhBuf = ce_hhBuf_slot ?? new Float64Array(256);
     ce_hhBuf_slot = null;
   } else {
     hhBuf = new Float64Array(optInTimePeriod);
@@ -128,8 +127,8 @@ export function ceImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    llBuf = ce_llBuf_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    llBuf = ce_llBuf_slot ?? new Float64Array(256);
     ce_llBuf_slot = null;
   } else {
     llBuf = new Float64Array(optInTimePeriod);
@@ -190,7 +189,7 @@ export function ceImpl(
     if (val3 > greatest) {
       greatest = val3;
     }
-    prevATR = fma(wBeta, prevATR, wAlpha * greatest);
+    prevATR = wAlpha * greatest + wBeta * prevATR;
     today += 1;
     i -= 1;
   }
@@ -240,7 +239,7 @@ export function ceImpl(
     if (val3 > greatest) {
       greatest = val3;
     }
-    prevATR = fma(wBeta, prevATR, wAlpha * greatest);
+    prevATR = wAlpha * greatest + wBeta * prevATR;
     /* Keep this shape: the prefix extreme selected in a local, the
      * block-start override after it, one store. A store made only when the
      * bar sets a new extreme, or the override ahead of the select, compiles
@@ -305,10 +304,10 @@ export function ceImpl(
     outIdx += 1;
     today += 1;
   }
-  if (hhBuf.length === 30) {
+  if (hhBuf.length === 256) {
     ce_hhBuf_slot = hhBuf;
   }
-  if (llBuf.length === 30) {
+  if (llBuf.length === 256) {
     ce_llBuf_slot = llBuf;
   }
   outBegIdx.value = startIdx;

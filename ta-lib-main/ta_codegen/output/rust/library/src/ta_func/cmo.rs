@@ -32,6 +32,7 @@
  *  092826 MF,CC   #466 Drop the period-1 copy-through; the range starts at 2.
  *  120226 MF,CC   0 once the smoothed total decays below the smallest normal
  *                 double (#633).
+ *  123026 MF,CC Plain Wilder sums, decayed in two steps: the 1/period cancels.
  */
 
 // Import types from parent module
@@ -46,16 +47,16 @@ use super::lanes::*;
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 macro_rules! lanes_pass {
     ($c:ident, $k:ident, $x:ident, $bar:expr) => {{
-        let [prevGain, prevLoss] = $c;
+        let [prevLoss, prevGain] = $c;
         let inReal = $x[0][$bar];
         let inReal_1 = $x[0][$bar - 1];
         let v2 = sub(inReal, inReal_1);
         let v5 = larger(v2, all(0.0));
-        let v11 = add(prevGain, sub(mul(v5, $k[0]), mul(prevGain, $k[0])));
-        let v17 = add(prevLoss, sub(mul(sub(v5, v2), $k[0]), mul(prevLoss, $k[0])));
-        let v18 = add(v11, v17);
-        let v25 = keep(less_eq(all(2.2250738585072014e-308), v18), mul(all(100.0), div(sub(v11, v17), v18)));
-        ([v11, v17], v25)
+        let v11 = add(mul(prevGain, $k[0]), v5);
+        let v13 = add(mul(prevLoss, $k[0]), sub(v5, v2));
+        let v14 = add(v11, v13);
+        let v21 = keep(less_eq(all(2.2250738585072014e-308), v14), mul(all(100.0), div(sub(v11, v13), v14)));
+        ([v13, v11], v21)
     }};
 }
 
@@ -124,6 +125,7 @@ impl Core {
     /// [`Core::cmo_impl`] with four stretches of its last loop side by side, or
     /// `None` where that is not faster. Kept out of it: its own code must stay as
     /// it is without.
+    #[cfg(not(ta_lib_npm))]
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
     #[inline(never)]
     fn cmo_long(
@@ -142,7 +144,7 @@ impl Core {
             return None;
         }
         let lookback = self.cmo_lookback(optInTimePeriod).ok()?;
-        if endIdx <= startIdx.max(lookback) || endIdx - startIdx.max(lookback) <= least(warm(if optInTimePeriod > 1 { 44 * optInTimePeriod } else { 0 }, false), 3) {
+        if endIdx <= startIdx.max(lookback) || endIdx - startIdx.max(lookback) <= least(warm(if optInTimePeriod > 1 { 44 * optInTimePeriod } else { 0 }, false), 4) {
             return None;
         }
         #[cfg(target_arch = "x86_64")]
@@ -150,6 +152,7 @@ impl Core {
         #[cfg(target_arch = "aarch64")]
         return ta_lib_dispatch::try_neon!(self, cmo_long_packed, (startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal));
     }
+    #[cfg(not(ta_lib_npm))]
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
     #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
     #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
@@ -186,10 +189,13 @@ impl Core {
         let mut gainDelta: f64 = 0.0_f64;
         let mut prevGain: f64 = 0.0_f64;
         let mut prevLoss: f64 = 0.0_f64;
-        let mut invPeriod: f64 = 0.0_f64;
+        let mut kept: f64 = 0.0_f64;
         let mut prevValue: f64 = 0.0_f64;
+        let mut price: f64 = 0.0_f64;
         let mut tempValue1: f64 = 0.0_f64;
         let mut tempValue2: f64 = 0.0_f64;
+        let mut heldGain: f64 = 0.0_f64;
+        let mut heldLoss: f64 = 0.0_f64;
         *outBegIdx = 0;
         *outNBElement = 0;
         lookbackTotal = self.cmo_lookback(optInTimePeriod).unwrap_or(usize::MAX);
@@ -201,7 +207,7 @@ impl Core {
         }
         let inReal = &inReal[..=endIdx];
         outIdx = 0;
-        invPeriod = settled!(1.0 / (optInTimePeriod as f64));
+        kept = settled!(((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64));
         today = startIdx - lookbackTotal;
         prevValue = inReal[today];
         prevGain = 0.0;
@@ -212,17 +218,15 @@ impl Core {
             let _wn: usize = i;
             let _w0 = &inReal[today..][.._wn];
             for _wk in 0.._wn {
-                tempValue1 = _w0[_wk];
+                price = _w0[_wk];
                 today += 1;
-                tempValue2 = tempValue1 - prevValue;
-                prevValue = tempValue1;
+                tempValue2 = price - prevValue;
+                prevValue = price;
                 gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
                 prevGain += gainDelta;
                 prevLoss += gainDelta - tempValue2;
             }
         }
-        prevLoss /= optInTimePeriod as f64;
-        prevGain /= optInTimePeriod as f64;
         if today > startIdx {
             tempValue1 = prevGain + prevLoss;
             if tempValue1 >= 2.2250738585072014e-308 {
@@ -234,12 +238,14 @@ impl Core {
             }
         } else {
             while today < startIdx {
-                tempValue1 = inReal[today];
-                tempValue2 = tempValue1 - prevValue;
-                prevValue = tempValue1;
+                price = inReal[today];
+                tempValue2 = price - prevValue;
+                prevValue = price;
                 gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
-                prevGain += gainDelta * invPeriod - prevGain * invPeriod;
-                prevLoss += (gainDelta - tempValue2) * invPeriod - prevLoss * invPeriod;
+                heldLoss = prevLoss * kept;
+                heldGain = prevGain * kept;
+                prevGain = heldGain + gainDelta;
+                prevLoss = heldLoss + (gainDelta - tempValue2);
                 today += 1;
             }
         }
@@ -249,11 +255,11 @@ impl Core {
             Lanes {
                 bars,
                 warm,
-                least: least(warm, 3),
+                least: least(warm, 4),
                 inputs: [&inReal[today..]],
                 before: [[prevValue, 0.0, 0.0, 0.0]],
-                carried: [prevGain, prevLoss],
-                fixed: [invPeriod],
+                carried: [prevLoss, prevGain],
+                fixed: [kept],
                 out: &mut outReal[outIdx..],
             }
             .run(|c, k, x| lanes_block(c, k, x));
@@ -266,6 +272,7 @@ impl Core {
     /// C-shaped body behind [`Core::cmo`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
     /// callers are that wrapper and the phantom-I/O sweep.
+    #[cfg(not(ta_lib_npm))]
     pub(crate) fn cmo_impl(
         &self,
         startIdx: usize,
@@ -284,6 +291,191 @@ impl Core {
         }
         self.cmo_impl_plain(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal)
     }
+    #[cfg(ta_lib_npm)]
+    pub(crate) fn cmo_impl(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 14;
+        } else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.cmo_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inReal.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut startIdx = startIdx;
+        let mut outIdx: usize = 0_usize;
+        let mut today: usize = 0_usize;
+        let mut lookbackTotal: usize = 0_usize;
+        let mut i: usize = 0_usize;
+        let mut gainDelta: f64 = 0.0_f64;
+        let mut prevGain: f64 = 0.0_f64;
+        let mut prevLoss: f64 = 0.0_f64;
+        let mut kept: f64 = 0.0_f64;
+        let mut prevValue: f64 = 0.0_f64;
+        let mut price: f64 = 0.0_f64;
+        let mut tempValue1: f64 = 0.0_f64;
+        let mut tempValue2: f64 = 0.0_f64;
+        let mut heldGain: f64 = 0.0_f64;
+        let mut heldLoss: f64 = 0.0_f64;
+        *outBegIdx = 0;
+        *outNBElement = 0;
+        // Adjust startIdx to account for the lookback period.
+        lookbackTotal = self.cmo_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
+        // Make sure there is still something to evaluate.
+        if startIdx > endIdx {
+            return RetCode::Success;
+        }
+        let inReal = &inReal[..=endIdx];
+        outIdx = 0;
+        // Index into the output.
+        kept = settled!(((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64));
+        // Accumulate the gains and the losses of the initial period.
+        today = startIdx - lookbackTotal;
+        prevValue = inReal[today];
+        prevGain = 0.0;
+        prevLoss = 0.0;
+        today += 1;
+        i = optInTimePeriod as usize;
+        if i > 0 {
+            let _wn: usize = i;
+            let _w0 = &inReal[today..][.._wn];
+            for _wk in 0.._wn {
+                price = _w0[_wk];
+                today += 1;
+                tempValue2 = price - prevValue;
+                prevValue = price;
+                gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
+                prevGain += gainDelta;
+                prevLoss += gainDelta - tempValue2;
+            }
+        }
+        // Subsequent prevLoss and prevGain are smoothed
+        // using the previous values (Wilder's approach):
+        //    prev = prev * (period-1)/period + today
+        // Both sums stay without his 1/period, which cancels in the ratio.
+        // gainDelta - tempValue2 is the exact loss delta for every finite
+        // tempValue2, so both accumulators step without a branch.
+        // Often documentation present the RSI calculation as follow:
+        //    RSI = 100 - (100 / 1 + (prevGain/prevLoss))
+        //
+        // The following is equivalent:
+        //    RSI = 100 * (prevGain/(prevGain+prevLoss))
+        //
+        // The second equation is used here for speed optimization.
+        //
+        // prevGain+prevLoss is tested against the smallest normal double, never a
+        // fixed band: a gain carries the quote unit, so a constant put against it
+        // zeroes a healthy oscillator for an instrument quoted below it (issue
+        // #253). Not against 0 either: in a flat run both only decay, and on their
+        // subnormal floor the quotient is rounding noise.
+        if today > startIdx {
+            tempValue1 = prevGain + prevLoss;
+            if tempValue1 >= 2.2250738585072014e-308 {
+                outReal[outIdx] = 100.0 * ((prevGain - prevLoss) / tempValue1);
+                outIdx += 1;
+            } else {
+                outReal[outIdx] = 0.0;
+                outIdx += 1;
+            }
+        } else {
+            // Skip the unstable period. Do the processing
+            // but do not write it in the output.
+            while today < startIdx {
+                price = inReal[today];
+                tempValue2 = price - prevValue;
+                prevValue = price;
+                gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
+                heldLoss = prevLoss * kept;
+                heldGain = prevGain * kept;
+                prevGain = heldGain + gainDelta;
+                prevLoss = heldLoss + (gainDelta - tempValue2);
+                today += 1;
+            }
+        }
+        // Unstable period skipped... now continue
+        // processing if needed.
+        if today <= endIdx {
+            use core::arch::wasm32::*;
+            use ta_lib_dispatch::{load2, store2};
+            let bars: usize = endIdx - today + 1;
+            let passes = (bars - 1) / 2;
+            let from0 = &inReal[today..][..2 * passes].as_chunks::<2>().0[..passes];
+            let to0 = &mut outReal[outIdx..][..2 * passes].as_chunks_mut::<2>().0[..passes];
+            let v3 = f64x2_splat(0.0);
+            let v7 = f64x2_splat(kept);
+            let v15 = f64x2_splat(2.2250738585072014e-308);
+            let v17 = f64x2_splat(100.0);
+            let mut c1 = f64x2(prevLoss, prevGain);
+            let mut c0 = f64x2_splat(prevValue);
+            for i in 0..passes {
+                let v0 = load2(&from0[i]);
+                let v1 = i64x2_shuffle::<1, 2>(c0, v0);
+                let v2 = f64x2_sub(v0, v1);
+                let v5 = f64x2_pmax(v3, v2);
+                let v12 = f64x2_sub(v5, v2);
+                let v8_10_0 = f64x2_mul(c1, v7);
+                let v13_11_0 = f64x2_add(v8_10_0, i64x2_shuffle::<0, 2>(v12, v5));
+                let v8_10_1 = f64x2_mul(v13_11_0, v7);
+                let v13_11_1 = f64x2_add(v8_10_1, i64x2_shuffle::<3, 1>(v5, v12));
+                let v11 = i64x2_shuffle::<3, 1>(v13_11_1, v13_11_0);
+                let v13 = i64x2_shuffle::<0, 2>(v13_11_0, v13_11_1);
+                let v14 = f64x2_add(v11, v13);
+                let v16 = f64x2_le(v15, v14);
+                let v18 = f64x2_sub(v11, v13);
+                let v19 = f64x2_div(v18, v14);
+                let v20 = f64x2_mul(v17, v19);
+                let v21 = v128_and(v16, v20);
+                store2(&mut to0[i], v21);
+                c1 = v13_11_1;
+                c0 = v0;
+            }
+            prevLoss = f64x2_extract_lane::<0>(c1);
+            prevGain = f64x2_extract_lane::<1>(c1);
+            prevValue = f64x2_extract_lane::<1>(c0);
+            outIdx += 2 * passes;
+            today += 2 * passes;
+        }
+        while today <= endIdx {
+            price = inReal[{ let _v = today; today += 1; _v }];
+            tempValue2 = price - prevValue;
+            prevValue = price;
+            gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
+            heldLoss = prevLoss * kept;
+            heldGain = prevGain * kept;
+            prevGain = heldGain + gainDelta;
+            prevLoss = heldLoss + (gainDelta - tempValue2);
+            tempValue1 = prevGain + prevLoss;
+            if tempValue1 >= 2.2250738585072014e-308 {
+                outReal[outIdx] = 100.0 * ((prevGain - prevLoss) / tempValue1);
+                outIdx += 1;
+            } else {
+                outReal[outIdx] = 0.0;
+                outIdx += 1;
+            }
+        }
+        *outBegIdx = startIdx;
+        *outNBElement = outIdx;
+        return RetCode::Success;
+    }
+    #[cfg(not(ta_lib_npm))]
     #[cfg_attr(any(target_arch = "x86_64", target_arch = "aarch64"), inline(never))]
     fn cmo_impl_plain(
         &self,
@@ -318,10 +510,13 @@ impl Core {
         let mut gainDelta: f64 = 0.0_f64;
         let mut prevGain: f64 = 0.0_f64;
         let mut prevLoss: f64 = 0.0_f64;
-        let mut invPeriod: f64 = 0.0_f64;
+        let mut kept: f64 = 0.0_f64;
         let mut prevValue: f64 = 0.0_f64;
+        let mut price: f64 = 0.0_f64;
         let mut tempValue1: f64 = 0.0_f64;
         let mut tempValue2: f64 = 0.0_f64;
+        let mut heldGain: f64 = 0.0_f64;
+        let mut heldLoss: f64 = 0.0_f64;
         *outBegIdx = 0;
         *outNBElement = 0;
         // Adjust startIdx to account for the lookback period.
@@ -336,13 +531,8 @@ impl Core {
         let inReal = &inReal[..=endIdx];
         outIdx = 0;
         // Index into the output.
-        // The declaration order above sets invPeriod's place in the stream state,
-        // and that place is load-bearing: a layout that lets Update load it paired
-        // with a field the previous bar stored stalls every call. Re-measure Update
-        // in C and Rust before reordering those declarations.
-        invPeriod = settled!(1.0 / (optInTimePeriod as f64));
-        // Accumulate Wilder's "Average Gain" and "Average Loss"
-        // among the initial period.
+        kept = settled!(((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64));
+        // Accumulate the gains and the losses of the initial period.
         today = startIdx - lookbackTotal;
         prevValue = inReal[today];
         prevGain = 0.0;
@@ -353,10 +543,10 @@ impl Core {
             let _wn: usize = i;
             let _w0 = &inReal[today..][.._wn];
             for _wk in 0.._wn {
-                tempValue1 = _w0[_wk];
+                price = _w0[_wk];
                 today += 1;
-                tempValue2 = tempValue1 - prevValue;
-                prevValue = tempValue1;
+                tempValue2 = price - prevValue;
+                prevValue = price;
                 gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
                 prevGain += gainDelta;
                 prevLoss += gainDelta - tempValue2;
@@ -364,14 +554,10 @@ impl Core {
         }
         // Subsequent prevLoss and prevGain are smoothed
         // using the previous values (Wilder's approach):
-        //    prev += (today - prev) / 'period'
+        //    prev = prev * (period-1)/period + today
+        // Both sums stay without his 1/period, which cancels in the ratio.
         // gainDelta - tempValue2 is the exact loss delta for every finite
-        // tempValue2, so both accumulators step without a branch. Keep the step a
-        // difference of two products: prev - (prev - today)*k lets the zero arm fold
-        // to prev, which gcc compiles back into a branch, and prev + (today - prev)*k
-        // becomes a fused multiply-add.
-        prevLoss /= optInTimePeriod as f64;
-        prevGain /= optInTimePeriod as f64;
+        // tempValue2, so both accumulators step without a branch.
         // Often documentation present the RSI calculation as follow:
         //    RSI = 100 - (100 / 1 + (prevGain/prevLoss))
         //
@@ -398,24 +584,28 @@ impl Core {
             // Skip the unstable period. Do the processing
             // but do not write it in the output.
             while today < startIdx {
-                tempValue1 = inReal[today];
-                tempValue2 = tempValue1 - prevValue;
-                prevValue = tempValue1;
+                price = inReal[today];
+                tempValue2 = price - prevValue;
+                prevValue = price;
                 gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
-                prevGain += gainDelta * invPeriod - prevGain * invPeriod;
-                prevLoss += (gainDelta - tempValue2) * invPeriod - prevLoss * invPeriod;
+                heldLoss = prevLoss * kept;
+                heldGain = prevGain * kept;
+                prevGain = heldGain + gainDelta;
+                prevLoss = heldLoss + (gainDelta - tempValue2);
                 today += 1;
             }
         }
         // Unstable period skipped... now continue
         // processing if needed.
         while today <= endIdx {
-            tempValue1 = inReal[{ let _v = today; today += 1; _v }];
-            tempValue2 = tempValue1 - prevValue;
-            prevValue = tempValue1;
+            price = inReal[{ let _v = today; today += 1; _v }];
+            tempValue2 = price - prevValue;
+            prevValue = price;
             gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
-            prevGain += gainDelta * invPeriod - prevGain * invPeriod;
-            prevLoss += (gainDelta - tempValue2) * invPeriod - prevLoss * invPeriod;
+            heldLoss = prevLoss * kept;
+            heldGain = prevGain * kept;
+            prevGain = heldGain + gainDelta;
+            prevLoss = heldLoss + (gainDelta - tempValue2);
             tempValue1 = prevGain + prevLoss;
             if tempValue1 >= 2.2250738585072014e-308 {
                 outReal[outIdx] = 100.0 * ((prevGain - prevLoss) / tempValue1);
@@ -535,7 +725,6 @@ impl Core {
             e => Err(e),
         }
     }
-
 }
 /**** Streaming API *****/
 
@@ -557,13 +746,13 @@ pub struct CmoStream {
 #[repr(C)]
 #[derive(Debug, Clone)]
 struct CmoStreamState {
-    invPeriod: f64,
-    _pad0: u64,
-    prevGain: f64,
-    _pad1: u64,
-    prevLoss: f64,
-    _pad2: u64,
     prevValue: f64,
+    _pad0: u64,
+    kept: f64,
+    _pad1: u64,
+    prevGain: f64,
+    _pad2: u64,
+    prevLoss: f64,
     _pad3: u64,
     cur_outReal: f64,
 }
@@ -571,10 +760,12 @@ struct CmoStreamState {
 #[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CmoStreamState {
+    kept: f64,
+    _gap0: u64,
+    prevValue: f64,
+    _gap1: u64,
     prevGain: f64,
     prevLoss: f64,
-    invPeriod: f64,
-    prevValue: f64,
     cur_outReal: f64,
 }
 
@@ -583,14 +774,19 @@ impl Core {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
         let mut gainDelta: f64 = 0.0_f64;
+        let mut price: f64 = 0.0_f64;
         let mut tempValue1: f64 = 0.0_f64;
         let mut tempValue2: f64 = 0.0_f64;
-        tempValue1 = inReal;
-        tempValue2 = tempValue1 - sp.prevValue;
-        sp.prevValue = tempValue1;
+        let mut heldGain: f64 = 0.0_f64;
+        let mut heldLoss: f64 = 0.0_f64;
+        price = inReal;
+        tempValue2 = price - sp.prevValue;
+        sp.prevValue = price;
         gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
-        sp.prevGain += gainDelta * sp.invPeriod - sp.prevGain * sp.invPeriod;
-        sp.prevLoss += (gainDelta - tempValue2) * sp.invPeriod - sp.prevLoss * sp.invPeriod;
+        heldLoss = sp.prevLoss * sp.kept;
+        heldGain = sp.prevGain * sp.kept;
+        sp.prevGain = heldGain + gainDelta;
+        sp.prevLoss = heldLoss + (gainDelta - tempValue2);
         tempValue1 = sp.prevGain + sp.prevLoss;
         if tempValue1 >= 2.2250738585072014e-308 {
             *outReal = 100.0 * ((sp.prevGain - sp.prevLoss) / tempValue1);
@@ -629,10 +825,13 @@ impl Core {
         let mut gainDelta: f64 = 0.0_f64;
         let mut prevGain: f64 = 0.0_f64;
         let mut prevLoss: f64 = 0.0_f64;
-        let mut invPeriod: f64 = 0.0_f64;
+        let mut kept: f64 = 0.0_f64;
         let mut prevValue: f64 = 0.0_f64;
+        let mut price: f64 = 0.0_f64;
         let mut tempValue1: f64 = 0.0_f64;
         let mut tempValue2: f64 = 0.0_f64;
+        let mut heldGain: f64 = 0.0_f64;
+        let mut heldLoss: f64 = 0.0_f64;
         *outBegIdx = 0;
         *outNBElement = 0;
         // Adjust startIdx to account for the lookback period.
@@ -646,13 +845,8 @@ impl Core {
         }
         outIdx = 0;
         // Index into the output.
-        // The declaration order above sets invPeriod's place in the stream state,
-        // and that place is load-bearing: a layout that lets Update load it paired
-        // with a field the previous bar stored stalls every call. Re-measure Update
-        // in C and Rust before reordering those declarations.
-        invPeriod = 1.0 / (optInTimePeriod as f64);
-        // Accumulate Wilder's "Average Gain" and "Average Loss"
-        // among the initial period.
+        kept = ((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64);
+        // Accumulate the gains and the losses of the initial period.
         today = startIdx - lookbackTotal;
         prevValue = inReal[today];
         prevGain = 0.0;
@@ -661,9 +855,9 @@ impl Core {
         // for( i = (optInTimePeriod) as usize; i > 0; i -= 1 )
         i = optInTimePeriod as usize;
         while i > 0 {
-            tempValue1 = inReal[{ let _v = today; today += 1; _v }];
-            tempValue2 = tempValue1 - prevValue;
-            prevValue = tempValue1;
+            price = inReal[{ let _v = today; today += 1; _v }];
+            tempValue2 = price - prevValue;
+            prevValue = price;
             gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
             prevGain += gainDelta;
             prevLoss += gainDelta - tempValue2;
@@ -671,14 +865,10 @@ impl Core {
         }
         // Subsequent prevLoss and prevGain are smoothed
         // using the previous values (Wilder's approach):
-        //    prev += (today - prev) / 'period'
+        //    prev = prev * (period-1)/period + today
+        // Both sums stay without his 1/period, which cancels in the ratio.
         // gainDelta - tempValue2 is the exact loss delta for every finite
-        // tempValue2, so both accumulators step without a branch. Keep the step a
-        // difference of two products: prev - (prev - today)*k lets the zero arm fold
-        // to prev, which gcc compiles back into a branch, and prev + (today - prev)*k
-        // becomes a fused multiply-add.
-        prevLoss /= optInTimePeriod as f64;
-        prevGain /= optInTimePeriod as f64;
+        // tempValue2, so both accumulators step without a branch.
         // Often documentation present the RSI calculation as follow:
         //    RSI = 100 - (100 / 1 + (prevGain/prevLoss))
         //
@@ -703,24 +893,28 @@ impl Core {
             // Skip the unstable period. Do the processing
             // but do not write it in the output.
             while today < startIdx {
-                tempValue1 = inReal[today];
-                tempValue2 = tempValue1 - prevValue;
-                prevValue = tempValue1;
+                price = inReal[today];
+                tempValue2 = price - prevValue;
+                prevValue = price;
                 gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
-                prevGain += gainDelta * invPeriod - prevGain * invPeriod;
-                prevLoss += (gainDelta - tempValue2) * invPeriod - prevLoss * invPeriod;
+                heldLoss = prevLoss * kept;
+                heldGain = prevGain * kept;
+                prevGain = heldGain + gainDelta;
+                prevLoss = heldLoss + (gainDelta - tempValue2);
                 today += 1;
             }
         }
         // Unstable period skipped... now continue
         // processing if needed.
         while today <= endIdx {
-            tempValue1 = inReal[{ let _v = today; today += 1; _v }];
-            tempValue2 = tempValue1 - prevValue;
-            prevValue = tempValue1;
+            price = inReal[{ let _v = today; today += 1; _v }];
+            tempValue2 = price - prevValue;
+            prevValue = price;
             gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
-            prevGain += gainDelta * invPeriod - prevGain * invPeriod;
-            prevLoss += (gainDelta - tempValue2) * invPeriod - prevLoss * invPeriod;
+            heldLoss = prevLoss * kept;
+            heldGain = prevGain * kept;
+            prevGain = heldGain + gainDelta;
+            prevLoss = heldLoss + (gainDelta - tempValue2);
             tempValue1 = prevGain + prevLoss;
             if tempValue1 >= 2.2250738585072014e-308 {
                 outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = 100.0 * ((prevGain - prevLoss) / tempValue1);
@@ -735,9 +929,13 @@ impl Core {
         let state = CmoStreamState {
             prevGain,
             prevLoss,
-            invPeriod,
+            kept,
             prevValue,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            #[cfg(not(target_arch = "aarch64"))]
+            _gap0: 0,
+            #[cfg(not(target_arch = "aarch64"))]
+            _gap1: 0,
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]
@@ -908,16 +1106,21 @@ impl CmoStream {
             let sp = &self.state;
             let outReal = &mut outReal;
             let mut gainDelta: f64 = 0.0_f64;
+            let mut price: f64 = 0.0_f64;
             let mut tempValue1: f64 = 0.0_f64;
             let mut tempValue2: f64 = 0.0_f64;
+            let mut heldGain: f64 = 0.0_f64;
+            let mut heldLoss: f64 = 0.0_f64;
             let mut prevGain = sp.prevGain;
             let mut prevLoss = sp.prevLoss;
             let prevValue = sp.prevValue;
-            tempValue1 = inReal;
-            tempValue2 = tempValue1 - prevValue;
+            price = inReal;
+            tempValue2 = price - prevValue;
             gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
-            prevGain += gainDelta * sp.invPeriod - prevGain * sp.invPeriod;
-            prevLoss += (gainDelta - tempValue2) * sp.invPeriod - prevLoss * sp.invPeriod;
+            heldLoss = prevLoss * sp.kept;
+            heldGain = prevGain * sp.kept;
+            prevGain = heldGain + gainDelta;
+            prevLoss = heldLoss + (gainDelta - tempValue2);
             tempValue1 = prevGain + prevLoss;
             if tempValue1 >= 2.2250738585072014e-308 {
                 *outReal = 100.0 * ((prevGain - prevLoss) / tempValue1);

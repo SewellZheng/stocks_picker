@@ -23,10 +23,13 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092926 MF,CC  Initial version (#469).
+ *  123126 MF,CC  Batch takes each true range once for four bars.
  */
 
 // Import types from parent module
 use super::*;
+
+/* Using choptr_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
 impl Core {
     /// Lookback period for [`Core::choptr`]: the number of leading input values consumed before the
@@ -110,6 +113,7 @@ impl Core {
         let mut outIdx: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
         let mut i: usize = 0_usize;
+        let mut b: usize = 0_usize;
         let mut highest: f64 = 0.0_f64;
         let mut lowest: f64 = 0.0_f64;
         let mut sumTR: f64 = 0.0_f64;
@@ -119,6 +123,25 @@ impl Core {
         let mut prevClose: f64 = 0.0_f64;
         let mut trueHigh: f64 = 0.0_f64;
         let mut trueLow: f64 = 0.0_f64;
+        let mut tr0: f64 = 0.0_f64;
+        let mut tr1: f64 = 0.0_f64;
+        let mut tr2: f64 = 0.0_f64;
+        let mut hi0: f64 = 0.0_f64;
+        let mut hi1: f64 = 0.0_f64;
+        let mut hi2: f64 = 0.0_f64;
+        let mut lo0: f64 = 0.0_f64;
+        let mut lo1: f64 = 0.0_f64;
+        let mut lo2: f64 = 0.0_f64;
+        let mut sum0: f64 = 0.0_f64;
+        let mut sum1: f64 = 0.0_f64;
+        let mut sum2: f64 = 0.0_f64;
+        let mut sum3: f64 = 0.0_f64;
+        let mut high0: f64 = 0.0_f64;
+        let mut high1: f64 = 0.0_f64;
+        let mut high2: f64 = 0.0_f64;
+        let mut low0: f64 = 0.0_f64;
+        let mut low1: f64 = 0.0_f64;
+        let mut low2: f64 = 0.0_f64;
         *outBegIdx = 0;
         *outNBElement = 0;
         lookbackTotal = self.choptr_lookback(optInTimePeriod).unwrap_or(usize::MAX);
@@ -135,6 +158,141 @@ impl Core {
         logPeriod = (optInTimePeriod as f64).log10();
         outIdx = 0;
         today = startIdx;
+        // 4 bars a pass. Each bar their windows share gives one true range, added to
+        // all 4 sums oldest first, as the base adds it: the same bits. From period 4
+        // on, today is always a shared bar. A pass reads its windows before it writes
+        // their outputs, and the next pass reads past them, so outReal may alias an
+        // input.
+        if optInTimePeriod >= 4 {
+            while today + 3 <= endIdx {
+                b = today - (optInTimePeriod as usize) + 1;
+                prevClose = inClose[b - 1];
+                tempHT = inHigh[b];
+                tempLT = inLow[b];
+                trueHigh = tempHT;
+                trueHigh = c_max(prevClose, trueHigh);
+                trueLow = tempLT;
+                trueLow = c_min(prevClose, trueLow);
+                prevClose = inClose[b];
+                tr0 = trueHigh - trueLow;
+                hi0 = trueHigh;
+                lo0 = trueLow;
+                tempHT = inHigh[b + 1];
+                tempLT = inLow[b + 1];
+                trueHigh = tempHT;
+                trueHigh = c_max(prevClose, trueHigh);
+                trueLow = tempLT;
+                trueLow = c_min(prevClose, trueLow);
+                prevClose = inClose[b + 1];
+                tr1 = trueHigh - trueLow;
+                hi1 = trueHigh;
+                lo1 = trueLow;
+                tempHT = inHigh[b + 2];
+                tempLT = inLow[b + 2];
+                trueHigh = tempHT;
+                trueHigh = c_max(prevClose, trueHigh);
+                trueLow = tempLT;
+                trueLow = c_min(prevClose, trueLow);
+                prevClose = inClose[b + 2];
+                tr2 = trueHigh - trueLow;
+                hi2 = trueHigh;
+                lo2 = trueLow;
+                sum0 = tr0 + tr1 + tr2;
+                sum1 = tr1 + tr2;
+                sum2 = tr2;
+                sum3 = 0.0;
+                highest = inHigh[today];
+                lowest = inLow[today];
+                for i in b + 3..today + 1 {
+                    tempHT = inHigh[i];
+                    tempLT = inLow[i];
+                    trueHigh = tempHT;
+                    trueHigh = c_max(prevClose, trueHigh);
+                    trueLow = tempLT;
+                    trueLow = c_min(prevClose, trueLow);
+                    prevClose = inClose[i];
+                    tr0 = trueHigh - trueLow;
+                    sum0 += tr0;
+                    sum1 += tr0;
+                    sum2 += tr0;
+                    sum3 += tr0;
+                    highest = c_max(trueHigh, highest);
+                    lowest = c_min(trueLow, lowest);
+                }
+                i = today + 1;
+                // Window k drops the k oldest bars and gains the k newest.
+                high2 = if hi2 > highest { hi2 } else { highest };
+                low2 = if lo2 < lowest { lo2 } else { lowest };
+                high1 = if hi1 > high2 { hi1 } else { high2 };
+                low1 = if lo1 < low2 { lo1 } else { low2 };
+                high0 = if hi0 > high1 { hi0 } else { high1 };
+                low0 = if lo0 < low1 { lo0 } else { low1 };
+                tempHT = inHigh[today + 1];
+                tempLT = inLow[today + 1];
+                trueHigh = tempHT;
+                trueHigh = c_max(prevClose, trueHigh);
+                trueLow = tempLT;
+                trueLow = c_min(prevClose, trueLow);
+                prevClose = inClose[today + 1];
+                tr0 = trueHigh - trueLow;
+                sum1 += tr0;
+                sum2 += tr0;
+                sum3 += tr0;
+                high1 = c_max(trueHigh, high1);
+                low1 = c_min(trueLow, low1);
+                high2 = c_max(trueHigh, high2);
+                low2 = c_min(trueLow, low2);
+                highest = c_max(trueHigh, highest);
+                lowest = c_min(trueLow, lowest);
+                tempHT = inHigh[today + 2];
+                tempLT = inLow[today + 2];
+                trueHigh = tempHT;
+                trueHigh = c_max(prevClose, trueHigh);
+                trueLow = tempLT;
+                trueLow = c_min(prevClose, trueLow);
+                prevClose = inClose[today + 2];
+                tr0 = trueHigh - trueLow;
+                sum2 += tr0;
+                sum3 += tr0;
+                high2 = c_max(trueHigh, high2);
+                low2 = c_min(trueLow, low2);
+                highest = c_max(trueHigh, highest);
+                lowest = c_min(trueLow, lowest);
+                tempHT = inHigh[today + 3];
+                tempLT = inLow[today + 3];
+                trueHigh = tempHT;
+                trueHigh = c_max(prevClose, trueHigh);
+                trueLow = tempLT;
+                trueLow = c_min(prevClose, trueLow);
+                prevClose = inClose[today + 3];
+                tr0 = trueHigh - trueLow;
+                sum3 += tr0;
+                highest = c_max(trueHigh, highest);
+                lowest = c_min(trueLow, lowest);
+                if sum0 <= 0.0 {
+                    outReal[outIdx] = 100.0;
+                } else {
+                    outReal[outIdx] = 100.0 * ((sum0 / (high0 - low0)).log10() / logPeriod);
+                }
+                if sum1 <= 0.0 {
+                    outReal[outIdx + 1] = 100.0;
+                } else {
+                    outReal[outIdx + 1] = 100.0 * ((sum1 / (high1 - low1)).log10() / logPeriod);
+                }
+                if sum2 <= 0.0 {
+                    outReal[outIdx + 2] = 100.0;
+                } else {
+                    outReal[outIdx + 2] = 100.0 * ((sum2 / (high2 - low2)).log10() / logPeriod);
+                }
+                if sum3 <= 0.0 {
+                    outReal[outIdx + 3] = 100.0;
+                } else {
+                    outReal[outIdx + 3] = 100.0 * ((sum3 / (highest - lowest)).log10() / logPeriod);
+                }
+                outIdx += 4;
+                today += 4;
+            }
+        }
         while today <= endIdx {
             // Re-summed oldest to newest every bar, never a running total: a
             // running total leaves a residue on a window of zero true ranges, which
@@ -368,9 +526,9 @@ impl Core {
         let mut prevClose: f64 = 0.0_f64;
         let mut trueHigh: f64 = 0.0_f64;
         let mut trueLow: f64 = 0.0_f64;
-        sp.win_i_inHigh[sp.winPos_i as usize] = inHigh;
-        sp.win_i_inLow[sp.winPos_i as usize] = inLow;
-        sp.win_i_inClose[sp.winPos_i as usize] = inClose;
+        sp.win_i_inHigh[(sp.winPos_i as usize) + (sp.winCap_i as usize)] = inHigh;
+        sp.win_i_inLow[(sp.winPos_i as usize) + (sp.winCap_i as usize)] = inLow;
+        sp.win_i_inClose[(sp.winPos_i as usize) + (sp.winCap_i as usize)] = inClose;
         // Re-summed oldest to newest every bar, never a running total: a
         // running total leaves a residue on a window of zero true ranges, which
         // the exact guard below would then read as a trend.
@@ -382,8 +540,8 @@ impl Core {
         i = sp.optInTimePeriod as usize;
         loop {
             if i < (sp.optInTimePeriod as usize) {
-                tempHT = sp.win_i_inHigh[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize];
-                tempLT = sp.win_i_inLow[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize];
+                tempHT = sp.win_i_inHigh[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i];
+                tempLT = sp.win_i_inLow[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i];
                 trueHigh = tempHT;
                 trueHigh = c_max(prevClose, trueHigh);
                 trueLow = tempLT;
@@ -392,7 +550,7 @@ impl Core {
                 highest = c_max(trueHigh, highest);
                 lowest = c_min(trueLow, lowest);
             }
-            prevClose = sp.win_i_inClose[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize];
+            prevClose = sp.win_i_inClose[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i];
             if i == 0 { break; }
             i -= 1;
         }
@@ -410,6 +568,9 @@ impl Core {
             *outReal = 100.0 * ((sumTR / (highest - lowest)).log10() / sp.logPeriod);
         }
         sp.cur_outReal = *outReal;
+        sp.win_i_inHigh[sp.winPos_i as usize] = inHigh;
+        sp.win_i_inLow[sp.winPos_i as usize] = inLow;
+        sp.win_i_inClose[sp.winPos_i as usize] = inClose;
         sp.winPos_i = ((sp.winPos_i as usize) + 1) as u32;
         if (sp.winPos_i as usize) >= (sp.winCap_i as usize) {
             sp.winPos_i = 0;
@@ -517,12 +678,12 @@ impl Core {
         if cap_i < 1 || cap_i > historyLen as i64 {
             return Err(RetCode::InternalError);
         }
-        let mut win_i_inHigh: Vec<f64> = vec![0.0_f64; cap_i as usize];
-        win_i_inHigh.copy_from_slice(&inHigh[historyLen - cap_i as usize..]);
-        let mut win_i_inLow: Vec<f64> = vec![0.0_f64; cap_i as usize];
-        win_i_inLow.copy_from_slice(&inLow[historyLen - cap_i as usize..]);
-        let mut win_i_inClose: Vec<f64> = vec![0.0_f64; cap_i as usize];
-        win_i_inClose.copy_from_slice(&inClose[historyLen - cap_i as usize..]);
+        let mut win_i_inHigh: Vec<f64> = vec![0.0_f64; 2 * cap_i as usize];
+        win_i_inHigh[..cap_i as usize].copy_from_slice(&inHigh[historyLen - cap_i as usize..]);
+        let mut win_i_inLow: Vec<f64> = vec![0.0_f64; 2 * cap_i as usize];
+        win_i_inLow[..cap_i as usize].copy_from_slice(&inLow[historyLen - cap_i as usize..]);
+        let mut win_i_inClose: Vec<f64> = vec![0.0_f64; 2 * cap_i as usize];
+        win_i_inClose[..cap_i as usize].copy_from_slice(&inClose[historyLen - cap_i as usize..]);
         let state = ChoptrStreamState {
             optInTimePeriod,
             logPeriod,
@@ -720,7 +881,7 @@ impl ChoptrStream {
             let mut pkVal0: f64 = 0.0_f64;
             let mut pkVal1: f64 = 0.0_f64;
             let mut pkVal2: f64 = 0.0_f64;
-            pkSlot0 = sp.winPos_i as usize;
+            pkSlot0 = ((sp.winPos_i as usize) + (sp.winCap_i as usize)) as usize;
             pkVal0 = inHigh;
             pkVal1 = inLow;
             pkVal2 = inClose;
@@ -735,8 +896,8 @@ impl ChoptrStream {
             i = sp.optInTimePeriod as usize;
             loop {
                 if i < (sp.optInTimePeriod as usize) {
-                    tempHT = if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inHigh[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal0 };
-                    tempLT = if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inLow[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal1 };
+                    tempHT = if (((sp.winPos_i as usize) + (sp.winCap_i as usize) - i) as usize) != pkSlot0 { sp.win_i_inHigh[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i] } else { pkVal0 };
+                    tempLT = if (((sp.winPos_i as usize) + (sp.winCap_i as usize) - i) as usize) != pkSlot0 { sp.win_i_inLow[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i] } else { pkVal1 };
                     trueHigh = tempHT;
                     trueHigh = c_max(prevClose, trueHigh);
                     trueLow = tempLT;
@@ -745,7 +906,7 @@ impl ChoptrStream {
                     highest = c_max(trueHigh, highest);
                     lowest = c_min(trueLow, lowest);
                 }
-                prevClose = if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inClose[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal2 };
+                prevClose = if (((sp.winPos_i as usize) + (sp.winCap_i as usize) - i) as usize) != pkSlot0 { sp.win_i_inClose[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i] } else { pkVal2 };
                 if i == 0 { break; }
                 i -= 1;
             }

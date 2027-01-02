@@ -30,21 +30,33 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
 
 ### Faster
 Batch calls, with factors measured in C:
-- Long series (10,000 bars or more), same values: RMA ~4x, RSI ~3.5x, ADX ~2.5x, ATR ~2x.
+- Long series (10,000 bars or more): RMA ~4x, RSI ~3.5x, ADX ~2.5x, ATR ~2x.
   Also CMO, DX, PLUS_DI, MINUS_DI, PLUS_DM, MINUS_DM, NATR, T3, SSF and Ehlers' SWAK filters
   (HP, GAUSS, BUTTER, 2PHP). (#748)
 - ~3x to 4x: AROON, AROONOSC, DONCHIAN and MINMAXINDEX (b77b698293)
+- ~3.5x: WAD (26478322e4)
 - ~3x: ALLIGATOR and GATOR (a8b6c2a5bc)
+- ~3x: VHF (5dd0b5ab1a)
+- A further ~1.9x at any length: DX, ADX, ADXR, PLUS_DM and MINUS_DM, ~3x to 4x in Go. Also RSI,
+  CMO, DOSC, PLUS_DI and MINUS_DI. (#785)
+- ~2x in C and Rust: STOCHF, STOCHRSI and SMI. STOCHF and STOCHRSI in C# too. (#785)
 - ~2x: HT_DCPHASE, HT_SINE and HT_TRENDMODE (b3b2114975)
 - ~2x: C built with gcc: BOP, MARKETFI, ROC, ROCP, ROCR and ROCR100 (#696)
 - ~1.9x: SMA (#690)
+- ~1.9x on x86-64: RVI (f441454309)
 - ~1.9x on x86-64: SUPERTREND. Its stream updates are ~1.8x faster, on Apple Silicon too. (#774)
+- ~1.7x: CHOP and CHOPTR (d4086380cd, 3819450b41)
 - ~1.5x: EMA, EFI and ZLEMA (#690, #776)
 - STOCH, OBV, VAR, STDDEV and BBANDS (#691)
 - WMA: ~2.3x on Apple Silicon, about level on Intel. Also HMA and COPPOCK. (#692)
 - TRIMA ~1.6x, AVGDEV ~1.5x, FOSC ~1.5x, LINEARREG and TSF ~1.35x, LINEARREG_INTERCEPT ~1.2x.
   Less on Apple Silicon for the regression functions. (#780)
 - C and Rust, same values: AD, ADOSC and CCI. Also LINEARREG_ANGLE, in TypeScript too. (#780)
+- BETA ~1.25x (#785)
+- FRACTAL ~1.3x, ~4x built with clang (bc02fcc9e4)
+- C built with gcc: APO with a simple moving average ~1.8x, AO and AC ~1.45x (e30f021e3e)
+- PERCENTRANK and CRSI: faster batch calls in C#, Go and Java (3d495fd1c9)
+- C#: ROC, ROCP, ROCR and ROCR100 ~2x, MOM and BBANDS ~1.5x. Also ATR and others. (#785)
 - C built with gcc 11 to 13: CPR (#629). Thanks @Kartikmaheshwari080205 !
 
 npm package, batch calls in the WebAssembly engine: CDLXSIDEGAP3METHODS, CDL3OUTSIDE, CDLENGULFING
@@ -56,8 +68,14 @@ Rust streams, built as a dependency with cargo's default release profile:
 Stream calls, in C built with clang for x86-64: LINEARREG_ANGLE update ~1.6x. With AVX2 also DOSC
 peek ~4x, LINEARREG and TSF update ~2.5x. (#778)
 
+Streams: PERCENTRANK ~3x to 5x and CRSI ~2x in C and Rust. Also DX, ADX, ADXR, ALMA, ULCER, IMI and
+VHF. (#745, #785)
+
 TypeScript streams: `peek` is about 2x faster for 45 functions, most of them candlestick patterns.
 VORTEX ~4x, SAR and SAREXT ~3x. (#779)
+
+npm package, streams in TypeScript: `update` is ~2x faster or more for EMA, ADX, BBANDS, MACD, KC and
+T3, ~1.5x to 3x for ATR and SUPERTREND, and ~1.3x for the median function.
 
 ### Numerical Changes
 Values move in the last digits, from floating-point re-ordering (#692):
@@ -83,8 +101,15 @@ Values move in the last digits, from floating-point re-ordering (#780):
 - LINEARREG, LINEARREG_INTERCEPT, TSF, FOSC, SQZMOM and TRIMA.
 - With an MAType set to `TA_MAType_TRIMA`: the functions listed above for WMA.
 
+RSI, CMO, DOSC, CRSI, STOCHRSI, PLUS_DM, MINUS_DM, PLUS_DI, MINUS_DI, DX, ADX and ADXR: values move in
+the last digits. (#785)
+
 EMV: a bad tick no longer makes the values after it less accurate. Other values can differ in the
 last digits. (#742)
+
+npm package: values can differ from the other languages in the last digits, because JavaScript has no
+fused multiply-add (FMA) and emulating it is slow. Batch calls, streams and the WebAssembly engine
+still agree bit for bit. See https://ta-lib.org/spec/#rj7
 
 MFI: a window in which no bar carried money flow (every typical price unchanged, or no volume)
 answers the neutral 50 instead of 0, which was wrongly read as oversold. (#760)
@@ -96,6 +121,8 @@ of 0: 50, -50 for WILLR, and 0.5 for each period of ULTOSC. (#763)
 - (#735) PLUS_DI and MINUS_DI at a period of 1 return a percentage, as every other period does, instead of a ratio.
 - (#738) NATR at a period of 1 returns a percentage, as every other period does, instead of the raw true range.
 - (#761) VIDYA, and STOCH, STOCHF, STOCHRSI or KDJ smoothed with it, could diverge on a long flat stretch.
+- (#785) DX follows Wilder's definition better after hundreds of bars with no new high or low: with a
+  long unstable period, it returned 0 instead of the actual ratio.
 - (#765, #766) Abstract API: SQZMOM, ULCER, ULCER_ROLL and HT_TRENDMODE declare the signs of their output. Values are unchanged. Thanks @henrivalle and @KangW1201 !
 
 ## [0.8.4] 2026-12-04

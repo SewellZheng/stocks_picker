@@ -37,6 +37,8 @@
  *  120126 MF,CC Drop an outIdx store the next one overwrites unread.
  *  120226 MF,CC Hold once the true-range sum decays below the smallest normal
  *               double (#633).
+ *  123026 MF,CC Wilder decay in two steps; the true range, which cancels, is no
+ *               longer computed.
  */
 
 // Import types from parent module
@@ -51,27 +53,18 @@ use super::lanes::*;
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 macro_rules! lanes_pass {
     ($c:ident, $k:ident, $x:ident, $bar:expr) => {{
-        let [prevMinusDM, prevPlusDM, prevTR, prevADX] = $c;
+        let [prevMinusDM, prevPlusDM, prevADX] = $c;
         let inHigh = $x[0][$bar];
         let inHigh_1 = $x[0][$bar - 1];
         let inLow = $x[1][$bar];
         let inLow_1 = $x[1][$bar - 1];
-        let inClose_1 = $x[2][$bar - 1];
         let v2 = sub(inHigh, inHigh_1);
         let v5 = sub(inLow_1, inLow);
-        let v24 = add(sub(prevMinusDM, mul(prevMinusDM, $k[0])), keep(less(all(0.0), v5), keep(less(all(0.0), sub(v5, v2)), v5)));
-        let v25 = add(sub(prevPlusDM, mul(prevPlusDM, $k[0])), keep(less(all(0.0), v2), keep(less(all(0.0), sub(v2, v5)), v2)));
-        let v26 = sub(inHigh, inLow);
-        let v29 = abs(sub(inHigh, inClose_1));
-        let v31 = larger(v29, v26);
-        let v33 = abs(sub(inLow, inClose_1));
-        let v39 = add(sub(prevTR, mul(prevTR, $k[0])), larger(v33, v31));
-        let v44 = mul(all(100.0), div(v24, v39));
-        let v46 = mul(all(100.0), div(v25, v39));
-        let v47 = add(v44, v46);
-        let v61 = pick(and(less(all(-1e-14), v47), less(v47, all(1e-14))), prevADX, sub(prevADX, mul(sub(prevADX, mul(all(100.0), div(abs(sub(v44, v46)), v47))), $k[0])));
-        let v62 = pick(less_eq(all(2.2250738585072014e-308), v39), v61, prevADX);
-        ([v24, v25, v39, v62], v62)
+        let v20 = add(mul(prevMinusDM, $k[0]), keep(less(all(0.0), v5), keep(less(all(0.0), sub(v5, v2)), v5)));
+        let v23 = add(mul(prevPlusDM, $k[0]), keep(less(all(0.0), v2), keep(less(all(0.0), sub(v2, v5)), v2)));
+        let v24 = add(v20, v23);
+        let v37 = pick(less_eq(all(2.2250738585072014e-308), v24), sub(prevADX, mul(sub(prevADX, mul(all(100.0), div(abs(sub(v20, v23)), v24))), $k[1])), prevADX);
+        ([v20, v23, v37], v37)
     }};
 }
 
@@ -80,7 +73,7 @@ macro_rules! lanes_pass {
 #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
 #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
 #[inline]
-fn lanes_block(carried: &mut [V4; 4], k: &[V4; 1], x: &[[V4; 8]; 3]) -> [V4; 4] {
+fn lanes_block(carried: &mut [V4; 3], k: &[V4; 2], x: &[[V4; 8]; 2]) -> [V4; 4] {
     let c = *carried;
     let (c, y0) = lanes_pass!(c, k, x, NEW);
     let (c, y1) = lanes_pass!(c, k, x, NEW + 1);
@@ -140,6 +133,7 @@ impl Core {
     /// [`Core::adx_impl`] with four stretches of its last loop side by side, or
     /// `None` where that is not faster. Kept out of it: its own code must stay as
     /// it is without.
+    #[cfg(not(ta_lib_npm))]
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
     #[inline(never)]
     fn adx_long(
@@ -160,7 +154,7 @@ impl Core {
             return None;
         }
         let lookback = self.adx_lookback(optInTimePeriod).ok()?;
-        if endIdx <= startIdx.max(lookback) || endIdx - startIdx.max(lookback) <= least(warm((44 + 6) * optInTimePeriod, false), 8) {
+        if endIdx <= startIdx.max(lookback) || endIdx - startIdx.max(lookback) <= least(warm((44 + 6) * optInTimePeriod, false), 4) {
             return None;
         }
         #[cfg(target_arch = "x86_64")]
@@ -168,6 +162,7 @@ impl Core {
         #[cfg(target_arch = "aarch64")]
         return ta_lib_dispatch::try_neon!(self, adx_long_packed, (startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outReal));
     }
+    #[cfg(not(ta_lib_npm))]
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
     #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
     #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
@@ -205,12 +200,12 @@ impl Core {
         let mut lookbackTotal: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
         let mut prevHigh: f64 = 0.0_f64;
+        let mut kept: f64 = 0.0_f64;
         let mut prevLow: f64 = 0.0_f64;
         let mut invPeriod: f64 = 0.0_f64;
-        let mut prevClose: f64 = 0.0_f64;
         let mut prevMinusDM: f64 = 0.0_f64;
         let mut prevPlusDM: f64 = 0.0_f64;
-        let mut prevTR: f64 = 0.0_f64;
+        let mut price: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
         let mut diffP: f64 = 0.0_f64;
         let mut diffM: f64 = 0.0_f64;
@@ -218,10 +213,10 @@ impl Core {
         let mut plusSel: f64 = 0.0_f64;
         let mut minusDM1: f64 = 0.0_f64;
         let mut plusDM1: f64 = 0.0_f64;
-        let mut minusDI: f64 = 0.0_f64;
-        let mut plusDI: f64 = 0.0_f64;
         let mut sumDX: f64 = 0.0_f64;
         let mut prevADX: f64 = 0.0_f64;
+        let mut heldMinusDM: f64 = 0.0_f64;
+        let mut heldPlusDM: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
         lookbackTotal = self.adx_lookback(optInTimePeriod).unwrap_or(usize::MAX);
         if startIdx < lookbackTotal {
@@ -234,134 +229,81 @@ impl Core {
         }
         let inHigh = &inHigh[..=endIdx];
         let inLow = &inLow[..=endIdx];
-        let inClose = &inClose[..=endIdx];
         today = startIdx;
         *outBegIdx = today;
         prevMinusDM = 0.0;
         prevPlusDM = 0.0;
-        prevTR = 0.0;
         invPeriod = settled!(1.0 / (optInTimePeriod as f64));
+        kept = settled!(((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64));
         today = startIdx - lookbackTotal;
         prevHigh = inHigh[today];
         prevLow = inLow[today];
-        prevClose = inClose[today];
         i = (optInTimePeriod - 1) as usize;
         if i > 0 {
             let _wn: usize = i;
-            let _w0 = &inClose[today + 1..][.._wn];
-            let _w1 = &inHigh[today + 1..][.._wn];
-            let _w2 = &inLow[today + 1..][.._wn];
+            let _w0 = &inHigh[today + 1..][.._wn];
+            let _w1 = &inLow[today + 1..][.._wn];
             for _wk in 0.._wn {
                 today += 1;
-                tempReal = _w1[_wk];
-                diffP = tempReal - prevHigh;
-                prevHigh = tempReal;
-                tempReal = _w2[_wk];
-                diffM = prevLow - tempReal;
-                prevLow = tempReal;
+                price = _w0[_wk];
+                diffP = price - prevHigh;
+                prevHigh = price;
+                price = _w1[_wk];
+                diffM = prevLow - price;
+                prevLow = price;
                 minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
                 plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
                 minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
                 plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
                 prevMinusDM += minusDM1;
                 prevPlusDM += plusDM1;
-                let _true_range_0: f64;
-                let mut range_0: f64 = prevHigh - prevLow;
-                let mut tmp_0: f64 = (prevHigh - prevClose).abs();
-                if tmp_0 > range_0 {
-                    range_0 = tmp_0;
-                }
-                tmp_0 = (prevLow - prevClose).abs();
-                if tmp_0 > range_0 {
-                    range_0 = tmp_0;
-                }
-                _true_range_0 = range_0;
-                tempReal = _true_range_0;
-                prevTR += tempReal;
-                prevClose = _w0[_wk];
             }
         }
         sumDX = 0.0;
         i = optInTimePeriod as usize;
         while { let _v = i; i = i.wrapping_sub(1); _v } > 0 {
             today += 1;
-            tempReal = inHigh[today];
-            diffP = tempReal - prevHigh;
-            prevHigh = tempReal;
-            tempReal = inLow[today];
-            diffM = prevLow - tempReal;
-            prevLow = tempReal;
-            prevMinusDM -= prevMinusDM * invPeriod;
-            prevPlusDM -= prevPlusDM * invPeriod;
+            price = inHigh[today];
+            diffP = price - prevHigh;
+            prevHigh = price;
+            price = inLow[today];
+            diffM = prevLow - price;
+            prevLow = price;
             minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
             plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
             minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
             plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
-            prevMinusDM += minusDM1;
-            prevPlusDM += plusDM1;
-            let _true_range_1: f64;
-            let mut range_1: f64 = prevHigh - prevLow;
-            let mut tmp_1: f64 = (prevHigh - prevClose).abs();
-            if tmp_1 > range_1 {
-                range_1 = tmp_1;
-            }
-            tmp_1 = (prevLow - prevClose).abs();
-            if tmp_1 > range_1 {
-                range_1 = tmp_1;
-            }
-            _true_range_1 = range_1;
-            tempReal = _true_range_1;
-            prevTR = prevTR - prevTR * invPeriod + tempReal;
-            prevClose = inClose[today];
-            if prevTR >= 2.2250738585072014e-308 {
-                minusDI = 100.0 * (prevMinusDM / prevTR);
-                plusDI = 100.0 * (prevPlusDM / prevTR);
-                tempReal = minusDI + plusDI;
-                if !(tempReal.abs() < 1e-14) {
-                    sumDX += 100.0 * ((minusDI - plusDI).abs() / tempReal);
-                }
+            heldMinusDM = prevMinusDM * kept;
+            prevMinusDM = heldMinusDM + minusDM1;
+            heldPlusDM = prevPlusDM * kept;
+            prevPlusDM = heldPlusDM + plusDM1;
+            tempReal = prevMinusDM + prevPlusDM;
+            if tempReal >= 2.2250738585072014e-308 {
+                sumDX += 100.0 * ((prevMinusDM - prevPlusDM).abs() / tempReal);
             }
         }
         prevADX = sumDX / (optInTimePeriod as f64);
         i = lookbackTotal - ((2 * optInTimePeriod - 1) as usize);
         while { let _v = i; i = i.wrapping_sub(1); _v } > 0 {
             today += 1;
-            tempReal = inHigh[today];
-            diffP = tempReal - prevHigh;
-            prevHigh = tempReal;
-            tempReal = inLow[today];
-            diffM = prevLow - tempReal;
-            prevLow = tempReal;
-            prevMinusDM -= prevMinusDM * invPeriod;
-            prevPlusDM -= prevPlusDM * invPeriod;
+            price = inHigh[today];
+            diffP = price - prevHigh;
+            prevHigh = price;
+            price = inLow[today];
+            diffM = prevLow - price;
+            prevLow = price;
             minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
             plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
             minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
             plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
-            prevMinusDM += minusDM1;
-            prevPlusDM += plusDM1;
-            let _true_range_2: f64;
-            let mut range_2: f64 = prevHigh - prevLow;
-            let mut tmp_2: f64 = (prevHigh - prevClose).abs();
-            if tmp_2 > range_2 {
-                range_2 = tmp_2;
-            }
-            tmp_2 = (prevLow - prevClose).abs();
-            if tmp_2 > range_2 {
-                range_2 = tmp_2;
-            }
-            _true_range_2 = range_2;
-            tempReal = _true_range_2;
-            prevTR = prevTR - prevTR * invPeriod + tempReal;
-            prevClose = inClose[today];
-            if prevTR >= 2.2250738585072014e-308 {
-                minusDI = 100.0 * (prevMinusDM / prevTR);
-                plusDI = 100.0 * (prevPlusDM / prevTR);
-                tempReal = minusDI + plusDI;
-                if !(tempReal.abs() < 1e-14) {
-                    tempReal = 100.0 * ((minusDI - plusDI).abs() / tempReal);
-                    prevADX = prevADX - (prevADX - tempReal) * invPeriod;
-                }
+            heldMinusDM = prevMinusDM * kept;
+            prevMinusDM = heldMinusDM + minusDM1;
+            heldPlusDM = prevPlusDM * kept;
+            prevPlusDM = heldPlusDM + plusDM1;
+            tempReal = prevMinusDM + prevPlusDM;
+            if tempReal >= 2.2250738585072014e-308 {
+                tempReal = 100.0 * ((prevMinusDM - prevPlusDM).abs() / tempReal);
+                prevADX = prevADX - (prevADX - tempReal) * invPeriod;
             }
         }
         outReal[0] = prevADX;
@@ -372,11 +314,11 @@ impl Core {
             Lanes {
                 bars,
                 warm,
-                least: least(warm, 8),
-                inputs: [&inHigh[today + 1..], &inLow[today + 1..], &inClose[today + 1..]],
-                before: [[prevHigh, 0.0, 0.0, 0.0], [prevLow, 0.0, 0.0, 0.0], [prevClose, 0.0, 0.0, 0.0]],
-                carried: [prevMinusDM, prevPlusDM, prevTR, prevADX],
-                fixed: [invPeriod],
+                least: least(warm, 4),
+                inputs: [&inHigh[today + 1..], &inLow[today + 1..]],
+                before: [[prevHigh, 0.0, 0.0, 0.0], [prevLow, 0.0, 0.0, 0.0]],
+                carried: [prevMinusDM, prevPlusDM, prevADX],
+                fixed: [kept, invPeriod],
                 out: &mut outReal[outIdx..],
             }
             .run(|c, k, x| lanes_block(c, k, x));
@@ -388,6 +330,7 @@ impl Core {
     /// C-shaped body behind [`Core::adx`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
     /// callers are that wrapper and the phantom-I/O sweep.
+    #[cfg(not(ta_lib_npm))]
     pub(crate) fn adx_impl(
         &self,
         startIdx: usize,
@@ -408,8 +351,8 @@ impl Core {
         }
         self.adx_impl_plain(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outReal)
     }
-    #[cfg_attr(any(target_arch = "x86_64", target_arch = "aarch64"), inline(never))]
-    fn adx_impl_plain(
+    #[cfg(ta_lib_npm)]
+    pub(crate) fn adx_impl(
         &self,
         startIdx: usize,
         endIdx: usize,
@@ -443,12 +386,12 @@ impl Core {
         let mut lookbackTotal: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
         let mut prevHigh: f64 = 0.0_f64;
+        let mut kept: f64 = 0.0_f64;
         let mut prevLow: f64 = 0.0_f64;
         let mut invPeriod: f64 = 0.0_f64;
-        let mut prevClose: f64 = 0.0_f64;
         let mut prevMinusDM: f64 = 0.0_f64;
         let mut prevPlusDM: f64 = 0.0_f64;
-        let mut prevTR: f64 = 0.0_f64;
+        let mut price: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
         let mut diffP: f64 = 0.0_f64;
         let mut diffM: f64 = 0.0_f64;
@@ -456,10 +399,10 @@ impl Core {
         let mut plusSel: f64 = 0.0_f64;
         let mut minusDM1: f64 = 0.0_f64;
         let mut plusDM1: f64 = 0.0_f64;
-        let mut minusDI: f64 = 0.0_f64;
-        let mut plusDI: f64 = 0.0_f64;
         let mut sumDX: f64 = 0.0_f64;
         let mut prevADX: f64 = 0.0_f64;
+        let mut heldMinusDM: f64 = 0.0_f64;
+        let mut heldPlusDM: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
         //
         // The DM1 (one period) is base on the largest part of
@@ -570,8 +513,7 @@ impl Core {
         // For a computer, rounding is unnecessary (and even problematic when inputs
         // are close to 1).
         //
-        // TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-        // you can comment out the following #undef/#define and rebuild the library.
+        // TA-Lib does not do the rounding.
         lookbackTotal = self.adx_lookback(optInTimePeriod).unwrap_or(usize::MAX);
         // Adjust startIdx to account for the lookback period.
         if startIdx < lookbackTotal {
@@ -585,39 +527,32 @@ impl Core {
         }
         let inHigh = &inHigh[..=endIdx];
         let inLow = &inLow[..=endIdx];
-        let inClose = &inClose[..=endIdx];
-        // Process the initial DM and TR
+        // Process the initial DM
         today = startIdx;
         *outBegIdx = today;
         prevMinusDM = 0.0;
         prevPlusDM = 0.0;
-        prevTR = 0.0;
-        // The declaration order above sets invPeriod's place in the stream state,
-        // and that place is load-bearing: a layout that lets Update load it paired
-        // with a field the previous bar stored stalls every call. Re-measure Update
-        // in C and Rust before reordering those declarations.
         invPeriod = settled!(1.0 / (optInTimePeriod as f64));
+        kept = settled!(((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64));
         today = startIdx - lookbackTotal;
         prevHigh = inHigh[today];
         prevLow = inLow[today];
-        prevClose = inClose[today];
         i = (optInTimePeriod - 1) as usize;
         if i > 0 {
             let _wn: usize = i;
-            let _w0 = &inClose[today + 1..][.._wn];
-            let _w1 = &inHigh[today + 1..][.._wn];
-            let _w2 = &inLow[today + 1..][.._wn];
+            let _w0 = &inHigh[today + 1..][.._wn];
+            let _w1 = &inLow[today + 1..][.._wn];
             for _wk in 0.._wn {
                 // Calculate the prevMinusDM and prevPlusDM
                 today += 1;
-                tempReal = _w1[_wk];
-                diffP = tempReal - prevHigh;
+                price = _w0[_wk];
+                diffP = price - prevHigh;
                 // Plus Delta
-                prevHigh = tempReal;
-                tempReal = _w2[_wk];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = _w1[_wk];
+                diffM = prevLow - price;
                 // Minus Delta
-                prevLow = tempReal;
+                prevLow = price;
                 // Gate on the leg subtraction first, then on the sign: comparing diffM > diffP
                 // directly, or testing the sign first, lets gcc thread the selects back into
                 // branches. a-b > 0.0 is exactly a > b for any in-domain difference.
@@ -627,20 +562,6 @@ impl Core {
                 plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
                 prevMinusDM += minusDM1;
                 prevPlusDM += plusDM1;
-                let _true_range_0: f64;
-                let mut range_0: f64 = prevHigh - prevLow;
-                let mut tmp_0: f64 = (prevHigh - prevClose).abs();
-                if tmp_0 > range_0 {
-                    range_0 = tmp_0;
-                }
-                tmp_0 = (prevLow - prevClose).abs();
-                if tmp_0 > range_0 {
-                    range_0 = tmp_0;
-                }
-                _true_range_0 = range_0;
-                tempReal = _true_range_0;
-                prevTR += tempReal;
-                prevClose = _w0[_wk];
             }
         }
         // Add up all the initial DX.
@@ -649,53 +570,34 @@ impl Core {
         while { let _v = i; i = i.wrapping_sub(1); _v } > 0 {
             // Calculate the prevMinusDM and prevPlusDM
             today += 1;
-            tempReal = inHigh[today];
-            diffP = tempReal - prevHigh;
+            price = inHigh[today];
+            diffP = price - prevHigh;
             // Plus Delta
-            prevHigh = tempReal;
-            tempReal = inLow[today];
-            diffM = prevLow - tempReal;
+            prevHigh = price;
+            price = inLow[today];
+            diffM = prevLow - price;
             // Minus Delta
-            prevLow = tempReal;
-            prevMinusDM -= prevMinusDM * invPeriod;
-            prevPlusDM -= prevPlusDM * invPeriod;
+            prevLow = price;
             minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
             plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
             minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
             plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
-            prevMinusDM += minusDM1;
-            prevPlusDM += plusDM1;
-            // Calculate the prevTR
-            let _true_range_1: f64;
-            let mut range_1: f64 = prevHigh - prevLow;
-            let mut tmp_1: f64 = (prevHigh - prevClose).abs();
-            if tmp_1 > range_1 {
-                range_1 = tmp_1;
-            }
-            tmp_1 = (prevLow - prevClose).abs();
-            if tmp_1 > range_1 {
-                range_1 = tmp_1;
-            }
-            _true_range_1 = range_1;
-            tempReal = _true_range_1;
-            prevTR = prevTR - prevTR * invPeriod + tempReal;
-            prevClose = inClose[today];
-            // Calculate the DX. The value is rounded (see Wilder book).
+            heldMinusDM = prevMinusDM * kept;
+            prevMinusDM = heldMinusDM + minusDM1;
+            heldPlusDM = prevPlusDM * kept;
+            prevPlusDM = heldPlusDM + plusDM1;
+            // Each DI is 100 times a DM total over the same true-range total, which
+            // cancels in the DX: |-DI - +DI| / (-DI + +DI) is the same ratio of the two
+            // DM totals.
             //
-            // prevTR is tested against the smallest normal double, not a band: a
-            // true range carries the quote unit, so a fixed TA_IS_ZERO band zeroes
-            // the index for any instrument quoted below it (issue #253). Not against
-            // 0 either: in a flat run prevTR and the DM sums only decay, and on their
-            // subnormal floor the DI legs are rounding noise. The legs are ratios,
-            // so the fixed band on THEIR sum is scale-invariant and stays.
-            if prevTR >= 2.2250738585072014e-308 {
-                minusDI = 100.0 * (prevMinusDM / prevTR);
-                plusDI = 100.0 * (prevPlusDM / prevTR);
-                // This loop is just to accumulate the initial DX
-                tempReal = minusDI + plusDI;
-                if !(tempReal.abs() < 1e-14) {
-                    sumDX += 100.0 * ((minusDI - plusDI).abs() / tempReal);
-                }
+            // Their sum is tested against the smallest normal double, not a band: it
+            // carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index for any
+            // instrument quoted below it (issue #253). Not against 0 either: in a flat
+            // run both totals only decay, and on their subnormal floor the ratio is
+            // rounding noise.
+            tempReal = prevMinusDM + prevPlusDM;
+            if tempReal >= 2.2250738585072014e-308 {
+                sumDX += 100.0 * ((prevMinusDM - prevPlusDM).abs() / tempReal);
             }
         }
         // Calculate the first ADX
@@ -705,47 +607,412 @@ impl Core {
         while { let _v = i; i = i.wrapping_sub(1); _v } > 0 {
             // Calculate the prevMinusDM and prevPlusDM
             today += 1;
-            tempReal = inHigh[today];
-            diffP = tempReal - prevHigh;
+            price = inHigh[today];
+            diffP = price - prevHigh;
             // Plus Delta
-            prevHigh = tempReal;
-            tempReal = inLow[today];
-            diffM = prevLow - tempReal;
+            prevHigh = price;
+            price = inLow[today];
+            diffM = prevLow - price;
             // Minus Delta
-            prevLow = tempReal;
-            prevMinusDM -= prevMinusDM * invPeriod;
-            prevPlusDM -= prevPlusDM * invPeriod;
+            prevLow = price;
             minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
             plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
             minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
             plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
-            prevMinusDM += minusDM1;
-            prevPlusDM += plusDM1;
-            // Calculate the prevTR
-            let _true_range_2: f64;
-            let mut range_2: f64 = prevHigh - prevLow;
-            let mut tmp_2: f64 = (prevHigh - prevClose).abs();
-            if tmp_2 > range_2 {
-                range_2 = tmp_2;
+            heldMinusDM = prevMinusDM * kept;
+            prevMinusDM = heldMinusDM + minusDM1;
+            heldPlusDM = prevPlusDM * kept;
+            prevPlusDM = heldPlusDM + plusDM1;
+            tempReal = prevMinusDM + prevPlusDM;
+            if tempReal >= 2.2250738585072014e-308 {
+                tempReal = 100.0 * ((prevMinusDM - prevPlusDM).abs() / tempReal);
+                // Calculate the ADX
+                prevADX = prevADX - (prevADX - tempReal) * invPeriod;
             }
-            tmp_2 = (prevLow - prevClose).abs();
-            if tmp_2 > range_2 {
-                range_2 = tmp_2;
+        }
+        // Output the first ADX
+        outReal[0] = prevADX;
+        outIdx = 1;
+        // Calculate and output subsequent ADX
+        if today < endIdx {
+            use core::arch::wasm32::*;
+            use ta_lib_dispatch::{load2, store2};
+            let bars: usize = endIdx - today;
+            let passes = if super::c_math::on_x86_64() { (bars - 1) / 2 } else { 0 };
+            let from0 = &inHigh[today + 1..][..2 * passes].as_chunks::<2>().0[..passes];
+            let from1 = &inLow[today + 1..][..2 * passes].as_chunks::<2>().0[..passes];
+            let to0 = &mut outReal[outIdx..][..2 * passes].as_chunks_mut::<2>().0[..passes];
+            let v7 = f64x2_splat(0.0);
+            let v18 = f64x2_splat(kept);
+            let v25 = f64x2_splat(2.2250738585072014e-308);
+            let v27 = f64x2_splat(100.0);
+            let v34 = f64x2_splat(invPeriod);
+            let mut c2 = f64x2(prevMinusDM, prevPlusDM);
+            let mut c4 = f64x2_splat(prevADX);
+            let mut c0 = f64x2_splat(prevHigh);
+            let mut c1 = f64x2_splat(prevLow);
+            for i in 0..passes {
+                let v0 = load2(&from0[i]);
+                let v3 = load2(&from1[i]);
+                let v1 = i64x2_shuffle::<1, 2>(c0, v0);
+                let v2 = f64x2_sub(v0, v1);
+                let v4 = i64x2_shuffle::<1, 2>(c1, v3);
+                let v5 = f64x2_sub(v4, v3);
+                let v6 = f64x2_sub(v5, v2);
+                let v8 = f64x2_lt(v7, v6);
+                let v9 = v128_and(v8, v5);
+                let v10 = f64x2_sub(v2, v5);
+                let v11 = f64x2_lt(v7, v10);
+                let v12 = v128_and(v11, v2);
+                let v13 = f64x2_lt(v7, v5);
+                let v14 = v128_and(v13, v9);
+                let v15 = f64x2_lt(v7, v2);
+                let v16 = v128_and(v15, v12);
+                let v19_22_0 = f64x2_mul(c2, v18);
+                let v20_23_0 = f64x2_add(v19_22_0, i64x2_shuffle::<0, 2>(v14, v16));
+                let v19_22_1 = f64x2_mul(v20_23_0, v18);
+                let v20_23_1 = f64x2_add(v19_22_1, i64x2_shuffle::<3, 1>(v16, v14));
+                let v20 = i64x2_shuffle::<0, 2>(v20_23_0, v20_23_1);
+                let v23 = i64x2_shuffle::<3, 1>(v20_23_1, v20_23_0);
+                let v24 = f64x2_add(v20, v23);
+                let v26 = f64x2_le(v25, v24);
+                let v28 = f64x2_sub(v20, v23);
+                let v29 = f64x2_abs(v28);
+                let v30 = f64x2_div(v29, v24);
+                let v31 = f64x2_mul(v27, v30);
+                let v33_0 = f64x2_sub(c4, i64x2_shuffle::<0, 2>(v31, v31));
+                let v35_0 = f64x2_mul(v33_0, v34);
+                let v36_0 = f64x2_sub(c4, v35_0);
+                let v37_0 = v128_bitselect(v36_0, c4, i64x2_shuffle::<0, 2>(v26, v26));
+                let v33_1 = f64x2_sub(v37_0, i64x2_shuffle::<3, 1>(v31, v31));
+                let v35_1 = f64x2_mul(v33_1, v34);
+                let v36_1 = f64x2_sub(v37_0, v35_1);
+                let v37_1 = v128_bitselect(v36_1, v37_0, i64x2_shuffle::<3, 1>(v26, v26));
+                let v37 = i64x2_shuffle::<0, 3>(v37_0, v37_1);
+                store2(&mut to0[i], v37);
+                c2 = v20_23_1;
+                c4 = v37_1;
+                c0 = v0;
+                c1 = v3;
             }
-            _true_range_2 = range_2;
-            tempReal = _true_range_2;
-            prevTR = prevTR - prevTR * invPeriod + tempReal;
-            prevClose = inClose[today];
-            if prevTR >= 2.2250738585072014e-308 {
-                // Calculate the DX. The value is rounded (see Wilder book).
-                minusDI = 100.0 * (prevMinusDM / prevTR);
-                plusDI = 100.0 * (prevPlusDM / prevTR);
-                tempReal = minusDI + plusDI;
-                if !(tempReal.abs() < 1e-14) {
-                    tempReal = 100.0 * ((minusDI - plusDI).abs() / tempReal);
-                    // Calculate the ADX
-                    prevADX = prevADX - (prevADX - tempReal) * invPeriod;
-                }
+            prevMinusDM = f64x2_extract_lane::<0>(c2);
+            prevPlusDM = f64x2_extract_lane::<1>(c2);
+            prevADX = f64x2_extract_lane::<0>(c4);
+            prevHigh = f64x2_extract_lane::<1>(c0);
+            prevLow = f64x2_extract_lane::<1>(c1);
+            outIdx += 2 * passes;
+            today += 2 * passes;
+        }
+        while today < endIdx {
+            // Calculate the prevMinusDM and prevPlusDM
+            today += 1;
+            price = inHigh[today];
+            diffP = price - prevHigh;
+            // Plus Delta
+            prevHigh = price;
+            price = inLow[today];
+            diffM = prevLow - price;
+            // Minus Delta
+            prevLow = price;
+            minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
+            plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
+            minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
+            plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
+            heldMinusDM = prevMinusDM * kept;
+            prevMinusDM = heldMinusDM + minusDM1;
+            heldPlusDM = prevPlusDM * kept;
+            prevPlusDM = heldPlusDM + plusDM1;
+            tempReal = prevMinusDM + prevPlusDM;
+            if tempReal >= 2.2250738585072014e-308 {
+                tempReal = 100.0 * ((prevMinusDM - prevPlusDM).abs() / tempReal);
+                // Calculate the ADX
+                prevADX = prevADX - (prevADX - tempReal) * invPeriod;
+            }
+            // Output the ADX
+            outReal[outIdx] = prevADX;
+            outIdx += 1;
+        }
+        *outNBElement = outIdx;
+        return RetCode::Success;
+    }
+    #[cfg(not(ta_lib_npm))]
+    #[cfg_attr(any(target_arch = "x86_64", target_arch = "aarch64"), inline(never))]
+    fn adx_impl_plain(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inHigh: &[f64],
+        inLow: &[f64],
+        inClose: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 14;
+        } else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.adx_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inHigh.len());
+        assert!(_assertStart > endIdx || endIdx < inLow.len());
+        assert!(_assertStart > endIdx || endIdx < inClose.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut startIdx = startIdx;
+        let mut today: usize = 0_usize;
+        let mut lookbackTotal: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
+        let mut prevHigh: f64 = 0.0_f64;
+        let mut kept: f64 = 0.0_f64;
+        let mut prevLow: f64 = 0.0_f64;
+        let mut invPeriod: f64 = 0.0_f64;
+        let mut prevMinusDM: f64 = 0.0_f64;
+        let mut prevPlusDM: f64 = 0.0_f64;
+        let mut price: f64 = 0.0_f64;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut diffP: f64 = 0.0_f64;
+        let mut diffM: f64 = 0.0_f64;
+        let mut minusSel: f64 = 0.0_f64;
+        let mut plusSel: f64 = 0.0_f64;
+        let mut minusDM1: f64 = 0.0_f64;
+        let mut plusDM1: f64 = 0.0_f64;
+        let mut sumDX: f64 = 0.0_f64;
+        let mut prevADX: f64 = 0.0_f64;
+        let mut heldMinusDM: f64 = 0.0_f64;
+        let mut heldPlusDM: f64 = 0.0_f64;
+        let mut i: usize = 0_usize;
+        //
+        // The DM1 (one period) is base on the largest part of
+        // today's range that is outside of yesterdays range.
+        //
+        // The following 7 cases explain how the +DM and -DM are
+        // calculated on one period:
+        //
+        // Case 1:                       Case 2:
+        //    C|                        A|
+        //     |                         | C|
+        //     | +DM1 = (C-A)           B|  | +DM1 = 0
+        //     | -DM1 = 0                   | -DM1 = (B-D)
+        // A|  |                           D|
+        //  | D|
+        // B|
+        //
+        // Case 3:                       Case 4:
+        //    C|                           C|
+        //     |                        A|  |
+        //     | +DM1 = (C-A)            |  | +DM1 = 0
+        //     | -DM1 = 0               B|  | -DM1 = (B-D)
+        // A|  |                            |
+        //  |  |                           D|
+        // B|  |
+        //    D|
+        //
+        // Case 5:                      Case 6:
+        // A|                           A| C|
+        //  | C| +DM1 = 0                |  |  +DM1 = 0
+        //  |  | -DM1 = 0                |  |  -DM1 = 0
+        //  | D|                         |  |
+        // B|                           B| D|
+        //
+        //
+        // Case 7:
+        //
+        //    C|
+        // A|  |
+        //  |  | +DM=0
+        // B|  | -DM=0
+        //    D|
+        //
+        // In case 3 and 4, the rule is that the smallest delta between
+        // (C-A) and (B-D) determine which of +DM or -DM is zero.
+        //
+        // In case 7, (C-A) and (B-D) are equal, so both +DM and -DM are
+        // zero.
+        //
+        // The rules remain the same when A=B and C=D (when the highs
+        // equal the lows).
+        //
+        // When calculating the DM over a period > 1, the one-period DM
+        // for the desired period are initialy sum. In other word,
+        // for a -DM14, sum the -DM1 for the first 14 days (that's
+        // 13 values because there is no DM for the first day!)
+        // Subsequent DM are calculated using the Wilder's
+        // smoothing approach:
+        //
+        //                                    Previous -DM14
+        //  Today's -DM14 = Previous -DM14 -  -------------- + Today's -DM1
+        //                                         14
+        //
+        // (Same thing for +DM14)
+        //
+        // Calculation of a -DI14 is as follow:
+        //
+        //               -DM14
+        //     -DI14 =  --------
+        //                TR14
+        //
+        // (Same thing for +DI14)
+        //
+        // Calculation of the TR14 is:
+        //
+        //                                   Previous TR14
+        //    Today's TR14 = Previous TR14 - -------------- + Today's TR1
+        //                                         14
+        //
+        //    The first TR14 is the summation of the first 14 TR1. See the
+        //    TA_TRANGE function on how to calculate the true range.
+        //
+        // Calculation of the DX14 is:
+        //
+        //    diffDI = ABS( (-DI14) - (+DI14) )
+        //    sumDI  = (-DI14) + (+DI14)
+        //
+        //    DX14 = 100 * (diffDI / sumDI)
+        //
+        // Calculation of the first ADX:
+        //
+        //    ADX14 = SUM of the first 14 DX
+        //
+        // Calculation of subsequent ADX:
+        //
+        //            ((Previous ADX14)*(14-1))+ Today's DX
+        //    ADX14 = -------------------------------------
+        //                             14
+        //
+        // Reference:
+        //    New Concepts In Technical Trading Systems, J. Welles Wilder Jr
+        // Original implementation from Wilder's book was doing some integer
+        // rounding in its calculations.
+        //
+        // This was understandable in the context that at the time the book
+        // was written, most user were doing the calculation by hand.
+        //
+        // For a computer, rounding is unnecessary (and even problematic when inputs
+        // are close to 1).
+        //
+        // TA-Lib does not do the rounding.
+        lookbackTotal = self.adx_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        // Adjust startIdx to account for the lookback period.
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
+        // Make sure there is still something to evaluate.
+        if startIdx > endIdx {
+            *outBegIdx = 0;
+            *outNBElement = 0;
+            return RetCode::Success;
+        }
+        let inHigh = &inHigh[..=endIdx];
+        let inLow = &inLow[..=endIdx];
+        // Process the initial DM
+        today = startIdx;
+        *outBegIdx = today;
+        prevMinusDM = 0.0;
+        prevPlusDM = 0.0;
+        invPeriod = settled!(1.0 / (optInTimePeriod as f64));
+        kept = settled!(((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64));
+        today = startIdx - lookbackTotal;
+        prevHigh = inHigh[today];
+        prevLow = inLow[today];
+        i = (optInTimePeriod - 1) as usize;
+        if i > 0 {
+            let _wn: usize = i;
+            let _w0 = &inHigh[today + 1..][.._wn];
+            let _w1 = &inLow[today + 1..][.._wn];
+            for _wk in 0.._wn {
+                // Calculate the prevMinusDM and prevPlusDM
+                today += 1;
+                price = _w0[_wk];
+                diffP = price - prevHigh;
+                // Plus Delta
+                prevHigh = price;
+                price = _w1[_wk];
+                diffM = prevLow - price;
+                // Minus Delta
+                prevLow = price;
+                // Gate on the leg subtraction first, then on the sign: comparing diffM > diffP
+                // directly, or testing the sign first, lets gcc thread the selects back into
+                // branches. a-b > 0.0 is exactly a > b for any in-domain difference.
+                minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
+                plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
+                minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
+                plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
+                prevMinusDM += minusDM1;
+                prevPlusDM += plusDM1;
+            }
+        }
+        // Add up all the initial DX.
+        sumDX = 0.0;
+        i = optInTimePeriod as usize;
+        while { let _v = i; i = i.wrapping_sub(1); _v } > 0 {
+            // Calculate the prevMinusDM and prevPlusDM
+            today += 1;
+            price = inHigh[today];
+            diffP = price - prevHigh;
+            // Plus Delta
+            prevHigh = price;
+            price = inLow[today];
+            diffM = prevLow - price;
+            // Minus Delta
+            prevLow = price;
+            minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
+            plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
+            minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
+            plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
+            heldMinusDM = prevMinusDM * kept;
+            prevMinusDM = heldMinusDM + minusDM1;
+            heldPlusDM = prevPlusDM * kept;
+            prevPlusDM = heldPlusDM + plusDM1;
+            // Each DI is 100 times a DM total over the same true-range total, which
+            // cancels in the DX: |-DI - +DI| / (-DI + +DI) is the same ratio of the two
+            // DM totals.
+            //
+            // Their sum is tested against the smallest normal double, not a band: it
+            // carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index for any
+            // instrument quoted below it (issue #253). Not against 0 either: in a flat
+            // run both totals only decay, and on their subnormal floor the ratio is
+            // rounding noise.
+            tempReal = prevMinusDM + prevPlusDM;
+            if tempReal >= 2.2250738585072014e-308 {
+                sumDX += 100.0 * ((prevMinusDM - prevPlusDM).abs() / tempReal);
+            }
+        }
+        // Calculate the first ADX
+        prevADX = sumDX / (optInTimePeriod as f64);
+        // Skip the unstable period
+        i = lookbackTotal - ((2 * optInTimePeriod - 1) as usize);
+        while { let _v = i; i = i.wrapping_sub(1); _v } > 0 {
+            // Calculate the prevMinusDM and prevPlusDM
+            today += 1;
+            price = inHigh[today];
+            diffP = price - prevHigh;
+            // Plus Delta
+            prevHigh = price;
+            price = inLow[today];
+            diffM = prevLow - price;
+            // Minus Delta
+            prevLow = price;
+            minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
+            plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
+            minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
+            plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
+            heldMinusDM = prevMinusDM * kept;
+            prevMinusDM = heldMinusDM + minusDM1;
+            heldPlusDM = prevPlusDM * kept;
+            prevPlusDM = heldPlusDM + plusDM1;
+            tempReal = prevMinusDM + prevPlusDM;
+            if tempReal >= 2.2250738585072014e-308 {
+                tempReal = 100.0 * ((prevMinusDM - prevPlusDM).abs() / tempReal);
+                // Calculate the ADX
+                prevADX = prevADX - (prevADX - tempReal) * invPeriod;
             }
         }
         // Output the first ADX
@@ -755,47 +1022,27 @@ impl Core {
         while today < endIdx {
             // Calculate the prevMinusDM and prevPlusDM
             today += 1;
-            tempReal = inHigh[today];
-            diffP = tempReal - prevHigh;
+            price = inHigh[today];
+            diffP = price - prevHigh;
             // Plus Delta
-            prevHigh = tempReal;
-            tempReal = inLow[today];
-            diffM = prevLow - tempReal;
+            prevHigh = price;
+            price = inLow[today];
+            diffM = prevLow - price;
             // Minus Delta
-            prevLow = tempReal;
-            prevMinusDM -= prevMinusDM * invPeriod;
-            prevPlusDM -= prevPlusDM * invPeriod;
+            prevLow = price;
             minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
             plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
             minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
             plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
-            prevMinusDM += minusDM1;
-            prevPlusDM += plusDM1;
-            // Calculate the prevTR
-            let _true_range_3: f64;
-            let mut range_3: f64 = prevHigh - prevLow;
-            let mut tmp_3: f64 = (prevHigh - prevClose).abs();
-            if tmp_3 > range_3 {
-                range_3 = tmp_3;
-            }
-            tmp_3 = (prevLow - prevClose).abs();
-            if tmp_3 > range_3 {
-                range_3 = tmp_3;
-            }
-            _true_range_3 = range_3;
-            tempReal = _true_range_3;
-            prevTR = prevTR - prevTR * invPeriod + tempReal;
-            prevClose = inClose[today];
-            if prevTR >= 2.2250738585072014e-308 {
-                // Calculate the DX. The value is rounded (see Wilder book).
-                minusDI = 100.0 * (prevMinusDM / prevTR);
-                plusDI = 100.0 * (prevPlusDM / prevTR);
-                tempReal = minusDI + plusDI;
-                if !(tempReal.abs() < 1e-14) {
-                    tempReal = 100.0 * ((minusDI - plusDI).abs() / tempReal);
-                    // Calculate the ADX
-                    prevADX = prevADX - (prevADX - tempReal) * invPeriod;
-                }
+            heldMinusDM = prevMinusDM * kept;
+            prevMinusDM = heldMinusDM + minusDM1;
+            heldPlusDM = prevPlusDM * kept;
+            prevPlusDM = heldPlusDM + plusDM1;
+            tempReal = prevMinusDM + prevPlusDM;
+            if tempReal >= 2.2250738585072014e-308 {
+                tempReal = 100.0 * ((prevMinusDM - prevPlusDM).abs() / tempReal);
+                // Calculate the ADX
+                prevADX = prevADX - (prevADX - tempReal) * invPeriod;
             }
             // Output the ADX
             outReal[outIdx] = prevADX;
@@ -932,7 +1179,6 @@ impl Core {
             e => Err(e),
         }
     }
-
 }
 /**** Streaming API *****/
 
@@ -954,43 +1200,41 @@ pub struct AdxStream {
 #[repr(C)]
 #[derive(Debug, Clone)]
 struct AdxStreamState {
-    prevClose: f64,
+    prevHigh: f64,
+    prevLow: f64,
     _pad0: u64,
+    kept: f64,
     invPeriod: f64,
     _pad1: u64,
-    prevHigh: f64,
-    _pad2: u64,
-    prevLow: f64,
-    _pad3: u64,
     prevMinusDM: f64,
-    _pad4: u64,
+    _pad2: u64,
     prevPlusDM: f64,
-    _pad5: u64,
-    prevTR: f64,
-    _pad6: u64,
+    _pad3: u64,
     prevADX: f64,
-    _pad7: u64,
+    _pad4: u64,
     cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct AdxStreamState {
-    prevHigh: f64,
-    prevLow: f64,
+    kept: f64,
     invPeriod: f64,
-    prevClose: f64,
+    prevHigh: f64,
+    _gap0: u64,
+    prevLow: f64,
+    _gap1: u64,
     prevMinusDM: f64,
     prevPlusDM: f64,
-    prevTR: f64,
     prevADX: f64,
     cur_outReal: f64,
 }
 
 impl Core {
-    fn adx_step_impl(sp: &mut AdxStreamState, inHigh: f64, inLow: f64, inClose: f64) -> f64 {
+    fn adx_step_impl(sp: &mut AdxStreamState, inHigh: f64, inLow: f64, _inClose: f64) -> f64 {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
+        let mut price: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
         let mut diffP: f64 = 0.0_f64;
         let mut diffM: f64 = 0.0_f64;
@@ -998,50 +1242,30 @@ impl Core {
         let mut plusSel: f64 = 0.0_f64;
         let mut minusDM1: f64 = 0.0_f64;
         let mut plusDM1: f64 = 0.0_f64;
-        let mut minusDI: f64 = 0.0_f64;
-        let mut plusDI: f64 = 0.0_f64;
+        let mut heldMinusDM: f64 = 0.0_f64;
+        let mut heldPlusDM: f64 = 0.0_f64;
         // Calculate the prevMinusDM and prevPlusDM
-        tempReal = inHigh;
-        diffP = tempReal - sp.prevHigh;
+        price = inHigh;
+        diffP = price - sp.prevHigh;
         // Plus Delta
-        sp.prevHigh = tempReal;
-        tempReal = inLow;
-        diffM = sp.prevLow - tempReal;
+        sp.prevHigh = price;
+        price = inLow;
+        diffM = sp.prevLow - price;
         // Minus Delta
-        sp.prevLow = tempReal;
-        sp.prevMinusDM -= sp.prevMinusDM * sp.invPeriod;
-        sp.prevPlusDM -= sp.prevPlusDM * sp.invPeriod;
+        sp.prevLow = price;
         minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
         plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
         minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
         plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
-        sp.prevMinusDM += minusDM1;
-        sp.prevPlusDM += plusDM1;
-        // Calculate the prevTR
-        let _true_range_0: f64;
-        let mut range_0: f64 = sp.prevHigh - sp.prevLow;
-        let mut tmp_0: f64 = (sp.prevHigh - sp.prevClose).abs();
-        if tmp_0 > range_0 {
-            range_0 = tmp_0;
-        }
-        tmp_0 = (sp.prevLow - sp.prevClose).abs();
-        if tmp_0 > range_0 {
-            range_0 = tmp_0;
-        }
-        _true_range_0 = range_0;
-        tempReal = _true_range_0;
-        sp.prevTR = sp.prevTR - sp.prevTR * sp.invPeriod + tempReal;
-        sp.prevClose = inClose;
-        if sp.prevTR >= 2.2250738585072014e-308 {
-            // Calculate the DX. The value is rounded (see Wilder book).
-            minusDI = 100.0 * (sp.prevMinusDM / sp.prevTR);
-            plusDI = 100.0 * (sp.prevPlusDM / sp.prevTR);
-            tempReal = minusDI + plusDI;
-            if !(tempReal.abs() < 1e-14) {
-                tempReal = 100.0 * ((minusDI - plusDI).abs() / tempReal);
-                // Calculate the ADX
-                sp.prevADX = sp.prevADX - (sp.prevADX - tempReal) * sp.invPeriod;
-            }
+        heldMinusDM = sp.prevMinusDM * sp.kept;
+        sp.prevMinusDM = heldMinusDM + minusDM1;
+        heldPlusDM = sp.prevPlusDM * sp.kept;
+        sp.prevPlusDM = heldPlusDM + plusDM1;
+        tempReal = sp.prevMinusDM + sp.prevPlusDM;
+        if tempReal >= 2.2250738585072014e-308 {
+            tempReal = 100.0 * ((sp.prevMinusDM - sp.prevPlusDM).abs() / tempReal);
+            // Calculate the ADX
+            sp.prevADX = sp.prevADX - (sp.prevADX - tempReal) * sp.invPeriod;
         }
         // Output the ADX
         *outReal = sp.prevADX;
@@ -1077,12 +1301,12 @@ impl Core {
         let mut lookbackTotal: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
         let mut prevHigh: f64 = 0.0_f64;
+        let mut kept: f64 = 0.0_f64;
         let mut prevLow: f64 = 0.0_f64;
         let mut invPeriod: f64 = 0.0_f64;
-        let mut prevClose: f64 = 0.0_f64;
         let mut prevMinusDM: f64 = 0.0_f64;
         let mut prevPlusDM: f64 = 0.0_f64;
-        let mut prevTR: f64 = 0.0_f64;
+        let mut price: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
         let mut diffP: f64 = 0.0_f64;
         let mut diffM: f64 = 0.0_f64;
@@ -1090,10 +1314,10 @@ impl Core {
         let mut plusSel: f64 = 0.0_f64;
         let mut minusDM1: f64 = 0.0_f64;
         let mut plusDM1: f64 = 0.0_f64;
-        let mut minusDI: f64 = 0.0_f64;
-        let mut plusDI: f64 = 0.0_f64;
         let mut sumDX: f64 = 0.0_f64;
         let mut prevADX: f64 = 0.0_f64;
+        let mut heldMinusDM: f64 = 0.0_f64;
+        let mut heldPlusDM: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
         //
         // The DM1 (one period) is base on the largest part of
@@ -1204,8 +1428,7 @@ impl Core {
         // For a computer, rounding is unnecessary (and even problematic when inputs
         // are close to 1).
         //
-        // TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-        // you can comment out the following #undef/#define and rebuild the library.
+        // TA-Lib does not do the rounding.
         lookbackTotal = self.adx_lookback(optInTimePeriod)?;
         // Adjust startIdx to account for the lookback period.
         if startIdx < lookbackTotal {
@@ -1217,33 +1440,28 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        // Process the initial DM and TR
+        // Process the initial DM
         today = startIdx;
         *outBegIdx = today;
         prevMinusDM = 0.0;
         prevPlusDM = 0.0;
-        prevTR = 0.0;
-        // The declaration order above sets invPeriod's place in the stream state,
-        // and that place is load-bearing: a layout that lets Update load it paired
-        // with a field the previous bar stored stalls every call. Re-measure Update
-        // in C and Rust before reordering those declarations.
         invPeriod = 1.0 / (optInTimePeriod as f64);
+        kept = ((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64);
         today = startIdx - lookbackTotal;
         prevHigh = inHigh[today];
         prevLow = inLow[today];
-        prevClose = inClose[today];
         i = (optInTimePeriod - 1) as usize;
         while { let _v = i; i = i.wrapping_sub(1); _v } > 0 {
             // Calculate the prevMinusDM and prevPlusDM
             today += 1;
-            tempReal = inHigh[today];
-            diffP = tempReal - prevHigh;
+            price = inHigh[today];
+            diffP = price - prevHigh;
             // Plus Delta
-            prevHigh = tempReal;
-            tempReal = inLow[today];
-            diffM = prevLow - tempReal;
+            prevHigh = price;
+            price = inLow[today];
+            diffM = prevLow - price;
             // Minus Delta
-            prevLow = tempReal;
+            prevLow = price;
             // Gate on the leg subtraction first, then on the sign: comparing diffM > diffP
             // directly, or testing the sign first, lets gcc thread the selects back into
             // branches. a-b > 0.0 is exactly a > b for any in-domain difference.
@@ -1253,20 +1471,6 @@ impl Core {
             plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
             prevMinusDM += minusDM1;
             prevPlusDM += plusDM1;
-            let _true_range_1: f64;
-            let mut range_1: f64 = prevHigh - prevLow;
-            let mut tmp_1: f64 = (prevHigh - prevClose).abs();
-            if tmp_1 > range_1 {
-                range_1 = tmp_1;
-            }
-            tmp_1 = (prevLow - prevClose).abs();
-            if tmp_1 > range_1 {
-                range_1 = tmp_1;
-            }
-            _true_range_1 = range_1;
-            tempReal = _true_range_1;
-            prevTR += tempReal;
-            prevClose = inClose[today];
         }
         // Add up all the initial DX.
         sumDX = 0.0;
@@ -1274,53 +1478,34 @@ impl Core {
         while { let _v = i; i = i.wrapping_sub(1); _v } > 0 {
             // Calculate the prevMinusDM and prevPlusDM
             today += 1;
-            tempReal = inHigh[today];
-            diffP = tempReal - prevHigh;
+            price = inHigh[today];
+            diffP = price - prevHigh;
             // Plus Delta
-            prevHigh = tempReal;
-            tempReal = inLow[today];
-            diffM = prevLow - tempReal;
+            prevHigh = price;
+            price = inLow[today];
+            diffM = prevLow - price;
             // Minus Delta
-            prevLow = tempReal;
-            prevMinusDM -= prevMinusDM * invPeriod;
-            prevPlusDM -= prevPlusDM * invPeriod;
+            prevLow = price;
             minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
             plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
             minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
             plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
-            prevMinusDM += minusDM1;
-            prevPlusDM += plusDM1;
-            // Calculate the prevTR
-            let _true_range_2: f64;
-            let mut range_2: f64 = prevHigh - prevLow;
-            let mut tmp_2: f64 = (prevHigh - prevClose).abs();
-            if tmp_2 > range_2 {
-                range_2 = tmp_2;
-            }
-            tmp_2 = (prevLow - prevClose).abs();
-            if tmp_2 > range_2 {
-                range_2 = tmp_2;
-            }
-            _true_range_2 = range_2;
-            tempReal = _true_range_2;
-            prevTR = prevTR - prevTR * invPeriod + tempReal;
-            prevClose = inClose[today];
-            // Calculate the DX. The value is rounded (see Wilder book).
+            heldMinusDM = prevMinusDM * kept;
+            prevMinusDM = heldMinusDM + minusDM1;
+            heldPlusDM = prevPlusDM * kept;
+            prevPlusDM = heldPlusDM + plusDM1;
+            // Each DI is 100 times a DM total over the same true-range total, which
+            // cancels in the DX: |-DI - +DI| / (-DI + +DI) is the same ratio of the two
+            // DM totals.
             //
-            // prevTR is tested against the smallest normal double, not a band: a
-            // true range carries the quote unit, so a fixed TA_IS_ZERO band zeroes
-            // the index for any instrument quoted below it (issue #253). Not against
-            // 0 either: in a flat run prevTR and the DM sums only decay, and on their
-            // subnormal floor the DI legs are rounding noise. The legs are ratios,
-            // so the fixed band on THEIR sum is scale-invariant and stays.
-            if prevTR >= 2.2250738585072014e-308 {
-                minusDI = 100.0 * (prevMinusDM / prevTR);
-                plusDI = 100.0 * (prevPlusDM / prevTR);
-                // This loop is just to accumulate the initial DX
-                tempReal = minusDI + plusDI;
-                if !(tempReal.abs() < 1e-14) {
-                    sumDX += 100.0 * ((minusDI - plusDI).abs() / tempReal);
-                }
+            // Their sum is tested against the smallest normal double, not a band: it
+            // carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index for any
+            // instrument quoted below it (issue #253). Not against 0 either: in a flat
+            // run both totals only decay, and on their subnormal floor the ratio is
+            // rounding noise.
+            tempReal = prevMinusDM + prevPlusDM;
+            if tempReal >= 2.2250738585072014e-308 {
+                sumDX += 100.0 * ((prevMinusDM - prevPlusDM).abs() / tempReal);
             }
         }
         // Calculate the first ADX
@@ -1330,47 +1515,27 @@ impl Core {
         while { let _v = i; i = i.wrapping_sub(1); _v } > 0 {
             // Calculate the prevMinusDM and prevPlusDM
             today += 1;
-            tempReal = inHigh[today];
-            diffP = tempReal - prevHigh;
+            price = inHigh[today];
+            diffP = price - prevHigh;
             // Plus Delta
-            prevHigh = tempReal;
-            tempReal = inLow[today];
-            diffM = prevLow - tempReal;
+            prevHigh = price;
+            price = inLow[today];
+            diffM = prevLow - price;
             // Minus Delta
-            prevLow = tempReal;
-            prevMinusDM -= prevMinusDM * invPeriod;
-            prevPlusDM -= prevPlusDM * invPeriod;
+            prevLow = price;
             minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
             plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
             minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
             plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
-            prevMinusDM += minusDM1;
-            prevPlusDM += plusDM1;
-            // Calculate the prevTR
-            let _true_range_3: f64;
-            let mut range_3: f64 = prevHigh - prevLow;
-            let mut tmp_3: f64 = (prevHigh - prevClose).abs();
-            if tmp_3 > range_3 {
-                range_3 = tmp_3;
-            }
-            tmp_3 = (prevLow - prevClose).abs();
-            if tmp_3 > range_3 {
-                range_3 = tmp_3;
-            }
-            _true_range_3 = range_3;
-            tempReal = _true_range_3;
-            prevTR = prevTR - prevTR * invPeriod + tempReal;
-            prevClose = inClose[today];
-            if prevTR >= 2.2250738585072014e-308 {
-                // Calculate the DX. The value is rounded (see Wilder book).
-                minusDI = 100.0 * (prevMinusDM / prevTR);
-                plusDI = 100.0 * (prevPlusDM / prevTR);
-                tempReal = minusDI + plusDI;
-                if !(tempReal.abs() < 1e-14) {
-                    tempReal = 100.0 * ((minusDI - plusDI).abs() / tempReal);
-                    // Calculate the ADX
-                    prevADX = prevADX - (prevADX - tempReal) * invPeriod;
-                }
+            heldMinusDM = prevMinusDM * kept;
+            prevMinusDM = heldMinusDM + minusDM1;
+            heldPlusDM = prevPlusDM * kept;
+            prevPlusDM = heldPlusDM + plusDM1;
+            tempReal = prevMinusDM + prevPlusDM;
+            if tempReal >= 2.2250738585072014e-308 {
+                tempReal = 100.0 * ((prevMinusDM - prevPlusDM).abs() / tempReal);
+                // Calculate the ADX
+                prevADX = prevADX - (prevADX - tempReal) * invPeriod;
             }
         }
         // Output the first ADX
@@ -1380,47 +1545,27 @@ impl Core {
         while today < endIdx {
             // Calculate the prevMinusDM and prevPlusDM
             today += 1;
-            tempReal = inHigh[today];
-            diffP = tempReal - prevHigh;
+            price = inHigh[today];
+            diffP = price - prevHigh;
             // Plus Delta
-            prevHigh = tempReal;
-            tempReal = inLow[today];
-            diffM = prevLow - tempReal;
+            prevHigh = price;
+            price = inLow[today];
+            diffM = prevLow - price;
             // Minus Delta
-            prevLow = tempReal;
-            prevMinusDM -= prevMinusDM * invPeriod;
-            prevPlusDM -= prevPlusDM * invPeriod;
+            prevLow = price;
             minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
             plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
             minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
             plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
-            prevMinusDM += minusDM1;
-            prevPlusDM += plusDM1;
-            // Calculate the prevTR
-            let _true_range_4: f64;
-            let mut range_4: f64 = prevHigh - prevLow;
-            let mut tmp_4: f64 = (prevHigh - prevClose).abs();
-            if tmp_4 > range_4 {
-                range_4 = tmp_4;
-            }
-            tmp_4 = (prevLow - prevClose).abs();
-            if tmp_4 > range_4 {
-                range_4 = tmp_4;
-            }
-            _true_range_4 = range_4;
-            tempReal = _true_range_4;
-            prevTR = prevTR - prevTR * invPeriod + tempReal;
-            prevClose = inClose[today];
-            if prevTR >= 2.2250738585072014e-308 {
-                // Calculate the DX. The value is rounded (see Wilder book).
-                minusDI = 100.0 * (prevMinusDM / prevTR);
-                plusDI = 100.0 * (prevPlusDM / prevTR);
-                tempReal = minusDI + plusDI;
-                if !(tempReal.abs() < 1e-14) {
-                    tempReal = 100.0 * ((minusDI - plusDI).abs() / tempReal);
-                    // Calculate the ADX
-                    prevADX = prevADX - (prevADX - tempReal) * invPeriod;
-                }
+            heldMinusDM = prevMinusDM * kept;
+            prevMinusDM = heldMinusDM + minusDM1;
+            heldPlusDM = prevPlusDM * kept;
+            prevPlusDM = heldPlusDM + plusDM1;
+            tempReal = prevMinusDM + prevPlusDM;
+            if tempReal >= 2.2250738585072014e-308 {
+                tempReal = 100.0 * ((prevMinusDM - prevPlusDM).abs() / tempReal);
+                // Calculate the ADX
+                prevADX = prevADX - (prevADX - tempReal) * invPeriod;
             }
             // Output the ADX
             outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = prevADX;
@@ -1430,14 +1575,17 @@ impl Core {
         // Capture the live batch state into the handle.
         let state = AdxStreamState {
             prevHigh,
+            kept,
             prevLow,
             invPeriod,
-            prevClose,
             prevMinusDM,
             prevPlusDM,
-            prevTR,
             prevADX,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            #[cfg(not(target_arch = "aarch64"))]
+            _gap0: 0,
+            #[cfg(not(target_arch = "aarch64"))]
+            _gap1: 0,
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]
@@ -1448,12 +1596,6 @@ impl Core {
             _pad3: 0,
             #[cfg(target_arch = "aarch64")]
             _pad4: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad5: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad6: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad7: 0,
         };
         Ok(AdxStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
@@ -1630,6 +1772,7 @@ impl AdxStream {
         {
             let sp = &self.state;
             let outReal = &mut outReal;
+            let mut price: f64 = 0.0_f64;
             let mut tempReal: f64 = 0.0_f64;
             let mut diffP: f64 = 0.0_f64;
             let mut diffM: f64 = 0.0_f64;
@@ -1637,56 +1780,33 @@ impl AdxStream {
             let mut plusSel: f64 = 0.0_f64;
             let mut minusDM1: f64 = 0.0_f64;
             let mut plusDM1: f64 = 0.0_f64;
-            let mut minusDI: f64 = 0.0_f64;
-            let mut plusDI: f64 = 0.0_f64;
+            let mut heldMinusDM: f64 = 0.0_f64;
+            let mut heldPlusDM: f64 = 0.0_f64;
             let mut prevADX = sp.prevADX;
-            let prevClose = sp.prevClose;
-            let mut prevHigh = sp.prevHigh;
-            let mut prevLow = sp.prevLow;
+            let prevHigh = sp.prevHigh;
+            let prevLow = sp.prevLow;
             let mut prevMinusDM = sp.prevMinusDM;
             let mut prevPlusDM = sp.prevPlusDM;
-            let mut prevTR = sp.prevTR;
             // Calculate the prevMinusDM and prevPlusDM
-            tempReal = inHigh;
-            diffP = tempReal - prevHigh;
+            price = inHigh;
+            diffP = price - prevHigh;
             // Plus Delta
-            prevHigh = tempReal;
-            tempReal = inLow;
-            diffM = prevLow - tempReal;
+            price = inLow;
+            diffM = prevLow - price;
             // Minus Delta
-            prevLow = tempReal;
-            prevMinusDM -= prevMinusDM * sp.invPeriod;
-            prevPlusDM -= prevPlusDM * sp.invPeriod;
             minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
             plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
             minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
             plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
-            prevMinusDM += minusDM1;
-            prevPlusDM += plusDM1;
-            // Calculate the prevTR
-            let _true_range_5: f64;
-            let mut range_5: f64 = prevHigh - prevLow;
-            let mut tmp_5: f64 = (prevHigh - prevClose).abs();
-            if tmp_5 > range_5 {
-                range_5 = tmp_5;
-            }
-            tmp_5 = (prevLow - prevClose).abs();
-            if tmp_5 > range_5 {
-                range_5 = tmp_5;
-            }
-            _true_range_5 = range_5;
-            tempReal = _true_range_5;
-            prevTR = prevTR - prevTR * sp.invPeriod + tempReal;
-            if prevTR >= 2.2250738585072014e-308 {
-                // Calculate the DX. The value is rounded (see Wilder book).
-                minusDI = 100.0 * (prevMinusDM / prevTR);
-                plusDI = 100.0 * (prevPlusDM / prevTR);
-                tempReal = minusDI + plusDI;
-                if !(tempReal.abs() < 1e-14) {
-                    tempReal = 100.0 * ((minusDI - plusDI).abs() / tempReal);
-                    // Calculate the ADX
-                    prevADX = prevADX - (prevADX - tempReal) * sp.invPeriod;
-                }
+            heldMinusDM = prevMinusDM * sp.kept;
+            prevMinusDM = heldMinusDM + minusDM1;
+            heldPlusDM = prevPlusDM * sp.kept;
+            prevPlusDM = heldPlusDM + plusDM1;
+            tempReal = prevMinusDM + prevPlusDM;
+            if tempReal >= 2.2250738585072014e-308 {
+                tempReal = 100.0 * ((prevMinusDM - prevPlusDM).abs() / tempReal);
+                // Calculate the ADX
+                prevADX = prevADX - (prevADX - tempReal) * sp.invPeriod;
             }
             // Output the ADX
             *outReal = prevADX;
